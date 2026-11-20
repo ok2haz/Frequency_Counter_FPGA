@@ -16,14 +16,19 @@ f = col("freq_hz"); y = col("gp_y_ppt"); xr = col("gp_xr_ns"); x = col("gp_x_ns"
 code = col("gp_code"); to = col("t_ocxo"); tb = col("t_board"); seq = col("seq_meas")
 state = [r["gp_state"] for r in rows]; lk = col("gp_locked")
 print("radku", len(rows), "delka h", round(t[-1] / 3600, 2), " orez rozbehu %.0f s" % T0)
-dt = np.diff(t); print("mezery >3 s:", int((dt > 3).sum()), "max dt", dt.max())
+dt = np.diff(t); per = float(np.median(dt))   # nominalni perioda logu [s] (2 s noc, 10 s dlouhy beh)
+print("perioda logu %.1f s; mezery >2,5x periody: %d, max dt %.1f s" % (per, int((dt > 2.5 * per).sum()), dt.max()))
 print("stav ne-LOCK:", sum(1 for s in state if s != "LOCK"), " locked==0:", int((lk == 0).sum()))
-ds = np.diff(seq); print("seq skoky !=1 nebo 2:", int(((ds != 2) & (ds != 1)).sum()), " pomer krok2:", round(float((ds == 2).mean()), 3))
+ds = np.diff(seq)
+if per < 5:   # seq_meas ma smysl jen pri rychlem logu; pri 10 s logu je krok seq libovolny (kazdy radek = jine okno)
+    print("seq skoky !=1 nebo 2:", int(((ds != 2) & (ds != 1)).sum()), " pomer krok2:", round(float((ds == 2).mean()), 3))
+else:
+    print("seq skoky: neposuzuji (perioda logu %.0f s)" % per)
 
 # --- hodinova tabulka
 print()
 print("hod  n    f_ext[ppb] sd   y[ppt] sd   xr_mean xr_sd pp   code   t_ocxo t_board")
-for h0 in range(0, 10):
+for h0 in range(0, int(t[-1] // 3600) + 1):
     m = (t >= h0 * 3600) & (t < (h0 + 1) * 3600)
     if m.sum() < 10: continue
     fe = (f[m] - 1e7) / 1e7 * 1e9
