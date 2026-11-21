@@ -42,3 +42,10 @@ Zmena vyzaduje uzivatelske rozhrani; priorita nizka.
 ## Shrnuti
 Verdikt: pro uzavrenou/laboratorni sit prijatelne, pro sit s nedusymi klienty **podminene**. Nejrychlejsi zisk: F-0310
 (zamek po chybach) + F-0309 (HW RNG) + upozorneni na F-0308. Zadne zmeny kodu v teto fazi.
+
+## Stav oprav (2026-11-21)
+- F-0309 opraveno: `sys_rng_u32` (HW RNG), heslo 10 znaku.
+- F-0310 opraveno: zamek 5 chyb / 60 s, jen zapis; odpoved zustava -203 (puvodni navrh 429 se nepouzil, SCPI POST vraci vzdy 200).
+- F-0312 opraveno: konstantni porovnani; navic odmitnuto prazdne heslo.
+- F-0308 ceka na rozhodnuti; F-0311/F-0313/F-0314 odlozeno (platforma / fyzicky pristup / UI).
+- Vse ⬜ neovereno na HW; flash po skonceni dlouheho testu (v0.45.29 + tyto opravy).

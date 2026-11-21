@@ -6654,3 +6654,15 @@ bitstream 0x0420 (ab_test/) + Si5356 CLK0/1 zpet na 100 MHz (REGMAP z HEAD). Ved
   zahozenych bajtu pred a po akci.
 - **Detekce:** `status` radek TX dropped po `screenshot`; velikost stazeneho souboru = 1 152 054 B.
 - **Stav:** ✅ v kodu, ⬜ neovereno na HW
+
+### L-0304 — Autentizace bez omezeni pokusu a se slabym generatorem hesla je jen zdanliva
+
+- **Datum:** 2026-11-21
+- **Oblast:** web `POST /api/scpi` (`httpd_min.c` `check_auth`), generovani hesla (`app_gpsdo.c` `web_gen_password`), F-0309/F-0310/F-0312
+- **Symptom:** (nalez z auditu, bez incidentu) heslo 8 znaku z xorshift32 se seedem z uptime a senzoru; zadny zamek po chybach; `strcmp`.
+- **Priciny:** heslo se navrhovalo jako "staci na LAN", bez uvahy, ze prostor je omezen stavem generatoru (2^32) a ze utocnik muze zkouset neomezene.
+- **Oprava:** `fix:` HW RNG (10 znaku = 50 bitu), zamek 5 chyb/60 s jen pro zapis, porovnani celych 40 B bez predcasneho konce; navic `web_pass[0]==0` se odmita
+  (komentar to slibil, kod ne).
+- **Pravidlo:** u kazdeho hesla zkontroluj entropii generatoru (ne delku retezce) a existenci omezeni pokusu; komentar "nikdy neprojde" musi mit odpovidajici podminku.
+- **Detekce:** `grep -n "xorshift\|strcmp(.*pass" CM4 CM7`; host test: 5 chybnych pokusu, pak spravne heslo = stale -203 do vyprseni.
+- **Stav:** ✅ v kodu (CM7 + CM4, IPC se nemeni), ⬜ neovereno na HW; flash obou jader az po skonceni dlouheho testu
