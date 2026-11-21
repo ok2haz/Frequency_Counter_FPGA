@@ -242,7 +242,7 @@ static void pack(syscfg_blob_t *b)
     b->mon_ocxo_hi_c  = g_mon_cfg.ocxo_hi_c;
     b->mon_adev_max   = g_mon_cfg.adev_max;
     b->meas_ui        = app_gpsdo_meas_ui_get();
-    b->web_ctrl_en    = g_web_ctrl_en ? 1u : 0u;
+    b->web_ctrl_en    = (g_web_ctrl_en == 2u) ? 2u : (g_web_ctrl_en ? 1u : 0u);   /* 2 = bez hesla (F-0315) */
     /* Blob je cely vynulovany memsetem vyse, takze staci zkopirovat s rezervou
      * na terminator (pojistka proti nezakoncenemu retezci v globalu). */
     strncpy(b->web_user, (const char *)g_web_user, sizeof b->web_user - 1);
@@ -397,7 +397,7 @@ void syscfg_load(void)
     /* Vzdaleny pristup (W0). ⚠️ Vypinac ovladani se NEDEDI z niceho jineho — pri
      * neznamem magicu (prvni boot po teto zmene) zustane 0 = ovladani VYPNUTE,
      * coz je spravny vychozi stav: radeji nedostupne nez nechranene. */
-    g_web_ctrl_en = b.web_ctrl_en ? 1u : 0u;
+    g_web_ctrl_en = (b.web_ctrl_en == 2u) ? 2u : (b.web_ctrl_en ? 1u : 0u);
     /* Kopiruj s vynucenym terminatorem — blob prisel z flash a muze byt poskozeny
      * (CRC sice sedi, ale format je starsi/cizi), takze retezci nedaveruj. */
     memcpy((void *)g_web_user, b.web_user, sizeof b.web_user);

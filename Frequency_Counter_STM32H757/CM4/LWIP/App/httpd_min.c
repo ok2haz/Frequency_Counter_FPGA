@@ -5046,7 +5046,8 @@ static void dispatch(http_conn_t *c, const http_req_t *r)
         src.read_log = NULL;
         /* W0+W5: zapis pusti jen kdyz je ovladani povolene A soucasne sedi
          * jmeno+heslo (viz komentar u check_auth — TCP 5025 ma jen prvni podminku). */
-        src.set_cfg = (have && snap.web_ctrl_en && check_auth_guarded(r, &snap)) ? ipc_scpi_set_cfg : NULL;
+        /* F-0315: web_ctrl_en == 2 = uzivatel vypnul heslo v okne PRISTUP -> staci povoleni. */
+        src.set_cfg = (have && snap.web_ctrl_en && (snap.web_ctrl_en == 2u || check_auth_guarded(r, &snap))) ? ipc_scpi_set_cfg : NULL;
         /* ⚠️ Kdyz snapshot MAME, ale zapis je presto zakazany, je to OCHRANA, ne
          * chybejici data -> parser vrati `-203 Command protected` misto -230.
          * Bez toho hlaseni posilalo uzivatele hledat HW poruchu (STATUS #130). */

@@ -6666,3 +6666,10 @@ bitstream 0x0420 (ab_test/) + Si5356 CLK0/1 zpet na 100 MHz (REGMAP z HEAD). Ved
 - **Pravidlo:** u kazdeho hesla zkontroluj entropii generatoru (ne delku retezce) a existenci omezeni pokusu; komentar "nikdy neprojde" musi mit odpovidajici podminku.
 - **Detekce:** `grep -n "xorshift\|strcmp(.*pass" CM4 CM7`; host test: 5 chybnych pokusu, pak spravne heslo = stale -203 do vyprseni.
 - **Stav:** ✅ v kodu (CM7 + CM4, IPC se nemeni), ⬜ neovereno na HW; flash obou jader az po skonceni dlouheho testu
+
+## L-0305 — volba "bez hesla" jako hodnota 2 v existujicim poli (F-0315)
+- **Pozadavek:** uzivatel chce v menu PRISTUP vypnout heslo (zapis jen na `web_ctrl_en`).
+- **Reseni:** `g_web_ctrl_en` 0 = zakazano, 1 = povoleno + heslo, 2 = povoleno BEZ hesla. Zadny novy field, IPC_VERSION (31) i blob syscfg beze zmeny;
+  starsi obraz CM4 bere 2 jako "povoleno" a heslo dal vyzaduje (bezpecna degradace). CM4: `web_ctrl_en == 2 || check_auth_guarded`.
+- **Pravidlo:** volba, ktera snizuje ochranu, nesmi byt vychozi; opetovne POVOLIT vzdy vraci rezim s heslem. TCP 5025 hesla nema nikdy (F-0308).
+- **Stav:** ✅ v kodu, ⬜ neovereno na HW (po flashi: BEZ HESLA -> SCPI zapis z webu bez Authorization projde; POZADOVAT HESLO -> -203).

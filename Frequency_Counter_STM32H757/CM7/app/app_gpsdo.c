@@ -7833,6 +7833,7 @@ static const prim_rect_t NET_OCT_RECT   = {438, 284, 130, 64};   /* vyber oktetu
 static const prim_rect_t NET_ACCESS_RECT = {18, 417, 250, 56};   /* SIT -> PRISTUP */
 static const prim_rect_t ACC_TOGGLE_RECT = {430, 120, 300, 64};  /* ovladani ZAP/VYP */
 static const prim_rect_t ACC_NEWPASS_RECT= {430, 300, 300, 64};  /* nove heslo */
+static const prim_rect_t ACC_NOPASS_RECT = {430, 212, 300, 64};  /* heslo POZADOVAT / BEZ HESLA */
 
 static const prim_rect_t NET_MINUS_RECT = {584, 284,  90, 64};
 static const prim_rect_t NET_PLUS_RECT  = {684, 284,  98, 64};
@@ -8239,8 +8240,16 @@ static void acc_upd_values(void)
      * je 204, ne 200: box mono_20 sahá 20 px nad baseline, pri 200 by zasahoval
      * 4 px do ACC_TOGGLE_RECT nad nim (bottom=184). */
     dtext_tall(230, 204, 380, (const char *)g_web_user, UI_COLOR_INK, &ui_font_mono_22);
-    dtext_tall(230, 250, 380, g_web_pass[0] ? (const char *)g_web_pass : "(zatim zadne)",
-              g_web_pass[0] ? UI_COLOR_ACC : UI_COLOR_WARN, &ui_font_mono_25);
+    /* g_web_ctrl_en == 2: zapis povolen BEZ hesla (volba uzivatele, viz F-0315). */
+    const char *pw = (g_web_ctrl_en == 2u) ? "BEZ HESLA"
+                   : (g_web_pass[0] ? (const char *)g_web_pass : "(zatim zadne)");
+    dtext_tall(230, 250, 190, pw,
+              (g_web_ctrl_en == 2u || !g_web_pass[0]) ? UI_COLOR_WARN : UI_COLOR_ACC, &ui_font_mono_25);
+    ui_button_t pb = {.rect = ACC_NOPASS_RECT,
+                      .variant = (g_web_ctrl_en == 2u) ? UI_BUTTON_RUN : UI_BUTTON_STOP,
+                      .label = (g_web_ctrl_en == 2u) ? "POZADOVAT HESLO" : "BEZ HESLA"};   /* label=AKCE */
+    prim_fill_rect(ACC_NOPASS_RECT, UI_COLOR_BG_CARD, PRIM_BLEND_REPLACE);
+    ui_button_render(&pb);
 }
 
 /* ── Generator hesla (W0) ────────────────────────────────────────────────────
@@ -11133,6 +11142,17 @@ bool app_gpsdo_handle_touch(int16_t x, int16_t y)
                 g_sys_cfg_dirty = 1;
                 /* Prvni povoleni bez hesla by nechalo pristroj otevreny — vygeneruj ho. */
                 if (g_web_ctrl_en && !g_web_pass[0]) web_gen_password();
+                prim_set_target(&s_fb); prim_reset_clip();
+                acc_upd_values(); present_now();
+                return true;
+            }
+            if (in_rect(x, y, ACC_NOPASS_RECT)) {              /* F-0315: heslo vyp/zap (jen pri povolenem ovladani) */
+                tap_flash(ACC_NOPASS_RECT);
+                if (g_web_ctrl_en) {
+                    g_web_ctrl_en = (g_web_ctrl_en == 2u) ? 1u : 2u;
+                    if (g_web_ctrl_en == 1u && !g_web_pass[0]) web_gen_password();
+                    g_sys_cfg_dirty = 1;
+                }
                 prim_set_target(&s_fb); prim_reset_clip();
                 acc_upd_values(); present_now();
                 return true;

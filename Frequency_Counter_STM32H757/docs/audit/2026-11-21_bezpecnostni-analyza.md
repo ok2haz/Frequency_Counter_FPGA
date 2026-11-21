@@ -49,3 +49,4 @@ Verdikt: pro uzavrenou/laboratorni sit prijatelne, pro sit s nedusymi klienty **
 - F-0312 opraveno: konstantni porovnani; navic odmitnuto prazdne heslo.
 - F-0308 ceka na rozhodnuti; F-0311/F-0313/F-0314 odlozeno (platforma / fyzicky pristup / UI).
 - Vse ⬜ neovereno na HW; flash po skonceni dlouheho testu (v0.45.29 + tyto opravy).
+- F-0315 (na zadost uzivatele): okno PRISTUP ma tlacitko BEZ HESLA / POZADOVAT HESLO (`web_ctrl_en` = 2). Vedome snizeni ochrany, jen pri povolenem ovladani; persistuje se. ⬜ neovereno na HW.
