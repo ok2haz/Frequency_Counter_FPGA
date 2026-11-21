@@ -262,6 +262,29 @@ volatile uint8_t  g_cm4_ipc_ver  = 0;
 volatile uint8_t  g_web_ctrl_en = 0;
 volatile char     g_web_user[16] = "admin";
 volatile char     g_web_pass[20] = "";     /* prazdne = jeste nevygenerovano */  /* IPC_VERSION obrazu CM4; != IPC_VERSION => nesoulad bank */
+/* F-0309: skutecna nahoda pro generovani hesla. Modul HAL RNG neni zapnuty
+ * (HAL_RNG_MODULE_ENABLED), proto primo registry. Jadro RNG bere HSI48 (vychozi
+ * RNGSEL), ten se zapne zde. Vraci 1 = *out je platne slovo z HW RNG, 0 = RNG
+ * neodpovedel / hlasi chybu seed (volajici pouzije zalozni michani).
+ * Volat jen z jednoho tasku (UiTask, tlacitko v okne PRISTUP) — bez zamku. */
+int sys_rng_u32(uint32_t *out)
+{
+    RCC->CR |= RCC_CR_HSI48ON;
+    for (uint32_t i = 0; i < 200000u && !(RCC->CR & RCC_CR_HSI48RDY); i++) { }
+    if (!(RCC->CR & RCC_CR_HSI48RDY)) return 0;
+    RCC->AHB2ENR |= RCC_AHB2ENR_RNGEN;
+    (void)RCC->AHB2ENR;                       /* zpozdeni po zapnuti hodin */
+    if (!(RNG->CR & RNG_CR_RNGEN)) RNG->CR |= RNG_CR_RNGEN;
+    for (uint32_t i = 0; i < 200000u; i++) {
+        uint32_t sr = RNG->SR;
+        if (sr & (RNG_SR_SEIS | RNG_SR_CEIS)) {   /* chyba seedu/hodin: vycisti a zkus znovu */
+            RNG->SR = 0u;
+            continue;
+        }
+        if (sr & RNG_SR_DRDY) { *out = RNG->DR; return 1; }
+    }
+    return 0;
+}
 volatile uint32_t g_cm4_stall_count = 0;  /* pocet hran CM4 alive->dead (stall:CM4, defaultTask) */
 volatile char     g_crash_text[16] = "";
 

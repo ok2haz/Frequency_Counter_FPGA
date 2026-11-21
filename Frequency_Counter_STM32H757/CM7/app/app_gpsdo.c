@@ -92,6 +92,7 @@ extern volatile uint8_t  g_cm4_ipc_ver;          /* IPC_VERSION obrazu CM4; != I
 extern volatile uint8_t  g_web_ctrl_en;          /* 1 = vzdalene OVLADANI povoleno (W0) */
 extern volatile char     g_web_user[16];
 extern volatile char     g_web_pass[20];
+extern int sys_rng_u32(uint32_t *out);   /* freertos.c, HW RNG (F-0309) */
 int run_selftests(void);                         /* pure-logic testy — okno Selftest (SPUSTIT) */
 
 /* FreeRTOS task handles (defined in freertos.c) — pro volny stack v System Health. */
@@ -8267,11 +8268,18 @@ static void web_gen_password(void)
         st ^= ((uint32_t)g_sensors[i].last) << (i * 3u + 1u);
     for (unsigned i = 0; g_web_pass[i] && i < 8u; i++)
         st = st * 31u + (uint8_t)g_web_pass[i];
-    for (int i = 0; i < 8; i++) {
-        st ^= st << 13; st ^= st >> 17; st ^= st << 5;      /* xorshift32 */
-        g_web_pass[i] = AB[st % (sizeof AB - 1)];
+    /* F-0309: 10 znaku z 32 = 50 bitu; kazdy znak z HW RNG (32 | 2^32, bez zkresleni).
+     * Zalozni xorshift32 jen kdyz RNG neodpovi (pak slabsi, ale heslo vzniknout musi). */
+    for (int i = 0; i < 10; i++) {
+        uint32_t w;
+        if (sys_rng_u32(&w)) {
+            g_web_pass[i] = AB[w & 31u];
+        } else {
+            st ^= st << 13; st ^= st >> 17; st ^= st << 5;      /* xorshift32 */
+            g_web_pass[i] = AB[st % (sizeof AB - 1)];
+        }
     }
-    g_web_pass[8] = '\0';
+    g_web_pass[10] = '\0';
     g_sys_cfg_dirty = 1;                                    /* debounced zapis do W25Q */
 }
 
