@@ -289,22 +289,58 @@ static int check_auth(const http_req_t *r, const ipc_snapshot_t *snap)
     memset(&s_auth_dbg, 0, sizeof s_auth_dbg);
 
     char want[40];
+    memset(want, 0, sizeof want);       /* F-0312: celé pole se porovnává, nuly za koncem musí být definované */
     int wn = snprintf(want, sizeof want, "%s:%s", snap->web_user, snap->web_pass);
     /* ⚠️ `wn` se ZAMERNE nikam nepublikuje — je to delka odvozena z hesla (F-0060). */
 
     if (r->auth_b64[0] == '\0') return 0;
     s_auth_dbg.header_present = 1;
+    if (snap->web_pass[0] == '\0') return 0;   /* komentář výše slibuje „prázdné heslo nikdy neprojde"; kód to dosud nehlídal */
 
     char dec[40];   /* max "user:pass" = 15+1+19 = 35 B */
+    memset(dec, 0, sizeof dec);
     int dn = b64_decode(r->auth_b64, dec, sizeof dec);
     if (dn < 0) return 0;
     s_auth_dbg.decode_ok = 1;
     s_auth_dbg.decoded_len = (uint8_t)dn;
 
     if (wn <= 0 || (size_t)wn >= sizeof want) return 0;
-    int m = (strcmp(dec, want) == 0);
+    /* F-0312: porovnání v konstantním čase — projde VŽDY všech 40 B, bez předčasného
+     * konce na prvním rozdílu (strcmp prozrazoval délku shodné předpony časem). */
+    uint8_t diff = 0;
+    for (size_t i = 0; i < sizeof want; i++) diff |= (uint8_t)(dec[i] ^ want[i]);
+    int m = (diff == 0);
     s_auth_dbg.match = (uint8_t)m;
     return m;
+}
+
+/* F-0310: zámek proti hádání hesla. Po AUTH_MAX_FAILS špatných heslech v řadě se
+ * zápis na AUTH_LOCK_MS zamkne (i správné heslo se v té době nezkoumá). Počítá se jen
+ * požadavek, který hlavičku Authorization POSLAL a nesedí; dotaz bez hlavičky (čtení)
+ * je normální a nepočítá se. Zamčení nic jiného nevypíná: čtení i SSE jedou dál,
+ * zápis dál vrací -203 jako dosud. Cena: kdo zná jen IP, může oprávněnému uživateli
+ * zápis na minutu zablokovat (DoS na ovládání, ne na měření). */
+#define AUTH_MAX_FAILS   5u
+#define AUTH_LOCK_MS     60000u
+static uint8_t  s_auth_fails;
+static uint8_t  s_auth_lock_on;
+static uint32_t s_auth_lock_until;
+
+static int check_auth_guarded(const http_req_t *r, const ipc_snapshot_t *snap)
+{
+    uint32_t now = HAL_GetTick();
+    if (s_auth_lock_on) {
+        if ((int32_t)(now - s_auth_lock_until) < 0) return 0;
+        s_auth_lock_on = 0u; s_auth_fails = 0u;
+    }
+    int ok = check_auth(r, snap);
+    if (ok) { s_auth_fails = 0u; return 1; }
+    if (r->auth_b64[0] != '\0') {
+        if (++s_auth_fails >= AUTH_MAX_FAILS) {
+            s_auth_lock_on = 1u; s_auth_lock_until = now + AUTH_LOCK_MS; s_auth_fails = 0u;
+        }
+    }
+    return 0;
 }
 
 /* ── Selftest (bez site) — kriterium W4/W5 z WEB_UI_PLAN.md ──────────────────── */
@@ -5010,7 +5046,7 @@ static void dispatch(http_conn_t *c, const http_req_t *r)
         src.read_log = NULL;
         /* W0+W5: zapis pusti jen kdyz je ovladani povolene A soucasne sedi
          * jmeno+heslo (viz komentar u check_auth — TCP 5025 ma jen prvni podminku). */
-        src.set_cfg = (have && snap.web_ctrl_en && check_auth(r, &snap)) ? ipc_scpi_set_cfg : NULL;
+        src.set_cfg = (have && snap.web_ctrl_en && check_auth_guarded(r, &snap)) ? ipc_scpi_set_cfg : NULL;
         /* ⚠️ Kdyz snapshot MAME, ale zapis je presto zakazany, je to OCHRANA, ne
          * chybejici data -> parser vrati `-203 Command protected` misto -230.
          * Bez toho hlaseni posilalo uzivatele hledat HW poruchu (STATUS #130). */
