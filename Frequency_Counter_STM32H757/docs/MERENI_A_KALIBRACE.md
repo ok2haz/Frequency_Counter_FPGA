@@ -1994,3 +1994,42 @@ Cteno pres UART (`fpga pw cal|on|off`, `fpga ab on`, `gen`, `fpga v3`), smycka G
 - **`SENS:FREQ:DUAL`:** SET a dotaz pres USB funguje, `scpi ipc` SHODA. Ulozene zpozdeni B-A -0,966 ns (451 vz., sigma 56 ps) se odecita u sirky pulzu
   (39,07 ns -> 38,84 ns, sigma 458 ps). `programmer_cli` v prostredi s `PYTHONIOENCODING=utf-8:surrogateescape` spadne ("unknown encoding"): promennou pred spustenim smazat.
 - **Zbyva:** sigma intervalu se SPOLECNYM signalem na A i B a NULA A-B (`fpga ab zero`), okna UDALOSTI/SPOJITE na displeji, web prepinac A + B.
+
+### 2026-11-17 21:42 -> 11-22 13:00 — dlouhy beh GPSDO 111,3 h (STM v0.45.28, FPGA flash 0x050A APP_OSC) — STATUS #392, #303, #311
+
+Deska po power-cyklu 2026-11-17 ~21:10, LOCK od 21:15. ETH logger `tools/gpsdo_log.ps1` po 10 s (40 032 radku, 8 NA = 1x "NEODPOVIDA"
+11-18 18:31 a 3 dalsi jednotlive vypadky cteni, nejvetsi mezera 25,9 s), UART `tools/noc_test.py` `status` po 900 s (446 vypisu). Beh 72 h
+(do 11-20 21:42) a hned navazujici prodlouzeni 39,3 h do stejnych souboru. A = externi GPSDO 10 MHz (okenni antena), B = generator
+150 MHz. Data `docs/audit/data/2026-11-17_dlouhy*` (velke soubory jako `.gz`), rozbor `tools/analyze_gpsdo_log.py <csv> 3600`.
+
+- **Smycka a reset:** LOCK ve vsech platnych radcich, **0 resetu** (uptime 1 926 -> 402 603 s monotonni), `Reset: power-on`,
+  `VAROVANI: zadne` ve vsech 446 vypisech. 1PPS 400 676 hran, **odmitnuto 0**. GNSS 3D celou dobu, 8-12 druzic (prumer 10,6),
+  HDOP 0,7-1,4 (prumer 0,84), pod mezi kvality F-0290 nikdy.
+- **Zdravi:** heap volny 21 104 B a minimum 21 104 B od zacatku do konce, CPU 10-13 %; DAC 20 462 840 zapisu, chyb I2C 0, readback
+  nesedi 0 (6 701 kontrol), kroky bez mutexu 0; I2C4 `SCL=1 SDA=1 idle` err 0, GPIO HLIDAC 0 oprav, CM4 alive stall 0, NET UP,
+  SEQ FPGA diry 0, resync 0, LTDC podteceni jen 14 z nabehu (0 / 1000 na konci), sticky Si5356 0, chybejici/navic hrany 0,
+  FPGA DIAG chybne epochy 0, bubliny okna 0. FPGA `RX chyb CRC 1` uz pred startem, nepribylo. Errlog 5 898 zaznamu pred i po
+  (zadny novy zaznam za 111 h).
+- **Kmitocet externiho GPSDO merenou nasi zakladnou (A):** po orezu 1 h prumer **+0,002 ppb**, hodinove prumery sm. odchylka
+  0,034 ppb (-0,090 .. +0,119), trend +0,0001 ppb/h. Dva nezavisle GPSDO se za 4,6 dne shoduji na ~2e-12.
+- **ADEV externiho zdroje (firmware, A proti nasemu OCXO):** 1 s 3,4e-10 | 20 s 8,3e-10 (hrbol, #380 / externi zdroj) | 100 s 4,4e-10 |
+  1000 s 6,6e-11 | 10 000 s 8,4e-12. **Faze OCXO proti 1PPS se zavrenou smyckou (xr):** ADEV 2 s 5,9e-11 | 10 s 1,15e-10 | 100 s 4,8e-11 |
+  1000 s 2,2e-11 | 5000 s 1,1e-11, TDEV 1000 s 9,9 ns, 3000 s 21 ns.
+- **Kod DAC a teplota:** kod 24 956,8 .. 24 979,9 (23 LSB = 0,89 ppb), T_ocxo 48,4 -> 46,5 °C, T_deska 30,6 -> 28,0 °C (pozvolne
+  chladnuti mistnosti). Regrese kod ~ T_ocxo + cas je zde nepouzitelna (r -0,15, kolinearita), protoze zmenu kodu dela hlavne
+  **tri skoky kmitoctu OCXO** (nize), ne teplota ani stari. Po odecteni skoku zbyva ~+4 LSB za 4,6 dne (~+0,03 ppb/den, ⬜ HYPOTEZA
+  pro stari #303 - jen jeden beh, skoky odecteny z prumeru oken).
+- 🔴 **Tri skoky kmitoctu OCXO (novy nalez):** 2026-11-21 09:56, 2026-11-21 11:05 a 2026-11-22 08:10. Vzdy behem ~1 min `y`
+  z ~0 na -310 / +400 / -300 ppt, faze ujede za 10-15 min na -195 / +251 / -203 ns (priznak `gp_locked` = 0 v 5 + 136 + 29 radcich,
+  stav zustava LOCK), smycka (tau 1000 s) kod presune o **+13 / -15 / +12,5 LSB (+0,50 / -0,59 / +0,48 ppb)** a fazi vrati za ~1 h.
+  **Pricina je spolecna casova zakladna (OCXO nebo jeho EFC), ne 1PPS GPS:** externi GPSDO na A, mereny toutez zakladnou, ukaze ve
+  stejnych oknech opacny skok **+0,28 +- 0,06 / -0,37 +- 0,16 / +0,19 +- 0,12 ppb** (pred i po skoku 0,00 +- 0,1); po pricteni
+  korekce kodu za dobu okna vychazi velikost skoku shodne s konecnou zmenou kodu (~0,45 / 0,6 / 0,45 ppb). Si5356 nasobi celym
+  cislem, takze kmitocet nemeni. 1. a 2. skok maji opacne znamenko a temer se vyrusi (telegrafni sum?). Skok 3 soubezne
+  s poklesem druzic 10 -> 8 (HDOP 1,2) a vzestupem T_ocxo o 0,14 °C (tempco -0,15 ppb/°C = jen 0,02 ppb); skok 1 a 2 bez zmeny GNSS
+  i teploty. **Vc nelze rozhodnout:** `vc_mv` je logovano po 1 mV = ~23 LSB kodu (~0,9 ppb), rezidua Vc proti kodu sd 0,15 mV;
+  OCXO vs. EFC cesta (DAC/OPA365/delic) zatim otevrene. Vsechny tri dopoledne (08-11 h). Dodatek k #392.
+- **TDC (UART, 446x beze zmeny):** A 147/512 kodu, nejvyssi 236, max tap 232 (teplomer cisty), nejvetsi bin 203 ps; B 158/512,
+  nejvyssi 244, max tap 264 -> bubliny nad prvni nulou (beze zmeny cely beh, nezhorsuje se), nejvetsi bin 150 ps; rezerva
+  retezu A 32 / B 24 tapu z 268, za koncem 0.
+- **Nejistota reference** po celou dobu `zmereno` 0,019 ppb; na konci drift kodu 32 ppt/h, prochazka 47 ppt/sqrt(h).
