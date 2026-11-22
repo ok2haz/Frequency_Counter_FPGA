@@ -275,13 +275,22 @@ int sys_rng_u32(uint32_t *out)
     RCC->AHB2ENR |= RCC_AHB2ENR_RNGEN;
     (void)RCC->AHB2ENR;                       /* zpozdeni po zapnuti hodin */
     if (!(RNG->CR & RNG_CR_RNGEN)) RNG->CR |= RNG_CR_RNGEN;
+    uint32_t skip = 0u;
     for (uint32_t i = 0; i < 200000u; i++) {
         uint32_t sr = RNG->SR;
         if (sr & (RNG_SR_SEIS | RNG_SR_CEIS)) {   /* chyba seedu/hodin: vycisti a zkus znovu */
             RNG->SR = 0u;
+            /* F-0332: po chybe seedu se jadro restartuje (RNGEN 0 -> 1) a prvnich 12 slov se zahodi -- referencni
+             * manualy rodiny uvadeji jedno nebo druhe podle revize RNG, deje se oboji. Bez toho mohl SECS zustat,
+             * DRDY uz neprisel a heslo potichu vzniklo ze zalozniho xorshiftu. ⬜ chybovou vetev nejde na desce vyvolat. */
+            if (sr & RNG_SR_SEIS) { RNG->CR &= ~RNG_CR_RNGEN; RNG->CR |= RNG_CR_RNGEN; skip = 12u; }
             continue;
         }
-        if (sr & RNG_SR_DRDY) { *out = RNG->DR; return 1; }
+        if (sr & RNG_SR_DRDY) {
+            const uint32_t v = RNG->DR;
+            if (skip) { skip--; continue; }
+            *out = v; return 1;
+        }
     }
     return 0;
 }

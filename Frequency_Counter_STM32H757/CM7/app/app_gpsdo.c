@@ -8248,10 +8248,13 @@ static void acc_upd_values(void)
     /* g_web_ctrl_en == 2: zapis povolen BEZ hesla (volba uzivatele, viz F-0315). */
     const char *pw = (g_web_ctrl_en == 2u) ? "BEZ HESLA"
                    : (g_web_pass[0] ? (const char *)g_web_pass : "(zatim zadne)");
-    dtext_tall(230, 250, 190, pw,
+    /* F-0331: box 196 px (do x=426, tlacitko zacina na 430) -- "(zatim zadne)" = 13 znaku x 15 px; pri 190 orizl ')' */
+    dtext_tall(230, 250, 196, pw,
               (g_web_ctrl_en == 2u || !g_web_pass[0]) ? UI_COLOR_WARN : UI_COLOR_ACC, &ui_font_mono_25);
+    /* F-0330: pri zakazanem ovladani tlacitko nic nedela (heslo se prepina jen spolu s povolenim, web_ctrl_en 1 <-> 2),
+     * proto neutralni barva misto cervene "destruktivni" akce. */
     ui_button_t pb = {.rect = ACC_NOPASS_RECT,
-                      .variant = (g_web_ctrl_en == 2u) ? UI_BUTTON_RUN : UI_BUTTON_STOP,
+                      .variant = !g_web_ctrl_en ? UI_BUTTON_NORMAL : (g_web_ctrl_en == 2u) ? UI_BUTTON_RUN : UI_BUTTON_STOP,
                       .label = (g_web_ctrl_en == 2u) ? "POZADOVAT HESLO" : "BEZ HESLA"};   /* label=AKCE */
     prim_fill_rect(ACC_NOPASS_RECT, UI_COLOR_BG_CARD, PRIM_BLEND_REPLACE);
     ui_button_render(&pb);
