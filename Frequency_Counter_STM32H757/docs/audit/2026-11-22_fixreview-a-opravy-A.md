@@ -82,3 +82,19 @@ X-GPSDO tedy posle. V rezimu s heslem to nevadi (prohlizec heslo sam nepripoji),
 5. F-0306: PRUVODCE krok 1/2 START a hned ZPET -> v okne UDALOSTI zustava drivejsi zpozdeni / nula.
 6. F-0307: `screenshot` s terminalem, ktery necte -> `SCREENSHOT: chyba -2` do ~0,5 s.
 7. F-0330/F-0331: okno PRISTUP pri ZAKAZANO - tlacitko neutralni; "(zatim zadne)" cele.
+
+## Vysledek overeni na HW (2026-11-22 odpoledne, v0.45.30 `bd4963b`, po power-cyklu)
+- Bod 1 ✅ `Reset: power-on`, `SELFTEST: 16/16 PASS`, SCPI(CM4) a HTTP(CM4) selftest PASS, IPC v32.
+- Bod 2 ✅ 5025 `POST / HTTP/1.1 ... *IDN?` -> spojeni zruseno (RST) bez odpovedi, `conn.scpi.http_abort` 0 -> 1; normalni spojeni
+  `*IDN?` dal odpovida. `POST /api/scpi` bez `X-GPSDO`: `SENS:FREQ:GATE?` -> `0.250000`, `SENS:FREQ:GATE 1` -> `-203,"Command protected"`.
+- Bod 3 ✅ `SENS:FREQ:CHAN -1`, `*ESE 300`, `STAT:OPER:ENAB 1E30` -> `-224,"Illegal parameter value"`, `CHAN?` 0 a `*ESE?` 0 beze zmeny.
+- Body 4, 5, 6 ⬜ (F-0305 vyzaduje odpojenou FPGA, F-0306 dotyk v PRUVODCI, F-0307 hosta, ktery necte - riziko zaseknute konzole CDC).
+- Bod 7 ⬜ castecne: okno PRISTUP ve stavu "povoleno s heslem" vykresleno spravne (`view 42` + snimek pres UART); stav ZAKAZANO a "(zatim zadne)"
+  nebyly navozeny (nastaveni pristupu uzivatele se nemenilo).
+
+### F-0334 [S4] Tlacitko NOVE HESLO prekryva napovedu v okne PRISTUP
+- **Misto:** `CM7/app/app_gpsdo.c:7840` `ACC_NEWPASS_RECT = {430, 300, 300, 64}` proti textum `app_gpsdo.c:8318-8323` (baseline 326 a 352,
+  `ui_font_sans_16`, zacatek x = 40; "Cteni je vzdy povolene; tenhle prepinac ridi jen ZAPIS" sahá za x = 430).
+- **Dukaz:** snimek obrazovky po power-cyklu 2026-11-22 - konec 2. a 3. radku napovedy je pod tlacitkem.
+- **Puvod:** oba prvky od `c802108` (2026-08-24); NEJDE o regresi F-0315 (ta pridala `ACC_NOPASS_RECT` na y 212, NOVE HESLO uz na 300 bylo).
+- **Oprava (navrh):** zalomit napovedu do sloupce x 40..420 (4 kratsi radky) nebo ji presunout pod karty. **Stav:** otevreno.
