@@ -23,15 +23,19 @@
 static void le32(uint8_t *p, uint32_t v)
 { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); p[2] = (uint8_t)(v >> 16); p[3] = (uint8_t)(v >> 24); }
 
-/* Odešle blok + hned pumpne do CDC (nechá ring odtéct). */
-static void emit(const uint8_t *d, uint16_t n)
+/* Odešle blok + hned pumpne do CDC (nechá ring odtéct). @return 1 = blok predan, 0 = host 300 ms necte (blok neodeslan). */
+static int emit(const uint8_t *d, uint16_t n)
 {
     /* v0.45.28: usb_console_tx je NEBLOKUJICI a pri plnem ringu zahazuje novy bajt, takze snimek 1,15 MB (rychleji, nez CDC odesila)
      * prisel jen z ~37 % -- na desce `screenshot` pres UART dal 420-435 kB z 1,15 MB. Pred zapisem se proto pocka (UartTask neni
-     * hlidany watchdogem), az se v ringu uvolni misto; nejvys ~300 ms na blok, pak se jede dal (zahozeni se pocita v tx_dropped). */
+     * hlidany watchdogem), az se v ringu uvolni misto; nejvys ~300 ms na blok.
+     * F-0307: po vyprseni se export PRERUSI (volajici to ohlasi). Driv se jelo dal a pri hostu, ktery prestal cist, drzel export
+     * UartTask az ~4 500 bloku x 300 ms (~22 min) a snimek byl tise neuplny. */
     for (uint32_t w = 0u; w < 300u && usb_console_tx_used() + n > 3072u; w++) { usb_console_tx_pump(); osDelay(1); }
+    if (usb_console_tx_used() + n > 3072u) return 0;
     usb_console_tx(d, n);
     usb_console_tx_pump();
+    return 1;
 }
 
 /* Naplni 54B BITMAPINFOHEADER hlavicku BMP (24 bpp, bottom-up). Sdili ji obe
@@ -67,14 +71,14 @@ static void row_565_to_bgr(const uint16_t *src, uint8_t *dst)
     }
 }
 
-void screenshot_emit_bmp(void)
+int screenshot_emit_bmp(void)
 {
     /* ⚠️ Snímá se AKTUÁLNÍ front buffer. UiTask může během ~sekundového exportu
      * flipnout na jiný buffer (triple buffering) → u ANIMOVANÉ obrazovky může
      * snímek nést pruhy ze dvou framů. U statické obrazovky (bez tiku) je to OK.
      * Řešení do budoucna: zamknout/zkopírovat FB před exportem (rozpracováno). */
     const uint16_t *fb = (const uint16_t *)prim_stm32_front_addr();
-    if (!fb) return;
+    if (!fb) return -1;
     uint32_t rowbytes = SS_W * 3u;             /* 2400 (násobek 4 -> bez paddingu) */
     uint32_t imgsize  = rowbytes * SS_H;
 
@@ -85,16 +89,17 @@ void screenshot_emit_bmp(void)
      * zada slucovat, ne dokumentovat dvakrat. */
     uint8_t hdr[54];
     bmp_header(hdr, imgsize);
-    emit(hdr, 54);
+    if (!emit(hdr, 54)) return -2;
 
     for (int y = SS_H - 1; y >= 0; y--) {      /* BMP jde zdola nahoru */
         row_565_to_bgr(fb + (uint32_t)y * SS_W, s_row);
         for (uint32_t off = 0; off < rowbytes; off += 256u) {
             uint32_t c = rowbytes - off; if (c > 256u) c = 256u;
-            emit(s_row + off, (uint16_t)c);
+            if (!emit(s_row + off, (uint16_t)c)) return -2;   /* F-0307: host necte -> prerusit */
         }
         osDelay(1);                            /* nech USB odtéct (UartTask nemonitorován) */
     }
+    return 0;
 }
 
 /* ── Uložení na SD kartu ─────────────────────────────────────────────────────

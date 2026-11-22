@@ -2302,7 +2302,9 @@ void UartTask_run(void *argument)
 				  /* Export pres USB CDC (~1,15 MB, sekundy). ⚠️ Snima ZIVY front buffer
 				   * a tok je best-effort, takze u animovane obrazovky muze mit pruhy
 				   * ze dvou framu. Spolehlivejsi je `screenshot sd`. */
-				  screenshot_emit_bmp();
+				  /* F-0307: pri prerusenem exportu hlaseni na konec (prijimac ho vidi jako zbytek souboru, BMP je tak jako tak neuplne) */
+				  const int er = screenshot_emit_bmp();
+				  if (er != 0) printf("\nSCREENSHOT: chyba %d (%s)\n", er, (er == -2) ? "host necte, export prerusen" : "bez snimku");
 			  }
 			  /* view <cislo> — vykresli okno `render_view()` na panel (kresli UiTask, stejny
 			   * vzor jako `screenshot all`); pak ho jde stahnout UART `screenshot`

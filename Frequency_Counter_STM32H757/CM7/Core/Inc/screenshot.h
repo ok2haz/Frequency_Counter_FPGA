@@ -12,8 +12,9 @@
  * chunk+pump+osDelay (best-effort), při zahlcení ringu může zahodit. Vyžaduje
  * USB CDC konzoli (`USE_USB_CDC_CONSOLE=1`). Příjem na PC: uložit binárně do
  * `.bmp` (např. `cat /dev/ttyACM0 > shot.bmp` po odeslání příkazu).
+ * @return 0 = odesláno celé, -1 = bez front bufferu, -2 = přerušeno, host ~300 ms nečetl (F-0307; snímek je neúplný).
  */
-void screenshot_emit_bmp(void);
+int screenshot_emit_bmp(void);
 
 /* ── Uložení na SD kartu (doporučená cesta, 2026-08-15) ──────────────────────
  * Řeší tři slabiny USB varianty najednou:

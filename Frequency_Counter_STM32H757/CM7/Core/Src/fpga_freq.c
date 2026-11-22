@@ -1893,16 +1893,23 @@ static bool v3_page(uint8_t kind, uint16_t page, uint32_t *items, uint16_t *n);
 
 /* v0.45.26: zadost okna AUTOKALIBRACE (UiTask) o kalibraci TDC obou kanalu. SET_CONFIG patri FpgaTasku: v3_cfg ceka na SPI
  * zamek az 200 ms a UiTask by po tu dobu nekreslil. Vyridi se v fpga_freq_poll, az je znamy protokol (pred detekci by sel
- * ramec v2 i do FPGA v3). Vysledek: 127 = ceka, 1 = spusteno, 0 = nepodarilo se (emulator, prenos). */
-static volatile uint8_t s_tdc_req = 0u;
-static volatile int8_t  s_tdc_req_rc = 127;
-void fpga_freq_tdc_cal_req(void) { s_tdc_req_rc = 127; s_tdc_req = 1u; }
+ * ramec v2 i do FPGA v3). Vysledek: 127 = ceka, 1 = spusteno, 0 = nepodarilo se (emulator, prenos), -1 = zahozena, FPGA se
+ * do TDC_REQ_TTL_MS neozvala (F-0305: bez FPGA by jinak zadost visela navzdy a kalibrace by se spustila sama, az FPGA nekdy naskoci). */
+#define TDC_REQ_TTL_MS 15000u
+static volatile uint8_t  s_tdc_req = 0u;
+static volatile int8_t   s_tdc_req_rc = 127;
+static volatile uint32_t s_tdc_req_ms = 0u;
+void fpga_freq_tdc_cal_req(void) { s_tdc_req_rc = 127; s_tdc_req_ms = HAL_GetTick(); s_tdc_req = 1u; }
 int  fpga_freq_tdc_cal_rc(void)  { return s_tdc_req_rc; }
 
 bool fpga_freq_poll(fpga_meas_t *out)
 {
     static uint8_t tx[FR_LEN], rx[FR_LEN];
 
+    if (s_tdc_req && (uint32_t)(HAL_GetTick() - s_tdc_req_ms) >= TDC_REQ_TTL_MS) {   /* F-0305: pred kontrolou init, at vyprsi vzdy */
+        s_tdc_req = 0u;
+        s_tdc_req_rc = -1;
+    }
     if (!g_init_ok) return false;   /* selftest neprosel -> neposilat nic (kontrakt 7.1) */
     if (s_tdc_req && (s_proto != 0u || s_sim_on)) {   /* v0.45.26: okno AUTOKALIBRACE (emulator vrati 0 = nelze) */
         s_tdc_req = 0u;

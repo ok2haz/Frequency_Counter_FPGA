@@ -452,7 +452,8 @@ bool fpga_freq_tdc_cal_start(void);
  *  @return false = prenos, emulace, v2 nebo FPGA bez CAPS bit24 (pri `pin`). */
 bool fpga_freq_tdc_cal_start_ex(uint8_t mask, bool pin);
 /** v0.45.26: neblokujici zadost o kalibraci TDC obou kanalu (okno AUTOKALIBRACE, UiTask); provede ji FpgaTask v dalsim pollu
- *  (fpga_freq_tdc_cal_start). fpga_freq_tdc_cal_rc: 127 = ceka, 1 = spusteno, 0 = nepodarilo se (emulator, prenos). */
+ *  (fpga_freq_tdc_cal_start). fpga_freq_tdc_cal_rc: 127 = ceka, 1 = spusteno, 0 = nepodarilo se (emulator, prenos),
+ *  -1 = zadost zahozena, FPGA se do 15 s neozvala (F-0305). */
 void fpga_freq_tdc_cal_req(void);
 int  fpga_freq_tdc_cal_rc(void);
 /** v0.45.5: mez odchylky osmin histogramu z pinu proti tabulce z ring oscilatoru [promile], 100..900 (100 = vychozi).

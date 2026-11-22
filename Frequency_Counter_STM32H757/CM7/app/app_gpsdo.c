@@ -4667,6 +4667,7 @@ static void ak_tdc_state(char *b, size_t n, uint8_t *ci)
     const int rc = fpga_freq_tdc_cal_rc();
     if (s_ak_req) {
         if (rc == 0)                               { s_ak_req = 0u; s_ak_res = 4u; }
+        else if (rc < 0)                           { s_ak_req = 0u; s_ak_res = 3u; }   /* F-0305: zadost vyprsela v ovladaci */
         else if (rc == 1 && ti.fails != s_ak_fails0) { s_ak_req = 0u; s_ak_res = 2u; }
         else if (rc == 1 && (ti.runs != s_ak_runs0 ||
                              (el > 3000u && !(st & FPGA_TDC_CAL_BUSY) && (st & both) == both))) { s_ak_req = 0u; s_ak_res = 1u; }
@@ -4864,13 +4865,15 @@ static void app_gpsdo_render_calwiz(void)
     } else if (s_wz_step == 1u) {
         fpga_ev_info_t ei;
         fpga_freq_ev_info(&ei);
-        double ps = 0.0, sd = 0.0; uint32_t n = 0u;
-        const int ok = fpga_freq_pw_skew(&ps, &sd, &n);
+        double ps = 0.0, sd = 0.0;
+        const int ok = fpga_freq_pw_skew(&ps, &sd, NULL);
         if (s_wz_run == 1u) {
             if (rc == -2)      { s_wz_run = 3u; snprintf(s_wz_why, sizeof s_wz_why, "jen protokol v3 (FW 0x05xx)"); }
             else if (rc == -1) { s_wz_run = 3u; snprintf(s_wz_why, sizeof s_wz_why, "FPGA FW bez parovani"); }
             else if (rc == 0)  { s_wz_run = 3u; snprintf(s_wz_why, sizeof s_wz_why, "SET_CONFIG do FPGA selhal"); }
-            else if (rc != 127 && settled && ok && n >= WZ_SKEW_N) s_wz_run = 2u;
+            /* F-0306: pocet z BEZICI statistiky (po START znovu od nuly), ne z ulozene hodnoty -- ta drzi do prvnich
+             * SKEW_MIN_N novych vzorku drivejsi kalibraci, takze nezdareny pokus o ni neprijde */
+            else if (rc != 127 && settled && ok && ei.sk_n >= WZ_SKEW_N) s_wz_run = 2u;
             else if ((uint32_t)(now - s_wz_t0) > WZ_TMO_MS) { s_wz_run = 3u; snprintf(s_wz_why, sizeof s_wz_why, "malo vzorku: signal na A?"); }
         }
         if (s_wz_run == 0u)      { snprintf(va, sizeof va, "ceka na START (signal na A)"); }
@@ -4935,8 +4938,10 @@ static void wz_start(void)
     s_wz_t0 = HAL_GetTick();
     s_wz_run = 1u;
     s_wz_pair = 1u;
-    if (s_wz_step == 1u) { fpga_freq_pw_skew_clear(); fpga_freq_ev_pair_req(FPGA_EVP_SKEW); }
-    else                 { fpga_freq_ti_offset_set(0.0, 0); fpga_freq_ev_pair_req(FPGA_EVP_AB); }
+    /* F-0306: drivejsi zpozdeni B-A ani nula A-B se pri START NEMAZOU. Novou hodnotu ulozi az uspech (zpozdeni: FpgaTask
+     * z nove statistiky od SKEW_MIN_N vzorku, nula: fpga_freq_ti_offset_set vyse); nula intervalu se do statistiky
+     * s3e_pr.ab.nr nepromita (odecitaji ji jen zobrazeni), takze ji mereni mazat nepotrebuje. */
+    fpga_freq_ev_pair_req((s_wz_step == 1u) ? FPGA_EVP_SKEW : FPGA_EVP_AB);
 }
 
 /* Prechod na krok `step` (0..3) s plnym prekreslenim; krok 0 a shrnuti vraci parovani FPGA podle funkce hlavni obrazovky. */
