@@ -22,6 +22,9 @@ void scpi_tcp_init(void);
  *  od startu, `rej` = kolikrat se novy klient nevesel (strop dosazen, spojeni zruseno; saturuje). NULL = nezajima. */
 void scpi_tcp_stats(uint8_t *used, uint8_t *max, uint8_t *peak, uint32_t *rej);
 
+/** F-0316: kolik spojeni na 5025 se zrusilo, protoze radek vypadal jako HTTP (ochrana proti zapisu z cizi webove stranky). */
+uint32_t scpi_tcp_http_aborts(void);
+
 #ifdef __cplusplus
 }
 #endif

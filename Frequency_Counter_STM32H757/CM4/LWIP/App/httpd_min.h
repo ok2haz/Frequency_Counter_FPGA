@@ -9,6 +9,7 @@
 #define __HTTPD_MIN_H__
 
 #include <stddef.h>
+#include <stdint.h>    /* http_req_t.xg (F-0316) */
 #include "ipc_cm4.h"   /* ipc_snapshot_t */
 
 #ifdef __cplusplus
@@ -33,6 +34,7 @@ typedef struct {
     size_t header_len;       /* bajtu az VCETNE prazdneho radku za hlavickami */
     char   auth_b64[64];     /* base64 z "Authorization: Basic <...>"; "" = chybi */
     char   inm[40];          /* "If-None-Match: <etag>" — cache SPA (304 Not Modified); "" = chybi */
+    uint8_t xg;              /* 1 = prisla hlavicka "X-GPSDO:" (F-0316: bez ni POST /api/scpi nic nezapise) */
 } http_req_t;
 
 /** Rozparsuje request-line + hlavicky z bufferu prijateho DOSUD (muze byt

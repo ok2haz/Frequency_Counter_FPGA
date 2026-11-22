@@ -49,6 +49,7 @@ static scpi_conn_t s_conn[SCPI_TCP_MAX_CONN];
 /* Vytizeni poolu (STATUS #307): plni on_accept, cte scpi_tcp_stats (-> /api/state `conn`). */
 static uint32_t s_rej;
 static uint8_t  s_peak;
+static uint32_t s_http_abort;   /* F-0316: spojeni zrusena, protoze poslala HTTP (cizi webova stranka / prohlizec) */
 
 static scpi_conn_t *conn_alloc(void)
 {
@@ -74,6 +75,22 @@ static void conn_detach(struct tcp_pcb *pcb)
     tcp_recv(pcb, NULL);
     tcp_err(pcb, NULL);
     tcp_poll(pcb, NULL, 0);
+}
+
+/* F-0316: ochrana protokolu. Prohlizec umi poslat na libovolny port HTTP pozadavek (`fetch('http://<IP>:5025/', {method:'POST',
+ * body:'ABOR\n'})` z cizi stranky), radkovy parser by hlavicky odmitl chybami a TELO PROVEDL jako prikaz. Radek, ktery vypada
+ * jako zacatek HTTP pozadavku nebo jeho hlavicka, proto spojeni okamzite zrusi -- driv nez prijde telo. Zadny prikaz SCPI
+ * takhle nezacina (hlavicky SCPI nemaji mezeru pred parametrem ani pomlcku ve slove). */
+static int line_is_http(const char *s)
+{
+    static const char *const M[] = {"GET ", "POST ", "PUT ", "HEAD ", "OPTIONS ", "DELETE ", "PATCH ", "CONNECT ", "TRACE "};
+    for (unsigned i = 0; i < sizeof M / sizeof M[0]; i++)
+        if (strncmp(s, M[i], strlen(M[i])) == 0) return 1;
+    if (strstr(s, "HTTP/1.") != NULL) return 1;
+    const char *h = "host:";                        /* hlavicka Host bez ohledu na velikost pismen */
+    unsigned k = 0;
+    while (h[k] && (s[k] | 0x20) == h[k]) k++;
+    return h[k] == '\0';
 }
 
 /* Zpracuje jeden radek (uz bez LF/CR) a odesle odpoved. Cte snapshot ZNOVU pro
@@ -145,6 +162,14 @@ static err_t on_recv(void *arg, struct tcp_pcb *pcb, struct pbuf *p, err_t err)
                 if (c->drop) { c->drop = 0; c->rxlen = 0; }
                 else if (c->rxlen > 0) {
                     c->rxbuf[c->rxlen] = '\0';
+                    if (line_is_http(c->rxbuf)) {        /* F-0316: HTTP na 5025 -> spojeni pryc, zbytek dat se neprovede */
+                        s_http_abort++;
+                        conn_free(c);
+                        conn_detach(pcb);
+                        pbuf_free(p);
+                        tcp_abort(pcb);
+                        return ERR_ABRT;
+                    }
                     process_line(c);
                     c->rxlen = 0;
                 }
@@ -229,6 +254,8 @@ void scpi_tcp_stats(uint8_t *used, uint8_t *max, uint8_t *peak, uint32_t *rej)
     if (peak) *peak = s_peak;
     if (rej)  *rej  = s_rej;
 }
+
+uint32_t scpi_tcp_http_aborts(void) { return s_http_abort; }
 
 void scpi_tcp_init(void)
 {

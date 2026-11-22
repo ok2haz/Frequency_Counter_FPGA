@@ -220,6 +220,10 @@ int httpd_parse_request(const char *buf, size_t len, http_req_t *out)
                 if (vlen >= sizeof out->auth_b64) vlen = sizeof(out->auth_b64) - 1u;
                 memcpy(out->auth_b64, v, vlen); out->auth_b64[vlen] = '\0';
             }
+        } else if (llen >= 8 && ci_eq_n(line, "X-GPSDO:", 8)) {
+            /* F-0316: vlastni hlavicka neni v seznamu "CORS-safelisted", takze ji cizi stranka v prohlizeci nepripoji bez
+             * preflightu (OPTIONS), na ktery server neodpovi povolenim. Hodnota se neposuzuje, staci pritomnost. */
+            out->xg = 1u;
         }
         line = nl;
     }
@@ -378,6 +382,15 @@ int httpd_min_selftest(void)
         HT_OK(strcmp(r.path, "/api/scpi") == 0);
         HT_OK(r.content_length == 11);
         HT_OK(strcmp(r.auth_b64, "dXNlcjpwYXNz") == 0);
+        HT_OK(r.xg == 0u);                              /* F-0316: bez X-GPSDO = bez zapisu */
+    }
+    /* 2a) F-0316: hlavicka X-GPSDO (bez ohledu na velikost pismen) se rozpozna. */
+    {
+        static const char req[] =
+            "POST /api/scpi HTTP/1.1\r\nx-gpsdo: 1\r\nContent-Length: 4\r\n\r\nABOR";
+        HT_OK(httpd_parse_request(req, sizeof(req) - 1, &r) == 1);
+        HT_OK(r.xg == 1u);
+        HT_OK(r.content_length == 4);
     }
     /* 2b) If-None-Match (cache SPA): hodnota se precte i s uvozovkami ETagu. */
     {
@@ -692,9 +705,9 @@ static size_t build_state_json(char *out, size_t out_sz, const ipc_snapshot_t *s
         uint8_t su = 0u, sm = 0u, sp = 0u; uint32_t sr = 0u;
         scpi_tcp_stats(&su, &sm, &sp, &sr);
         jputf(&j, "\"conn\":{\"http\":{\"used\":%u,\"max\":%u,\"sse\":%u,\"peak\":%u,\"rej\":%lu},"
-                  "\"scpi\":{\"used\":%u,\"max\":%u,\"peak\":%u,\"rej\":%lu}},",
+                  "\"scpi\":{\"used\":%u,\"max\":%u,\"peak\":%u,\"rej\":%lu,\"http_abort\":%lu}},",
               used, (unsigned)HTTPD_MAX_CONN, sse, (unsigned)s_http_peak, (unsigned long)s_http_rej,
-              (unsigned)su, (unsigned)sm, (unsigned)sp, (unsigned long)sr);
+              (unsigned)su, (unsigned)sm, (unsigned)sp, (unsigned long)sr, (unsigned long)scpi_tcp_http_aborts());
     }
     jputf(&j, "\"nsat\":%u,", (unsigned)snap->gps_sat_count);
     jputf(&j, "\"cm4\":{\"ipc_version\":%u},", (unsigned)IPC_VERSION);
@@ -3177,8 +3190,9 @@ static const char SPA_HTML[] =
 "function pwSet(v){ try{ sessionStorage.setItem('gp',v); }catch(e){} }\n"
 "function auth(){ var u=localStorage.getItem('gu')||'', p=pwGet();\n"
 "  if(!u&&!p) return null; return 'Basic '+btoa(u+':'+p); }\n"
+"/* F-0316: X-GPSDO = vlastni hlavicka, bez ktere server nic nezapise (cizi stranka ji bez preflightu poslat nemuze). */\n"
 "function post(line){\n"
-"  var h={'Content-Type':'text/plain'}, a=auth(); if(a) h['Authorization']=a;\n"
+"  var h={'Content-Type':'text/plain','X-GPSDO':'1'}, a=auth(); if(a) h['Authorization']=a;\n"
 "  return fetch('/api/scpi',{method:'POST',headers:h,body:line}).then(function(r){return r.text();});\n"
 "}\n"
 "function say(id,t,cls){ var e=$(id); e.textContent=t; e.className='msg'+(cls?' '+cls:''); }\n"
@@ -4620,12 +4634,14 @@ static const char SPA_HTML[] =
 "  if(m>0) return m+'m'+(ss<10?'0':'')+ss+'s';\n"
 "  return s+'s';\n"
 "}\n"
+"/* F-0324: text ze serveru do innerHTML jen escapovany (dnes konstanty, ale nesmi z toho byt ulozeny XSS). */\n"
+"function hesc(s){ return String(s).split('&').join('&amp;').split('<').join('&lt;').split('>').join('&gt;'); }\n"
 "function renderErrlog(d){\n"
 "  var e=d.e||[], i, h='<div class=erow data-hd=1><u>BEH</u><u>DRUH</u><u>DETAIL</u><u></u></div>';\n"
 "  for(i=0;i<e.length;i++){\n"
 "    var r=e[i];\n"
 "    h+='<div class=erow><u>'+durBeh(r.u)+'</u><b data-k='+ekClass(r.k)+'>'+ekName(r.k)+'</b>'\n"
-"      +'<span>'+r.x+'</span><em>'+(r.r?('x'+(r.r+1)):'')+'</em></div>';\n"
+"      +'<span>'+hesc(r.x)+'</span><em>'+(r.r?('x'+(r.r+1)):'')+'</em></div>';\n"
 "  }\n"
 "  $('errBody').innerHTML=e.length?h:'<div class=erow>Zatim zadna chyba - to je dobra zprava.</div>';\n"
 "  $('stErr').textContent=d.total+' zaznamu'+(d.dropped?(', ring zahodil '+d.dropped):'');\n"
@@ -5046,8 +5062,11 @@ static void dispatch(http_conn_t *c, const http_req_t *r)
         src.read_log = NULL;
         /* W0+W5: zapis pusti jen kdyz je ovladani povolene A soucasne sedi
          * jmeno+heslo (viz komentar u check_auth — TCP 5025 ma jen prvni podminku). */
-        /* F-0315: web_ctrl_en == 2 = uzivatel vypnul heslo v okne PRISTUP -> staci povoleni. */
-        src.set_cfg = (have && snap.web_ctrl_en && (snap.web_ctrl_en == 2u || check_auth_guarded(r, &snap))) ? ipc_scpi_set_cfg : NULL;
+        /* F-0315: web_ctrl_en == 2 = uzivatel vypnul heslo v okne PRISTUP -> staci povoleni.
+         * F-0316: a vzdy hlavicka X-GPSDO (posila ji SPA) -- bez ni jde o pozadavek, ktery mohla poslat cizi webova stranka
+         * (`text/plain` POST je "simple request" bez preflightu); cteni projde, zapis -203. Heslo se pak ani nezkousi,
+         * takze cizi stranka nemuze ani rozbehnout zamek F-0310. */
+        src.set_cfg = (have && r->xg && snap.web_ctrl_en && (snap.web_ctrl_en == 2u || check_auth_guarded(r, &snap))) ? ipc_scpi_set_cfg : NULL;
         /* ⚠️ Kdyz snapshot MAME, ale zapis je presto zakazany, je to OCHRANA, ne
          * chybejici data -> parser vrati `-203 Command protected` misto -230.
          * Bez toho hlaseni posilalo uzivatele hledat HW poruchu (STATUS #130). */
