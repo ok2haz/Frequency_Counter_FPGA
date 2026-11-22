@@ -6673,3 +6673,68 @@ bitstream 0x0420 (ab_test/) + Si5356 CLK0/1 zpet na 100 MHz (REGMAP z HEAD). Ved
   starsi obraz CM4 bere 2 jako "povoleno" a heslo dal vyzaduje (bezpecna degradace). CM4: `web_ctrl_en == 2 || check_auth_guarded`.
 - **Pravidlo:** volba, ktera snizuje ochranu, nesmi byt vychozi; opetovne POVOLIT vzdy vraci rezim s heslem. TCP 5025 hesla nema nikdy (F-0308).
 - **Stav:** ✅ v kodu, ⬜ neovereno na HW (po flashi: BEZ HESLA -> SCPI zapis z webu bez Authorization projde; POZADOVAT HESLO -> -203).
+
+## L-0306 — zadost predana jine uloze musi mit casovou mez (F-0305)
+- **Datum:** 2026-11-22
+- **Oblast:** `fpga_freq.c` `fpga_freq_tdc_cal_req` / `fpga_freq_poll` (okno AUTOKALIBRACE)
+- **Symptom:** (nalez auditu) bez FPGA zadost o kalibraci TDC visela navzdy; okno po 15 s hlasilo "bez odezvy", ale kalibrace by se
+  spustila sama, az FPGA nekdy naskoci (mereni stoji ~1 s v nahodny okamzik).
+- **Oprava:** zadost vyprsi v ovladaci po 15 s (rc -1), kontrola i pred `g_init_ok`; okno rc < 0 bere jako "bez odezvy FPGA".
+- **Pravidlo:** priznak "udelej X", ktery vyridi jina uloha az za splneni podminky, musi mit mez platnosti na strane VYKONAVATELE
+  (ne jen timeout v UI, ktere uz nemusi bezet).
+- **Stav:** ✅ v kodu (`b47d438`), ⬜ neovereno na HW
+
+## L-0307 — nemaz starou kalibraci pri zahajeni nove (F-0306)
+- **Datum:** 2026-11-22
+- **Oblast:** PRUVODCE KALIBRACE (`app_gpsdo.c` `wz_start`), zpozdeni B-A a nula A-B
+- **Symptom:** (nalez auditu) START kroku 1/2 hned smazal ulozenou hodnotu; nezdareny nebo zruseny pokus nechal pristroj bez kalibrace.
+- **Oprava:** nic se nemaze; uspech se meri poctem BEZICI statistiky (restartuje ji kazda zadost o parovani), nova hodnota se ulozi
+  az uspechem (zpozdeni od 50 vzorku, nula pri vyhodnoceni). Jinak nez navrh (ulozit/vratit): mene stavu, zadna cesta "zapomnel vratit".
+- **Pravidlo:** "zahajit mereni" a "zahodit stary vysledek" jsou dve ruzne akce; druha patri az k prijeti noveho vysledku. Kdyz se mazalo
+  jen kvuli kriteriu uspechu, zmen kriterium (citat novych vzorku), ne data.
+- **Stav:** ✅ v kodu (`b47d438`), ⬜ neovereno na HW
+
+## L-0308 — cekani s mezi musi pri vyprseni davku prerusit (F-0307)
+- **Datum:** 2026-11-22
+- **Oblast:** `screenshot.c` `emit` (UART `screenshot`)
+- **Symptom:** (nalez auditu) po L-0303 kazdy blok cekal az 300 ms a pak jel dal; host, ktery prestal cist, drzel UartTask ~22 min a snimek
+  byl tise neuplny.
+- **Oprava:** `emit` vraci 0 po vyprseni, `screenshot_emit_bmp` vraci -2, UART hlasi chybu.
+- **Pravidlo:** mez cekani na blok x pocet bloku = nejhorsi doba davky; po prvnim vyprseni davku ukonci a ohlas, misto opakovani meze N-krat.
+- **Stav:** ✅ v kodu (`b47d438`), ⬜ neovereno na HW
+
+## L-0309 — prohlizec je klient kazdeho TCP portu v LAN (F-0316)
+- **Datum:** 2026-11-22
+- **Oblast:** `scpi_tcp.c` (5025), `httpd_min.c` `POST /api/scpi`, SPA `post()`
+- **Symptom:** (nalez auditu) cizi webova stranka mohla poslat `text/plain` POST bez preflightu (a s BEZ HESLA i zapsat) a na 5025 HTTP pozadavek,
+  jehoz telo radkovy parser provedl jako prikaz SCPI.
+- **Oprava:** 5025 zrusi spojeni, kdyz radek vypada jako HTTP (metoda, `HTTP/1.`, `Host:`); zapis pres web jen s hlavickou `X-GPSDO`
+  (ne-"safelisted" = preflight, na ktery server neodpovi). Zbytek: DNS rebinding (kontrola `Host`) = rozhodnuti.
+- **Pravidlo:** u kazdeho sitoveho vstupu, ktery meni stav, se zeptej "co kdyz to posle prohlizec z cizi stranky" - CORS chrani odpoved, ne pozadavek.
+- **Detekce:** `printf 'POST / HTTP/1.1\r\nHost: x\r\n\r\n*IDN?\r\n' | nc <IP> 5025` -> bez odpovedi; `curl -X POST .../api/scpi -d "ABOR"` -> -203.
+- **Stav:** ✅ v kodu (`d357e9b`), ⬜ neovereno na HW
+
+## L-0310 — pretypovani double -> uintN z vnejsiho vstupu je UB, ne saturace (F-0323)
+- **Datum:** 2026-11-22
+- **Oblast:** `scpi.c` (`SENS:FREQ:CHAN`, `*ESE`, `*SRE`, `STAT:*:ENAB`)
+- **Symptom:** (UBSan v host fuzzu) `(uint8_t)scpi_num()` mimo rozsah; na Cortex-M `vcvt` saturuje, takze `CHAN -1` prosel jako kanal A.
+- **Oprava:** `scpi_num_u(arg, &ok, max)` s kontrolou rozsahu pred pretypovanim.
+- **Pravidlo:** cislo z protokolu vzdy proti rozsahu CILOVEHO typu pred pretypovanim; "na ARM to saturuje" je chovani prekladace, ne kontrakt.
+- **Detekce:** host fuzz `run_fuzz.py scpi` s `-fsanitize=float-cast-overflow` (od 2026-11-22 bez zaplaty v kopii).
+- **Stav:** ✅ v kodu (`24fd2ce`), ⬜ neovereno na HW
+
+## L-0311 — prezkum vlastnich oprav: UI stavy a chybove vetve (F-0330..F-0332)
+- **Datum:** 2026-11-22
+- **Oblast:** okno PRISTUP (`acc_upd_values`), `sys_rng_u32`
+- **Symptom:** (prezkum F-0309/F-0315) tlacitko BEZ HESLA cervene i tam, kde nic nedela; text 195 px v boxu 190 px; po chybe seedu RNG chybel restart jadra.
+- **Pravidlo:** u nove volby projdi vsechny hodnoty stavu (0/1/2) a pro kazdou: co tlacitko ukazuje a co stisk udela; u textu v boxu spocitej
+  sirku nejdelsiho retezce (znaky x advance); u periferie s chybovymi priznaky implementuj zotaveni podle RM, ne jen smazani priznaku.
+- **Stav:** ✅ v kodu (`800b44d`), ⬜ neovereno na HW
+
+## L-0312 — rucni kopie struktury v testu je nova verze pravdy (fuzz http_req_t)
+- **Datum:** 2026-11-22
+- **Oblast:** `tests/host/fuzz/fuzz_http.c`
+- **Symptom:** po pridani pole `xg` do `http_req_t` se fuzz neprelozil - harness mel vlastni kopii struktury, prestoze tvrdil "nic se nekopiruje rucne".
+- **Oprava:** `run_fuzz.py` vyjima strukturu z `httpd_min.h` stejne jako kod parseru.
+- **Pravidlo:** test, ktery vyjima kod ze zdroje, musi vyjimat i jeho typy; jinak se tise rozejde (zde naštěstí hlasite - chybou prekladu).
+- **Stav:** ✅ (`7779432`)

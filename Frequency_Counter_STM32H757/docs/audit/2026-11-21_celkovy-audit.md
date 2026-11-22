@@ -23,6 +23,10 @@ Verdikt: **funkcni**, 3 nalezy S4, zadny S1-S3.
   UartTask az ~4 500 bloku x 300 ms (~22 min) a snimek je tise neuplny (jen citac `tx_dropped`). Oprava: po prvnim vyprseni
   prerusit export a vypsat chybu.
 
+**Stav (2026-11-22, `b47d438`):** F-0305 opraveno (zadost vyprsi po 15 s, rc -1 -> "bez odezvy FPGA"), F-0306 opraveno **jinak nez navrh**
+(stara kalibrace se pri START nemaze vubec, uspech kroku podle bezici statistiky), F-0307 opraveno podle navrhu (`SCREENSHOT: chyba -2`).
+Detail `2026-11-22_fixreview-a-opravy-A.md`. ⬜ neovereno na HW.
+
 Prekontrolovano bez nalezu: S_VIEW_MAX 59 a `render_view` case 57/58, SHOT_VIEWS 57/58, `nav_push(57)`/`nav_back`, velikosti cache
 `dchg` (24/48 B), `%.43s` do bufferu 44 B, `usb_console_tx_used` (uint16, kruh 4096, bloky 256 B < prah 3072), vraceni parovani FPGA
 pri odchodu z okna 58, `autocal_eval` nemeni `g_autocal` (F-0126).

@@ -32,7 +32,7 @@
 ```bash
 # build (makefily musí poprvé vyrobit CubeIDE; skript je pak negeneruje)
 ./scripts/build.sh Release CM7        # též: Release BOTH | Release CM4 | Debug ...
-# statická analýza (96 souborů obou jader, GCC 14.3; baseline v0.34.1: 96 OK / 0 selhání / 2 s varováním)
+# statická analýza (103 souborů obou jader vč. sítě CM4, GCC 14.3; baseline 2026-11-22: 103 OK / 0 selhání / 2 s varováním)
 python tools/audit.py
 # testy: hlavně NA CÍLI přes UART; host-side jen tests/host (modul fpga_v3, protokol v3)
 #   UART příkaz `selftest`  ->  "SELFTEST: 16/16 PASS"
@@ -128,8 +128,8 @@ nečtu. Metoda (jak vyšetřovat) je v `../SKILL.md`, nahoře.
    Implementaci proto dávej do souboru, který už v buildu je; **hlavičky** jde
    přidávat volně.
 3. 🔴 **Po každé změně: `./scripts/build.sh Release CM7` MUSÍ dát 0
-   varování a `python tools/audit.py` 92 OK / 0 selhání / 2 soubory s
-   varováním** (baseline = generovaný CubeMX kód). Cokoli navíc je regrese.
+   varování a `python tools/audit.py` 103 OK / 0 selhání / 2 soubory s
+   varováním** (baseline 2026-11-22 = generovaný CubeMX kód; od F-0322 i síťový kód CM4). Cokoli navíc je regrese.
 4. 🔴 **Ověř, že změna JE V OBRAZU — porovnej velikost `.text` před a po.**
    Když přidáš kód a obraz neroste, `--gc-sections` ho zahodil a build i audit
    přitom mlčí. Stalo se **dvakrát** (#106 encoder, errlog +16 B). Postup a
@@ -1672,6 +1672,10 @@ bring-up `DUALCORE_BRINGUP_CHECKLIST.md`. **Plné původní znění této sekce 
       spadne do existující NULL-guard ochrany parseru (`-230`). **Basic Auth** (`web_user`/`web_pass`):
       `POST /api/scpi` **přijme každý** dotaz, ale **ZÁPIS** vyžaduje `web_ctrl_en` **A** platné jméno/heslo (prázdné heslo nikdy) — `src.set_cfg` se jinak nechá `NULL` a řízení spadne do NULL-guardu parseru. 🔴 **Ověřeno na HW 2026-09-02** (STATUS #129): `*IDN?` i `SENS:FREQ:GATE?` projdou bez autorizace, `SENS:FREQ:GATE 10` je odmítnut a hodnota se nezmění. ⚠️ Dřív tu stálo, že endpoint jako celek vyžaduje autorizaci — nevyžaduje, čtení je otevřené. ⚠️ **TCP 5025
       Auth nemá** (VISA raw socket nezná HTTP hlavičky) → spoléhá jen na `web_ctrl_en`.
+      🔑 **Stav 2026-11-22 (⬜ neověřeno na HW):** `web_ctrl_en` 0 = zakázáno, 1 = s heslem, **2 = BEZ hesla** (F-0315, okno PŘÍSTUP);
+      heslo z HW RNG, 10 znaků (F-0309); 5 špatných hesel = zámek zápisu 60 s (F-0310). **Zápis z webu navíc vyžaduje hlavičku
+      `X-GPSDO`** (posílá ji SPA `post()`; F-0316, ochrana proti cizí webové stránce) a **5025 zruší spojení, jehož řádek vypadá jako HTTP**
+      (`line_is_http`, počítadlo `/api/state` `conn.scpi.http_abort`). Nástroj, který zapisuje přes `POST /api/scpi`, musí hlavičku poslat.
     - 🔴 **SPA (`SPA_HTML[]` v `.rodata`) — pravidla pro editaci** (musí zůstat C řetězcový literál bez build
       kroku): **žádná `"` ani `\` uvnitř** → v JS **žádné regexy** (oddělovač tisíců/`trim` ručně); atributy
       z `innerHTML` **bez uvozovek** (🔴 a nikdy `hodnota/>` bez mezery – `/` je součást hodnoty, obdélník má výšku 0, L-0173; píše se `hodnota />`) → víchodnotový stav přes `data-` atributy + CSS selektor; interaktivita
@@ -2597,7 +2601,8 @@ aniž by cokoli zkontroloval — přesně se to stalo 2026-09-01 (57 z 81 soubor
 ⚠️ **Vždy kontroluj počet ÚSPĚŠNÝCH překladů, ne jen počet varování.**
 ✅ Hotový skript, který to dělá správně: **`python tools/audit.py`** (92 souborů obou jader,
 vypíše **použitou verzi gcc**, pak `prelozeno OK / SELHALO / souboru s varovanim` + log).
-Baseline k 2026-09-04 (**GCC 14.3**) = **92 OK, 0 selhání, 2 soubory s varováním** — a ta
+Baseline k 2026-11-22 (**GCC 14.3**) = **103 OK, 0 selhání, 2 soubory s varováním** (od F-0322 i `CM4/LWIP/App`
+a CM4 překlad `scpi.c`/`ipc_scpi.c`/`meas_math.c`; dřív 92, později 97) — a ta
 3 varování jsou v čistě generovaném CubeMX kódu (`fmc.c` 2× `sdramHandle`, `main.c`
 `assert_failed(file)`). Cokoli navíc je regrese.
 - 🔴🔴 **Audit MUSÍ běžet tímtéž kompilátorem jako build.** V IDE jsou nainstalované **dvě**

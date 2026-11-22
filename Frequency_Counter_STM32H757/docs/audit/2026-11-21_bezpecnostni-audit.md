@@ -40,7 +40,7 @@ sitovym kodem CM4 bez nalezu a 1,5 mil. fuzz vstupu HTTP parseru + 3 mil. radku 
   (ochrana protokolu). HTTP: u POST vyzadovat vlastni hlavicku (napr. `X-GPSDO: 1`, SPA ji pridava; ne-"safelisted" hlavicka vynuti preflight, na ktery
   server neodpovi) a odmitnout pozadavek, kdyz `Origin` je a nesedi s `Host`; `Host` pripustit jen IP literal nebo `gpsdo.local` (DNS rebinding).
 - **Riziko opravy:** nizke (jen CM4, SPA +1 hlavicka, rozsirit `httpd_min_selftest`). Do opravy **nepouzivat BEZ HESLA** (F-0315).
-- **Stav:** otevreno; oprava po skonceni testu (flash CM4).
+- **Stav:** opraveno 2026-11-22 (`d357e9b`): 5025 `line_is_http` -> `tcp_abort`, zapis pres HTTP jen s hlavickou `X-GPSDO`. Host/DNS rebinding (kontrola `Host`) zustava rozhodnuti B. ⬜ neovereno na HW (flash CM4 po testu).
 
 ### F-0317 [S2] Presna poloha anteny je verejna: v /api/state a v repozitari
 
@@ -113,7 +113,7 @@ sitovym kodem CM4 bez nalezu a 1,5 mil. fuzz vstupu HTTP parseru + 3 mil. radku 
   Pozitivni kontrola analyzatoru (`int*q=0;return *q;`) -> `-Wanalyzer-null-dereference` 1x.
 - **Navrh opravy:** pridat do `DIRS` radek `CM4/LWIP/App` a CM4 preklad linkovanych souboru; baseline se zmeni (97 -> ~100), odsouhlasit.
 - **Riziko opravy:** nizke (nastroj, ne firmware).
-- **Stav:** otevreno.
+- **Stav:** opraveno 2026-11-22 (`7779432`): novy baseline 103 OK / 0 / 2.
 
 ### F-0323 [S4] Neosetrene pretypovani double -> uint8/16/32 z parametru SCPI prikazu (UB)
 
@@ -125,14 +125,14 @@ sitovym kodem CM4 bez nalezu a 1,5 mil. fuzz vstupu HTTP parseru + 3 mil. radku 
 - **Dopad:** nizky (neplatny vstup se prijme jako platny; UB pri jine optimalizaci prekladace).
 - **Navrh opravy:** pred pretypovanim kontrola rozsahu a `-224 Illegal parameter value`; jeden pomocnik `scpi_num_u(arg,&ok,max)`.
 - **Riziko opravy:** nizke (obe jadra, scpi.c sdileno; `scpi_selftest` rozsirit).
-- **Stav:** otevreno.
+- **Stav:** opraveno 2026-11-22 (`24fd2ce`, `scpi_num_u`, selftest +6, fuzz bez zaplaty 0 padu). ⬜ neovereno na HW.
 
 ### F-0324 [S4] SPA vklada text ze serveru pres `innerHTML` bez escapovani (latentni XSS)
 
 - **Misto:** `httpd_min.c:4623-4631` (`renderErrlog`: `'<span>'+r.x+'</span>'`).
 - **Popis:** `r.x` je veta z `errlog_fmt_detail` (CM7). Dnes tvori vsechny zaznamy jen konstantni tagy (kazde volani `errlog_put` ma literal), takze neni zneuzitelne;
   kdyby nektery druh zaznamu nesl text z venku (radek SCPI, nazev), vznikl by ulozeny XSS s pristupem k `sessionStorage['gp']` (heslo).
-- **Navrh opravy:** `textContent`/escape. **Riziko opravy:** nizke. **Stav:** otevreno.
+- **Navrh opravy:** `textContent`/escape. **Riziko opravy:** nizke. **Stav:** opraveno 2026-11-22 (`d357e9b`, `hesc()`). ⬜ neovereno v prohlizeci.
 
 ### F-0325 [S4] GNSS: kvalita reseni se hlida, verohodnost ne (spoofing/jamming)
 
