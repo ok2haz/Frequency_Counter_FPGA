@@ -40,7 +40,7 @@ sitovym kodem CM4 bez nalezu a 1,5 mil. fuzz vstupu HTTP parseru + 3 mil. radku 
   (ochrana protokolu). HTTP: u POST vyzadovat vlastni hlavicku (napr. `X-GPSDO: 1`, SPA ji pridava; ne-"safelisted" hlavicka vynuti preflight, na ktery
   server neodpovi) a odmitnout pozadavek, kdyz `Origin` je a nesedi s `Host`; `Host` pripustit jen IP literal nebo `gpsdo.local` (DNS rebinding).
 - **Riziko opravy:** nizke (jen CM4, SPA +1 hlavicka, rozsirit `httpd_min_selftest`). Do opravy **nepouzivat BEZ HESLA** (F-0315).
-- **Stav:** opraveno 2026-11-22 (`d357e9b`): 5025 `line_is_http` -> `tcp_abort`, zapis pres HTTP jen s hlavickou `X-GPSDO`. Host/DNS rebinding (kontrola `Host`) zustava rozhodnuti B. ⬜ neovereno na HW (flash CM4 po testu).
+- **Stav:** opraveno 2026-11-22 (`d357e9b`): 5025 `line_is_http` -> `tcp_abort`, zapis pres HTTP jen s hlavickou `X-GPSDO`. ✅ overeno na HW po power-cyklu (v0.45.30). Kontrola `Host` (DNS rebinding v rezimu BEZ HESLA): **Rozhodnuti uzivatele 2026-11-22: NECHAT (prijate riziko, domaci LAN povazovana za duveryhodnou) - neotvirat bez noveho zadani.**
 
 ### F-0317 [S2] Presna poloha anteny je verejna: v /api/state a v repozitari
 
@@ -55,7 +55,7 @@ sitovym kodem CM4 bez nalezu a 1,5 mil. fuzz vstupu HTTP parseru + 3 mil. radku 
   repozitar: souradnice z HEAD vyradit (skript), `*.raw.jsonl` pridat do `docs/audit/data/.gitignore`, **rozhodnout o prepisu historie**
   (`git filter-repo` + force-push = ruseni SHA, jen se souhlasem uzivatele, pravidlo 9) a overit viditelnost repa.
 - **Riziko opravy:** zarizeni nizke (SPA ukazuje polohu v GPS karte - zkontrolovat); historie vysoke (prepis SHA).
-- **Stav:** otevreno; **cast "repozitar" lze udelat hned** (jen dokumenty/data, ne firmware).
+- **Stav:** poloha v `/api/state` i soubory v repozitari (bez prepisu historie): **Rozhodnuti uzivatele 2026-11-22: NECHAT (prijate riziko, domaci LAN povazovana za duveryhodnou) - neotvirat bez noveho zadani.**
 
 ### F-0318 [S3] Zamek hesla je globalni a /api/state prozradi vysledek cizich prihlaseni
 
@@ -67,7 +67,7 @@ sitovym kodem CM4 bez nalezu a 1,5 mil. fuzz vstupu HTTP parseru + 3 mil. radku 
 - **Navrh opravy:** vlastni `POST /api/login` (204/401) misto cteni `auth_debug`, ten z verejneho JSON odstranit; zamek po zdrojove IP (tabulka 4 polozek)
   nebo prodleva misto zamku.
 - **Riziko opravy:** nizke az stredni (zmena SPA + protokolu prihlaseni).
-- **Stav:** otevreno.
+- **Stav:** **Rozhodnuti uzivatele 2026-11-22: NECHAT (prijate riziko, domaci LAN povazovana za duveryhodnou) - neotvirat bez noveho zadani.**
 
 ### F-0319 [S3] Vycerpani spojeni: jeden host zablokuje web i SCPI
 
@@ -79,7 +79,7 @@ sitovym kodem CM4 bez nalezu a 1,5 mil. fuzz vstupu HTTP parseru + 3 mil. radku 
 - **Navrh opravy:** absolutni lhuta na dokonceni hlavicek (napr. 5 s od accept, neprodluzovana prijmem), max 2 spojeni na zdrojovou IP, strop 2 SSE streamu,
   pri plnem poolu vyhodit nejstarsi nectouci SSE misto odmitnuti noveho.
 - **Riziko opravy:** nizke az stredni (stavovy kod spojeni; selftest to nepokryje - overit na desce).
-- **Stav:** otevreno.
+- **Stav:** **Rozhodnuti uzivatele 2026-11-22: NECHAT (prijate riziko, domaci LAN povazovana za duveryhodnou) - neotvirat bez noveho zadani.**
 
 ### F-0320 [S3] Verejne GET endpointy spousteji praci na CM7 bez omezeni tempa (HYPOTEZA)
 
@@ -143,7 +143,7 @@ sitovym kodem CM4 bez nalezu a 1,5 mil. fuzz vstupu HTTP parseru + 3 mil. radku 
 - **Navrh opravy:** tri levne kontroly: (1) poloha vs. survey > ~100 m -> `GPSDO_WHY_GNSS` + alarm; (2) pozadovana zmena kodu DAC nad obalku stareni OCXO
   (napr. > N LSB/h po 6 h LOCK) -> HOLD + alarm; (3) po `bad_run > 30` neprevzit referenci automaticky, ale HOLD (napr. 10 min) + alarm.
 - **Riziko opravy:** stredni (zmena chovani smycky, nutne zmerit na HW, politika = rozhodnuti uzivatele).
-- **Stav:** otevreno; k rozhodnuti.
+- **Stav:** **Rozhodnuti uzivatele 2026-11-22: NECHAT (domaci pouziti; proti vypadkum chrani F-0290 a HOLD) - neotvirat bez noveho zadani.**
 
 ### F-0326 [S4] mDNS: pevne jmeno `gpsdo.local` bez detekce konfliktu; MAC pousti veskery multicast
 
@@ -196,7 +196,7 @@ sitovym kodem CM4 bez nalezu a 1,5 mil. fuzz vstupu HTTP parseru + 3 mil. radku 
 | skupina | nalezy | poznamka |
 |---|---|---|
 | **A - opravit hned** (jednoznacne, maly diff) | F-0316 (5025 ochrana protokolu + hlavicka u POST), F-0323 (kontrola rozsahu), F-0324 (escape), F-0322 (`audit.py`), F-0317 cast "repozitar: HEAD" | firmware po skonceni testu (flash CM4 + CM7), dokumenty a nastroj lze hned |
-| **B - rozhodnout** | F-0317 (zaokrouhleni polohy v JSON; prepis historie; viditelnost repa), F-0318 (per-IP zamek / `/api/login`), F-0319 (limity spojeni), F-0325 (co delat pri podezreni na spoofing), F-0308 (prepinac 5025) | politika, ne kod |
+| **B - rozhodnout** | F-0317 (zaokrouhleni polohy v JSON; prepis historie; viditelnost repa), F-0318 (per-IP zamek / `/api/login`), F-0319 (limity spojeni), F-0325 (co delat pri podezreni na spoofing), F-0308 (prepinac 5025) | politika, ne kod -- **2026-11-22 uzivatel rozhodl u vsech: NECHAT** (vcetne kontroly `Host` u F-0316) |
 | **C - odlozit / overit** | F-0320, F-0321 (MPU CM4), F-0326, F-0327, F-0328, F-0329 | hypotezy nebo riziko vetsi nez vada |
 
 ## Dukazy a reprodukce
