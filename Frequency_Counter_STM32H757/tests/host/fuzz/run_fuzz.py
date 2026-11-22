@@ -7,7 +7,7 @@ Predpoklady: Windows (guard.h pouziva VirtualAlloc: ochranna stranka ZA bufferem
   python -m venv V && V/Scripts/pip install ziglang   a   set FCF_ZIG=V/Scripts/python.exe -m ziglang cc   (nebo ziglang v aktualnim pythonu)
 Parser se NEKOPIRUJE rucne: `http` ho vyjme primo z httpd_min.c (retezec zacatek/konec), `scpi` prelozi primo scpi.c.
 NEGATIVNI KONTROLY (musi spadnout, jinak nic nedokazuji): `http ... mut` (odstrani orezani cesty), `scpi ... ctrl` (lze o velikosti vystupu).
-Zname UB v scpi.c (F-0323): pocitaji se jako nalez a pro dalsi beh se nahrazuji saturujicim pretypovanim (chovani ARM) v KOPII.
+UB v scpi.c z F-0323 (pretypovani double -> uint) je od 2026-11-22 opraveno ve zdroji; kopie se uz nezaplatuje.
 """
 import os, re, shutil, subprocess, sys, tempfile
 
@@ -42,7 +42,9 @@ def do_http(n, seed, mut):
         pat = "if (plen >= sizeof out->path) plen = sizeof(out->path) - 1u;"
         assert pat in seg1
         seg1 = seg1.replace(pat, ""); print("MUTACE: odstraneno orezani cesty (musi spadnout)")
-    open(os.path.join(OUT, "http_extract.inc"), "w", encoding="utf-8").write(seg1 + "\n" + seg2)
+    hdr = open(os.path.join(R, "CM4", "LWIP", "App", "httpd_min.h"), encoding="utf-8").read()
+    a = hdr.index("typedef struct {"); seg0 = hdr[a:hdr.index("} http_req_t;", a) + len("} http_req_t;")]   # struktura ze zdroje, ne kopie
+    open(os.path.join(OUT, "http_extract.inc"), "w", encoding="utf-8").write(seg0 + "\n" + seg1 + "\n" + seg2)
     exe = os.path.join(OUT, "fuzz_http.exe")
     build([os.path.join(HERE, "fuzz_http.c")], ["-Wall", "-fsanitize=undefined"], exe)
     return run(exe, [n, seed])
@@ -60,16 +62,12 @@ def do_scpi(n, seed, ctrl):
         f.write("static const char *const DICT[] = {\n" + "".join('    "%s",\n' % h.replace('"', '') for h in heads)
                 + "};\n#define DICT_N (sizeof DICT / sizeof DICT[0])\n")
     print("slovnik: %d hlavicek" % len(heads))
-    # F-0323: pretypovani double z PARAMETRU prikazu na uint8/16/32 (UB mimo rozsah; na Cortex-M saturuje). Kopie s saturaci.
+    # F-0323 (pretypovani double z parametru na uint8/16/32) je od 2026-11-22 OPRAVENO v scpi.c (`scpi_num_u`), takze se
+    # kopie uz NEZAPLATUJE: UBSan (float-cast-overflow) hlida skutecny zdroj. Kontrola, ze se puvodni tvar nevratil:
+    for old in ("(uint32_t)scpi_num(arg, &ok)", "double v = scpi_num(arg, &ok);\n        if (ok) { c->"):
+        print("puvodni UB tvar %-30s: %d x (ma byt 0)" % (old[:30].replace("\n", " "), src.count(old)))
     body = src
-    for old, new in (("(uint32_t)scpi_num(arg, &ok)", "sat_u32(scpi_num(arg, &ok))"),
-                     ("c->ese = (uint8_t)v;", "c->ese = (uint8_t)sat_u32(v);"), ("c->sre = (uint8_t)v;", "c->sre = (uint8_t)sat_u32(v);"),
-                     ("c->oper_ena = (uint16_t)v;", "c->oper_ena = (uint16_t)sat_u32(v);"),
-                     ("c->ques_ena = (uint16_t)v;", "c->ques_ena = (uint16_t)sat_u32(v);")):
-        print("UB misto %-22s: %d x" % (old[:22], body.count(old)))
-        body = body.replace(old, new)
-    helper = ("#include <stdint.h>\nstatic uint32_t sat_u32(double d){ return d >= 4294967295.0 ? 4294967295u : "
-              "(d > 0.0 ? (uint32_t)d : 0u); }\n")
+    helper = "#include <stdint.h>\n"
     os.makedirs(os.path.join(OUT, "Src"), exist_ok=True)
     shutil.copytree(os.path.join(R, "CM7", "Core", "Inc"), os.path.join(OUT, "Inc"), dirs_exist_ok=True)   # scpi.c vkladuje "../Inc/..."
     open(os.path.join(OUT, "Src", "scpi_fz.c"), "w", encoding="utf-8").write(helper + body)

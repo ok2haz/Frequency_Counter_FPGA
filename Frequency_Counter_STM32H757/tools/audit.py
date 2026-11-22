@@ -50,6 +50,11 @@ DIRS = [
     ("CM7/libprim/src",         "CM7/Release/libprim/src",         "cortex-m7"),
     ("CM7/libprim/src/internal","CM7/Release/libprim/src/internal","cortex-m7"),
     ("CM4/Core/Src",            "CM4/Release/Core/Src",            "cortex-m4"),
+    # F-0322 (2026-11-22): sitovy kod CM4 (HTTP, SCPI 5025, mDNS) a CM4 preklad sdilenych souboru z CM7 (vetve CORE_CM4).
+    # Do te doby baseline "97 OK" nepokryval prave tu cast, ktera je vystavena siti.
+    ("CM4/LWIP/App",            "CM4/Release/LWIP/App",            "cortex-m4"),
+    ("CM7/Core/Src",            "CM4/Release/Core/Src",            "cortex-m4",
+     ["scpi.c", "ipc_scpi.c", "meas_math.c"]),
 ]
 
 def flags_of(subdir_mk, cpu):
@@ -66,14 +71,17 @@ print("gcc:", _v, "(" + os.path.basename(os.path.dirname(os.path.dirname(os.path
 
 ok = bad = warn_files = 0
 log = []
-for src, rel, cpu in DIRS:
+for d in DIRS:
+    src, rel, cpu = d[:3]
+    only = d[3] if len(d) > 3 else None          # jen vyjmenovane soubory (linkovane do druheho jadra)
     mk = os.path.join(R, rel, "subdir.mk")
     if not os.path.isfile(mk):
         print("CHYBI", mk); continue
     fl = flags_of(mk, cpu)
     if not fl:
         print("NEROZPARSOVANO", mk); continue
-    for f in sorted(glob.glob(os.path.join(R, src, "*.c"))):
+    files = [os.path.join(R, src, x) for x in only] if only else sorted(glob.glob(os.path.join(R, src, "*.c")))
+    for f in files:
         if "ui_font_" in os.path.basename(f):
             continue                     # generovane tabulky glyfu
         p = subprocess.run([GCC] + fl + W + ["-fanalyzer", "-c", f,

@@ -1,16 +1,8 @@
 /* Fuzz parseru HTTP z CM4/LWIP/App/httpd_min.c (httpd_parse_request, b64_decode, qparam, path_is).
- * Kod se NEKOPIRUJE rucne: run_fuzz.py ho vyjme primo ze zdroje do http_extract.inc. */
+ * Kod se NEKOPIRUJE rucne: run_fuzz.py ho vyjme primo ze zdroje do http_extract.inc, a to vcetne `http_req_t`
+ * z httpd_min.h (2026-11-22: rucni kopie struktury se rozesla, kdyz F-0316 pridala pole `xg`). */
 #include "guard.h"
 #include <ctype.h>
-
-typedef struct {
-    char   method[8];
-    char   path[80];
-    long   content_length;
-    size_t header_len;
-    char   auth_b64[64];
-    char   inm[40];
-} http_req_t;
 
 #include "http_extract.inc"
 
