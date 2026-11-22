@@ -614,6 +614,39 @@ static void ad5693_service(void)
  * neklipuje) — jemnejsi PGA per kanal by zpresnilo rozliseni, ale je to
  * samostatna optimalizace, ne oprava spravnosti. */
 volatile int16_t g_ads_raw_last[4];             /* posledni surovy vysledek AINx (diagnostika) */
+
+/* Prumer Vc za VC10_WINDOW_MS (freertos_shared.h). ADS1115 na +-4,096 V ma krok 125 uV, po delici x2,5
+ * 312 uV; sum prevodu (~1 LSB rms pri 128 SPS) krok rozmaze, takze prumer ~20 vzorku (2 Hz x 10 s)
+ * rozlisi zmenu ~0,1 mV. Prumer se pocita v double a uklada v uV (zadny %f). */
+static volatile int32_t  g_vc10_uv;
+static volatile uint16_t g_vc10_n;
+static volatile uint32_t g_vc10_ms;
+uint16_t vc10_get(int32_t *uv)
+{
+  const uint16_t n = g_vc10_n;
+  const int32_t  v = g_vc10_uv;
+  if (n == 0u || (uint32_t)(HAL_GetTick() - g_vc10_ms) > 3u * VC10_WINDOW_MS) { *uv = 0; return 0u; }
+  *uv = v;
+  return n;
+}
+static void vc10_feed(float mv)
+{
+  static double   s_sum;
+  static uint16_t s_n;
+  static uint32_t s_t0;
+  const uint32_t now = HAL_GetTick();
+  if (s_n == 0u) s_t0 = now;
+  s_sum += (double)mv;
+  s_n++;
+  if ((uint32_t)(now - s_t0) >= VC10_WINDOW_MS || s_n == 0xFFFFu) {
+    const double uv = s_sum / (double)s_n * 1000.0;
+    g_vc10_n  = s_n;
+    g_vc10_uv = (int32_t)(uv + ((uv >= 0.0) ? 0.5 : -0.5));
+    g_vc10_ms = now;
+    s_sum = 0.0;
+    s_n = 0u;
+  }
+}
 volatile uint32_t g_si5356_err_cnt = 0;   /* nepodareni cteni stavu Si5356 od bootu (diagnostika I2C1, /api/fpga) */
 
 /* ── Automaticka re-inicializace Si5356 (STATUS #295, 2026-10-15) ─────────────────────────────────────────────────
@@ -940,7 +973,7 @@ void SensorsTask_run(void *argument)
 		  else if (ch == 3) mv *= g_calib.gain_5v;
 		  /* vstup na dorazu PGA = hodnota by se tise orizla -> neplatne misto zavadejiciho cisla */
 		  if (ADS1115_RAW_SATURATED(raw)) sensor_fail(sid);
-		  else { sensor_update(sid, mv); any_ok = 1; }
+		  else { sensor_update(sid, mv); any_ok = 1; if (ch == 0) vc10_feed(mv); }
 		} else {
 		  sensor_fail(sid);
 		}

@@ -539,6 +539,12 @@ static size_t build_state_json(char *out, size_t out_sz, const ipc_snapshot_t *s
     /* Nejistota reference PODLE STAVU smycky (mp_ref_ppb, sdilene s hlavnim cislem a oknem ANALYZA); x100 = 0,01 ppb rozliseni.
      * Cte se primo z bloku gpsdo (par bajtu, roztrzene cteni by dalo nanejvys jednu spatnou hodnotu na tik). */
     jputf(&j, "\"ref_ppb_x100\":%lu,\"ref_meas\":%u,", (unsigned long)g_ipc.gpsdo.ref_ppb_x100, (unsigned)g_ipc.gpsdo.ref_meas);
+    /* v32 (STATUS #392): prumer Vc za 10 s po 1 uV (vc_mv je po 1 mV); null = zadne okno / ADS neodpovida.
+     * Diagnostika pro logger (tools/gpsdo_log.ps1 sloupec vc10_uv), SPA ji necte. */
+    if (g_ipc.gpsdo.vc10_n)
+        jputf(&j, "\"vc10_uv\":%ld,\"vc10_n\":%u,", (long)g_ipc.gpsdo.vc10_uv, (unsigned)g_ipc.gpsdo.vc10_n);
+    else
+        jputf(&j, "\"vc10_uv\":null,\"vc10_n\":0,");
     /* NAMERENA σy@1s z firmwaru (sigma_tau[0]) jako integer ×1e15 (zadny %f):
      * headline pocita hranici podtrzeni z TEZE σy co displej -> shoda. 0 = jeste
      * neni (web spadne na teoreticke √2·tdc/gate). Clamp na uint32. */

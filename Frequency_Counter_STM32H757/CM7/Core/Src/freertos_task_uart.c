@@ -1113,6 +1113,10 @@ static void dac_print_status(void)
            (unsigned long)g_dac.rb_mismatch, (unsigned long)g_dac.rb_servo,
            g_sensors[SENS_ADS0].valid ? "" : "neplatne, posl. ",
            (long)g_sensors[SENS_ADS0].last);
+    { int32_t vu; const uint16_t vn = vc10_get(&vu);   /* STATUS #392: prumer za 10 s po 1 uV (zadny %f) */
+      if (vn) printf("DAC OCXO: Vc prumer 10 s %s%ld.%03ld mV (n %u)\n", (vu < 0) ? "-" : "",
+                     labs((long)vu) / 1000l, labs((long)vu) % 1000l, (unsigned)vn);
+      else    printf("DAC OCXO: Vc prumer 10 s -- (ADS AIN0 neodpovida)\n"); }
     printf("DAC OCXO: dither %u Hz (%s) | kroky bez mutexu %lu, vynechano po chybe %lu\n",
            (unsigned)(ad5693_dither_task_alive() ? ad5693_dither_hz() : 2u),
            ad5693_dither_task_alive() ? "DacTask 5 ms" : "SensorsTask 2 Hz - DacTask nebezi",

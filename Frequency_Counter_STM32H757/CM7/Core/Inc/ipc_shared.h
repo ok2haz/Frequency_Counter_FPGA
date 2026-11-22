@@ -59,7 +59,7 @@ static inline uint8_t ipc_uicfg_norm(uint8_t c)
     return c;
 }
 
-#define IPC_VERSION  31u           /* v2: plna sada senzoru+kalibrace; v3 (2026-08-09): Math/limit
+#define IPC_VERSION  32u          /* v2: plna sada senzoru+kalibrace; v3 (2026-08-09): Math/limit
                                        cfg mirror ve snapshotu + IPC_CMD_CFG_SET (config sync CM4<->CM7);
                                        v4 (2026-08-13): sens_valid (maska platnosti) + t_fpga_c100;
                                        v5 (2026-08-22, F1): stav ETH linky/IP v ipc_cm4_status_t;
@@ -171,7 +171,9 @@ static inline uint8_t ipc_uicfg_norm(uint8_t c)
                                        layout pred `cm4` beze zmeny.
                                        v31 (2026-11-08): presety brany 0..5 (0,05/0,1/0,25/1/10/100 s) misto 0..4 (0,05/0,1/0,25/0,5/1 s) --
                                        IPC_GATE_N 5 -> 6, `scpi_gate_s` tabulka; layout `ui_cfg` beze zmeny (3b index), meni se VYZNAM indexu 3..5 ->
-                                       CM4 (validuje branu, web) musi byt ze stejne verze. ⚠️⚠️ Flashnout OBE banky. */
+                                       CM4 (validuje branu, web) musi byt ze stejne verze. ⚠️⚠️ Flashnout OBE banky.
+                                       v32 (2026-11-22, STATUS #392): `ipc_gpsdo_t` 48 -> 56 B (`vc10_uv`, `vc10_n`: prumer Vc za 10 s
+                                       po 1 uV pro web/logger); blok lezi ZA `cm4`, `raw` a `push` se posouvaji. ⚠️⚠️ Flashnout OBE banky. */
 
 /* ── Maska platnosti hodnot ve snapshotu (`sens_valid`) ──────────────────────
  * ⚠️ Bitove pozice jsou ZAMERNE SHODNE s `SCPI_V_*` (scpi.h), aby CM4 SCPI
@@ -637,8 +639,13 @@ typedef struct {
      * zmerena za behu (fpga_freq_tdc_sigma_ps). Stary obraz CM4 bajty necte; novy CM4 se starym CM7 vidi 0 = nahrada MP_TDC_PS. */
     uint8_t  tdc_meas;             /* 1 = zmerena za behu, 0 = neni (CM4 servíruje MP_TDC_PS) */
     uint16_t tdc_ps_x10;           /* σ [0,1 ps], 0 = neni */
+    /* v32 (2026-11-22, STATUS #392): prumer Vc za 10 s s rozlisenim 1 uV (g_vc10_*). `vc_mv` ve snapshotu je po 1 mV,
+     * coz je ~0,9 ppb kodu -- skoky kmitoctu OCXO ~0,5 ppb se z nej neodlisi od skoku v EFC ceste. */
+    int32_t  vc10_uv;              /* prumer Vc [uV]; platny jen pri vc10_n > 0 */
+    uint16_t vc10_n;               /* vzorku v okne; 0 = neni (zadne okno nebo starsi nez 3 okna) */
+    uint16_t _pad_vc;
 } ipc_gpsdo_t;
-_Static_assert(sizeof(ipc_gpsdo_t) == 48u, "ipc_gpsdo_t zmenil velikost");
+_Static_assert(sizeof(ipc_gpsdo_t) == 56u, "ipc_gpsdo_t zmenil velikost");
 
 /* ── v26 (2026-10-17): SUROVA mereni ze `sdram_log` pro web (`GET /api/raw`, STATUS #308 E).
  * Duvod: logger na PC musel desku pollovat 10x/s, aby dostal kazde mereni (hradlo 0,25 s), a sam tim

@@ -11,6 +11,9 @@
  * displeji/UART presne odpovidala git tagu (dohledatelnost buildu podle verze).
  *   - PATCH: opravy/drobnosti  - MINOR: nove featury  - MAJOR: zlom API/HW.
  */
+/* v0.45.30 (2026-11-22) = opravy skupiny A auditu 2026-11-21/22 (F-0305..F-0307, F-0316, F-0323, F-0324, F-0330..F-0332;
+ * docs/audit/2026-11-22_fixreview-a-opravy-A.md) + prumer Vc za 10 s po 1 uV (STATUS #392, skoky kmitoctu OCXO):
+ * `status` radek `DAC OCXO: Vc prumer 10 s`, /api/state `vc10_uv`, logger sloupec `vc10_uv`. IPC v32 -> flashnout OBE banky. */
 /* v0.40.0 (2026-10-24) = UZKA HLAVICKA v3 (priprava FW 0x0507, CAPS bit22, PROTOKOL_V3 kap. 3.1b): SEQ, REC_HEAD (pocet),
  * REC_FIRST a PSEQ jen 16 b -> STM rozbali na 32 b (fpga_v3_unwrap, restart FPGA podle skoku SEQ), predchozi 1PPS
  * z historie STM, RING_FILL dopocitany, BUB/OVL z FLAGS zaznamu; TS10M a RX_LAST se uz nectou. Starsi FPGA beze zmeny.
@@ -306,7 +309,7 @@
 #define FW_NAME          "gpsdo-ui"
 #define FW_VERSION_MAJOR 0
 #define FW_VERSION_MINOR 45
-#define FW_VERSION_PATCH 29
+#define FW_VERSION_PATCH 30
 /* retezec se ODVOZUJE z cisel (v0.39.1 hlasil "v0.39.0", protoze se zvysilo jen PATCH) */
 #define FW_VER_S_(x)     #x
 #define FW_VER_S(x)      FW_VER_S_(x)

@@ -204,6 +204,8 @@ void ipc_publish(void)
             { const double tp = fpga_freq_tdc_sigma_ps(-1, NULL, NULL);   /* v0.44.5 (STATUS #350) */
               g_ipc.gpsdo.tdc_meas   = (uint8_t)(tp > 0.0);
               g_ipc.gpsdo.tdc_ps_x10 = (uint16_t)((tp > 6553.0) ? 65530.0 : (tp > 0.0 ? tp * 10.0 + 0.5 : 0.0)); }
+            { int32_t vu; const uint16_t vn = vc10_get(&vu);   /* v32 (STATUS #392): prumer Vc za 10 s po 1 uV */
+              g_ipc.gpsdo.vc10_uv = vu; g_ipc.gpsdo.vc10_n = vn; }
             IPC_DMB(); g_ipc.gpsdo.gen++;
 
             /* v30: nastaveni webhooku alarmu (TODO #249) -- seqlock; pole CM4 (sent/failed/last/pending) se nezapisuji */

@@ -31,6 +31,15 @@ extern osMessageQueueId_t GpsRxQueueHandle;   /* USART1 RX -> GpsTask (NEO-7M NM
  * Hodnota + platnost + statistika jsou v g_sensors[] (viz sensor_stat.h).
  * Zapisuje SensorsTask přes sensor_update()/sensor_fail(); čte UI + UART. */
 
+/* Průměr ladicího napětí OCXO (AIN0, už po děliči) za okno VC10_WINDOW_MS, s rozlišením 1 µV
+ * (STATUS #392: skoky kmitočtu OCXO ~0,5 ppb = ~0,5 mV Vc, `vc_mv` po 1 mV je nerozliší).
+ * Zapisuje SensorsTask (`vc10_feed`), čte IPC (web `vc10_uv`) a UART `status` přes `vc10_get`.
+ * Diagnostika: dvojici čte čtenář bez zámku, roztržené čtení dá nanejvýš jednu hodnotu s jiným `n`. */
+#define VC10_WINDOW_MS 10000u
+/* Vrátí počet vzorků posledního uzavřeného okna a do *uv jeho průměr [µV]; 0 = žádné okno nebo
+ * okno starší než 3 × VC10_WINDOW_MS (ADS neodpovídá) -- *uv pak 0. */
+uint16_t vc10_get(int32_t *uv);
+
 /* ── Požadavek na obrazovku (UART -> UiTask): 3 = main, 4 = clear ──────── */
 extern volatile uint8_t g_screen_req;
 /* Injektor doteku pro diagnostiku (UART `tap <idx>`) — viz definice ve
