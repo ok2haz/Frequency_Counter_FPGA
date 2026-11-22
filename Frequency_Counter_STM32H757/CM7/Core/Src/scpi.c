@@ -328,6 +328,17 @@ static double scpi_num(const char *s, int *ok)
     if (ok) *ok = (digits > 0);
     return v * sign;
 }
+
+/* F-0323: cele cislo 0..max z parametru (zaokrouhleni podle IEEE 488.2). Primo `(uint8_t)scpi_num()` je mimo rozsah
+ * nedefinovane chovani C; Cortex-M (vcvt) saturuje, takze `SENS:FREQ:CHAN -1` prosel jako kanal A a `*ESE 1e13` jako 255.
+ * Mimo rozsah (i zaporne, NaN) -> *ok = 0, tedy uz existujici chybova vetev volajiciho. */
+static uint32_t scpi_num_u(const char *s, int *ok, uint32_t max)
+{
+    const double v = scpi_num(s, ok);
+    if (!*ok) return 0u;
+    if (!(v >= -0.5) || !(v < (double)max + 0.5)) { *ok = 0; return 0u; }
+    return (uint32_t)(v + 0.5);
+}
 /* Case-insensitive shoda vedoucího tokenu argumentu s klíčem (selektory dotazů). */
 static int kw_ci(const char *arg, const char *key)
 {
@@ -384,7 +395,7 @@ static int scpi_calc_parse(const char *hdr, const char *arg, uint8_t *key, uint3
     if (hdr_match(hdr, "SENSe:FREQuency:GATE") ||
         hdr_match(hdr, "SENSe:FREQuency:APERture"))
                                                    { *key = SCPI_CFG_GATE; *vd = scpi_num(arg, &ok);           if (!ok) *err = 1; return 1; }
-    if (hdr_match(hdr, "SENSe:FREQuency:CHANnel")) { *key = SCPI_CFG_CHAN; *vu = (uint32_t)scpi_num(arg, &ok);  if (!ok) *err = 1; return 1; }
+    if (hdr_match(hdr, "SENSe:FREQuency:CHANnel")) { *key = SCPI_CFG_CHAN; *vu = scpi_num_u(arg, &ok, 0xFFFFFFFFu); if (!ok) *err = 1; return 1; }
     /* v0.45.23: DUAL ON|OFF = merit OBA kanaly (web: prepinac DVOJKANAL). Bez nej FPGA nemereny kanal potlaci (ochrana proti
      * presluchu, #382), takze by karta DVOJKANAL ukazovala jen jeden kanal poctive. */
     if (hdr_match(hdr, "SENSe:FREQuency:DUAL"))    { *key = SCPI_CFG_DUAL; *vu = (uint32_t)scpi_bool(arg, &ok); if (!ok) *err = 1; return 1; }
@@ -476,13 +487,13 @@ static size_t scpi_exec_one(scpi_ctx_t *c, scpi_src_t *src, const char *line, ch
     }
     if (hdr_match(hdr, "*ESE")) {
         if (is_query) { snprintf(out, out_sz, "%u", (unsigned)c->ese); return strlen(out); }
-        int ok = 0; double v = scpi_num(arg, &ok);
+        int ok = 0; const uint32_t v = scpi_num_u(arg, &ok, 0xFFu);
         if (ok) { c->ese = (uint8_t)v; return 0; }
         scpi_err_push(c, -224); snprintf(out, out_sz, "-224,\"Illegal parameter value\""); return strlen(out);
     }
     if (hdr_match(hdr, "*SRE")) {
         if (is_query) { snprintf(out, out_sz, "%u", (unsigned)c->sre); return strlen(out); }
-        int ok = 0; double v = scpi_num(arg, &ok);
+        int ok = 0; const uint32_t v = scpi_num_u(arg, &ok, 0xFFu);
         if (ok) { c->sre = (uint8_t)v; return 0; }
         scpi_err_push(c, -224); snprintf(out, out_sz, "-224,\"Illegal parameter value\""); return strlen(out);
     }
@@ -955,13 +966,13 @@ static size_t scpi_exec_one(scpi_ctx_t *c, scpi_src_t *src, const char *line, ch
     }
     if (hdr_match(hdr, "STATus:OPERation:ENABle")) {
         if (is_query) { snprintf(out, out_sz, "%u", (unsigned)c->oper_ena); return strlen(out); }
-        int ok = 0; double v = scpi_num(arg, &ok);
+        int ok = 0; const uint32_t v = scpi_num_u(arg, &ok, 0xFFFFu);
         if (ok) { c->oper_ena = (uint16_t)v; return 0; }
         scpi_err_push(c, -224); snprintf(out, out_sz, "-224,\"Illegal parameter value\""); return strlen(out);
     }
     if (hdr_match(hdr, "STATus:QUEStionable:ENABle")) {
         if (is_query) { snprintf(out, out_sz, "%u", (unsigned)c->ques_ena); return strlen(out); }
-        int ok = 0; double v = scpi_num(arg, &ok);
+        int ok = 0; const uint32_t v = scpi_num_u(arg, &ok, 0xFFFFu);
         if (ok) { c->ques_ena = (uint16_t)v; return 0; }
         scpi_err_push(c, -224); snprintf(out, out_sz, "-224,\"Illegal parameter value\""); return strlen(out);
     }
@@ -1296,6 +1307,8 @@ int scpi_selftest(void)
     ok &= (b[0] == '1');
     scpi_process_ctx(&x, &src, "SENS:FREQ:CHAN 5", b, sizeof b);
     ok &= (src.set_chan == 1);                           /* mame jen 0/1 -> beze zmeny */
+    scpi_process_ctx(&x, &src, "SENS:FREQ:CHAN -1", b, sizeof b);
+    ok &= (src.set_chan == 1);                           /* F-0323: driv saturace -1 -> 0 = kanal A */
     /* v0.45.23: DUAL ON|OFF|1|0 (merit oba kanaly) a readback */
     scpi_process_ctx(&x, &src, "SENS:FREQ:DUAL ON", b, sizeof b);
     ok &= (src.set_dual == 1);
@@ -1569,6 +1582,12 @@ int scpi_selftest(void)
     scpi_process_ctx(&x, &src, "*ESE 24;*ESE?", b, sizeof b);  ok &= (strcmp(b, "24") == 0);
     scpi_process_ctx(&x, &src, "*ESE?;*ESE?",   b, sizeof b);  ok &= (strcmp(b, "24;24") == 0);
     scpi_process_ctx(&x, &src, "*ESE 8;*ESE?",  b, sizeof b);  ok &= (strcmp(b, "8") == 0);
+    /* F-0323: mimo sirku registru = -224 a hodnota beze zmeny (driv saturace: 300 -> 255, -1 -> 0) */
+    scpi_process_ctx(&x, &src, "*ESE 300", b, sizeof b);       ok &= (strncmp(b, "-224,", 5) == 0);
+    scpi_process_ctx(&x, &src, "*ESE -1", b, sizeof b);        ok &= (strncmp(b, "-224,", 5) == 0);
+    scpi_process_ctx(&x, &src, "*ESE?", b, sizeof b);          ok &= (strcmp(b, "8") == 0);
+    scpi_process_ctx(&x, &src, "STAT:OPER:ENAB 1E30", b, sizeof b); ok &= (strncmp(b, "-224,", 5) == 0);
+    scpi_ctx_init(&x);                                   /* chybova fronta zpet prazdna pro dalsi testy */
     /* ── APERture je alias GATE (2026-09-06) ──────────────────────────────────
      * VISA/IVI ovladace citacu hledaji `APERture`; kdyby se alias rozesel s
      * `GATE`, pristroj by pres ne nesel nastavit vubec. */
