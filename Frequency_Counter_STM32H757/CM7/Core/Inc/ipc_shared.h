@@ -321,7 +321,8 @@ typedef struct {
      * struktury se nemeni. Cteni je VZDY povolene (nezavisi na tomhle bitu); TCP SCPI
      * server na CM4 ho kontroluje PRED tim, nez prirad `src->set_cfg`, takze zakazane
      * ovladani znovu pouzije uz existujici NULL-callback ochranu parseru (zadna nova
-     * chybova cesta). Viz WEB_UI_PLAN.md W3. */
+     * chybova cesta). Viz WEB_UI_PLAN.md W3.
+     * Hodnoty: 0 = zakazano, 1 = povoleno + heslo (HTTP), 2 = povoleno BEZ hesla (F-0315; starsi CM4 bere 2 jako 1 = bezpecne). */
     uint8_t  web_ctrl_en;
     /* v10 (2026-08-23, W5): prihlasovaci udaje pro HTTP Basic Auth (okno PRISTUP).
      * ⚠️ SKUTECNY rust struktury (ne recyklovany padding jako v8/v9) — porad se

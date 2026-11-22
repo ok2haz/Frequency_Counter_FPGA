@@ -120,7 +120,8 @@ typedef struct {
     /* ── Vzdaleny pristup (okno PRISTUP, s_view=42; WEB_UI_PLAN W0) ──────────
      * Autentizace pro SCPI/TCP i web. ⚠️ `web_ctrl_en` je HLAVNI VYPINAC ovladani:
      * cteni je neskodne, ale zapis (RUN/STOP, brana) muze zkazit bezici mereni,
-     * takze musi jit vypnout bez ohledu na heslo. Vychozi = VYPNUTO. */
+     * takze musi jit vypnout bez ohledu na heslo. Vychozi = VYPNUTO.
+     * 0 = zakazano, 1 = povoleno + heslo, 2 = povoleno BEZ hesla (F-0315; jina hodnota z flash = 1). */
     uint8_t  web_ctrl_en;
     char     web_user[16];
     char     web_pass[20];

@@ -291,10 +291,10 @@ extern volatile uint8_t  g_cm4_alive;
 extern volatile uint8_t  g_cm4_net_up;   /* 1 = ETH link UP (z CM4, IPC v5, F1); Health "NET:" */
 extern volatile uint8_t  g_cm4_eth_ok;   /* 1 = HAL_ETH_Init na CM4 proslo (IPC v6, F3) */
 extern volatile uint32_t g_cm4_phy_id;   /* PHY ID z CM4 pres MDIO; 0x0007C131 = LAN8742A */
-extern volatile uint8_t  g_cm4_ipc_ver;
-extern volatile uint8_t  g_web_ctrl_en;  /* 1 = vzdalene OVLADANI povoleno (cteni je vzdy) */
-extern volatile char     g_web_user[16]; /* prihlasovaci jmeno pro SCPI/TCP + web */
-extern volatile char     g_web_pass[20]; /* heslo (generovane pristrojem); "" = nevygenerovano */  /* IPC_VERSION obrazu CM4; != IPC_VERSION => nesoulad bank */
+extern volatile uint8_t  g_cm4_ipc_ver;  /* IPC_VERSION obrazu CM4; != IPC_VERSION => nesoulad bank */
+extern volatile uint8_t  g_web_ctrl_en;  /* vzdalene OVLADANI: 0 = zakazano, 1 = povoleno s heslem, 2 = povoleno BEZ hesla (F-0315); cteni je vzdy */
+extern volatile char     g_web_user[16]; /* prihlasovaci jmeno pro web (HTTP Basic); TCP 5025 jmeno ani heslo nema */
+extern volatile char     g_web_pass[20]; /* heslo (HW RNG, 10 znaku, F-0309); "" = nevygenerovano */
 /* g_cm4_stall_count = kolikrat CM4 prestal odpovidat PO tom, co uz jednou zil
  * (hrana alive->dead, defaultTask). Rozlisuje "nikdy nenabehl" (g_cm4_absent) od
  * "bezel a zasekl se" — druhe je pro CM4 vlastni IWDG2 (self-reset), CM7 to jen

@@ -10,9 +10,11 @@
   *
   * ⚠️ Zdroj dat je CTEN ZNOVU pro kazdy prikaz (`ipc_cm4_read` + `ipc_scpi_src_from_snap`),
   * ne jednou pri prijeti spojeni — snapshot se meni ~2 Hz na CM7 a klient muze poslat
-  * prikazy s odstupem minut. `set_cfg` se prirazuje jen kdyz `snap.web_ctrl_en` je 1
-  * (okno PRISTUP na CM7, W0); jinak zustane NULL a parser SET tise odmitne vlastni
-  * existujici ochranou (zadna nova chybova cesta, viz `WEB_UI_PLAN.md` W3).
+  * prikazy s odstupem minut. `set_cfg` se prirazuje jen kdyz `snap.web_ctrl_en` neni 0
+  * (1 i 2 — heslo 5025 nezna; okno PRISTUP na CM7, W0); jinak zustane NULL a parser SET
+  * odmitne kodem -203 (`ctrl_locked`, viz `WEB_UI_PLAN.md` W3).
+  * F-0316: radek, ktery vypada jako HTTP (prohlizec / cizi webova stranka), spojeni zrusi
+  * (`line_is_http`), takze se telo takoveho pozadavku nikdy neprovede.
   *
   * ⚠️ `read_log` je zamerne NULL (MMEM:DATA? pres TCP jeste nejde — chce IPC okno
   * pro cteni datalogu, #26, odlozeno). Parser to hlasi cistou SCPI chybou, ne padem.

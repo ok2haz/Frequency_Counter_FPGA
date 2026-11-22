@@ -253,15 +253,17 @@ volatile uint8_t  g_cm4_cpu_pct  = 0;  /* CM4 vlastni zatez [%] z IPC heartbeatu
 volatile uint8_t  g_cm4_net_up   = 0;  /* 1 = ETH link UP (z CM4 pres IPC v5, F1); 0 = down/bez CM4 */
 volatile uint8_t  g_cm4_eth_ok   = 0;  /* 1 = HAL_ETH_Init na CM4 proslo (IPC v6, F3) */
 volatile uint32_t g_cm4_phy_id   = 0;  /* PHY ID precteny CM4 pres MDIO (0x0007C131 = LAN8742A) */
-volatile uint8_t  g_cm4_ipc_ver  = 0;
-/* ── Vzdaleny pristup (WEB_UI_PLAN W0). Autentizace pro SCPI/TCP i web.
+volatile uint8_t  g_cm4_ipc_ver  = 0;  /* IPC_VERSION obrazu CM4; != IPC_VERSION => nesoulad bank */
+/* ── Vzdaleny pristup (WEB_UI_PLAN W0). Autentizace pro web; TCP 5025 ma jen vypinac.
  * ⚠️ `g_web_ctrl_en` je hlavni vypinac OVLADANI (ne cteni): zapis muze zkazit
  * bezici mereni, takze musi jit vypnout bez ohledu na heslo. Vychozi VYPNUTO.
+ * Hodnoty: 0 = zakazano, 1 = povoleno + heslo (web), 2 = povoleno BEZ hesla (F-0315,
+ * okno PRISTUP; opetovne POVOLIT vraci 1). Web navic vzdy chce hlavicku X-GPSDO (F-0316).
  * ⚠️ Heslo se generuje na pristroji a jen se ZOBRAZI (okno PRISTUP) — pristroj
  * nema klavesnici, takze zadavani po znacich by bylo trapeni. */
 volatile uint8_t  g_web_ctrl_en = 0;
 volatile char     g_web_user[16] = "admin";
-volatile char     g_web_pass[20] = "";     /* prazdne = jeste nevygenerovano */  /* IPC_VERSION obrazu CM4; != IPC_VERSION => nesoulad bank */
+volatile char     g_web_pass[20] = "";     /* prazdne = jeste nevygenerovano */
 /* F-0309: skutecna nahoda pro generovani hesla. Modul HAL RNG neni zapnuty
  * (HAL_RNG_MODULE_ENABLED), proto primo registry. Jadro RNG bere HSI48 (vychozi
  * RNGSEL), ten se zapne zde. Vraci 1 = *out je platne slovo z HW RNG, 0 = RNG

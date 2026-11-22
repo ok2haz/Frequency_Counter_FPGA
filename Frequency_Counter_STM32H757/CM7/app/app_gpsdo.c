@@ -89,7 +89,7 @@ extern volatile uint8_t  g_cm4_net_up;           /* 1 = ETH link UP (z CM4, IPC 
 extern volatile uint8_t  g_cm4_eth_ok;           /* 1 = HAL_ETH_Init na CM4 proslo (IPC v6, F3) */
 extern volatile uint32_t g_cm4_phy_id;           /* PHY ID z CM4 pres MDIO (0x0007C131 = LAN8742A) */
 extern volatile uint8_t  g_cm4_ipc_ver;          /* IPC_VERSION obrazu CM4; != IPC_VERSION = nesoulad bank */
-extern volatile uint8_t  g_web_ctrl_en;          /* 1 = vzdalene OVLADANI povoleno (W0) */
+extern volatile uint8_t  g_web_ctrl_en;          /* OVLADANI: 0 zakazano, 1 povoleno + heslo, 2 BEZ hesla (W0, F-0315) */
 extern volatile char     g_web_user[16];
 extern volatile char     g_web_pass[20];
 extern int sys_rng_u32(uint32_t *out);   /* freertos.c, HW RNG (F-0309) */
@@ -8264,21 +8264,21 @@ static void acc_upd_values(void)
  * Pristroj nema klavesnici, takze heslo se NEZADAVA — vygeneruje se a jen ZOBRAZI
  * (uzivatel ho opise do prohlizece). Je to i bezpecnejsi vychozi stav nez nejake
  * "admin/admin".
- * ⚠️ NENI to kryptograficky generator: michame DWT cyklovy citac (vzorkovany
- * v okamziku STISKU, takze ho utocnik nezna), uptime a sum z ADC. Na heslo do LAN
- * to staci; kdyby melo jit o vic, patri sem TRNG periferie (dnes nezapnuta v .ioc).
- * ⚠️ Audit 2026-08-23: delka VZDY byla pevnych 12 (tenhle cyklus nikdy negeneroval
- * promennou delku) — co vypadalo jako "ruzne dlouhe heslo" byl ve skutecnosti bug
- * ve vykreslovani (dtext_a orizl horni cast vysokych fontu, viz dtext_tall vyse),
- * ktery nekdy udelal cast znaku necitelnou. Zkraceno na 8 + jen cislice/VELKA
- * pismena (na uzivatelovo prani, at se to snaz opisuje) — abeceda bez 0/O/1/I,
- * at se opsane heslo neplete se zamenitelnymi znaky. */
+ * Zdroj nahody (od F-0309, 2026-11-21): HW RNG pres `sys_rng_u32` (freertos.c, primo
+ * registry, HAL RNG neni zapnuty) -> 10 znaku z 32 = 50 bitu. Zalozni xorshift32
+ * (uptime, sum senzoru, predchozi heslo) jen kdyz RNG neodpovi; je slabsi a zatim
+ * se nijak nehlasi (F-0332). Do F-0309 byl xorshift jedinym zdrojem a heslo melo 8 znaku.
+ * ⚠️ Audit 2026-08-23: delka VZDY byla pevna — co vypadalo jako "ruzne dlouhe heslo"
+ * byl ve skutecnosti bug ve vykreslovani (dtext_a orizl horni cast vysokych fontu,
+ * viz dtext_tall vyse). Jen cislice/VELKA pismena (na uzivatelovo prani, at se to snaz
+ * opisuje) — abeceda bez 0/O/1/I, at se opsane heslo neplete se zamenitelnymi znaky;
+ * ma presne 32 znaku, takze `w & 31` je bez zkresleni. */
 static void web_gen_password(void)
 {
     static const char AB[] = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
-    /* ⚠️ App vrstva nesmi tahat HAL/CMSIS (zadny DWT), takze entropii michame
-     * z toho, co je po ruce: uptime v okamziku STISKU (utocnik ho nezna), sum
-     * poslednich bitu analogovych senzoru a predchozi heslo. */
+    /* Stav zalozniho generatoru: app vrstva nesaha na HAL/CMSIS (zadny DWT), takze se
+     * micha to, co je po ruce: uptime v okamziku STISKU, sum poslednich bitu analogovych
+     * senzoru a predchozi heslo. HW RNG je za funkci v Core (`sys_rng_u32`). */
     static uint32_t st = 0x12345678u;
     st ^= (uint32_t)g_uptime_s * 2654435761u;
     for (unsigned i = 0; i < SENS_COUNT; i++)

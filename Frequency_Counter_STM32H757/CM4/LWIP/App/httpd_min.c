@@ -27,8 +27,11 @@
   * takze si vystaci s vypinacem (viz `scpi_tcp.c`). `GET /api/state` zustava
   * VZDY otevrene (cteni je nezkodne) — auth se kontroluje jen pred pripojenim
   * `set_cfg` v `POST /api/scpi`, a pri nespravnem/chybejicim heslu se `set_cfg`
-  * proste nepripoji (existujici NULL-guard v parseru, -230), zadna nova
+  * proste nepripoji (parser vrati -203, `ctrl_locked`), zadna nova
   * chybova cesta ani unik informace "spatne heslo" vs. "ovladani vypnute".
+  * Podminky zapisu (stav 2026-11-22): hlavicka `X-GPSDO` (F-0316, proti cizi webove
+  * strance) A `web_ctrl_en` != 0 A (`web_ctrl_en` == 2 = BEZ HESLA, F-0315, NEBO
+  * spravne heslo pres `check_auth_guarded`: 5 chyb v rade = zamek zapisu na 60 s, F-0310).
   ******************************************************************************
   */
 #include "httpd_min.h"
@@ -286,8 +289,9 @@ static struct {
 /* Overi "Authorization: Basic base64(user:pass)" proti snapshotu.
  * @return 1 = shoda, 0 = chybi/spatne (bez rozlisovani duvodu KLIENTOVI — zamerne,
  * viz komentar u souboru; podrobnosti PRO NAS jdou do `s_auth_dbg` vyse).
- * Prazdne `web_pass` NIKDY neprojde (presny bajtovy porovnavac, zadny specialni
- * pripad "prazdne heslo = pust vsechny"). */
+ * Prazdne `web_pass` NIKDY neprojde: od F-0312 to hlida vyslovna podminka nize (driv to
+ * tvrdil jen tento komentar). Porovnava se celych 40 B obou vynulovanych poli v konstantnim
+ * case. Volat pres `check_auth_guarded` (zamek po 5 chybach, F-0310); primo jen selftest. */
 static int check_auth(const http_req_t *r, const ipc_snapshot_t *snap)
 {
     memset(&s_auth_dbg, 0, sizeof s_auth_dbg);
