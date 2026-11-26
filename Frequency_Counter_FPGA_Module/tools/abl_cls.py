@@ -60,6 +60,12 @@ V = {
                ('pins.cst', '@@DEL@@clk_ref_10m', ''),
                ('timing_v3.sdc', '@@DEL@@{rx_s_*}', '')],         # hlidac koherence vypnuty -> rx_s smazany syntezou (TA2003)
     'noTSP': [('top_v3.v', "localparam TDC_TSPIPE = 1;", "localparam TDC_TSPIPE = 0;")],
+    # 2026-11-07 (STATUS #367, t376 v projektu STM): presluch mezi retezci TDC -- cinnost retezu B meni casovani A o +-330 ps
+    # podle vzajemne faze signalu (zdroj B = pin A presluch skoro odstrani). Retezy jsou dosud v SOUSEDNICH radcich R26/R27;
+    # zkouska, zda vazba klesa se vzdalenosti (mistni napajeni / vedeni) nebo je globalni (napajeni jadra).
+    'tdcB20': [('pins.cst', 'GRP_LOC g_tdcb R27C[2:46];', 'GRP_LOC g_tdcb R20C[2:46];')],
+    'tdcB9': [('pins.cst', 'GRP_LOC g_tdcb R27C[2:46];', 'GRP_LOC g_tdcb R9C[2:46];')],
+    'tdcB5': [('pins.cst', 'GRP_LOC g_tdcb R27C[2:46];', 'GRP_LOC g_tdcb R5C[2:46];')],
     'noPPS': [('top_v3.v', "    pps_ides3 u_ipps (.clk(clk_p0_100m), .pin(gps_1pps), .tick(tick_hi), .f_tgl(ppsf_tgl), .f_ts(ppsf_ts), .f_lock(ppsf_lock),\n                      .epoch(pps_epoch));",
                "    assign ppsf_tgl = 1'b0; assign ppsf_ts = 48'd0; assign ppsf_lock = 1'b0; assign pps_epoch = 4'd0;"),
               ('timing_v3.sdc', PPS_SDC, '')],
