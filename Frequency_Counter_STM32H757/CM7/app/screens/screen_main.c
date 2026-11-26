@@ -598,6 +598,64 @@ static void sys_pill_setup(ui_pill_t *p, int16_t y)
                      .ovr_value  = color_lerp(vl0, vl1, t)};
 }
 
+/* U28 (revize UI 2026-11-26): pilulka CAL = stav kalibrace TDC (do te doby staticky placeholder).
+ * 0 = tabulka platna a teplota FPGA od kalibrace < TDC_RECAL_DELTA_C, 1 = kalibrace bezi, tabulka A chybi
+ * nebo teplota ujela o prah (rekalibrace ceka na odstup 30 s), 2 = kalibrace selhala (FPGA FAIL nebo chyba
+ * zapisu tabulky ze STM), 3 = nevime (bez linky / FW bez TDC). */
+static int hdr_cal_level(void)
+{
+    if (!fpga_freq_link_ok()) return 3;
+    fpga_meas_t m;
+    if (!fpga_freq_get_last(&m) || !(m.caps & FPGA_CAP_DT)) return 3;
+    if (m.tdc_status & FPGA_TDC_CAL_FAIL) return 2;
+    if (m.caps & FPGA_CAP_STMCAL) {
+        fpga_tdccal_info_t ci;
+        fpga_freq_tdccal_info(&ci);
+        if (ci.last_err != 0u) return 2;
+    }
+    if ((m.tdc_status & FPGA_TDC_CAL_BUSY) || !(m.tdc_status & FPGA_TDC_CAL_A)) return 1;
+    if (g_sensors[SENS_T4A].valid && g_tdc_cal_temp_c10 != 0) {
+        float d = g_sensors[SENS_T4A].last - (float)g_tdc_cal_temp_c10 / 10.0f;
+        if (d < 0.0f) d = -d;
+        if (d >= TDC_RECAL_DELTA_C) return 1;
+    }
+    return 0;
+}
+
+/* U01 (revize UI 2026-11-26): pilulka smycky GPSDO. Do te doby nesla konstantu "HOLD 2h 14m" a barvu
+ * podle GPS fixu, takze i pri zamcene smycce tvrdila holdover. Ted stav smycky (gpsdo_get): LOCK zelena,
+ * FLL amber, WAIT/OFF sedá, HOLD amber s dobou v holdoveru. */
+static void hdr_loop_pill(ui_pill_t *p, int16_t y, char *v, size_t n)
+{
+    gpsdo_status_t s;
+    gpsdo_get(&s);
+    ui_pill_variant_t var = UI_PILL_NORMAL;
+    const char *lab = NULL;
+    switch (s.state) {
+    case GPSDO_LOCK: snprintf(v, n, "LOCK"); var = UI_PILL_OK;   break;
+    case GPSDO_FLL:  snprintf(v, n, "FLL");  var = UI_PILL_WARN; break;
+    case GPSDO_HOLD: {
+        const unsigned long mn = (unsigned long)(s.state_s / 60u);
+        lab = SCR_S_HOLD_L;
+        if (mn < 60u) snprintf(v, n, "%lum", mn);
+        else          snprintf(v, n, "%luh %02lum", mn / 60u, mn % 60u);
+        var = UI_PILL_WARN;
+    } break;
+    case GPSDO_WAIT: snprintf(v, n, "WAIT"); break;
+    default:         snprintf(v, n, "OFF");  break;
+    }
+    *p = (ui_pill_t){.y = y, .variant = var, .label = lab, .value = v};
+}
+
+/* Zmenovy klic pilulek smycky a kalibrace: stav smycky, minuty v HOLD, uroven CAL. */
+uint32_t screen_main_hdr_key(void)
+{
+    gpsdo_status_t s;
+    gpsdo_get(&s);
+    const uint32_t hm = (s.state == GPSDO_HOLD) ? s.state_s / 60u : 0u;
+    return (uint32_t)s.state | ((uint32_t)hdr_cal_level() << 4) | (hm << 8);
+}
+
 static void render_header(void)
 {
     int16_t x = SCR_MAIN_HEADER_X;
@@ -655,19 +713,16 @@ static void render_header(void)
      * na prvni pohled. `SCR_S_HDOP_L` je tim mrtvy string — ponechano v
      * screen_main_data.c pro pripad, ze by se HDOP pilulka nekdy vratila. */
 
-    /* HOLD pilulka: AMBER pri holdoveru (fix ztracen pote, co uz nekdy byl) —
-     * nahrazuje drivejsi zvlastni "H" u casu. HOLD je PRED CAL (dulezitejsi: nese
-     * zivy holdover stav) -> pri pretlaku vypadne az CAL, HOLD se vzdy vejde. */
-    int hold = (!g.valid && g.fixes > 0);
-    p = (ui_pill_t){.y = y, .variant = hold ? UI_PILL_WARN : UI_PILL_NORMAL,
-                    .label = SCR_S_HOLD_L, .value = SCR_S_HOLD_V};
+    /* Pilulka smycky GPSDO (U01): stav smycky, v HOLD i doba. Je PRED CAL (dulezitejsi: nese
+     * zivy stav reference) -> pri pretlaku vypadne az CAL, smycka se vzdy vejde. */
+    char loop_v[16];
+    hdr_loop_pill(&p, y, loop_v, sizeof loop_v);
     hdr_pill_fit(&p, &x);
 
-    /* CAL: KOMPAKTNI "ribbon" chip (LED + "CAL", bez hodnoty) — placeholder
-     * kalibracniho stavu. Uzsi nez drivejsi "CAL 4 min" pilulka (~67 vs ~90 px),
-     * takze se za HOLD pred CPU blok (x=592) v typickem stavu vejde; v nejhorsim
-     * pretlaku ho fit-check vynecha (posledni = nejmene dulezity, HOLD zustane). */
-    p = (ui_pill_t){.y = y, .variant = UI_PILL_NORMAL, .value = "CAL", .has_led = true};
+    /* CAL: KOMPAKTNI "ribbon" chip (LED + "CAL", bez hodnoty), barva = stav kalibrace TDC (U28, hdr_cal_level).
+     * ~67 px, takze se za pilulku smycky pred CPU blok vejde; v nejhorsim pretlaku ho fit-check vynecha. */
+    { static const ui_pill_variant_t CV[4] = { UI_PILL_OK, UI_PILL_WARN, UI_PILL_BAD, UI_PILL_NORMAL };
+      p = (ui_pill_t){.y = y, .variant = CV[hdr_cal_level() & 3], .value = "CAL", .has_led = true}; }
     hdr_pill_fit(&p, &x);
 
     /* SD karta: JEN ikona (bez labelu/hodnoty), nejnizsi priorita ze vsech —
@@ -1470,6 +1525,10 @@ int screen_main_signal_match(double hz)
     return (hz > 0.0) && fabs(hz / s_freq_ref_hz - 1.0) <= 1e-4;
 }
 double screen_main_signal_ref_hz(void) { return s_freq_ref_hz; }
+/* U03 (revize UI 2026-11-26): pocitadlo zmen mereneho signalu (zmena kmitoctu > 1e-4, kanalu, SIM <-> REAL).
+ * Cte ho okno MERENI prezentace, aby nulovalo svou statistiku spolu s pyramidou (do te doby michalo signaly). */
+static uint32_t s_sig_epoch = 0;
+uint32_t screen_main_signal_epoch(void) { return s_sig_epoch; }
 
 static void freq_advance(void)
 {
@@ -1510,7 +1569,7 @@ static void freq_advance(void)
     }
 
     if (valid && x100000 > 0) {
-        if (s_freq_is_sim) { s_freq_is_sim = 0; screen_main_stats_reset();
+        if (s_freq_is_sim) { s_freq_is_sim = 0; screen_main_stats_reset(); s_sig_epoch++;
                              s_last_fpga_seq = seq - 1u; s_freq_fmt_changed = 1; }  /* SIM->REAL: sundej marker */
         if (seq != s_last_fpga_seq) {                 /* NOVE mereni */
             s_last_fpga_seq = seq;
@@ -1582,6 +1641,7 @@ static void freq_advance(void)
                      * az tydny na dlouhych τ). Zbytek hlida `screen_main_signal_match`. */
                     fpga_stat_flush();
                     s_freq_ref_hz = hz_now;
+                    s_sig_epoch++;                    /* U03: statistika okna MERENI se nuluje taky */
                 } else {
                     s_freq_nominal_hz = keep_nom;     /* F-0184: jen format, reference y zustava */
                 }
@@ -2408,10 +2468,19 @@ void screen_main_stats_reset(void)
 /* Doba [s] -> kompaktni text ("45 s" / "10 min" / "6 h" / "30 d"). */
 static void fmt_dur(char *b, int n, int32_t s)
 {
+    /* U10 (revize UI 2026-11-26): hodiny a dny s jednou desetinou, kdyz nejsou cele (do 10 h / 10 d) --
+     * osa GPSDO TIE mela dilky "-2 h, -1 h, -1 h" (1,5 h se oriznulo na 1 h). Desetinna carka jako jinde v UI. */
     if      (s < 60)    snprintf(b, n, "%ld s",   (long)s);
     else if (s < 3600)  snprintf(b, n, "%ld min", (long)(s / 60));
-    else if (s < 86400) snprintf(b, n, "%ld h",   (long)(s / 3600));
-    else                snprintf(b, n, "%ld d",   (long)(s / 86400));
+    else if (s < 86400) {
+        const long t = ((long)s * 10L + 1800L) / 3600L;          /* desetiny hodiny, zaokrouhlene */
+        if (t < 100L && (t % 10L) != 0L) snprintf(b, n, "%ld,%ld h", t / 10L, t % 10L);
+        else                             snprintf(b, n, "%ld h",     (long)(s / 3600));
+    } else {
+        const long t = ((long)s * 10L + 43200L) / 86400L;        /* desetiny dne */
+        if (t < 100L && (t % 10L) != 0L) snprintf(b, n, "%ld,%ld d", t / 10L, t % 10L);
+        else                             snprintf(b, n, "%ld d",     (long)(s / 86400));
+    }
 }
 void screen_main_fmt_dur(char *b, int n, int32_t s) { fmt_dur(b, n, s); }
 
@@ -4546,9 +4615,11 @@ void screen_main_render_histogram(prim_rect_t rect)
     for (int b = 0; b < HIST_BINS; b++) if (bins[b] > peak) peak = bins[b];
     bool logy = s_hist_logy;
 
-    /* plot area: leva rezerva na peak-count, dolni na y-popisky */
-    prim_rect_t in = {(int16_t)(rect.x + 34), (int16_t)(rect.y + 26),
-                      (int16_t)(rect.w - 42), (int16_t)(rect.h - 48)};
+    /* plot area: leva rezerva na peak-count, dolni na y-popisky.
+     * U21 (revize UI 2026-11-26): horni rezerva 26 -> 62 px, aby tri radky prekryvu (N/x/s, med, mimo/trend na
+     * rect.y + 16/36/54) lezely NAD sloupci -- drive vysoke sloupce prekryvaly text "mimo 3/0". */
+    prim_rect_t in = {(int16_t)(rect.x + 34), (int16_t)(rect.y + 62),
+                      (int16_t)(rect.w - 42), (int16_t)(rect.h - 84)};
 
     prim_draw_line((prim_point_t){in.x, (int16_t)(in.y + in.h)},          /* baseline */
                    (prim_point_t){(int16_t)(in.x + in.w), (int16_t)(in.y + in.h)}, 1, UI_COLOR_LINE);
@@ -4721,8 +4792,32 @@ void screen_main_render_trend_big(prim_rect_t rect)
     /* F-0179: krivka RELATIVNE k nejnovejsimu bodu (double), popisky pricitaji
      * `tref` zpet — absolutni y ve float by pri nizkem f splynulo. */
     double tref = tr_at(ts, 0);
-    float mn = 0.0f, mx = 0.0f;
-    for (int i = 1; i < n; i++) { float v = (float)(tr_at(ts, i) - tref); if (v < mn) mn = v; if (v > mx) mx = v; }
+    /* U17 (revize UI 2026-11-26): meze osy ROBUSTNE -- body dal nez 8 x (1,4826·MAD) od medianu se do mezi
+     * nepocitaji a kresli se na okraji. Jediny vzorek hned po nulovani (y ~ 0 proti ustalenym 2·10⁻¹⁰) jinak
+     * roztahl osu tak, ze cela krivka lezela u horni hrany a vlevo byla svisla cara. Bez rozptylu (MAD 0)
+     * se nic nevyrazuje. */
+    static float s_tv[TR_RING];
+    for (int i = 0; i < n; i++) s_tv[i] = (float)(tr_at(ts, i) - tref);
+    float lim_lo = -1e30f, lim_hi = 1e30f;
+    if (n >= 8) {
+        static float s_ts[TR_RING];
+        for (int i = 0; i < n; i++) s_ts[i] = s_tv[i];
+        for (int i = 1; i < n; i++) { float k = s_ts[i]; int j = i - 1; while (j >= 0 && s_ts[j] > k) { s_ts[j + 1] = s_ts[j]; j--; } s_ts[j + 1] = k; }
+        const float med = s_ts[n / 2];
+        for (int i = 0; i < n; i++) s_ts[i] = fabsf(s_tv[i] - med);
+        for (int i = 1; i < n; i++) { float k = s_ts[i]; int j = i - 1; while (j >= 0 && s_ts[j] > k) { s_ts[j + 1] = s_ts[j]; j--; } s_ts[j + 1] = k; }
+        const float mad = s_ts[n / 2] * 1.4826f;
+        if (mad > 0.0f) { lim_lo = med - 8.0f * mad; lim_hi = med + 8.0f * mad; }
+    }
+    float mn = 1e30f, mx = -1e30f;
+    int n_out = 0;
+    for (int i = 0; i < n; i++) {
+        const float v = s_tv[i];
+        if (v < lim_lo || v > lim_hi) { n_out++; continue; }
+        if (v < mn) mn = v;
+        if (v > mx) mx = v;
+    }
+    if (mn > mx) { mn = 0.0f; mx = 0.0f; }
     float span = mx - mn;
     if (span < 1e-18f) span = 1e-18f;
 
@@ -4737,7 +4832,9 @@ void screen_main_render_trend_big(prim_rect_t rect)
     /* krivka: nejstarsi vlevo -> nejnovejsi vpravo */
     int16_t px_prev = 0, py_prev = 0;
     for (int i = 0; i < n; i++) {
-        float v = (float)(tr_at(ts, n - 1 - i) - tref);
+        float v = s_tv[n - 1 - i];
+        if (v < mn) v = mn;                          /* U17: vyrazene body na okraj */
+        if (v > mx) v = mx;
         int16_t px = (int16_t)(in.x + (int32_t)i * in.w / (n - 1));
         int16_t py = (int16_t)(in.y + in.h - (int16_t)((v - mn) / span * (float)in.h));
         if (i) prim_draw_line((prim_point_t){px_prev, py_prev}, (prim_point_t){px, py},
@@ -4768,7 +4865,8 @@ void screen_main_render_trend_big(prim_rect_t rect)
     prim_draw_text((prim_point_t){(int16_t)(rect.x + rect.w - 6), (int16_t)(in.y - 6)}, ov,
                    &ui_font_mono_18, UI_COLOR_INK_2, PRIM_ALIGN_RIGHT);
     fmt_frac(fb2, sizeof fb2, stats_drift(), 1);
-    snprintf(ov, sizeof ov, "drift %s/min", fb2);
+    if (n_out > 0) snprintf(ov, sizeof ov, "mimo osu %d  |  drift %s/min", n_out, fb2);   /* U17 */
+    else           snprintf(ov, sizeof ov, "drift %s/min", fb2);
     prim_draw_text((prim_point_t){(int16_t)(rect.x + rect.w - 6), (int16_t)(in.y + in.h + 16)}, ov,
                    &ui_font_mono_14, UI_COLOR_INK_3, PRIM_ALIGN_RIGHT);
 }

@@ -169,6 +169,8 @@ void screen_main_set_allan_density(int d);
  * statistiky; 0 = neni, SIM/start) a test, zda kmitocet patri k nemu (1e-4). */
 double screen_main_signal_ref_hz(void);
 int    screen_main_signal_match(double hz);
+uint32_t screen_main_signal_epoch(void);   /* U03: roste pri kazde zmene mereneho signalu (nulovani statistiky) */
+uint32_t screen_main_hdr_key(void);        /* U01/U28: zmenovy klic pilulek smycky GPSDO a kalibrace TDC */
 int  screen_main_allan_density(void);
 /* Rezim poctu platnych cislic hlavniho cisla: 0 = podle signalu (vychozi), 1 = podle rozliseni citace
  * (jen podlaha citace). Persist v syscfg, UART `digits [sig|counter]`. */
@@ -239,7 +241,7 @@ bool screen_main_selftest(void);                        /* fmt_frac+hist_h vekto
 /* ── Static data (defined in screen_main_data.c) ────────────── */
 /* GNSS lock / pocet druzic / cas / datum jsou ZIVE z GPS (ne staticke). */
 extern const char *SCR_S_HDOP_L;   /* HDOP hodnota je ZIVE z GPS (render_header), ne staticka */
-extern const char *SCR_S_HOLD_L, *SCR_S_HOLD_V;
+extern const char *SCR_S_HOLD_L;   /* popisek pilulky smycky v HOLD (hodnota zive, U01) */
 /* ⚠️ `SCR_MAIN_DIGITS`/`_DIGIT_COUNT`/`SCR_MAIN_SEPS` odstraneny (#1) — format
  * velkeho cisla se stavi za behu dle magnitudy mereni (`num_layout` v .c). */
 extern const char *SCR_S_UNIT_HZ;

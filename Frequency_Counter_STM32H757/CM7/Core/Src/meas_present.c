@@ -84,6 +84,13 @@ double mp_nominal_auto(double hz)
     return best * base;                    /* 10.0*base = 1×10^(e+1), korektní */
 }
 
+double mp_nominal_auto_tol(double hz, double rel_tol)
+{
+    const double nom = mp_nominal_auto(hz);
+    if (nom <= 0.0) return 0.0;
+    return (fabs(hz / nom - 1.0) <= rel_tol) ? nom : 0.0;
+}
+
 /* ── Odchylka ve zvolené jednotce ────────────────────────────────────────── */
 double mp_deviation(double hz, double nominal, mp_unit_t unit)
 {
@@ -377,6 +384,12 @@ int mp_selftest(void)
     ok &= (fabs(mp_nominal_auto(10.0e6)   - 10e6) < 1.0);
     ok &= (fabs(mp_nominal_auto(4.9e6)    - 5e6)  < 1.0);
     ok &= (fabs(mp_nominal_auto(2.4e6)    - 2.5e6) < 1.0);
+    /* U02: s tolerancí 1 % jen blízké kulaté hodnoty; 137,12 MHz ani 4,9 MHz (2 %) se nepřichytí. */
+    ok &= (fabs(mp_nominal_auto_tol(10.0001e6, 0.01) - 10e6) < 1.0);
+    ok &= (fabs(mp_nominal_auto_tol(4.99e6,    0.01) - 5e6)  < 1.0);
+    ok &= (mp_nominal_auto_tol(137.123456e6, 0.01) == 0.0);
+    ok &= (mp_nominal_auto_tol(4.9e6,        0.01) == 0.0);
+    ok &= (mp_nominal_auto_tol(0.0,          0.01) == 0.0);
 
     /* Odchylka v jednotkách: 1 Hz na 10 MHz = 1e-7 = 0,1 ppm = 100 ppb = 100000 ppt. */
     ok &= (fabs(mp_deviation(10000001.0, 10000000.0, MP_UNIT_HZ)  - 1.0)      < 1e-9);

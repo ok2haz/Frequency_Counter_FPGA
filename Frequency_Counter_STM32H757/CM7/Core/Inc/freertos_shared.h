@@ -382,6 +382,9 @@ uint32_t RunTimeStats_GetCount(void);
 /* Teplotni rekalibrace TDC (freertos_task_fpga.c) — pro radek `status`. */
 extern volatile uint32_t g_tdc_recal_count;   /* pocet teplotnich rekalibraci TDC */
 extern volatile int16_t  g_tdc_cal_temp_c10;  /* teplota posledni kalibrace, ×10 °C */
+/* Prah driftu FPGA teploty pro rekalibraci TDC [°C]. Jediny zdroj: cte ho rekalibrace (freertos_task_fpga.c)
+ * i pilulka CAL v hlavicce (screen_main.c, U28 revize UI 2026-11-26: od prahu je tabulka „stara"). */
+#define TDC_RECAL_DELTA_C   3.0f
 extern volatile uint32_t g_tdc_spike_count;   /* pocet oken vyrazenych jako obri-bin artefakt (cesta A) */
 
 #endif /* INC_FREERTOS_SHARED_H_ */

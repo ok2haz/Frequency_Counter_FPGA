@@ -960,9 +960,16 @@ void errlog_fmt_detail(const errlog_rec_t *r, char *buf, size_t n)
     case 0:
         snprintf(buf, n, "poskozeny slot (nesmazany, CRC nesedi) - zaznam ztracen");
         break;
-    case ERRLOG_K_BOOT:
-        snprintf(buf, n, "duvod=%s, bring-up krok %u", tag, (unsigned)r->sub);
-        break;
+    case ERRLOG_K_BOOT: {
+        /* U20 (revize UI 2026-11-26): tag ma jen ERRLOG_TAG_LEN (6) znaku, takze "power-on" se ukladal jako
+         * "power-". Plny nazev se dohleda podle prefixu v tabulce textu z main.c (g_reset_text); format zaznamu
+         * se nemeni (stare zaznamy se zobrazi taky cele). Neznamy tag zustava, jak byl ulozen. */
+        static const char *const RST_FULL[] = { "WATCHDOG!", "WWDG!", "SW reset", "power-on", "brownout", "NRST pin" };
+        const char *full = tag;
+        for (uint32_t k = 0; k < sizeof RST_FULL / sizeof RST_FULL[0]; k++)
+            if (tag[0] && strncmp(RST_FULL[k], tag, strlen(tag)) == 0) { full = RST_FULL[k]; break; }
+        snprintf(buf, n, "duvod=%s, bring-up krok %u", full, (unsigned)r->sub);
+    } break;
     case ERRLOG_K_CRASH: {
         /* >> Driv se tisknulo VYHRADNE `CFSR`/`BFAR` (audit F-0092) — a ty jsou
          * nenulove JEN u HardFaultu; `rtc.c` je pro stack/stall/assert/hal_err

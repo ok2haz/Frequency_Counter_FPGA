@@ -2846,8 +2846,11 @@ void fpga_freq_format_info(const fpga_meas_t *m, int use16, char *buf, int bufle
                         : ((m->tdc_status & (FPGA_TDC_CAL_A | FPGA_TDC_CAL_B)) !=
                            (FPGA_TDC_CAL_A | FPGA_TDC_CAL_B))  ? "NOCAL"
                         : (m->tdc_status & (FPGA_TDC_SHORT_A | FPGA_TDC_SHORT_B)) ? "SHORT" : "OK";
-        snprintf(buf, buflen, "%sCH%c TDC:%s GATE:%sNS SEQ:%lu%s",
-                 s_sim_on ? "SIM " : "", fpga_meas_chb_primary(m) ? 'B' : 'A', tdc, g,
+        /* U15 (revize UI 2026-11-26): hradlo v ms na 3 desetiny misto celych ns ("249.999ms" proti "249999999NS"),
+         * radek v Diagnostice se jinak nevesel do karty (SEQ ujizdel za okraj). */
+        const unsigned long gus = (unsigned long)(m->gate_time_ns / 1000u);
+        snprintf(buf, buflen, "%sCH%c TDC:%s %lu.%03lums SEQ:%lu%s",
+                 s_sim_on ? "SIM " : "", fpga_meas_chb_primary(m) ? 'B' : 'A', tdc, gus / 1000u, gus % 1000u,
                  (unsigned long)m->sequence, etag);
         return;
     }

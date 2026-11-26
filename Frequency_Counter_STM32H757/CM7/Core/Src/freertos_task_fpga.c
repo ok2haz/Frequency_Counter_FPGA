@@ -30,7 +30,7 @@
  * CM7 hlida FPGA teplotu (TMP117 0x4A u FPGA) a pri driftu >= TDC_RECAL_DELTA_C
  * od posledni kalibrace posle `tdc cal` (bezi ve FPGA ~0,5 s, mereni se zastavi).
  * Neblokujici: jen posle povel, dalsi polly ukazou BUSY a pak novou tabulku. */
-#define TDC_RECAL_DELTA_C   3.0f      /* prah driftu FPGA teploty pro rekalibraci [°C] */
+/* TDC_RECAL_DELTA_C (prah driftu, 3 °C) je ve freertos_shared.h -- cte ho i pilulka CAL v hlavicce. */
 #define TDC_RECAL_MIN_MS    30000u    /* min. odstup dvou rekalibraci (proti thrashingu na prahu) */
 volatile uint32_t g_tdc_recal_count = 0;   /* kolik teplotnich rekalibraci probehlo (status) */
 volatile int16_t  g_tdc_cal_temp_c10 = 0;  /* teplota posledni kalibrace, ×10 °C (status) */

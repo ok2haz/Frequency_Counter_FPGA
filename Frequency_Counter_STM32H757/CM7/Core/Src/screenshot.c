@@ -71,14 +71,19 @@ static void row_565_to_bgr(const uint16_t *src, uint8_t *dst)
     }
 }
 
+/* Scratch pro zmrazeny snimek: SDRAM region 1 (`0xC0400000`). Kdo jeste tu pamet pouziva: viz komentar u ukladani
+ * na SD nize (membench, `sdram write/read`) -- vsichni jen z UartTasku, tedy serialne. */
+#define SS_SCRATCH ((uint16_t *)0xC0400000u)
+
 int screenshot_emit_bmp(void)
 {
-    /* ⚠️ Snímá se AKTUÁLNÍ front buffer. UiTask může během ~sekundového exportu
-     * flipnout na jiný buffer (triple buffering) → u ANIMOVANÉ obrazovky může
-     * snímek nést pruhy ze dvou framů. U statické obrazovky (bez tiku) je to OK.
-     * Řešení do budoucna: zamknout/zkopírovat FB před exportem (rozpracováno). */
-    const uint16_t *fb = (const uint16_t *)prim_stm32_front_addr();
-    if (!fb) return -1;
+    /* U29 (revize UI 2026-11-26): snimek se NEJDRIV zkopiruje do scratche a posila se kopie, stejne jako cesta na
+     * SD. Drive se cetl ZIVY front buffer po radcich behem ~sekundoveho exportu: UiTask mezitim flipnul a snimek
+     * animovaneho okna nesl sev ze dvou framu (videt v Allanove grafu hlavni obrazovky). */
+    const uint16_t *front = (const uint16_t *)prim_stm32_front_addr();
+    if (!front) return -1;
+    memcpy(SS_SCRATCH, front, (size_t)SS_W * SS_H * sizeof(uint16_t));
+    const uint16_t *fb = SS_SCRATCH;
     uint32_t rowbytes = SS_W * 3u;             /* 2400 (násobek 4 -> bez paddingu) */
     uint32_t imgsize  = rowbytes * SS_H;
 
@@ -120,8 +125,7 @@ int screenshot_emit_bmp(void)
  * zadny zamek neni; kdyby se ale kterakoli z tech cest presunula do jine ulohy,
  * tenhle predpoklad PADA.
  *
- * ⚠️ BLOKUJE — jen z UartTasku (viz screenshot.h). */
-#define SS_SCRATCH ((uint16_t *)0xC0400000u)
+ * ⚠️ BLOKUJE — jen z UartTasku (viz screenshot.h). SS_SCRATCH je definovany nad screenshot_emit_bmp. */
 
 #ifdef SS_FATFS
 /* `forced_name` != NULL: pouzij PRESNE tenhle nazev (prepise, kdyz uz existuje —

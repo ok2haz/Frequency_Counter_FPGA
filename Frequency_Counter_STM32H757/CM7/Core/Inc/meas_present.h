@@ -61,6 +61,9 @@ const char *mp_time_unit(double sec, double *scale);
 
 /* Nejbližší „kulatý" nominál k f (mantisa snap na 1/2/2.5/5/10 × 10^n); 0 pro f<=0. */
 double mp_nominal_auto(double hz);
+/* Totéž, ale jen když f leží do rel_tol od kulaté hodnoty; jinak 0 (= žádný kulatý nominál, U02 revize UI
+ * 2026-11-26: 137,12 MHz se přichytilo ke 100 MHz a odchylka vyšla 371 234 ppm). */
+double mp_nominal_auto_tol(double hz, double rel_tol);
 
 /* Odchylka f od nominálu v dané jednotce. rel = (f-nom)/nom; HZ = f-nom.
  * Guard: nominal==0 → vrací 0 pro relativní jednotky (HZ vrací f-0=f). */

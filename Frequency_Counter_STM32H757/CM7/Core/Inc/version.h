@@ -314,10 +314,16 @@
  * Diagnostika #369: UART `gpsdo pps [n]` = kruh poslednich 64 intervalu 1PPS (takty, jemna cast, chyba, odmitnuti, d).
  * Pojistka GPSDO (#369, L-0314): hrana 1PPS, jejiz jemny cas nesouhlasi s hrubym (d = jemny - hruby mimo ustaleny stav o > 2 takty),
  * se odmitne -- bitstream bez APP_OSC dava u casti hran jemny cas ~1,9 us mimo a smycka ho driv prijala. */
+/* v0.45.32 (2026-11-26, revize UI docs/audit/2026-11-26_revize-ui.md) = opravy nalezu U01-U29 krome U25 (diakritika):
+ * pilulka smycky GPSDO misto konstanty "HOLD 2h 14m" a CAL = stav kalibrace TDC; okno Prezentace s nominalem jen u
+ * blizke kulate hodnoty a statistikou nulovanou pri zmene signalu; Holdover s rezimem a dobou ze smycky; Citac detail
+ * kanal B z dat v3; RTOS heap 48 KB; prekryvy/orezy v oknech Alarmy, Datalog, Analyza, Chyby, Citac, Animace, Math,
+ * Histogram, SD, Displej, GPS; robustni osa Trendu; Kvalita GPS bez falesnych propadu; U+2014 z textu; demo okna
+ * v Nastrojich; UART snimek z kopie front bufferu. IPC beze zmeny. */
 #define FW_NAME          "gpsdo-ui"
 #define FW_VERSION_MAJOR 0
 #define FW_VERSION_MINOR 45
-#define FW_VERSION_PATCH 31
+#define FW_VERSION_PATCH 32
 /* retezec se ODVOZUJE z cisel (v0.39.1 hlasil "v0.39.0", protoze se zvysilo jen PATCH) */
 #define FW_VER_S_(x)     #x
 #define FW_VER_S(x)      FW_VER_S_(x)

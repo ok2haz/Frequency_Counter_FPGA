@@ -11,11 +11,11 @@
 /* GNSS lock pill, pocet druzic, cas i datum jsou ZIVE z GPS (render_header /
  * screen_main_redraw_time v screen_main.c ctou gps_get()). Drivejsi staticke
  * SCR_S_GNSS_LOCK / SCR_S_SAT_VAL / SCR_S_DATE proto odstraneny.
- * HDOP je take ZIVE z GPS (render_header formatuje g.hdop). CAL/HOLD zustavaji
- * statickymi placeholdery (zatim bez dat). */
+ * HDOP je take ZIVE z GPS (render_header formatuje g.hdop). Pilulka smycky (popisek HOLD) a CAL jsou od
+ * revize UI 2026-11-26 (U01, U28) zive ze stavu smycky GPSDO a kalibrace TDC; drivejsi konstanta "2h 14m"
+ * odstranena. */
 const char *SCR_S_HDOP_L    = "HDOP";   /* hodnota se bere ZIVE z GPS (g.hdop) */
 const char *SCR_S_HOLD_L    = "HOLD";
-const char *SCR_S_HOLD_V    = "2h 14m";
 
 /* ── Title row (mode/channel/gate now come from the live UI state in
  *    screen_main.c; only the static right-hand annotation stays here). ── */
