@@ -611,10 +611,17 @@ module pps_ides3 #(
         .D(pin), .FCLK(fclk), .PCLK(pclk), .CALIB(1'b0), .RESET(~rdy_h),
         .Q0(q[0]), .Q1(q[1]), .Q2(q[2]), .Q3(q[3]), .Q4(q[4]), .Q5(q[5]), .Q6(q[6]), .Q7(q[7]));
     wire [7:0] w = (Q0_FIRST != 0) ? q : {q[0], q[1], q[2], q[3], q[4], q[5], q[6], q[7]};   // w[0] = nejdrivejsi
+    // FW 0x050C (#369, t398, 2026-11-26): slovo IDES8 se nejdriv REGISTRUJE (w_q) a hrana se hleda az v nem. Drive vedla
+    // cesta Q IDES8 (IOB pinu 33, spodni okraj) -> detekce hrany -> CE p_ts / p_tgl pres cip: 9,1 ns, rezerva +0,4..+0,8 ns
+    // (bez APP_OSC; model vystupu IDES8 v STA nespolehlivy, viz rdy_h v SDC). Na kremiku pak p_tgl a p_ts obcas nedostaly
+    // tutez hranu -> jemny cas ze stareho / napul noveho p_ts: d = jemny - hruby -10..-2 misto -3 a u ~20 % hran -128
+    // (~1,9 us). Za registrem je detekce i zapis p_ts v jedne oblasti; cena = 1 takt PCLK zpozdeni, ktery se odecte v
+    // p_ts (pcnt - 1: w_q drzi slovo z PREDCHOZIHO taktu), takze osa casu zustava stejna.
+    reg  [7:0]  w_q   = 8'd0;
     // domena PCLK: prvni nabezna hrana (i na rozhrani slov), poloha 0..7 v taktu
     reg  [7:0]  pcnt  = 8'd0;                    // FW 0x0506: 8 b (dolni cast; plny cas se slozi z ticku v clk, viz nize)
     reg         lastw = 1'b0;
-    reg  [1:0]  wn    = 2'd0;                    // slova PCLK od uvolneni (saturuje na 3), viz lastw nize
+    reg  [2:0]  wn    = 3'd0;                    // slova w_q od uvolneni (saturuje na 4), viz lastw nize
     reg  [10:0] p_ts  = 11'd0;                   // {pcnt[7:0], poloha}
     reg         p_tgl = 1'b0;
     reg  [2:0]  pos;
@@ -623,18 +630,20 @@ module pps_ides3 #(
     always @* begin
         hit = 1'b0; pos = 3'd0;
         for (i = 7; i >= 0; i = i - 1)
-            if (w[i] && ((i == 0) ? ~lastw : ~w[i-1])) begin hit = 1'b1; pos = i[2:0]; end
+            if (w_q[i] && ((i == 0) ? ~lastw : ~w_q[i-1])) begin hit = 1'b1; pos = i[2:0]; end
     end
     always @(posedge pclk or negedge rdy) begin
         if (!rdy) begin
-            pcnt <= 8'd0; lastw <= 1'b0; p_tgl <= 1'b0; wn <= 2'd0;
+            w_q <= 8'd0; pcnt <= 8'd0; lastw <= 1'b0; p_tgl <= 1'b0; wn <= 3'd0;
         end else begin
+            w_q   <= w;
             pcnt  <= pcnt + 8'd1;
-            // prvni 3 slova po uvolneni: stav pinu pred slovem neznamy (Q v resetu = 0, latence IDES8 na desce neoverena)
-            // -> jako 1, hrana na Q0 se nehlasi (pin drzeny 1 pres uvolneni by dal falesnou hranu v poloze 0, nalez N1)
-            lastw <= w[7] | ~&wn;
-            if (~&wn) wn <= wn + 2'd1;
-            if (hit) begin p_ts <= {pcnt, pos}; p_tgl <= ~p_tgl; end
+            // prvni 3 slova IDES8 po uvolneni: stav pinu pred slovem neznamy (Q v resetu = 0, latence IDES8 na desce neoverena)
+            // -> jako 1, hrana na Q0 se nehlasi (pin drzeny 1 pres uvolneni by dal falesnou hranu v poloze 0, nalez N1).
+            // S registrem w_q je pred nimi jeste slovo z resetu (0) -> maska 4 slova w_q (wn 0..3).
+            lastw <= w_q[7] | (wn != 3'd4);
+            if (wn != 3'd4) wn <= wn + 3'd1;
+            if (hit) begin p_ts <= {pcnt - 8'd1, pos}; p_tgl <= ~p_tgl; end
         end
     end
     // do domeny clk: p_ts se drzi do dalsi hrany (~1 s) -> po 3 FF prepinaciho bitu je stabilni

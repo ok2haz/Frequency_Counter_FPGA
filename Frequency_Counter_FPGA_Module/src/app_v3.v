@@ -112,7 +112,9 @@ module app_v3 #(
     // bit2 (A) / bit3 (B), CAPS bit24
     // FW 0x050B (STATUS #382, 2026-11-15): SET_CONFIG 0x07 hodnota 7 = kanal vypnut (pin_cnt3 sel 7: retez TDC bez hran,
     // sonda bezi dal), CAPS bit25. Starsi FW hodnotu 7 orizne na 4 (P 16) -- STM ji posila jen pri CAPS bit25.
-    localparam [15:0] FW_VERSION = 16'h050B;                                  // literal: cte ho brana vydani (tools/fpga_release.py)
+    // FW 0x050C (2026-11-26, #369 t398): pps_ides3 registruje slovo IDES8 (w_q) pred detekci hrany 1PPS (cesta Q IDES8 ->
+    // CE p_ts 9,1 ns s rezervou +0,4..+0,8 ns davala bez APP_OSC chybny jemny cas 1PPS); protokol beze zmeny
+    localparam [15:0] FW_VERSION = 16'h050C;                                  // literal: cte ho brana vydani (tools/fpga_release.py)
     localparam [15:0] FW_VERSION_TX = CSDIAG ? FW_VERSION : 16'h0507;          // do hlavicky; -DSIM_NOCSDIAG = hlavicka FW 0x0507
     // CAPS: bity v2 tam, kde funkce trva (1 SET_CONFIG, 4 tabulku zapisuje STM, 5 cas v T/16384, 10 samokontrola, 11 volba
     // reference, 12 kmitocet hodin v ramci, 13 1PPS, 14 diagnostika E0) + bit16 zaznamy v3, bit19 banky tabulky TDC.

@@ -35,8 +35,16 @@ M = [
     ('bw: fix 1 s >= misto <', [("            bw  <= (f_ts[21:14] < hl);", "            bw  <= (f_ts[21:14] >= hl);")], False),
     ('hl bez t_rel', [("        hl  <= p_ts[10:3] + t_rel;", "        hl  <= p_ts[10:3];")], False),
     ('f_ts[21:14] neskopirovano z hl', [("            f_ts[21:14]       <= hl;\n", "")], False),
-    ('poloha p_ts[2:0] = 0', [("if (hit) begin p_ts <= {pcnt, pos};", "if (hit) begin p_ts <= {pcnt, 3'd0};")], False),
-    ('lastw ignorovano (rozhrani slov)', [("((i == 0) ? ~lastw : ~w[i-1])", "((i == 0) ? 1'b1 : ~w[i-1])")], False),
+    ('poloha p_ts[2:0] = 0', [("if (hit) begin p_ts <= {pcnt - 8'd1, pos};", "if (hit) begin p_ts <= {pcnt - 8'd1, 3'd0};")], False),
+    ('lastw ignorovano (rozhrani slov)', [("((i == 0) ? ~lastw : ~w_q[i-1])", "((i == 0) ? 1'b1 : ~w_q[i-1])")], False),
+    # FW 0x050C (#369, t398): slovo IDES8 registrovane (w_q) -> pcnt o takt dal, odecte se. EKVIVALENTNI V TESTBENCHI: obe
+    # mutace posunou osu o KONSTANTNI 1 takt (K 14214 -> 30598 / -2170 jednotek, d o +-1), coz testbench zamerne pohlti do K
+    # (K v -2..+3 taktu, d v +-8; STM kotvi fazi v kazde epose). Pevnou hodnotu K (14214 = jako pred w_q) jsem overil rucne
+    # spustenim tb nad puvodnim RTL z gitu (2026-11-26). Nesmi se ale zahodit ani zmenit bez zmeny osy (d na desce -3).
+    ('w_q: bez odectu taktu (pcnt misto pcnt - 1)', [("if (hit) begin p_ts <= {pcnt - 8'd1, pos};", "if (hit) begin p_ts <= {pcnt, pos};")], True),
+    # (zachyti ji kontrola polohy: lastw je z registrovaneho slova, w o slovo driv -> poloha +6144 na hranici slov)
+    ('w_q: hrana z neregistrovaneho slova (w misto w_q)', [("            if (w_q[i] && ((i == 0) ? ~lastw : ~w_q[i-1]))",
+                                                           "            if (w[i] && ((i == 0) ? ~lastw : ~w[i-1]))")], False),
     ('epoch se nezvysi', [("t_rel <= tick[7:0]; epoch <= epoch + 4'd1;", "t_rel <= tick[7:0]; epoch <= epoch;")], False),
     # na vystupu pps_cap3 by byla ekvivalentni (fs 3 FF + fok cte f_ts nejdriv 4 takty po f_tgl, to uz je fix 3 hotovy);
     # chyti ji kontrola rozhrani pps_ides3 (f_ts se po preklopeni f_tgl nesmi zmenit), jen kdyz se fix 3 opravdu meni
@@ -63,10 +71,10 @@ M = [
      [("wire       pub   = pend & wnz & (fok | wok);", "wire       pub   = pend & (fok | wok);"),
       ("wire       pub_b = pend_b & wnz_b & (fok_b | wok_b);", "wire       pub_b = pend_b & (fok_b | wok_b);")], False),
     # --- opravy nalezu N1 (maska wn) a N2 (fa <= 0 pri hrube hrane), 2026-10-24 ---
-    ('N1: lastw bez masky prvnich slov', [("            lastw <= w[7] | ~&wn;", "            lastw <= w[7];")], False),
-    # EKVIVALENTNI V MODELU: model IDES8 nema latenci vystupu po RESET, staci maskovat 1 slovo. 3 slova jsou rezerva pro
-    # kremik (latence IDES8 po uvolneni RESET na desce neoverena) -- simulace je odlisit nemuze.
-    ('N1: maska jen 1 slovo', [("            lastw <= w[7] | ~&wn;", "            lastw <= w[7] | (wn == 2'd0);")], True),
+    ('N1: lastw bez masky prvnich slov', [("            lastw <= w_q[7] | (wn != 3'd4);", "            lastw <= w_q[7];")], False),
+    # Do FW 0x050B EKVIVALENTNI V MODELU (model IDES8 nema latenci vystupu po RESET, stacilo maskovat 1 slovo). Od FW 0x050C
+    # je pred slovy IDES8 jeste slovo z resetu registru w_q, maska 1 slova w_q uz nestaci -> testbench ji chyti (N1).
+    ('N1: maska jen 1 slovo', [("            lastw <= w_q[7] | (wn != 3'd4);", "            lastw <= w_q[7] | (wn == 3'd0);")], False),
     ('N2: jemny cas pred hrubou hranou se nezahodi',
      [("wnz_b <= 1'b0;\n                       fa <= 1'b0; end", "wnz_b <= 1'b0;\n                       end")], False),
     # --- tri mutace 1PPS z mut_top_v3.py (stejne kotvy; '1PPS: bez t_rel' = 'hl bez t_rel' vyse) ---
