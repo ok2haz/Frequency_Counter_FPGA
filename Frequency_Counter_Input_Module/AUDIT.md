@@ -3,6 +3,20 @@
 Každá verze vznikla kontrolou předchozí proti PDF datasheetům. Seznam ukazuje, co kontrola našla a kde.
 Poučení pro další kontroly: na konci souboru.
 
+## Verze 7 (26. 11. 2026): kritická revize v6 a ověření nových obvodů v PDF
+
+| Závažnost | Verze 6 | Proč je to špatně | Verze 7 |
+|---|---|---|---|
+| chyba | relé „Omron G6KK-2F-Y“ (2 cívky, bistabilní) | taková verze neexistuje, bistabilní G6KU má jednu cívku (přepólování, H-můstek) `[D]` | monostabilní G6K-2F-Y 5 V, klidová poloha = bezpečný stav |
+| chyba | výstup komparátoru do MC100EP57 při VCCO 3,3 V | EP57 chce horní stranu dif. vstupu ≥ 2,0 V `[D]`, LMH7322 dá 2,2 V typ., bez min/max → rezerva 0,2 V | VCCO 3,57 V z TLV759P, rezerva 0,47 V |
+| chyba | jeden výstup C do dvou multiplexerů a do děličky | odbočky na GHz | 3× MC100EP11 (1 : 2) |
+| chyba | odbočka detektoru C −26 dB | spodních 10 dB okna pod pásmem ±0,5 dB ADL5513 | −16 dB (267 Ω / 49,9 Ω), zakončení 59 Ω |
+| nepřesnost | hystereze proudem, −6V_HYS | LMH7322 nastavuje hysterezi odporem RHYS–RHREF `[D]` | TMUX6112 přepíná odpory, −6 V zdroj odpadá |
+| chybí | DAC pro práh C | MCP4728 má 4 kanály, VTADJ ho zabíral | VTADJ pevným děličem |
+| chybí | linky expandéru | ~22 linek | druhý MCP23017 |
+| zlepšení | citlivost 15 mV | nejmenší hystereze 11 mV | stupeň 3,5 mV (~7–8 mV š-š), filtr 97 kHz (~3–4 mV) |
+| otevřené | LT5537 | PDF nedostupné | AD8307 navržen, čeká na PDF / rozhodnutí |
+
 ## Verze 5 (24. 11. 2026): audit verze 4 a zjednodušení
 
 | Závažnost | Verze 4 | Proč je to špatně | Verze 5 |

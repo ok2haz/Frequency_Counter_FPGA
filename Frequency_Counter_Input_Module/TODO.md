@@ -22,6 +22,18 @@ Stav k 24. 11. 2026, návrh verze 5. Co se udělá, odškrtnout a dopsat datum a
       externě), AD8317 (rozsah, TADJ, odbočka pro −58…−14 dBm), relé Omron G6KK-2F-Y DC3 (bistabilní 2 cívky, útlum a izolace
       do 200 MHz, cívka), zakončení 50 Ω 1 W. Rozpočet v6 ~300 USD kusově (odhad 26. 11. 2026, ceny distributorů, ne objednávka).
 
+## Verze 7 (26. 11. 2026)
+
+- [ ] **PDF LT5537** uložit do `datasheets/` (web ADI automatické stažení blokuje) → rozhodnout LT5537 / AD8307 pro A, B.
+- [ ] ADL5513 rev. B: vývody a údaje (v5 četla rev. 0).
+- [ ] 2N7002: Rds(on) při VGS 3,3 V a proud 21 mA; nebo jiný MOSFET s logickou úrovní 3,3 V.
+- [ ] Šum komparátoru LMH7322 (DS neuvádí) a skutečná citlivost: změřit na prototypu (3,5 mV hystereze, filtr 97 kHz).
+- [ ] VF chování G6K-2F-Y do 200 MHz (PSV, útlum, kapacita kontaktů) změřit VNA na prototypu.
+- [ ] Příkon ~6,2 W: proud kontaktů J601 19, 20 a odvod tepla.
+- [ ] Rozpočet v7 přepočítat (filtr +~10 USD, 3× EP11, 2× MCP23017, TLV759P) — odhad ~290 USD.
+- [ ] Stránku návrhu (artefakt) překreslit na v7.
+- [ ] Předzesilovač pro ještě slabší signály (~1 mV, +20 dB) — rozhodnout po změření šumu prototypu.
+
 ## Ověřit `[?]`
 
 - [ ] Číslování vývodů cívek ARJ22A03 (katalog je nečitelný).

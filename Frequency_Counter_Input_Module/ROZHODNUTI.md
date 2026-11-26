@@ -12,6 +12,13 @@ Nejnovější nahoře. „Uživatel“ = rozhodl OK2HAZ, „návrh“ = rozhodnu
 | Dělení **V5**: A, B ÷1 (sklon ↑/↓), C ÷1 / ÷16 přepínatelně **na pin A i na pin B** | uživatel (menu) | C je plný třetí kanál (události ≤ 200 MHz, GHz ÷16) spárovatelný s A i B (interval A→C, poměr A/C); rozbočovač C 1:2 (MC100EP11) do obou MC100EP57; C jen sklon ↑ |
 | Detektory **LT5537 na A, B + ADL5513 na C** | uživatel (menu) | A, B téměř od DC do 1 GHz, 83 dB ±1 dB; C 1 MHz – 4 GHz, 80 dB; potřeba ~44 dB (rezerva ~20 dB) |
 | Rozpočet v7 ~280 USD kusově | odhad | `REVIZE_2026-11-26.md` kap. 7.3; součástky `[V]` ověřit v PDF |
+| **Relé monostabilní Omron G6K-2F-Y 5 VDC** (ne bistabilní), klidová poloha = bezpečná (1 MΩ, ÷10, DC, bez K_CAL) | uživatel | „G6KK“ (2 cívky) neexistuje, G6KU má 1 cívku (H-můstek) `[D]`. Monostabilní: bezpečný stav při vypnutí/resetu bez firmwaru, 1 linka na relé, cívka 237 Ω z +5V4 bez odporu (sepne od 4 V, max 7,5 V `[D]`), 1× TBD62083 pro 8 relé, odpadá TPL7407, pulzní C 220 µF a sekvence pulzů; cena 0,1 W na sepnuté relé (typ. 0,2–0,4 W) → teplotní ustálení, korekce z TMP117 |
+| **VCCO komparátorů 3,6 V** (vlastní LDO) | návrh | MC100EP57 při 3,3 V chce horní stranu dif. vstupu 2,0–3,3 V `[D]`; LMH7322 VOH = VCCO − 1,1 V typ. `[D]` → při 3,3 V jen 0,2 V rezervy, při 3,6 V 0,5 V; zakončení Y: uzel 1,6 V, 2× 49,9 Ω + 56 Ω |
+| Hystereze LMH7322: odpor RHYS–RHREF přepínaný TMUX6112 (A: 10 k / 2,7 k / přímo, B totéž, C vyp/10 k); TMUX VDD +5V4, VSS −5 V kanálu | návrh | obr. 16 `[D]`: 10 kΩ ≈ 11 mV, 2,7 kΩ ≈ 31 mV, 0 Ω ≈ 58 mV, rozpojeno ≈ 0; VDD − VSS ≥ 10 V (±5 V by bylo 9,98 V) |
+| **Citlivost: nejmenší hystereze 3,5 mV** (odpory 22,1 k / 6,81 k / 0 Ω → 0 / 3,5 / 16 / 21 / 55 mV) | uživatel („rád bych měřil slabší signály“) | citlivost A, B ~7–8 mV š-š (≈ −38 dBm) místo 15 mV `[O]`, zdarma |
+| **Filtr pro nízké kmitočty** v A a B: relé K105/K205 připíná 33 nF za 49,9 Ω → 97 kHz | uživatel | pomalé slabé signály ~3–4 mV š-š `[O]`; relé, ne spínač (Ron by filtr znehodnotil); +2 relé, 2× 2N7002, ~10 USD; s filtrem jen kmitočet/perioda |
+| Detektory A, B: AD8307 místo LT5537 (návrh) | ⬜ čeká na PDF LT5537 | LT5537 datasheet se nepodařilo stáhnout; AD8307 ověřen ve v5, 92 dB |
+| Druhý MCP23017 (0x21) | návrh | linek ~20 (relé 8, hystereze 7, výběr multiplexerů 4, reset ÷16 1) > 16 |
 
 ## 26. 11. 2026 (verze 6, zjednodušení kvůli ceně, ⬜ návrh, součástky ověřit v PDF)
 

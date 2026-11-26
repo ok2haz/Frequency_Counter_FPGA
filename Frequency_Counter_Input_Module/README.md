@@ -3,7 +3,7 @@
 Deska vstupů pro GPSDO a dvoukanálový čítač (OK2HAZ). Dva kanály A a B s proměnným prahem,
 vstupy 50 Ω a 1 MΩ, výstupy LVCMOS koaxem do desky FPGA 2.1, řízení po I2C z desky STM32H757.
 
-**Stav: návrh verze 5 (24. 11. 2026). Nic není postavené ani změřené.**
+**Stav: návrh verze 7 (26. 11. 2026, revize v `REVIZE_2026-11-26.md`). Nic není postavené ani změřené.**
 Parametry a funkce potvrdil uživatel 24. 11. 2026 (viz `ROZHODNUTI.md`).
 
 ## Dokumenty

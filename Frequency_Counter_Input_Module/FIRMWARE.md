@@ -1,4 +1,18 @@
-# Požadavky na firmware STM32 (vstupní modul verze 5)
+# Požadavky na firmware STM32 (vstupní modul)
+
+## Změny ve verzi 7 (26. 11. 2026) — mají přednost před textem v5 níže
+
+- **Relé monostabilní**: jedna linka na relé (U602 GPA → TBD62083; filtr U603 GPA5/6 → 2N7002), log. 1 = sepnuto. Žádné pulzy
+  SET/RST ani časování 30 ms; po přepnutí čekat 5 ms (≤ 3 ms `[D]`), u AC v 1 MΩ 0,5 s. Výchozí stav = vše 0 (bezpečný).
+- **Druhý expandér U603 (0x21)**: SEL0/SEL1 pinu A a B, RST_C16, REL_FLT_A/B.
+- **Výběr pinu A**: SEL 00 A↑, 01 A↓, 10 C÷1, 11 C÷16; pin B obdobně s B. C na pinu A a B nikdy současně.
+- **Hystereze**: v kanálu nejvýš jeden spínač S1 (3,5 mV) / S2 (16 mV) / S3 (55 mV), nebo S1+S2 (21 mV); C jen S4 (3,5 mV).
+- **MCP4728**: A TH_A, B TH_B, **C TH_C**, D REF 1,024 V (VTADJ ADL5513 je pevný dělič). Nevyužitý C: TH_C = +0,5 V.
+- **ADS1115**: AIN0 detektor A, AIN1 detektor B, AIN2 detektor C, AIN3 ss buffer.
+- **Filtr 97 kHz**: s filtrem povolit jen kmitočet/periodu (zpoždění RC), interval a korekci zpoždění zakázat.
+- **Slabý signál**: podle detektoru varovat, že přesnost jednorázového času je omezena jitterem.
+
+# Verze 5
 
 Nic z toho zatím není v kódu. Dnešní stav: SCPI `INPut[n]:` vrací −241 (STATUS #189), encoder na hlavní obrazovce
 čeká na parametry vstupu (STATUS #78, #90). Číslování a adresy podle `ZAPOJENI.md`.
