@@ -8243,8 +8243,11 @@ static void acc_upd_values(void)
     /* dtext_tall (ne dtext) -> mono_20/25 maji ascent > 16, napevny box v dtext_a
      * by orizl horni cast pismen (viz komentar u dtext_tall). Baseline uzivatele
      * je 204, ne 200: box mono_20 sahá 20 px nad baseline, pri 200 by zasahoval
-     * 4 px do ACC_TOGGLE_RECT nad nim (bottom=184). */
-    dtext_tall(230, 204, 380, (const char *)g_web_user, UI_COLOR_INK, &ui_font_mono_22);
+     * 4 px do ACC_TOGGLE_RECT nad nim (bottom=184).
+     * v0.45.31 (vedle F-0334): font je od 2026-08-29 mono_22 s vyssim ascentem, box 380 px (do x 610) proto mazal spodni
+     * okraj tlacitka POVOLIT v x 430-610 (snimek pres UART). Box 196 px (do x 426) = jako heslo (F-0331): jmeno ma nejvys
+     * 15 znaku (g_web_user[16]) x ~13 px = 195 px, a tlacitka zacinaji na x 430. */
+    dtext_tall(230, 204, 196, (const char *)g_web_user, UI_COLOR_INK, &ui_font_mono_22);
     /* g_web_ctrl_en == 2: zapis povolen BEZ hesla (volba uzivatele, viz F-0315). */
     const char *pw = (g_web_ctrl_en == 2u) ? "BEZ HESLA"
                    : (g_web_pass[0] ? (const char *)g_web_pass : "(zatim zadne)");
@@ -8312,15 +8315,18 @@ static void app_gpsdo_render_access(void)
         dlabel(40, 120, "Ovladani");
         dlabel(40, 204, "Uzivatel");   /* baseline 204, ne 200 -> viz dtext_tall vyse */
         dlabel(40, 250, "Heslo");
-        prim_draw_text((prim_point_t){40, 300},
-                       "Heslo generuje pristroj - opis ho do prohlizece.",
-                       &ui_font_sans_16, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
-        prim_draw_text((prim_point_t){40, 326},
-                       "Cteni je vzdy povolene; tenhle prepinac ridi jen ZAPIS",
-                       &ui_font_sans_16, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
-        prim_draw_text((prim_point_t){40, 352},
-                       "(RUN/STOP, brana, kanal) - ten muze zkazit bezici mereni.",
-                       &ui_font_sans_16, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
+        /* F-0334 (v0.45.31): napoveda jen VLEVO od tlacitek (x < 430, ACC_NEWPASS_RECT y 300-364). Driv 3 radky po 50-56
+         * znacich sahaly za x 430 a tlacitko NOVE HESLO prekryvalo 2. a 3. radek (od c802108). 4 radky po <= 36 znacich
+         * (sans_16 ~9 px/znak -> do x ~370), rozestup 22 px, posledni baseline 366 < spodek karty 388. */
+        static const char *const ACC_HINT[4] = {
+            "Heslo generuje pristroj - opis ho do",
+            "prohlizece. Cteni je vzdy povolene;",
+            "prepinac ridi jen ZAPIS (RUN/STOP,",
+            "brana, kanal) - muze zkazit mereni.",
+        };
+        for (int i = 0; i < 4; i++)
+            prim_draw_text((prim_point_t){40, (int16_t)(300 + 22 * i)}, ACC_HINT[i],
+                           &ui_font_sans_16, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
         ui_button_t nb = {.rect = ACC_NEWPASS_RECT, .variant = UI_BUTTON_NORMAL, .label = "NOVE HESLO"};
         ui_button_render(&nb);
         acc_upd_values();

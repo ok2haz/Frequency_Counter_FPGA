@@ -435,7 +435,17 @@ uint32_t fpga_v3_ev_from_rec(fpga_v3_evu_t *u, const fpga_v3_rec_t *r, uint32_t 
 }
 
 void fpga_v3_ab_init(fpga_v3_ab_t *p, uint64_t max_u) { memset(p, 0, sizeof *p); p->max_u = max_u; }
-static void ab_reset(fpga_v3_ab_t *p) { p->armed = 0u; }      /* neplatny zaznam / mezera: rozpracovany start pryc */
+static void ab_reset(fpga_v3_ab_t *p) { p->armed = 0u; p->lb_ok = 0u; }   /* neplatny zaznam / mezera: rozpracovany start pryc */
+static uint32_t ab_emit(fpga_v3_ab_t *p, int64_t d, int64_t *dt_u, uint32_t out, uint32_t max_out)
+{
+    if (out < max_out) {
+        if (out < FPGA_V3_AB_TST) p->t_st[out] = p->t_start;
+        dt_u[out++] = d;
+    }
+    p->n++;
+    p->armed = 0u;
+    return out;
+}
 
 /* v0.45.23: stop ze SOUHRNU B (N >= 3) pro rozpracovany start. Souhrn nese presne jen prvni casovanou hranu T0 a stredni
  * periodu PINU (ST/SX / P), hrany pinu lezi na T0 + k * perioda. Stop = prvni z nich po startu, k = floor((start - T0) / per)
@@ -455,28 +465,35 @@ static void ab_reset(fpga_v3_ab_t *p) { p->armed = 0u; }      /* neplatny zaznam
  * a jehoz nejblizsi hrana je nejvys P period pred T0 (kn >= -P; u spojiteho signalu existuje, P = 1: posledni hrana
  * predchoziho segmentu), tedy i pro ten, ktery ochrana zahodi. Podminka je na kn, ne na k: start, ktery sum znacek posune
  * o kousek dal nez P period pred T0, by jinak vypadl podle sumu a prumer by se zkreslil. Z ni se pocita NULA A-B (tentyz signal na A i B): interval "prvni hrana B po startu"
- * je pro zpozdeni B-A kolem 0 nebo zaporne dvojznacny o periodu a ochrana v nem dela diru -GUARD..0. @return novy pocet vystupu */
+ * je pro zpozdeni B-A kolem 0 nebo zaporne dvojznacny o periodu a ochrana v nem dela diru -GUARD..0.
+ * #395 (v0.45.31): hleda se od BODU OKNA start + w_u (ne od startu): stop = prvni hrana pinu po nem, ochrana GUARD plati pro
+ * predchozi hranu vuci bodu okna. S w_u = NULA - ~1 ns lezi hrana B pri soubehu i pri zaporne nule ~1 ns za bodem okna, tedy
+ * daleko od nej -> zadna dvojznacnost ani zahazovani. Pri w_u = 0 je vysledek bit za bit puvodni. @return novy pocet vystupu */
 static uint32_t ab_burst(fpga_v3_ab_t *p, const fpga_v3_ev_t *b, int64_t *dt_u, uint32_t out, uint32_t max_out)
 {
     p->armed = 0u;
+    p->lb_ok = 0u;                                                     /* souhrn B je novejsi nez jednotliva hrana */
     const double per = b->per_u;
     const int64_t P = (int64_t)1 << (b->plog2 & 7u);
     if (!(per > 0.0) || b->n < 3u) { p->lost++; return out; }
     const int64_t dl = (int64_t)(p->t_start - b->t_u);                /* start - T0, rozdil v int64 (osa az 2^60) */
-    int64_t k = (int64_t)floor((double)dl / per) + 1;
+    const int64_t ds = dl + p->w_u;                                    /* #395: bod okna - T0 */
+    int64_t k = (int64_t)floor((double)ds / per) + 1;
     const double kn = floor((double)dl / per + 0.5);                   /* F-0297: index NEJBLIZSI hrany pinu od T0 */
-    if (k < 1 - P) k = 1 - P;
+    /* #395: hrana o P period pred T0 (u spojiteho signalu existuje: predchozi casovana, P = 1: posledni hrana predchoziho
+     * segmentu -- tentyz predpoklad jako kn >= -P u NULY) se bere JEN v okne PRED startem (soubeh, zaporna nula: start je
+     * prvni hrana A segmentu, prislusna hrana B jeste v predchozim). Jinak plati puvodni k >= 1 - P (start pred souhrnem =
+     * stop nejdrive T0, i pro signal zacinajici az v T0). Ta hrana fyzicky lezi pred startem (je v predchozim segmentu), jeji
+     * odhad T0 - P * perioda ale sum znacek posune az o desitky ps ZA start (host test: 2 ze 4000 startu pri soubehu -126 ps
+     * dostaly celou periodu) -> prijme se do GUARD za startem. Pri w_u >= 0 plati puvodni pravidlo beze zmeny. */
+    if (k < -P) k = -P;
+    if (k < 1 - P && (p->w_u >= 0 || (double)k * per - (double)dl > (double)FPGA_V3_AB_GUARD_U)) k = 1 - P;
     if (k > (int64_t)b->n - 1) { p->lost++; return out; }             /* start za koncem souhrnu */
     if (kn >= (double)(-P)) fpga_v3_stat_add(&p->nr, kn * per - (double)dl);   /* nejblizsi hrana - start */
     const double d = (double)k * per - (double)dl;                     /* stop - start */
-    const int prev_ok = (k <= 1 - P) || ((double)dl - (double)(k - 1) * per >= (double)FPGA_V3_AB_GUARD_U);
-    if (!(d > 0.0) || !prev_ok) { p->lost++; return out; }
-    if (out < max_out) {
-        if (out < FPGA_V3_AB_TST) p->t_st[out] = p->t_start;
-        dt_u[out++] = (int64_t)(d + 0.5);
-    }
-    p->n++;
-    return out;
+    const int prev_ok = (k == 1 - P) || ((double)ds - (double)(k - 1) * per >= (double)FPGA_V3_AB_GUARD_U);
+    if (!(d > (double)p->w_u) || !prev_ok) { p->lost++; return out; }
+    return ab_emit(p, (int64_t)floor(d + 0.5), dt_u, out, max_out);
 }
 
 uint32_t fpga_v3_ab_feed(fpga_v3_ab_t *p, const fpga_v3_ev_t *ev, uint32_t n, int64_t *dt_u, uint32_t max_out)
@@ -495,15 +512,18 @@ uint32_t fpga_v3_ab_feed(fpga_v3_ab_t *p, const fpga_v3_ev_t *ev, uint32_t n, in
             if (p->armed) out = ab_burst(p, bb, dt_u, out, max_out);      /* start pred prvni hranou souhrnu */
             continue;
         }
-        if (!p->armed) {
-            if (e->ch == 0u) { p->armed = 1u; p->t_start = e->t_u; }
-        } else if (e->ch == 1u && e->t_u > p->t_start) {
-            if (out < max_out) {
-                if (out < FPGA_V3_AB_TST) p->t_st[out] = p->t_start;
-                dt_u[out++] = (int64_t)(e->t_u - p->t_start);
+        if (e->ch == 0u) {
+            if (!p->armed) {
+                p->armed = 1u; p->t_start = e->t_u;
+                /* #395: jednotliva hrana B tesne PRED startem (do -w_u) je jeho stop (soubeh hran, zaporna nula) */
+                if (p->lb_ok && (int64_t)(p->lb_t - p->t_start) > p->w_u)
+                    out = ab_emit(p, (int64_t)(p->lb_t - p->t_start), dt_u, out, max_out);
+                p->lb_ok = 0u;
             }
-            p->n++;
-            p->armed = 0u;
+        } else if (p->armed && (int64_t)(e->t_u - p->t_start) > p->w_u) {
+            out = ab_emit(p, (int64_t)(e->t_u - p->t_start), dt_u, out, max_out);
+        } else if (!p->armed && p->w_u < 0) {
+            p->lb_t = e->t_u; p->lb_ok = 1u;                               /* kandidat stopu pro pristi start */
         }
     }
     if (p->armed && bb) out = ab_burst(p, bb, dt_u, out, max_out);        /* start za prvni hranou souhrnu */
@@ -553,7 +573,8 @@ static uint32_t pr_feed(fpga_v3_pr_t *p, const fpga_v3_ev_t *ev, uint32_t n, int
     uint32_t k = fpga_v3_ab_feed(&p->ab, ev, n, dt_u, max_out);
     uint32_t j = 0u;
     for (uint32_t i = 0; i < k; i++) {
-        if (c && (uint64_t)dt_u[i] >= FPGA_V3_AB_CS_LIM_U) { p->lost_cs++; p->ab.n--; continue; }
+        /* #395: interval smi byt zaporny (okno w_u < 0) -- porovnani se znamenkem, ne pres (uint64_t) */
+        if (c && dt_u[i] >= (int64_t)FPGA_V3_AB_CS_LIM_U) { p->lost_cs++; p->ab.n--; continue; }
         if (off + j < FPGA_V3_AB_TST) p->t_st[off + j] = (i < FPGA_V3_AB_TST) ? p->ab.t_st[i] : 0u;   /* cas startu k dt_u[j] */
         dt_u[j++] = dt_u[i];
     }

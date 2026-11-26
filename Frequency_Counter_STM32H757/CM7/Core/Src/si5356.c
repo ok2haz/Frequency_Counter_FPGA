@@ -320,6 +320,19 @@ bool si5356_init(I2C_HandleTypeDef *hi2c)
     return ok;
 }
 
+bool si5356_reinit_keep_gen(I2C_HandleTypeDef *hi2c, si5356_init_res_t *r)
+{
+    uint32_t hz[SI5356_GEN_N];
+    uint16_t mhz[SI5356_GEN_N];
+    uint8_t  on[SI5356_GEN_N];
+    for (unsigned i = 0; i < SI5356_GEN_N; i++) { hz[i] = g_si_gen[i].freq_hz; mhz[i] = g_si_gen[i].mhz; on[i] = g_si_gen[i].on; }
+    const bool ok = si5356_init_quiet(hi2c, r);                 /* vrati g_si_gen na REGMAP (si5356_gen_defaults) */
+    for (unsigned i = 0; i < SI5356_GEN_N; i++)
+        if (g_si_gen[i].freq_hz != hz[i] || g_si_gen[i].mhz != mhz[i] || g_si_gen[i].on != on[i])
+            si5356_gen_request_frac(i, hz[i], mhz[i], on[i] != 0u);
+    return ok;
+}
+
 /* Jadro initu BEZ printf: vola ho i SensorsTask (automaticka re-inicializace, #295), ktery printf nesmi
  * (zasobnik 1,5 kB, viz `sensor_update`). `si5356_init` vyse je jen tenky obal s vypisem. */
 bool si5356_init_quiet(I2C_HandleTypeDef *hi2c, si5356_init_res_t *r)

@@ -760,7 +760,7 @@ static void pps_feed(const fpga_meas_t *m)
                       (!(m->clk_status & FPGA_CLK_OK) || (m->clk_status & FPGA_CLK_RECOVER))) ? 1u : 0u;
         e.first_ms = s_pc_first;
         e.n        = s_pps.n + 1u;
-        e.frac     = m->pps_frac; e.fine = m->pps_fine; e.epoch = m->pps_epoch;
+        e.frac     = m->pps_frac; e.fine = m->pps_fine; e.epoch = m->pps_epoch; e.d = m->pps_d;
         uint32_t pm = __get_PRIMASK();
         __disable_irq();
         s_pps = e; s_pps_have = 1u;
@@ -816,7 +816,7 @@ static void parse_data(const uint8_t *rx, fpga_meas_t *m)
      * a ktery se s caps bit5 stejne prepocita nize z edges_b/dt_b) */
     m->pps_ok  = (m->caps & FPGA_CAP_PPS) ? 1u : 0u;
     m->pps_ts  = m->pps_ok ? rd_le32(p + 40) : 0u;   /* abs 52..55 */
-    m->pps_frac = 0u; m->pps_fine = 0u; m->pps_epoch = 0u;   /* v0.37.0: v2 = jen hruby cas */
+    m->pps_frac = 0u; m->pps_fine = 0u; m->pps_epoch = 0u; m->pps_d = 0;   /* v0.37.0: v2 = jen hruby cas */
     m->presc_log2 = 0u;                                       /* audit F-0275: v2 bez predelicky (struktura se nenuluje) */
     m->pps_seq = m->pps_ok ? p[44] : 0u;              /* abs 56 */
     /* FW >= 0x0425 (caps bit14): diagnostika O4 + hlidac koherence (abs 10/11 lezi v hlavicce, rx[10]/rx[11]) */
@@ -1216,6 +1216,7 @@ static void s3_hdr_to_meas(const fpga_v3_hdr_t *h, fpga_meas_t *m)
     m->pps_ok = 1u; m->pps_seq = (uint8_t)h->pps[0].pseq;
     m->pps_fine = (uint8_t)fpga_v3_pps_fine(h, 0, &m->pps_ts, &m->pps_frac);   /* v0.37.0: jemny cas (IDES8) */
     m->pps_epoch = FPGA_V3_PPS_EPOCH(h->pps_status);
+    m->pps_d = h->pps[0].d;
     m->channel_id = s3_chan;
     m->phase_status = fpga_gate_idx_to_win(s3_gate);          /* echo hradla jako v2 (zde lokalni volba) */
 }
@@ -1373,6 +1374,25 @@ static int64_t s3e_s48(uint64_t d)
     return (d & (1ull << 47)) ? (int64_t)d - (int64_t)(1ull << 48) : (int64_t)d;
 }
 
+/* Vynulovani parovani a statistiky intervalu (volat pod zakazem preruseni). Okno w_u se zachova. */
+static void s3e_ab_clear(uint64_t max_u)
+{
+    const int64_t w = s3e_pr.ab.w_u;
+    fpga_v3_ab_init(&s3e_pr.ab, max_u); s3e_pr.ab.w_u = w;
+    s3e_pr.pa_have = 0u; s3e_pr.arm_cs = 0u; fpga_v3_stat_init(&s3e_st); s3e_abw = 0u;
+    fpga_v3_stat_init(&s3e_stx[0]); fpga_v3_stat_init(&s3e_stx[1]);
+    for (uint32_t i = 0; i < FPGA_EV_PH_N; i++) fpga_v3_stat_init(&s3e_sph[i]);
+}
+
+/* #395 (v0.45.31): posun okna stopu pro aktualni rezim parovani [jednotky]. Interval A->B: NULA - ~1 ns (FPGA_V3_AB_WIN_U),
+ * takze soubeh hran i zaporna nula dava spojity vysledek kolem 0. Sirka pulzu / kalibrace zpozdeni: 0 (puvodni pravidlo). */
+static int64_t s3e_win_u(uint8_t pr, double up)
+{
+    if (pr != FPGA_EVP_AB || !(up > 0.0)) return 0;
+    const double z = s_ti_off_ok ? s_ti_off_ps / up : 0.0;
+    return (int64_t)floor(z + 0.5) - (int64_t)FPGA_V3_AB_WIN_U;
+}
+
 static void s3e_apply(uint32_t clk)
 {
     const uint8_t act = (uint8_t)(s3e_on || s3e_pair != FPGA_EVP_OFF || s_lin_meas);
@@ -1390,9 +1410,7 @@ static void s3e_apply(uint32_t clk)
     if (s3e_gen[1] != s3e_seen[1]) {
         s3e_seen[1] = s3e_gen[1];
         pm = __get_PRIMASK(); __disable_irq();
-        fpga_v3_ab_init(&s3e_pr.ab, max_u); s3e_pr.pa_have = 0u; s3e_pr.arm_cs = 0u; fpga_v3_stat_init(&s3e_st); s3e_abw = 0u;
-        fpga_v3_stat_init(&s3e_stx[0]); fpga_v3_stat_init(&s3e_stx[1]);
-        for (uint32_t i = 0; i < FPGA_EV_PH_N; i++) fpga_v3_stat_init(&s3e_sph[i]);
+        s3e_ab_clear(max_u);
         s3e_pr.rec_a = s3e_pr.rec_b = s3e_pr.inv_a = s3e_pr.inv_b = s3e_pr.cs_a = s3e_pr.cs_b = 0u;
         s3e_pr.lone_a = s3e_pr.lost_cs = s3e_pr.gaps = 0u;
         __set_PRIMASK(pm);
@@ -1455,6 +1473,11 @@ static void s3e_rec(const fpga_v3_rec_t *r, uint32_t clk, uint32_t now)
     const uint32_t pm = __get_PRIMASK();
     __disable_irq();                                    /* UART cte s3e_pr.ab.lost a s3e_pr.sk */
     s3e_up = up;                                        /* F-0297: jednotka k s3e_pr.ab.nr (fpga_freq_ti_zero_eval) */
+    const int64_t w = s3e_win_u(pr, up);
+    if (w != s3e_pr.ab.w_u) {                           /* #395: nove okno (NULA nastavena / zrusena, jiny rezim) -> intervaly */
+        s3e_pr.ab.w_u = w;                              /* se starym oknem se s novymi nemichaji */
+        s3e_ab_clear(s3e_pr.ab.max_u);
+    }
     const uint32_t nd = fpga_v3_pr_rec(&s3e_pr, r, e, ne, pr == FPGA_EVP_SKEW, up, dt, 4u);
     for (uint32_t k = 0; k < nd; k++) {
         const double ps = (double)dt[k] * up;

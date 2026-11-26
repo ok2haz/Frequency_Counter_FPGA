@@ -98,6 +98,7 @@ typedef struct {
     uint16_t pps_frac;            /* v0.37.0: zlomek taktu hrany [1/16384], jen pri pps_fine */
     uint8_t  pps_fine;            /* 1 = pps_ts + pps_frac je jemny cas (v3 FW 0x0502, IDES8, krok 1,25 ns) */
     uint8_t  pps_epoch;           /* osa jemneho casu (PPS_STATUS 7:4); zmena = jina osa */
+    int8_t   pps_d;               /* v0.45.31 (#369 t398): jemny (IDES8, pps_ides3) - hruby (pps_cap3) [takty] teze hrany */
     uint8_t  presc_log2;          /* v0.38.0: log2 predelicky okna (v3 FW 0x0503); edge_count je v periodach */
     /* FW >= 0x0425 (caps bit14, FPGA_CAP_DIAG0, audit 2026-10-20): diagnostika O4 a hlidac koherence hodin.
      * abs 10 coh_st | 11 coh_cnt | 57 bub_p | 58 bub_s | 59 {ovl_s[3:0], ovl_p[3:0]} */
@@ -152,6 +153,7 @@ typedef struct {
     uint16_t frac;        /* v0.37.0: zlomek taktu [1/16384] (jen fine) */
     uint8_t  fine;        /* 1 = ts + frac je jemny cas (IDES8); prechod jemny/hruby = jina osa */
     uint8_t  epoch;       /* osa jemneho casu; zmena = jina osa (nove zamceni PLL ve FPGA) */
+    int8_t   d;           /* v0.45.31 (#369 t398): jemny - hruby [takty] (diagnostika; pri v2 = 0) */
 } fpga_pps_t;
 /* Posledni potvrzena udalost 1PPS. @return false = zadna (FPGA bez caps bit13 nebo jeste zadna hrana). */
 bool     fpga_pps_get(fpga_pps_t *out);

@@ -57,6 +57,12 @@ typedef struct {
  *  @return true pokud vsechny I2C zapisy ACKovaly. */
 bool si5356_init_quiet(I2C_HandleTypeDef *hi2c, si5356_init_res_t *r);
 
+/** RE-inicializace ZA BEHU (automaticka `si5356_lock_watch` i UART `si5356`): jako `si5356_init_quiet`, ale nastaveni okna
+ *  GENERATOR (CLK2-7) se pred initem ulozi a znovu vyzada (zapise ho `si5356_gen_service`). Bez toho init vrati generator
+ *  na REGMAP a syscfg vychozi hodnoty ULOZI do flash (2026-11-24: rucni `si5356` -> CLK2 137,123456 -> 50 MHz, #295).
+ *  Pri bootu se nevola (g_si_gen jeste neni nacteny ze syscfg). Volat pod i2c1MutexHandle, bez printf. */
+bool si5356_reinit_keep_gen(I2C_HandleTypeDef *hi2c, si5356_init_res_t *r);
+
 /** Precte status reg 218 (0xDA). Bitova mapa dle AN565: bit0=SYS_CAL (probiha
  *  kalibrace), bit2=LOS_XTAL (krystal XA/XB — na teto desce NEOSAZEN, piny
  *  uzemnene -> bit je TRVALE 1, benigni), bit3=LOS_CLKIN (ztrata 10 MHz na

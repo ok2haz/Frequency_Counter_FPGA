@@ -2886,6 +2886,9 @@ void UartTask_run(void *argument)
 					  /* jen stav */
 				  } else if (strcmp(a, "on") == 0) {
 					  gpsdo_enable(1); printf("GPSDO: zapnuto\n");
+				  } else if (strncmp(a, "pps", 3) == 0 && (a[3] == '\0' || a[3] == ' ')) {
+					  /* v0.45.31 (#369, t398): diagnosticky kruh intervalu 1PPS; `gpsdo pps [n]` (vychozi 32, nejvys 64) */
+					  gpsdo_pps_dump(uart_num(a[3] ? a + 4 : "", 32u, 64u));
 				  } else if (strcmp(a, "off") == 0) {
 					  gpsdo_enable(0); printf("GPSDO: vypnuto (DAC zustava na poslednim kodu)\n");
 				  } else if (strncmp(a, "tau", 3) == 0 && nd > 0 && *num == '\0') {
@@ -2978,8 +2981,16 @@ void UartTask_run(void *argument)
 			  else if (strcmp(RxBuffer, "si5356") == 0) {
 				  /* Re-init Si5356A (aplikuje register map) + vypise status. */
 				  if (osMutexAcquire(i2c1MutexHandle, 300) == osOK) {
-					  si5356_init(&hi2c1);
+					  /* #295 (v0.45.31): nastaveni okna GENERATOR se zachova (holy si5356_init ho vracel na REGMAP a syscfg
+					   * to ulozil do flash) -- tataz funkce jako automaticka re-inicializace si5356_lock_watch */
+					  si5356_init_res_t r;
+					  const bool ok = si5356_reinit_keep_gen(&hi2c1, &r);
 					  osMutexRelease(i2c1MutexHandle);
+					  if (!r.present) printf("Si5356A: NACK na 0x70 (neni pripojen?)\n");
+					  else printf("Si5356A re-init: zapisy=%s, status218=0x%02X%s%s%s%s (generator CLK2-7 zachovan)\n",
+					              ok ? "OK" : "CHYBA", r.st, (r.st & 0x01) ? " SYS_CAL" : "",
+					              (r.st & 0x04) ? " LOS_XTAL(bez krystalu, ok)" : "", (r.st & 0x08) ? " LOS_CLKIN!" : "",
+					              (r.st & 0x10) ? " PLL_LOL!" : "");
 				  } else {
 					  printf("Si5356A: I2C1 busy\n");
 				  }

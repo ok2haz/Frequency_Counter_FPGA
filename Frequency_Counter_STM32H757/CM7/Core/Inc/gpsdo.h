@@ -148,6 +148,8 @@ const char *gpsdo_why_text(uint8_t why);
 uint16_t gpsdo_sim_dac_code(void);
 /* Ciste logicky test regulatoru nad modelem OCXO (bez HW). @return 1 = PASS. */
 int      gpsdo_selftest(void);
+/* v0.45.31 (#369, t398): vypise poslednich n (<= 64) intervalu 1PPS: takty, jemna cast, chyba proti celym sekundam, odmitnuti. */
+void     gpsdo_pps_dump(uint32_t n);
 
 /* Pro SensorsTask (vlastnik I2C1/AD5693R): 1 = ridit DAC povelem, kod v Q16.16 (16 b cela cast, 16 b zlomek). */
 extern volatile uint8_t  g_gpsdo_drive;

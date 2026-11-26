@@ -296,10 +296,16 @@ void     fpga_v3_evu_init(fpga_v3_evu_t *u);
 uint32_t fpga_v3_ev_from_rec(fpga_v3_evu_t *u, const fpga_v3_rec_t *r, uint32_t clk_mhz, uint32_t now_ms, fpga_v3_ev_t out[2]);
 
 /* Parovani start/stop (jako jednorazovy citac intervalu): start = prvni hrana A po predchozim stopu, stop = prvni hrana B
- * po startu (cas > start); start starsi nez max_u se zahodi. Udalosti JEDNE hranice segmentu (A i B) se predaji spolu
+ * po bodu okna start + w_u (#395; w_u = 0: cas > start); start starsi nez max_u se zahodi. Udalosti JEDNE hranice segmentu (A i B) se predaji spolu
  * (fpga_v3_ab_feed je seradi v case). U souhrnu (BURST) se bere jen prvni, presna hrana. Sirka pulzu = totez s kanalem B
  * na pinu A invertovanem (SET_CONFIG 0x09 = 3): A nabezne, B sestupne hrany. */
 #define FPGA_V3_AB_GUARD_U     500u    /* [jednotky T/16384] ~305 ps pri 100 MHz: hrana B blize startu = soucasna */
+/* #395 (v0.45.31): OKNO stopu. Stop = prvni hrana B po (start + w_u), interval = stop - start (smi byt zaporny, >= w_u).
+ * w_u = 0 = puvodni pravidlo (stop po startu). Ovladac v rezimu A->B nastavi w_u = NULA - FPGA_V3_AB_WIN_U: soubeh hran A a B
+ * (t394: odstup -0,13 ns -> 88 % startu zahozeno, intervaly ~0 a ~perioda) i NULA se zapornou hodnotou (B rychlejsi nez A:
+ * po odectu cela perioda misto 0) pak davaji spojity vysledek kolem nuly. Cena: skutecny interval v (perioda - 1 ns, perioda)
+ * se ukaze jako (-1 ns, 0) -- tataz dvojice hran z druhe strany. */
+#define FPGA_V3_AB_WIN_U       1638    /* [jednotky T/16384] ~1 ns pri 100 MHz: rezerva okna pred nulou (>> sum znacek, > GUARD) */
 #define FPGA_V3_AB_TST         4u      /* v0.45.3: casu startu k prvnim vydanym intervalum jednoho volani */
 /* Prubezna statistika intervalu [ps] (Welford: rozptyl i pri velke stredni hodnote, napr. intervaly sekund v ps) */
 typedef struct { uint32_t n; double mean, m2, min, max; } fpga_v3_stat_t;
@@ -313,6 +319,9 @@ typedef struct {
      * proti souhrnu B (i ten, ktery interval zahodi) = podklad NULY A-B pri tomtez signalu na obou vstupech. Interval
      * "prvni hrana B po startu" je pro zpozdeni B-A kolem 0 nebo zaporne dvojznacny o periodu. */
     fpga_v3_stat_t nr;
+    int64_t  w_u;                /* #395: posun okna stopu (viz FPGA_V3_AB_WIN_U); 0 po fpga_v3_ab_init */
+    uint64_t lb_t;               /* #395: posledni jednotliva hrana B bez startu -- stop pro start, ktery prijde do -w_u po ni */
+    uint8_t  lb_ok;
 } fpga_v3_ab_t;
 void     fpga_v3_ab_init(fpga_v3_ab_t *p, uint64_t max_u);
 /* @return pocet intervalu zapsanych do dt_u[0..max_out-1] [jednotky] */

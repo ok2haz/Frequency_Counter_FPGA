@@ -566,6 +566,88 @@ int main(void)
         }
     }
 
+    /* #395 (v0.45.31): okno stopu w_u. Tentyz signal 10 MHz na A i B (souhrny jako vyse), B = A + delta:
+     *  (a) w_u = -WIN: soubeh hran (delta -500..+500 ps, t394 -126 ps) -> KAZDY start da interval ~delta (s w_u = 0 se
+     *      pri delta <= ~GUARD vetsina startu zahodi a zbytek je ~0 / ~perioda);
+     *  (b) zaporna NULA (t394: -8 874 ps) -> w_u = NULA - WIN, intervaly ~NULA, tj. po odectu 0 (driv cela perioda);
+     *  (c) bezny odstup 30 ns: w_u = -WIN dava tytez intervaly jako w_u = 0. */
+    {
+        static fpga_v3_ab_t P; fpga_v3_ev_t e[2]; int64_t dt[4];
+        const double U = 10000.0 / 16384.0, per = 100000.0;
+        static const double DL[7] = { -500.0, -126.0, 0.0, 126.0, 500.0, -8874.0, 30000.0 };
+        for (int i = 0; i < 7; i++) {
+            for (int wv = 0; wv < 2; wv++) {
+                uint32_t rs = 4242u + (uint32_t)i;                               /* tataz posloupnost pro w = 0 i w != 0 */
+                double s1 = 0.0, s2 = 0.0; uint32_t ni = 0u;
+                fpga_v3_ab_init(&P, 100000000000ull);
+                if (wv) P.w_u = (i == 5 ? (int64_t)floor(DL[i] / U + 0.5) : 0) - (int64_t)FPGA_V3_AB_WIN_U;
+                for (uint32_t s = 0; s < 4000u; s++) {
+                    double r[3];
+                    for (int j = 0; j < 3; j++) { rs = rs * 1664525u + 1013904223u; r[j] = (double)(rs >> 8) / 16777216.0; }
+                    const double S = 1e9 + (double)s * 25e9, a = S + r[0] * per;
+                    double b = a + DL[i];
+                    if (b - per >= S) b -= per;
+                    if (b < S) b += per;
+                    e[0] = evk(0u, (uint64_t)((a + (r[1] - 0.5) * 240.0) / U + 0.5), 249999u, per / U);
+                    e[1] = evk(1u, (uint64_t)((b + (r[2] - 0.5) * 240.0) / U + 0.5), 249999u, per / U);
+                    const uint32_t k = fpga_v3_ab_feed(&P, e, 2u, dt, 4u);
+                    for (uint32_t q = 0; q < k; q++) { const double v = (double)dt[q] * U; s1 += v; s2 += v * v; ni++; }
+                }
+                const double m = ni ? s1 / ni : 0.0, sg = sd(s1, s2, (int)ni);
+                printf("  okno #395: delta %+7.0f ps, w %s -> intervalu %4u, ztraceno %4u, stredni %+10.1f ps, sigma %8.1f ps\n",
+                       DL[i], wv ? "NULA-1ns" : "0       ", (unsigned)ni, (unsigned)P.lost, m, sg);
+                if (wv) {
+                    CHECK(ni == 4000u && P.lost == 0u && fabs(m - DL[i]) < 8.0 && sg < 150.0,
+                          "okno #395 delta %+.0f ps: intervalu %u, ztraceno %u, stredni %+.1f, sigma %.1f", DL[i], (unsigned)ni,
+                          (unsigned)P.lost, m, sg);
+                } else if (i == 1) {
+                    CHECK(P.lost > 1000u, "okno #395: bez okna se pri soubehu -126 ps ma zahazovat (ztraceno %u)", (unsigned)P.lost);
+                } else if (i == 6) {
+                    CHECK(ni == 4000u && fabs(m - DL[i]) < 8.0, "okno #395: bez okna bezny odstup 30 ns (stredni %+.1f)", m);
+                }
+            }
+        }
+        /* (d) jednotlive hrany (N = 1): B 100 jednotek PRED startem je stop jen s oknem; (e) bez okna az dalsi B */
+        fpga_v3_ab_init(&P, 1000000u); P.w_u = -(int64_t)FPGA_V3_AB_WIN_U;
+        e[0] = evk(0u, 10000u, 1u, 0.0); e[1] = evk(1u, 9900u, 1u, 0.0);
+        uint32_t n1 = fpga_v3_ab_feed(&P, e, 2u, dt, 4u); const int64_t d1 = dt[0];
+        e[0] = evk(1u, 30000u, 1u, 0.0);
+        uint32_t n2 = fpga_v3_ab_feed(&P, e, 1u, dt, 4u);
+        CHECK(n1 == 1u && d1 == -100 && n2 == 0u && P.n == 1u && !P.armed, "okno #395 jednotliva hrana B pred startem: %u dt %lld, %u",
+              (unsigned)n1, (long long)d1, (unsigned)n2);
+        fpga_v3_ab_init(&P, 1000000u);
+        e[0] = evk(0u, 10000u, 1u, 0.0); e[1] = evk(1u, 9900u, 1u, 0.0);
+        n1 = fpga_v3_ab_feed(&P, e, 2u, dt, 4u);
+        e[0] = evk(1u, 30000u, 1u, 0.0);
+        n2 = fpga_v3_ab_feed(&P, e, 1u, dt, 4u);
+        CHECK(n1 == 0u && n2 == 1u && dt[0] == 20000, "okno #395 bez okna: B pred startem neni stop (%u %u dt %lld)",
+              (unsigned)n1, (unsigned)n2, (long long)dt[0]);
+        /* (f) stara hrana B (dal nez okno pred startem) stopem neni */
+        fpga_v3_ab_init(&P, 1000000u); P.w_u = -(int64_t)FPGA_V3_AB_WIN_U;
+        e[0] = evk(1u, 5000u, 1u, 0.0); n1 = fpga_v3_ab_feed(&P, e, 1u, dt, 4u);
+        e[0] = evk(0u, 10000u, 1u, 0.0); n2 = fpga_v3_ab_feed(&P, e, 1u, dt, 4u);
+        CHECK(n1 == 0u && n2 == 0u && P.armed, "okno #395: stara hrana B neni stop (%u %u armed %u)", (unsigned)n1, (unsigned)n2,
+              (unsigned)P.armed);
+        /* (h) s oknem: start dlouho pred souhrnem B (signal B zacina v T0) -> stop = T0 jako bez okna, ne neexistujici hrana
+         *     T0 - perioda; (i) hrana B do GUARD pred BODEM OKNA (start + w_u) = dvojznacne -> start zahodit */
+        fpga_v3_ab_init(&P, 100000000u); P.w_u = -(int64_t)FPGA_V3_AB_WIN_U;
+        e[0] = evk(0u, 300000u, 1u, 0.0); e[1] = evk(1u, 400000u, 5u, 1000.0);
+        n1 = fpga_v3_ab_feed(&P, e, 2u, dt, 4u);
+        CHECK(n1 == 1u && dt[0] == 100000, "okno #395 start pred souhrnem B: %u dt %lld", (unsigned)n1, (long long)dt[0]);
+        fpga_v3_ab_init(&P, 100000000u); P.w_u = -(int64_t)FPGA_V3_AB_WIN_U;
+        e[0] = evk(0u, 50000u, 1u, 0.0); e[1] = evk(1u, 50000u - FPGA_V3_AB_WIN_U - 100u, 5u, 10000.0);
+        n1 = fpga_v3_ab_feed(&P, e, 2u, dt, 4u);
+        CHECK(n1 == 0u && P.lost == 1u, "okno #395 hrana B tesne pred bodem okna: %u, ztraceno %u", (unsigned)n1, (unsigned)P.lost);
+        /* (g) zaporny interval ze zaznamu se znackami pri CS (pr_rec): mez CS se porovnava se znamenkem, ne pres uint64 */
+        static fpga_v3_pr_t Q; fpga_v3_rec_t ra, rb; fpga_v3_ev_t e1[1];
+        memset(&ra, 0, sizeof ra); memset(&rb, 0, sizeof rb); rb.ch = 1u;
+        fpga_v3_pr_init(&Q, 4000000000ull); Q.ab.w_u = -(int64_t)FPGA_V3_AB_WIN_U;
+        ra.seg_idx = 20u; e1[0] = evk(0u, 10000u, 1u, 0.0); n1 = fpga_v3_pr_rec(&Q, &ra, e1, 1u, 0, 1.0, dt, 4u);
+        rb.seg_idx = 20u; rb.flags = FPGA_V3_R_CS; e1[0] = evk(1u, 9900u, 1u, 0.0); n2 = fpga_v3_pr_rec(&Q, &rb, e1, 1u, 0, 1.0, dt, 4u);
+        CHECK(n1 == 0u && n2 == 1u && dt[0] == -100 && Q.lost_cs == 0u, "okno #395 zaporny interval pri CS: %u %u dt %lld, lost_cs %u",
+              (unsigned)n1, (unsigned)n2, (long long)dt[0], (unsigned)Q.lost_cs);
+    }
+
     /* fpga_v3_pr_rec (zaznamy -> parovani jako v ovladaci): zaznam se znackami pri CS (bit3) se paruje, ale interval,
      * na kterem se podili, plati jen < FPGA_V3_AB_CS_LIM_U (v0.45.2; driv se zahodil cely segment a pri spojitem signalu
      * tak kazda transakce SPI stala jeden interval, t365); po prepnuti zdroje B (fpga_v3_pr_switch) az za zaznamem B

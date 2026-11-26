@@ -28,13 +28,26 @@ M = [
     ('deje: rozbaleni bez casu STM', '        const double  k   = floor((e_u - (double)ds) / 281474976710656.0 + 0.5);',
      '        const double  k   = 0.0 * e_u;'),
     ('deje: bez serazeni v case', 'for (uint32_t j = i; j > 0 && o[j]->t_u < o[j - 1]->t_u; j--)', 'for (uint32_t j = i; j > 0 && 0; j--)'),
-    ('deje: stop i pred startem', '} else if (e->ch == 1u && e->t_u > p->t_start) {', '} else if (e->ch == 1u) {'),
+    ('deje: stop i pred startem', '} else if (p->armed && (int64_t)(e->t_u - p->t_start) > p->w_u) {', '} else if (p->armed) {'),
     ('deje: souhrn B jako jednotliva hrana', 'if (e->ch == 1u && e->kind == FPGA_V3_EV_BURST) {', 'if (0) {'),
     ('deje: stop souhrnu bez periody', 'const double d = (double)k * per - (double)dl;', 'const double d = -(double)dl;'),
     ('deje: stop souhrnu i za jeho koncem', 'if (k > (int64_t)b->n - 1) { p->lost++; return out; }', ''),
-    ('deje: stop souhrnu bez ochrany', 'if (!(d > 0.0) || !prev_ok) { p->lost++; return out; }',
-     'if (!(d > 0.0)) { p->lost++; return out; }'),
-    ('deje: predelicka souhrnu ignorovana', 'if (k < 1 - P) k = 1 - P;', 'if (k < 0) k = 0;'),
+    ('deje: stop souhrnu bez ochrany', 'if (!(d > (double)p->w_u) || !prev_ok) { p->lost++; return out; }',
+     'if (!(d > (double)p->w_u)) { p->lost++; return out; }'),
+    ('deje: predelicka souhrnu ignorovana', 'if (k < -P) k = -P;', 'if (k < 0) k = 0;'),
+    # #395 (v0.45.31): okno stopu w_u (start + NULA - ~1 ns)
+    ('okno: v souhrnu ignorovano', 'const int64_t ds = dl + p->w_u;', 'const int64_t ds = dl;'),
+    ('okno: hrana pred T0 nikdy (puvodni)', 'if (k < 1 - P && (p->w_u >= 0 || (double)k * per - (double)dl > (double)FPGA_V3_AB_GUARD_U)) k = 1 - P;',
+     'if (k < 1 - P) k = 1 - P;'),
+    ('okno: hrana pred T0 bez rezervy sumu', '(double)k * per - (double)dl > (double)FPGA_V3_AB_GUARD_U)) k = 1 - P;',
+     '(double)k * per - (double)dl > 0.0)) k = 1 - P;'),
+    ('okno: hrana pred T0 i mimo okno', 'if (k < 1 - P && (p->w_u >= 0 || (double)k * per - (double)dl > (double)FPGA_V3_AB_GUARD_U)) k = 1 - P;',
+     'if (k < 1 - P && p->w_u >= 0) k = 1 - P;'),
+    ('okno: ochrana od startu, ne od bodu okna', '(k == 1 - P) || ((double)ds - (double)(k - 1) * per',
+     '(k == 1 - P) || ((double)dl - (double)(k - 1) * per'),
+    ('okno: jednotliva hrana B pred startem ignorovana', 'if (p->lb_ok && (int64_t)(p->lb_t - p->t_start) > p->w_u)', 'if (0)'),
+    ('okno: stara hrana B je stop', 'if (p->lb_ok && (int64_t)(p->lb_t - p->t_start) > p->w_u)', 'if (p->lb_ok)'),
+    ('okno: CS mez pres uint64', 'if (c && dt_u[i] >= (int64_t)FPGA_V3_AB_CS_LIM_U) {', 'if (c && (uint64_t)dt_u[i] >= FPGA_V3_AB_CS_LIM_U) {'),
     # F-0297 (v0.45.25): znamenkova vzdalenost k nejblizsi hrane B (ab.nr) = podklad NULY A-B
     ('nula: predchozi hrana misto nejblizsi', 'const double kn = floor((double)dl / per + 0.5);',
      'const double kn = floor((double)dl / per);'),
@@ -45,15 +58,15 @@ M = [
     ('nula: jen starty, ktere ochrana prijme',
      '    if (kn >= (double)(-P)) fpga_v3_stat_add(&p->nr, kn * per - (double)dl);   /* nejblizsi hrana - start */\n'
      '    const double d = (double)k * per - (double)dl;                     /* stop - start */\n'
-     '    const int prev_ok = (k <= 1 - P) || ((double)dl - (double)(k - 1) * per >= (double)FPGA_V3_AB_GUARD_U);\n'
-     '    if (!(d > 0.0) || !prev_ok) { p->lost++; return out; }\n',
+     '    const int prev_ok = (k == 1 - P) || ((double)ds - (double)(k - 1) * per >= (double)FPGA_V3_AB_GUARD_U);\n'
+     '    if (!(d > (double)p->w_u) || !prev_ok) { p->lost++; return out; }\n',
      '    const double d = (double)k * per - (double)dl;                     /* stop - start */\n'
-     '    const int prev_ok = (k <= 1 - P) || ((double)dl - (double)(k - 1) * per >= (double)FPGA_V3_AB_GUARD_U);\n'
-     '    if (!(d > 0.0) || !prev_ok) { p->lost++; return out; }\n'
+     '    const int prev_ok = (k == 1 - P) || ((double)ds - (double)(k - 1) * per >= (double)FPGA_V3_AB_GUARD_U);\n'
+     '    if (!(d > (double)p->w_u) || !prev_ok) { p->lost++; return out; }\n'
      '    if (kn >= (double)(-P)) fpga_v3_stat_add(&p->nr, kn * per - (double)dl);\n'),
-    ('par: CS bez meze intervalu', 'if (c && (uint64_t)dt_u[i] >= FPGA_V3_AB_CS_LIM_U) {', 'if (0) {'),
-    ('deje: cas startu se neulozi', '                if (out < FPGA_V3_AB_TST) p->t_st[out] = p->t_start;\n                dt_u[out++] = (int64_t)(e->t_u - p->t_start);',
-     '                dt_u[out++] = (int64_t)(e->t_u - p->t_start);'),
+    ('par: CS bez meze intervalu', 'if (c && dt_u[i] >= (int64_t)FPGA_V3_AB_CS_LIM_U) {', 'if (0) {'),
+    ('deje: cas startu se neulozi', '        if (out < FPGA_V3_AB_TST) p->t_st[out] = p->t_start;\n        dt_u[out++] = d;',
+     '        dt_u[out++] = d;'),
     ('par: CS se nerozpozna', 'const int cs  = !inv && (r->flags & FPGA_V3_R_CS) != 0u;', 'const int cs  = 0;'),
     ('par: CS jen u B', 'cs || (same && p->pa_cs), dt_u + out', 'cs, dt_u + out'),
     ('par: start z CS bez priznaku', 'p->arm_cs = (uint8_t)(p->ab.armed && c);', 'p->arm_cs = 0u;'),

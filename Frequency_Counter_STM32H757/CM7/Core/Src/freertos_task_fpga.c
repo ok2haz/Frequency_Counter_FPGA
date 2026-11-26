@@ -597,7 +597,36 @@ static volatile uint8_t s_g_kset;              /* uzivatel zadal nove K (prevezm
 static volatile uint32_t s_g_cmd_q16;          /* povel kodu (i virtualni pri emulaci) */
 static volatile uint8_t  s_g_virt;             /* 1 = smycka ridi virtualni DAC emulatoru (`fpgasim`) */
 static uint32_t  s_g_ok, s_g_rej, s_g_gap;
-static gp_gnss_t s_gq;                         /* F-0290: kvalita reseni GNSS (hystereze) */
+/* v0.45.31 (#369, t398): kruh poslednich intervalu 1PPS pro `gpsdo pps` (pise defaultTask, cte UartTask; diagnostika). */
+typedef struct { uint32_t n, seq, dticks; float e_ns; uint16_t frac; uint8_t fine, rej; int8_t d; } gp_ppsd_t;
+#define GP_PPSD_N 64u
+static gp_ppsd_t s_ppsd[GP_PPSD_N];
+static volatile uint32_t s_ppsd_w;
+/* v0.45.31 (#369, t398, L-0314): POJISTKA jemneho casu 1PPS. d = jemny (pps_ides3) - hruby (pps_cap3) cas TEZE hrany [takty] je pri
+ * zdrave ceste staly (flash APP_OSC: -3 / -2). Bitstream bez APP_OSC dal u ~20 % hran d -128 (jemny cas ~1,9 us mimo) a smycka je
+ * PRIJALA (chyby jsou parove: +-1,9 us, mez periody je propusti). Hrana s |d - ref| > GP_D_TOL se odmitne; ref = d prvni hrany osy
+ * (fine/epocha); jinou ustalenou hodnotu (zmena osy, kterou STM nepoznala) prevezme az po GP_D_REANCHOR hranach v rade, ktere se
+ * shoduji do 1 taktu -- nikdy saturovanou (-128 / 127). Bez jemneho casu (fine = 0) se nekontroluje. */
+#define GP_D_TOL       2
+#define GP_D_REANCHOR  5u
+typedef struct { int8_t ref, cand; uint8_t have, n; } gp_dchk_t;
+static gp_dchk_t s_dchk;
+static int gp_iabs(int v) { return (v < 0) ? -v : v; }   /* bez <stdlib.h> */
+static uint32_t  s_g_drej;                     /* hran odmitnutych pojistkou d */
+static int gp_dchk_step(gp_dchk_t *c, int8_t d)          /* 1 = hrana v poradku */
+{
+    const int sat = (d == INT8_MIN) || (d == INT8_MAX);
+    if (!c->have) { c->have = 1u; c->ref = d; c->n = 0u; return 1; }
+    if (gp_iabs((int)d - (int)c->ref) <= GP_D_TOL) { c->n = 0u; return 1; }
+    if (sat) { c->n = 0u; return 0; }
+    if (c->n != 0u && gp_iabs((int)d - (int)c->cand) <= 1) {
+        if (++c->n >= GP_D_REANCHOR) { c->ref = d; c->n = 0u; return 1; }
+    } else {
+        c->cand = d; c->n = 1u;
+    }
+    return 0;
+}
+static gp_gnss_t s_gq;                        /* F-0290: kvalita reseni GNSS (hystereze) */
 static uint32_t  s_g_gnss_drop;                /* kolikrat kvalita klesla pod mez */
 static uint8_t   s_g_blk;                      /* duvod, proc posledni hrana 1PPS nebyla prijata (GPSDO_WHY_NONE = prijata) */
 /* v0.40.1 (STATUS #337b): interval PSEQ 1 -> 2 po startu FPGA (falesna prvni hrana) */
@@ -1023,9 +1052,20 @@ void gpsdo_tick(void)
              * zmenu osy by nesl posun az ~3 takty (latence + faze PLL) */
             s_g_ts_prev = p.ts; s_g_have_prev = 1u;
             s_g_frac_prev = p.frac; s_g_fine_prev = p.fine; s_g_ep_prev = p.epoch;
+            s_dchk.have = 0u;                                  /* #369: nova osa -> d prvni hrany je novy ref */
+            if (p.fine) (void)gp_dchk_step(&s_dchk, p.d);
             double q; uint32_t rn;
             if (saw_lookup(p.first_ms, &q, &rn)) { s_q_prev = q; s_q_rec_n = rn; s_q_have = 1u; } else s_q_have = 0u;
             s_e_prev_ok = 0u;
+        } else if (p.fine && !gp_dchk_step(&s_dchk, p.d)) {
+            /* #369 (v0.45.31): jemny cas nesouhlasi s hrubym -> hranu odmitnout BEZ posunu s_g_ts_prev: dalsi interval pak vede
+             * od posledni dobre hrany (ns = 2, smycka to umi), vadny cas se do faze nedostane */
+            gp_ppsd_t *pd = &s_ppsd[s_ppsd_w % GP_PPSD_N];
+            pd->n = p.n; pd->seq = p.seq; pd->dticks = p.ts - s_g_ts_prev; pd->frac = p.frac; pd->fine = p.fine;
+            pd->e_ns = 0.0f; pd->rej = 3u; pd->d = p.d;
+            __DMB();
+            s_ppsd_w++;
+            s_g_rej++; s_g_drej++; s_e_prev_ok = 0u; s_pm_have = 0u;
         } else {
             uint32_t dticks = p.ts - s_g_ts_prev;              /* mod 2^32 */
             const double dfrac = ((double)p.frac - (double)s_g_frac_prev) / 16384.0;   /* v0.37.0: jemny cas */
@@ -1040,9 +1080,15 @@ void gpsdo_tick(void)
             double dq = dq_ok ? (q - s_q_prev) : 0.0;
             if (q_ok) { s_q_prev = q; s_q_rec_n = rn; s_q_have = 1u; } else s_q_have = 0u;
 
+            /* v0.45.31 (#369, t398): diagnosticky kruh intervalu 1PPS (`gpsdo pps`): bez APP_OSC (SRAM, seed 7) odmitnuto ~58 %
+             * hran -- kruh ukaze, o kolik a jak (cele takty / jemna cast / nahodne bity) se interval lisi od celych sekund. */
+            gp_ppsd_t *pd = &s_ppsd[s_ppsd_w % GP_PPSD_N];
+            pd->n = p.n; pd->seq = p.seq; pd->dticks = dticks; pd->frac = p.frac; pd->fine = p.fine;
+            pd->e_ns = (float)(e_t * 1000.0 / (double)p.clk_mhz); pd->rej = 0u; pd->d = p.d;
             if (ns < 1u || ns > 40u || fabs(e_t) > GPSDO_Y_MAX * (double)ns * F) {
                 s_g_rej++; s_e_prev_ok = 0u; s_mon_x = 0.0;    /* 10 Hz bez fixu dava ns = 0 */
                 s_pm_have = 0u;
+                pd->rej = 1u;
             } else {
                 if (ns > 1u) s_g_gap++;
                 double e_ns = e_t * 1000.0 / (double)p.clk_mhz;
@@ -1077,7 +1123,7 @@ void gpsdo_tick(void)
                     if (s_g_kset) { s_gc.kdac = s_g_kdac; s_gc.k0 = s_g_kdac; s_g_kset = 0u; }
                     s_gc.tau = s_g_tau;
                     s_gc.pm_ns = s_pm_ns;                      /* audit 2026-10-20: zmereny sum 1PPS do FLL */
-                    if (core_step(&s_gc, e_use, ns)) { s_g_ok++; s_g_last_ok_ms = now; } else s_g_rej++;
+                    if (core_step(&s_gc, e_use, ns)) { s_g_ok++; s_g_last_ok_ms = now; } else { s_g_rej++; pd->rej = 2u; }
                     if (s_gc.diverged) {
                         s_g_en = 0u; g_set_state(GPSDO_OFF, GPSDO_WHY_DIVERGE);
                     } else if (s_gc.state != s_g_state && (s_g_state == GPSDO_FLL || s_g_state == GPSDO_LOCK)) {
@@ -1085,6 +1131,8 @@ void gpsdo_tick(void)
                     }
                 }
             }
+            __DMB();
+            s_ppsd_w++;                                        /* zaznam hotovy az ted (cte UartTask) */
         }
     }
 
@@ -1253,6 +1301,25 @@ static int st_tau_advise(void)
     return ok;
 }
 
+void gpsdo_pps_dump(uint32_t n)
+{
+    const uint32_t w = s_ppsd_w;
+    if (n > GP_PPSD_N) n = GP_PPSD_N;
+    if (n > w) n = w;
+    printf("GPSDO 1PPS: pojistka d (jemny - hruby): ref %d, odmitnuto %lu (mez +-%d taktu, novy ref po %u shodnych)\n",
+           (int)s_dchk.ref, (unsigned long)s_g_drej, GP_D_TOL, GP_D_REANCHOR);
+    printf("GPSDO 1PPS: poslednich %lu intervalu (z %lu): n seq dticks frac fine chyba_ps rej (0 prijato, 1 mez periody, 2 smycka,"
+           " 3 pojistka d) d (jemny - hruby hrany, takty)\n",
+           (unsigned long)n, (unsigned long)w);
+    for (uint32_t i = n; i-- > 0u; ) {
+        gp_ppsd_t d = s_ppsd[(w - 1u - i) % GP_PPSD_N];     /* kopie; pri soubeznem zapisu muze byt radek roztrzeny */
+        const float e = d.e_ns * 1000.0f;
+        const long ps = (e > 2.0e9f) ? 2000000000L : (e < -2.0e9f) ? -2000000000L : (long)e;
+        printf("  %lu %lu %lu %u %u %ld %u %d\n", (unsigned long)d.n, (unsigned long)d.seq, (unsigned long)d.dticks,
+               (unsigned)d.frac, (unsigned)d.fine, ps, (unsigned)d.rej, (int)d.d);
+    }
+}
+
 int gpsdo_selftest(void)
 {
     /* Skutecne K modelu ruzne od vychoziho odhadu 3,85e-11 (0,44x .. 3,1x): FLL si ho zmeri a zamkne. */
@@ -1272,6 +1339,18 @@ int gpsdo_selftest(void)
     (void)st_run(GPSDO_KDAC_DEFAULT, 1.0e-11, 3000u, &la, &ye, &xe, &dv);
     ok = ok && dv;
     ok = ok && st_tau_advise();
+    /* #369 (v0.45.31): pojistka d. Prvni hrana = ref; +-2 drzi; saturace a odlehla hodnota odmitnuta; novy ref az po 5 shodnych
+     * (s toleranci 1); saturovana hodnota nikdy ref nezmeni. */
+    {   gp_dchk_t c = { 0, 0, 0u, 0u };
+        ok = ok && gp_dchk_step(&c, -3) && gp_dchk_step(&c, -2) && gp_dchk_step(&c, -5) && gp_dchk_step(&c, -1);
+        ok = ok && !gp_dchk_step(&c, INT8_MIN) && !gp_dchk_step(&c, -9) && gp_dchk_step(&c, -3);
+        for (int i = 0; i < 4; i++) ok = ok && !gp_dchk_step(&c, (int8_t)(-9 + (i & 1)));   /* 4 shodne -9/-8: jeste ne */
+        ok = ok && gp_dchk_step(&c, -9) && (c.ref == -9) && gp_dchk_step(&c, -10) && !gp_dchk_step(&c, -3);
+        gp_dchk_t s = { 0, 0, 0u, 0u };
+        (void)gp_dchk_step(&s, -3);
+        for (int i = 0; i < 20; i++) ok = ok && !gp_dchk_step(&s, INT8_MIN);                /* saturace: nikdy novy ref */
+        ok = ok && (s.ref == -3);
+    }
     /* F-0290: brana kvality GNSS. Start = spatna; dobra az po GPSDO_GNSS_GOOD_S hranach v rade; pada hned; hystereze. */
     {   gp_gnss_t q = { 0u, 0u };
         for (unsigned i = 0; i + 1u < GPSDO_GNSS_GOOD_S; i++) ok = ok && !gp_gnss_step(&q, 1, 9u, 0.9f);
