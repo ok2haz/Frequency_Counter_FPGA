@@ -132,6 +132,7 @@
 | Funkce | Stav |
 |---|---|
 | Hlavní obrazovka (hybridní/klasické rozložení): velké číslo (až 15 číslic), Allan náhled, statistiky, mini trend, RF bargraf | ✅ |
+| Pilulky hlavičky: **stav smyčky GPSDO** (LOCK / FLL / HOLD s dobou v režimu / WAIT, ze `gpsdo_get`) a **CAL = stav kalibrace TDC** (OK / běží, chybí nebo teplota FPGA posunutá o ≥ 3 °C / selhání / bez FPGA) — do v0.45.31 konstanta „HOLD 2h 14m“ a pevné CAL (revize UI U01, U28) | 🟡 v0.45.32 (ověřeno po flashi, ⬜ po power-cyklu) |
 | ~50 oken: MENU, Měření, Nástroje, Nastavení, GPS, System Health, Senzory, Grafy, Přehled kanálů, Allan/Histogram/Spektr, Analýza, GPSDO TIE, Datalog, Kvalita GPS, SD karta, Paměť, Selftest, Chyby, Čas, Síť, Alarmy, Sestavy … (seznam `s_view` v `docs/HW_REFERENCE.md`) | ✅/🟡 |
 | Dvě úplné ovládací cesty: **dotyk i encoder** (fokus, registr tlačítek) | ✅ |
 | 5 barevných schémat, jas + auto‑dim, animace a grafické efekty (přepínatelné) | ✅ |

@@ -6791,3 +6791,44 @@ bitstream 0x0420 (ab_test/) + Si5356 CLK0/1 zpet na 100 MHz (REGMAP z HEAD). Ved
   ~1 ns nestaci. Zpozdeni o takt vyrovnej v aritmetice (zde `pcnt - 1`) a over, ze se osa (K) nezmenila: test proti puvodnimu RTL.
 - **Detekce:** `gpsdo pps 64` (sloupec d: ustaleny stav -4..-2), `status` 1PPS odmitnuto/pojistka; simulace `ppsv3` (K, d) + mutace.
 - **Stav:** ✅ simulace + mutace, ✅ deska SRAM (1,6 h, 0 odmitnuti) a flash (2026-11-26), ⬜ po power-cyklu
+
+## L-0316 — Stavový prvek UI musí číst skutečný stav, ne zástupnou konstantu z návrhu (revize UI U01, U28)
+- **Datum:** 2026-11-26
+- **Oblast:** UI, hlavička hlavní obrazovky (`screen_main.c` `render_header`)
+- **Symptom:** pilulka HOLD ukazovala „2h 14m“ i při zamčené smyčce GPSDO; pilulka CAL byla trvale stejná. Uživatel to bral
+  jako údaj přístroje.
+- **Příčina:** obě pilulky vznikly jako maketa rozložení (`SCR_S_HOLD_V` = konstantní řetězec ve `screen_main_data.c`) a po
+  zprovoznění smyčky (#305) a kalibrace TDC (#328) se nikdy nenapojily na data. Kreslení i barvy byly hotové, takže nic
+  nevypadalo nedodělaně.
+- **Oprava:** `hdr_loop_pill` (stav ze `gpsdo_get`), `hdr_cal_level` (stav kalibrace TDC z rámce FPGA a teploty), překreslení
+  hlavičky při změně klíče `screen_main_hdr_key()`; konstanta odstraněna.
+- **Pravidlo:** prvek, který vypadá jako stav nebo měření, buď čte skutečnou proměnnou, nebo nese viditelnou značku makety
+  (jako „SIM“ u čísla) -- zástupný text bez značky se do obrazu nedává.
+- **Detekce:** grep `screen_main_data.c` a `app_gpsdo.c` na řetězcové konstanty s čísly a jednotkou („[0-9]+h”, „min“, „ppb“)
+  použité jako hodnota pilulky/karty; revize snímků oken (`noc_logs/_rozbor/ui_shots.py`) v různých stavech přístroje.
+- **Stav:** aktivní; ✅ po flashi v0.45.32, ⬜ po power-cyklu
+
+## L-0317 — Statistika okna se nuluje se stejnou epochou signálu jako pyramida (revize UI U03)
+- **Datum:** 2026-11-26
+- **Oblast:** UI okno Prezentace (34), `app_gpsdo_tick_stats_sample`
+- **Symptom:** po přepnutí signálu (10 MHz → 137 MHz) okno ukazovalo průměr, σ a peak-peak přes oba signály (σ stovky kHz).
+- **Příčina:** Allan/trend pyramida se při změně signálu nuluje (L-0101/L-0102, práh 10⁻⁴ v `screen_main.c`), ale statistika
+  okna Prezentace měla vlastní akumulátor bez napojení na tuto událost.
+- **Oprava:** `screen_main_signal_epoch()` (roste na SIM→REAL a při změně signálu), okno při změně epochy nuluje svou statistiku
+  i časy min/max.
+- **Pravidlo:** každý nový akumulátor nad měřením se napojí na `screen_main_signal_epoch()`; vlastní detekci „signál se změnil“
+  nepiš, druhý práh se rozejde s prvním.
+- **Detekce:** `fpgasim v3 on 10000000`, pak `fpgasim v3 on 137000000` a `view 34`: σ musí po přepnutí začít znovu.
+- **Stav:** aktivní; ✅ po flashi v0.45.32 (build, selftest), ⬜ přepnutí signálu na desce, ⬜ po power-cyklu
+
+## L-0318 — Dvě cesty téže funkce: oprava jedné se má přenést do druhé (revize UI U29)
+- **Datum:** 2026-11-26
+- **Oblast:** `screenshot.c` (UART a SD)
+- **Symptom:** snímek přes UART nesl švy ze dvou framů (animované okno), snímek na SD ne.
+- **Příčina:** anti-tearing kopie front bufferu do SDRAM scratche byla doplněna jen do cesty na SD; UART cesta četla živý front
+  buffer po řádcích ~sekundu, mezitím UiTask flipnul. Komentář u UART cesty problém popisoval jako „rozpracováno“.
+- **Oprava:** `screenshot_emit_bmp` kopíruje front buffer do `SS_SCRATCH` stejně jako SD cesta.
+- **Pravidlo:** když opravuješ jednu ze dvou cest téže funkce, oprav i druhou nebo je slij do jedné; komentář „rozpracováno“
+  v sesterské cestě je nález, ne dokumentace (navazuje L-0018).
+- **Detekce:** `screenshot` na hlavní obrazovce (Allan se překresluje) -- bez švu v grafu.
+- **Stav:** aktivní; ✅ po flashi v0.45.32, ⬜ po power-cyklu

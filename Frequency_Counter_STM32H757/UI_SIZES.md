@@ -102,6 +102,19 @@ baseline `rect.y + UI_DIM_CARD_PAD_Y(9) + 16` = **`rect.y + 25`**, text tedy sah
 
 ## Změnový log
 
+- **2026-11-26 (revize UI, v0.45.32, `docs/audit/2026-11-26_revize-ui.md`)** — jen posuny a vybrané rozměry, žádný cíl
+  pod 7 mm nepřibyl:
+  - **NÁSTROJE** (s_view 48): 9 dlaždic (přibyly UKÁZKY ANIM. a STATUS RIBBON); tlačítka „PŘÍKLADY ANIMACÍ >“ (okno Animace)
+    a „STATUS RIBBON >“ (okno Efekty) zrušena. `ANIM_TOGGLE_RECT` y 78 → 98 (pod nadpis karty).
+  - **ALARMY**: `MUTE_RECT` {580,196,180,60} (7,0 mm), poznámka o mute jedním řádkem sans_16 uvnitř karty.
+  - **ALLAN/HISTOGRAM patka**: `LOGY_RECT` {330,417,130,61}, `DETREND_RECT` {470,417,170,61} (7,1 mm).
+  - **Histogram**: kreslicí plocha od y+62 (pod overlay textu), výška h−84.
+  - **Čítač detail** řádky +12 px (116..320), **Analýza** 114/146/178/210, **Chyby** `EL_ROW0` 128 / `EL_ROW_H` 32.
+  - **DISPLEJ**: prodleva auto-dim mono_18; **SD karta**: poznámky sans_16 na baseline 328/350; **PŘÍSTUP**: hodnota
+    řádku „Ovládání“ (mono_22, box 196 px do x 426).
+  - **Hlavička**: pilulka smyčky GPSDO (LOCK/FLL/HOLD+doba/WAIT) na místě HOLD, CAL barvou stavu kalibrace TDC
+    (šířky beze změny pořadí, rozpočet `HDR_PILL_LIMIT`).
+
 - **2026-08-29 (reorganizace rozcestníků — 4. iterace, 3 úrovně)**:
   - **TOP MENU → 4 velké dlaždice** 346×160 (x=44/410, y=68/240): Nastavení > · System Health ·
     Diagnostika > · Měření >.

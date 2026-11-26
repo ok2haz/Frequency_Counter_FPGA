@@ -3,7 +3,15 @@
 > Aktualizuj **na začátku a na konci každého sezení**. Tenhle soubor je jediný
 > zdroj pravdy o tom, co je hotové — kontext CLI sezení se nepřenáší.
 
-**Poslední aktualizace:** 2026-11-25 (vecer, samostatna nocni prace do 5:00 na zadani uzivatele, NECOMMITNUTO) - **v0.45.31:**
+**Poslední aktualizace:** 2026-11-26 (odpoledne, NECOMMITNUTO) - **v0.45.32 = revize UI displeje U01-U29** (`docs/audit/2026-11-26_revize-ui.md`,
+STATUS #397, L-0316..L-0318): opraveno 27 nalezu (pilulka smycky GPSDO misto konstanty HOLD, CAL = stav kalibrace TDC, Prezentace nominal + statistika
+pri zmene signalu, Holdover ze smycky, kanal B v Citac detail, heap 48 KB, prekryvy/orezy v 15 oknech, osa Trendu, Kvalita GPS, U+2014, demo okna do
+NASTROJU, UART snimek z kopie FB); U25 diakritika odlozena, U27 RAM D1 jen rozbor. Build 0 varovani, `.text` 811 288 -> 812 800, audit 103/0/2;
+✅ deska po flashi (SW reset): selftest 16/16, FONTY 0, LTDC 0, `ui_check` 56 oken +0/+0. **FPGA:** formalni vydani FW 0x050C (bez APP_OSC)
+`ab_test/FW_0x050C_v3_20261126-1140_c51cb1f.fs`, PASS na 1. sestaveni, NENAHRANO (STATUS #398). 🔑 **Pokracovat zde:** commit v0.45.32 + tag,
+power-cyklus, overit U01/U03/U28 v jinych stavech; test #398 v SRAM pred rozhodnutim o flashi.
+
+**Předtím:** 2026-11-25 (vecer, samostatna nocni prace do 5:00 na zadani uzivatele, NECOMMITNUTO) - **v0.45.31:**
 (1) **#395** okno stopu intervalu A->B (stop = prvni hrana B po start + NULA - 1 ns; L-0313; host test + 9 mutaci; ✅ deska t395: soubeh hran
 bez zahazovani, NULA -16,27 ns -> +0,07 ns); (2) **#295 vedlejsi**: UART `si5356` zachova generator (`si5356_reinit_keep_gen`, ✅ deska);
 (3) **F-0334** napoveda v okne PRISTUP + box jmena uz nemaze okraj tlacitka POVOLIT (✅ snimek pres UART). Build 0 varovani, audit 103/0/2,
