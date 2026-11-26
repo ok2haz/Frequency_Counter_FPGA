@@ -2,6 +2,17 @@
 
 Nejnovější nahoře. „Uživatel“ = rozhodl OK2HAZ, „návrh“ = rozhodnuto v návrhu, stačí říct, pokud jinak.
 
+## 26. 11. 2026 odpoledne (revize v6 → v7, `REVIZE_2026-11-26.md`)
+
+| Rozhodnutí | Kdo | Proč, důsledek |
+|---|---|---|
+| Architektura **2 + 1** (A, B + samostatný vstup C) | uživatel (menu) | GHz jen přes C bez relé; 2 kanály GHz by potřebovaly RF relé na BNC (+25–60 USD, dostupnost) |
+| Komparátor **LMH7322 ve všech kanálech** (2 pouzdra: A + C, B) | uživatel (menu) | datasheet přečten: 700 ps, rozptyl 75 ps (20–100 mV) / 5 ps (> 100 mV), 3,9 Gb/s, hystereze odporem RHYS–RHREF (bez −6 V), ~11 USD/pouzdro |
+| Buffer 1 MΩ **BUF802 + OPA140 ponechat** | uživatel (menu) | integrovaná ochrana, pA svody, µV ofset |
+| Dělení **V5**: A, B ÷1 (sklon ↑/↓), C ÷1 / ÷16 přepínatelně **na pin A i na pin B** | uživatel (menu) | C je plný třetí kanál (události ≤ 200 MHz, GHz ÷16) spárovatelný s A i B (interval A→C, poměr A/C); rozbočovač C 1:2 (MC100EP11) do obou MC100EP57; C jen sklon ↑ |
+| Detektory **LT5537 na A, B + ADL5513 na C** | uživatel (menu) | A, B téměř od DC do 1 GHz, 83 dB ±1 dB; C 1 MHz – 4 GHz, 80 dB; potřeba ~44 dB (rezerva ~20 dB) |
+| Rozpočet v7 ~280 USD kusově | odhad | `REVIZE_2026-11-26.md` kap. 7.3; součástky `[V]` ověřit v PDF |
+
 ## 26. 11. 2026 (verze 6, zjednodušení kvůli ceně, ⬜ návrh, součástky ověřit v PDF)
 
 | Rozhodnutí | Kdo | Proč, důsledek |
