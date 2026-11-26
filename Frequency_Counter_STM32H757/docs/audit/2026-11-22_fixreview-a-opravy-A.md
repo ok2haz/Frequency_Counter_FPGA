@@ -97,4 +97,8 @@ X-GPSDO tedy posle. V rezimu s heslem to nevadi (prohlizec heslo sam nepripoji),
   `ui_font_sans_16`, zacatek x = 40; "Cteni je vzdy povolene; tenhle prepinac ridi jen ZAPIS" sahá za x = 430).
 - **Dukaz:** snimek obrazovky po power-cyklu 2026-11-22 - konec 2. a 3. radku napovedy je pod tlacitkem.
 - **Puvod:** oba prvky od `c802108` (2026-08-24); NEJDE o regresi F-0315 (ta pridala `ACC_NOPASS_RECT` na y 212, NOVE HESLO uz na 300 bylo).
-- **Oprava (navrh):** zalomit napovedu do sloupce x 40..420 (4 kratsi radky) nebo ji presunout pod karty. **Stav:** otevreno.
+- **Oprava (navrh):** zalomit napovedu do sloupce x 40..420 (4 kratsi radky) nebo ji presunout pod karty. **Stav:** opraveno
+  2026-11-25 v0.45.31 (necommitnuto) podle navrhu: 4 radky po <= 36 znacich, baseline 300/322/344/366, x 40..~370. Overeno
+  snimkem pres UART (`view 42` + `tools/screenshot_uart.py`) po flashi. Tymz snimkem nalezen a opraven i box jmena uzivatele
+  (`dtext_tall` 380 px do x 610 mazal spodni okraj tlacitka POVOLIT v x 430-610; mono_22 ma ascent 22, komentar pocital s mono_20)
+  -> 196 px jako heslo (F-0331). ⬜ po power-cyklu.

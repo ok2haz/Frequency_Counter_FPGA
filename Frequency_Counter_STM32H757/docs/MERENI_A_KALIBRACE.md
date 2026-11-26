@@ -2033,3 +2033,134 @@ Deska po power-cyklu 2026-11-17 ~21:10, LOCK od 21:15. ETH logger `tools/gpsdo_l
   nejvyssi 244, max tap 264 -> bubliny nad prvni nulou (beze zmeny cely beh, nezhorsuje se), nejvetsi bin 150 ps; rezerva
   retezu A 32 / B 24 tapu z 268, za koncem 0.
 - **Nejistota reference** po celou dobu `zmereno` 0,019 ppb; na konci drift kodu 32 ppt/h, prochazka 47 ppt/sqrt(h).
+
+### 2026-11-24 16:45 -> 17:31 — t394: rozhodujici test #369, bitstream BEZ APP_OSC se STM v0.45.30 (FW 0x050A: flash appOscS6 proti SRAM noAppOsc_s6)
+
+Zapojeni CLK_2 -> A, CLK_4 -> B; deska po teplem power-cyklu (predtim studeny start, Si5356 nezamkl, STATUS #295). Postup jako t386/t387
+(`noc_logs/_rozbor/t394.py`, srovnani `t394_cmp.py`, data `t394/flash`, `t394/sram`): A) sum znacky kanalu A (B vypnut) INT0-2 a FRAC po 3 min,
+B) interval A->B pri 6 odstupech (prepis CLK4) po 70 s, C) NULA A-B (jen flash). FPGA 0x4A 34,9 -> 36,1 C, OCXO 45,6-46,6 C, GPSDO LOCK.
+SRAM `programmer_cli --run 2` (3,9 s), navrat `--run 1`; SPI ERR jen serie MAGIC/VER po kazde rekonfiguraci (56 + 5), jinak 0.
+
+| | flash APP_OSC | SRAM bez APP_OSC (seed 6) |
+|---|---|---|
+| koherence 100/10 MHz (FPGA DIAG) | neplatne | platne |
+| sum znacky A, stojici faze INT0/1/2 (celkem) | 88,8 / 94,9 / 76,9 ps | **10,4 / 31,5 / 37,4 ps** |
+| ... uvnitr dilu faze | 28,5 / 43,7 / 15,5 ps | 1,0 / 29,9 / 3,9 ps |
+| tocici se faze FRAC (celkem / v dilu) | 119,9 / 92,1 ps | 127,2 / 95,8 ps |
+| interval A->B, sigma (odstupy mimo soubeh hran) | 141-278 ps (6 z 6) | 158-220 ps (5 z 6) |
+| rozsah max-min v jednom odstupu | 1,15-1,78 ns | 0,95-1,40 ns |
+| skoky o periodu signalu (t386/t387: stovky na tento pocet) | 0 z 17 042 | **0 z 14 203** |
+
+- **#369 krok 5 (cast A->B): bitstream bez APP_OSC interval A->B se soucasnym STM NEROZBIJE.** Obraz t386/t387 (skoky +100 ns v nekterych
+  fazich startu, sigma 3,7-56 ns, pri stejne cetnosti by tu vyslo nekolik set skoku) se neopakoval. Rozdil proti t386/t387 je STM
+  (v0.45.10 -> v0.45.30; parovani prepsane ve v0.45.23, stop ze souhrnu B, L-0294). HYPOTEZA: vadu delalo stare parovani; nevylouceno, ze
+  jednotlive znacky B jsou dal obcas vadne a nove parovani je jen nevidi (souhrn B je LSQ pres hrany segmentu) -> overit sumem znacky
+  kanalu B (etapy A s CLK_4 -> B, A vypnut) a delsim behem.
+- **Sum znacky pri stojici fazi bez APP_OSC 2,5-8x nizsi** (potvrzuje t384). Pri tocici se fazi a v intervalu A->B zisk neni, vladne chyba
+  podle faze e(phi) (#347). Zisk plati pro signaly koherentni s taktem (faze stoji), ne pro obecny signal.
+- **AB1 (SRAM) = soubeh hran A a B, ne vada bitstreamu:** prepis CLK4 dal odstup -0,126 ns (nejblizsi hrana B - start, sigma 95 ps).
+  „Prvni hrana B po startu" je pak dvojznacna: 267 intervalu ~0,04 ns, 65 ~99,65 ns, **2 507 z 2 839 startu zahozeno** („souhrn B pres
+  start"). Totez nastane i s APP_OSC (tam zadny odstup blizko 0 nepadl). -> STATUS #395.
+- **NULA A-B (flash, odstup 91,08 ns):** `fpga ab zero` nastavil -8,874 ns (sigma 138 ps, 1 723 startu), interval po odectu **99,98 ns**
+  = jedna perioda, ne 0. Zobrazeny interval = prumer intervalu „prvni hrana B po startu" minus nula (`screen_main.c:1228`,
+  `uart_ab_show`), takze pri zaporne nule (kanal B rychlejsi nez A) ukaze tentyz signal na obou vstupech periodu. -> STATUS #395.
+- Po testu: generator vracen na stav pred zasahem (CLK2 137,123456 / CLK4 150 / CLK6 200 MHz; CLK2 prepsal rucni `si5356`, #295),
+  parovani vypnuto, nula zrusena, FPGA z flash.
+
+### 2026-11-25 21:49 -> 21:57 — t395: overeni opravy #395 (okno stopu A->B), STM v0.45.31 po flashi (SW reset), FPGA flash appOscS6
+
+Zapojeni CLK_2 -> A, CLK_4 -> B (`noc_logs/_rozbor/t395.py`, data `t395/`). Flash CM7 `STM32_Programmer_CLI -c port=SWD -w ... -v -rst`
+(verify OK); po startu `selftest` 16/16, `fpga v3 test` PASS, CM4 SCPI/HTTP PASS.
+- **S (soubeh hran):** A +0,041 Hz, B +0,045 Hz -> odstup A-B klesa 0,4 ns/s. Mediany po ~0,75 s: +0,76 / +0,48 / +0,30 / +0,12 /
+  +0,05 / -0,43 ns, vsechny dotazy bez zahozenych startu a s rozsahem < 0,5 ns (v0.45.30 pri -0,13 ns: 88 % zahozeno, smes 0,04 /
+  99,65 ns). Od medianu ~-0,6 ns zahazuje ochrana u hrany okna (bod okna = start - 1 ns, GUARD 305 ps; sigma intervalu ~250 ps) --
+  celkem 53 startu, pak preskok na ~98,7 ns (zamer: jen 1 dotaz se smesi). Zachyceno 11 187 intervalu.
+- **N (zaporna NULA):** 3. prepis CLK4 dal nejblizsi hranu -16,272 ns (interval 83,728 ns = perioda - 16,27). `fpga ab zero` ->
+  -16,266 ns (sigma 253 ps, 703 startu); po odectu **+0,073 ns**, sigma 252,5 ps, 1 064 intervalu, 0 zahozeno, poslednich 16 v
+  -0,40 .. +0,22 ns (v0.45.30 by ukazal ~100 ns, viz t394).
+- **R (regrese, bez nuly):** odstup 57,873 ns, sigma 176,3 ps, min 57,091 max 58,471 ns, 0 zahozeno (t394 APP_OSC 141-278 ps).
+- Po testu: `fpga ab clear`, parovani vypnuto, generator vracen (`t394.py restore`: CLK2 137,123456 / CLK4 150 / CLK6 200 MHz).
+
+### 2026-11-25 22:06 -> 11-26 00:34 — t396 / t397 na flash APP_OSC (STM v0.45.31, FW 0x050A appOscS6) — srovnavaci zaklad pro #369
+
+⚠️ Serie mela byt flash vs. SRAM bez APP_OSC, ale `programmer_cli --run 2` hlasil „Cable failed to open via the channel" (a stejne
+navrat `--run 1`), takze VSECHNY behy bezely na flash APP_OSC (`fpga diag`: koherence neplatne). Data „sram" prejmenovana na `flash2`.
+Po zastaveni `--scan --cable-index 1` kabel i GW1NR-9C nasel -> chyba prechodna; skript noci 2 proto po nahrani overuje koherenci.
+- **t396 (sum JEDNOTLIVYCH znacek kanalu B, A vypnut; `noc_logs/_rozbor/t396.py`):** prvni rozbor chybny (sigma ~2 ms): B byl na
+  zacatku etapy nemereny kanal -> ochrana proti presluchu P 16, `fpga ev on` ji vypne az po nekolika segmentech a index hran zmeni
+  meritko; rozbor ted bere usek po posledni zmene predelicky (`t396.py rozbor <beh>`). Flash / flash2: stojici faze INT0-2 sigma
+  50,6 / 86,2 / 79,4 a 75,3 / 85,7 / 106,8 ps (uvnitr dilu 24-40 ps), tocici FRAC 150,9 / 149,0 ps (v dilu ~100 ps),
+  **odchylek > 1 ns 0** (cca 29 000 znacek). Kanal B je na APP_OSC stejny jako A (t394: 77-95 / 120 ps).
+- **t397 (hodina A->B, posuvny odstup 0,1 ns/s = 3,6 periody; `t397.py`):** flash 143 462 a flash2 143 625 intervalu,
+  **SKOKU > 5 ns 0**, robustni sigma rezidui 163,5 / 164,0 ps; zahozeno 587 / 431 startu (`t397_lost.py`): VSECHNY u hrany okna
+  (median predchoziho dotazu -0,65 .. -0,94 ns: 567 / 406) a hned za preklopenim (~98,5 ns: 20 / 25); u nuly a jinde 0. Okno #395
+  tedy pracuje podle navrhu, cena = ~150 zahozenych startu na kazdy pruchod odstupu hranou okna.
+
+### 2026-11-26 00:36 -> 02:45 — t394/t396/t397/t398: zkusebni bitstream BEZ APP_OSC `TEST_FW_0x050B_v3_noAppOscS7_20261125-2108` (SRAM)
+
+Bitstream: `pnr_seeds run base 8` na zdroji 0x050B (7/8 PASS, median +0,160 ns, min -0,154, max +0,478 ns; kriticke cesty ruzne:
+`u_ipps/bw_s0` 3x, `u_pca/pc`, `u_pcb/pc`, tabulka TDC, `pr_b -> hx_b`, `u_pps`) -> seed 7 (+0,478 ns, CLS 80 %) vydan `tools/rel_abl.py`.
+Nahrani do SRAM overeno `fpga diag` (koherence 100/10 MHz platne). ⚠️ `programmer_cli` spousteny z ULOHY NA POZADI (`powershell -File`)
+opakovane hlasil „Cable failed to open via the channel" (i s `--scan-cables` pred operaci), z interaktivni relace prosel vzdy ->
+nahravat/vracet jen interaktivne a vysledek vzdy overit koherenci.
+
+| | flash APP_OSC (0x050A appOscS6) | SRAM bez APP_OSC (0x050B seed 7) |
+|---|---|---|
+| sum znacky A, stojici faze INT0/1/2 | 88,8 / 94,9 / 76,9 ps (t394) | **35,2 / 25,6 / 3,9 ps** |
+| sum znacky A, FRAC | 119,9 ps | 112,4 ps |
+| sum znacky B, stojici faze (t396) | 50,6 / 86,2 / 79,4 a 75,3 / 85,7 / 106,8 ps | **10,3 / 28,0 / 33,5 ps** |
+| sum znacky B, FRAC | 150,9 / 149,0 ps | 121,3 ps |
+| interval A->B, 6 odstupu (t394) | sigma 141-278 ps, 0 skoku | sigma 155-273 ps, 0 skoku, 0 zahozeno |
+| hodina A->B, posuvny odstup (t397) | 0 skoku, robustni sigma 163,5 / 164,0 ps | **0 skoku, robustni sigma 92,0 ps** (143 709 intervalu) |
+| intervaly 1PPS (t398, `gpsdo pps`) | dticks - 1e8 = -1..+2, \|chyba\| > 25 ns 0 z 64 | **-5..+5 taktu, \|chyba\| > 25 ns 55 z 377 (14,6 %)** |
+| odmitnute hrany 1PPS za ~2 h serie | 0 | **68 -> 2 743 (~58 % v hodine t397)**, sawtooth vypnut (rozptyl 4,4e6 ns2) |
+
+- **Bitstream bez APP_OSC je pro TDC lepsi** (sum znacek pri stojici fazi 2-10x nizsi na A i B, hodinovy interval A->B 92 misto 164 ps,
+  zadny skok), **ale ROZBIJI 1PPS**: hruby cas hrany 1PPS je obcas posunuty o cele takty 10 ns (nejcasteji -4 takty = -40 ns, dalsi
+  interval +35..+45 ns zpet), jemna cast IDES8 v poradku. Pri vysoke aktivite (parovani, udalosti, oba kanaly na 10 MHz) to bylo horsi:
+  58 % hran odmitnuto a chyby rad us (rozptyl sawtooth 4,4e6 ns2); v klidnem mereni (A 137 MHz, B 150 MHz) 14,6 % intervalu > 25 ns,
+  zadne odmitnuti. Na flash APP_OSC po navratu za 5 min 0 novych odmitnuti, sawtooth zpet (rozptyl 295 ns2).
+- **Misto POTVRZENO (t398, STM v0.45.31 `gpsdo pps` s `d` = jemny - hruby cas TEZE hrany, `t398_rozbor.py`):** hruby cas pocita
+  `pps_cap3` z vlastniho synchronizatoru pinu, jemny `pps_ides3` (IDES8 + PCLK + rekonstrukce hrube casti). Flash APP_OSC: d jen -3 / -2
+  (126 hran), chyby intervalu <= 26 ns. SRAM bez APP_OSC (377 intervalu): **d -128 (saturace) u 80 hran** = jemny cas ~-190 taktu
+  (~-1,9 us) mimo, dalsi interval +1,9 us zpet; i ostatni hrany d -10..-2 misto -3 a intervaly soustavne +47..+70 ns. Hruby cas tehoz
+  hrany je spravny -> vadne je sestaveni JEMNEHO casu v `pps_ides3`, ne vstup 1PPS ani prechod do domeny aplikace. Kandidati: cesty
+  `bw` / `f_ts[34:22]` (kriticke v seedech 0, 3, 6, rezerva +0,12..+0,28 ns; L-0272) a soulad `pcnt` (domena PCLK z CLKDIV) s tickem
+  (`hl = p_ts[10:3] + t_rel`). V tomto behu 0 odmitnuti, ale chyby +-1,9 us PROSLY do smycky (FLL je odecte jen proto, ze jsou parove;
+  rozptyl sawtooth 2-6e6 ns2) -> STM by mel hranu s d mimo ustaleny stav odmitnout.
+- **POJISTKA v STM (v0.45.31, `gp_dchk_step` ve `freertos_task_fpga.c`, `gpsdo test` PASS):** hrana s |d - ref| > 2 takty se odmitne
+  (bez posunu predchozi hrany; ref = d prvni hrany osy, novy ref po 5 shodnych, saturovana hodnota nikdy). Flash APP_OSC (3 min):
+  ref -3, odmitnuto pojistkou 0, 1PPS odmitnuto 0. SRAM bez APP_OSC (7 min): pojistka odmitla 213 hran, **z prijatych intervalu jen 1 z 378
+  (0,3 %) s chybou > 25 ns** (bez pojistky 67,6 %), rozptyl sawtooth 321-381 ns2 (bez pojistky 2-6e6), sawtooth zustal zapnuty; vynechane
+  hrany smycka preklene jako diry (94). Pojistka chrani GPSDO, nenapravuje vadu `pps_ides3` (ta zustava, #369).
+- **Zaver pro #369: flash FPGA bez APP_OSC zatim NE.** Dalsi krok: rozbor `pps_ides3` (registr navic / jine zachyceni hrubeho casu),
+  `tb_pps_v3` + `mut_pps_v3.py`, pnr_seeds, a pak t398 + t397 v SRAM. STM: diagnostika `gpsdo pps [n]` (v0.45.31) zustava.
+- Na konci: FPGA zpet z flash (koherence neplatne), generator 137,123456 / 150 / 200 MHz.
+
+### 2026-11-26 04:50 -> 07:45 — t398b/t394/t396/t397: FW 0x050C bez APP_OSC (oprava `pps_ides3`), SRAM, pak FLASH
+
+Oprava (`v3_core.v`, `pps_ides3`): slovo IDES8 se nejdriv zaregistruje (`w_q`), hrana a poloha se hledaji az v nem a zpozdeni o takt
+PCLK vyrovna `p_ts <= {pcnt - 1, pos}`; maska prvnich slov po RESET 4 slova (`wn` 3 b, saturace). Puvodne Q IDES8 -> logika hrany ->
+CE `p_ts` v jednom taktu PCLK (9,1 ns, rezerva +0,4..+0,8 ns podle seedu) -- odtud chybne jemne casy bez APP_OSC. Simulace `ppsv3`
+(10 779 kontrol, K 14214 = jako puvodni RTL), `topv3`, `topv3pw`, `topv3presc`, `holdinv` PASS, `mut_pps_v3.py` vse zachyceno
+(2 mutace w_q zduvodnene jako ekvivalentni v testbenchi). `pnr_seeds run base 8`: 5/8 PASS, seed 5 +0,558 ns, PCLK Fmax 159 MHz,
+CLS 79 % -> `TEST_FW_0x050C_v3_noAppOscWq5_20261126-0446.fs`; brana `fpga_release.check` nad sestavenim: vse PASS krome identity
+(synteticky build_id u sestaveni z `abl/`, ocekavane), WARN predelicky F-0285 jako drive.
+
+| | SRAM bez APP_OSC 0x050B seed 7 (vyse) | **SRAM bez APP_OSC 0x050C seed 5** |
+|---|---|---|
+| sum znacky A, stojici faze INT0/1/2 (t394) | 35,2 / 25,6 / 3,9 ps | **6,3 / 15,2 / 5,5 ps** |
+| sum znacky A, FRAC | 112,4 ps | 108,7 ps |
+| sum znacky B, stojici faze (t396) | 10,3 / 28,0 / 33,5 ps | 27,0 / 32,3 / 15,4 ps, odchylek > 1 ns 0 |
+| sum znacky B, FRAC | 121,3 ps | 118,5 ps |
+| interval A->B, 6 odstupu (t394) | sigma 155-273 ps, 0 skoku | sigma 124-205 ps, 0 skoku, 0 zahozeno |
+| hodina A->B, posuvny odstup (t397) | 0 skoku, robustni sigma 92,0 ps | **0 skoku, robustni sigma 97,0 ps** (143 286 intervalu, zahozeno 768 u hrany okna) |
+| intervaly 1PPS (t398b 7 min, `gpsdo pps`) | \|chyba\| > 25 ns 55 z 377, d -128 u 80 hran | **\|chyba\| > 25 ns 0 z 377, d jen -4 / -3**, odmitnuto 0 |
+| hrany 1PPS za serii (~1,6 h, t394-t397) | 2 743 odmitnuto | **prijato 968 -> 6 645, odmitnuto 0, pojistka d 0**, sawtooth -q rozptyl 1-2 ns2 |
+
+- **Vada 1PPS bez APP_OSC je odstranena** a TDC si drzi zisk bez APP_OSC (sum znacky A pri stojici fazi 5-15 ps proti 77-95 ps na APP_OSC,
+  interval A->B 97 misto 164 ps). Smycka GPSDO cele 1,6 h LOCK, nejistota reference 19-23 ppt.
+- **FLASH (07:40, jednorazovy souhlas uzivatele):** `programmer_cli --run 6` (embFlash Erase,Program,Verify) hlasi „Verify Failed at 0"
+  -- totez jako u 0x041A (TDC_MATEMATIKA O7), tedy znamy falesny poplach overeni. Rozhodujici je nacteni z flash: `--run 1` (Reprogram)
+  -> `status` FW 0x050C, TDC kalibrace znovu probehla, `fpga diag` koherence 100/10 MHz **platne** (= bez APP_OSC), `gpsdo pps 64`
+  d -3 / -2, odmitnuto 0. ⬜ jeste po power-cyklu.

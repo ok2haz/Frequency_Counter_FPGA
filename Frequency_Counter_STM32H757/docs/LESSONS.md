@@ -6738,3 +6738,56 @@ bitstream 0x0420 (ab_test/) + Si5356 CLK0/1 zpet na 100 MHz (REGMAP z HEAD). Ved
 - **Oprava:** `run_fuzz.py` vyjima strukturu z `httpd_min.h` stejne jako kod parseru.
 - **Pravidlo:** test, ktery vyjima kod ze zdroje, musi vyjimat i jeho typy; jinak se tise rozejde (zde naštěstí hlasite - chybou prekladu).
 - **Stav:** ✅ (`7779432`)
+
+## L-0313 — Korekce veliciny s periodickou nespojitosti patri do vyberu udalosti, ne az do odectu od vysledku (#395)
+- **Datum:** 2026-11-25
+- **Oblast:** parovani A->B (`ab_burst`, `fpga_v3_ab_feed` v `fpga_v3.c`; `s3e_win_u` v `fpga_freq.c`), NULA intervalu, STATUS #395
+- **Symptom:** t394 na desce: (a) odstup A-B -0,13 ns -> 2 507 z 2 839 startu zahozeno, zbytek ~0,04 ns a ~99,65 ns; (b) NULA -8,874 ns
+  -> interval po odectu 99,98 ns (cela perioda) misto 0.
+- **Priciny:** interval „prvni hrana B po startu" lezi v (0, perioda]; NULA (L-0296 ji uz pocita spravne ze znamenkove vzdalenosti) se
+  odecitala az od hotoveho prumeru, takze nespojitost v 0 zustala. Pri zaporne nule (kanal B rychlejsi) ma tentyz signal interval
+  perioda - |nula| a po odectu periodu; pri soubehu hran rozhoduje sum, a ochrana GUARD vetsinu startu zahodi.
+- **Oprava:** v0.45.31: stop = prvni hrana B po BODU OKNA start + NULA - ~1 ns (`fpga_v3_ab_t.w_u`, `FPGA_V3_AB_WIN_U`); ochrana GUARD
+  vuci bodu okna; hrana B z predchoziho segmentu (T0 - P period) se smi vzit, lezi-li v okne pred startem (odhad az GUARD za nim:
+  host test nasel 2 ze 4000 startu, kde ji sum posunul za start); jednotliva hrana B tesne pred startem (`lb_t`); mez CS se znamenkem.
+  Pri zmene okna se statistika intervalu vynuluje. w_u = 0 dava bit za bit puvodni vysledek (sirka pulzu, kalibrace zpozdeni).
+- **Pravidlo:** kdyz ma velicina periodickou nespojitost (interval mod perioda, faze), korekce posunu (nula, zpozdeni) se musi uplatnit
+  PRED vyberem udalosti, ktery nespojitost vytvari (posunout okno), ne odecist od vysledku. Pri navrhu ochranneho okna projdi i hranicni
+  udalosti, ktere fyzicky lezi v sousednim bloku dat (predchozi segment), ale jejich odhad sum posune pres hranici.
+- **Detekce:** host test `t_fpga_v3` „okno #395" (soubeh -500..+500 ps, NULA -8 874 ps, 30 ns beze zmeny, jednotlive hrany, CS)
+  + 9 mutaci; na desce `noc_logs/_rozbor/t395.py` (posuvny odstup pres nulu, zaporna NULA).
+- **Stav:** ✅ v kodu (host test + mutace), ✅ deska po flashi (t395: soubeh 0 zahozenych, NULA -16,27 ns -> +0,07 ns), ✅ po power-cyklu
+  (2026-11-26 05:40, t395: soubeh 0 zahozenych, NULA -6,18 ns -> -0,03 ns)
+
+## L-0314 — Bitstream se posuzuje podle VSECH funkci, ktere na nem stoji, ne jen podle te, kvuli ktere vznikl (#369, t396-t398)
+- **Datum:** 2026-11-26
+- **Oblast:** FPGA v3 bez APP_OSC (`TEST_FW_0x050B_v3_noAppOscS7`), `pps_ides3`, smycka GPSDO
+- **Symptom:** zkusebni bitstream bez APP_OSC prosel vsemi testy, kvuli kterym vznikl (sum znacek 2-10x nizsi, interval A->B bez skoku,
+  sigma 92 misto 164 ps), ale za ~2 h serie odmitla smycka GPSDO 58 % hran 1PPS; v klidu 0 odmitnuti, presto chyby +-1,9 us.
+- **Priciny:** sestaveni jemneho casu 1PPS (`pps_ides3`) pri tomto rozmisteni obcas da cas o desitky az stovky taktu mimo (d = jemny -
+  hruby -128 misto -3); predchozi testy bez APP_OSC (t384-t387, t391-t393) 1PPS vubec nesledovaly. STM chybu neodhalila: kontrola
+  „shoda dvou ramcu" chyta roztrzene cteni, ne spatnou hodnotu, a mez periody propusti parove chyby +-2 us.
+- **Oprava:** v FPGA zatim zadna (flash beze zmeny, APP_OSC). STM v0.45.31: diagnostika `gpsdo pps [n]` vcetne `d` a POJISTKA
+  `gp_dchk_step` (hrana s |d - ref| > 2 takty se do smycky nepusti; SRAM bez APP_OSC: chyby > 25 ns z 67,6 % na 0,3 % prijatych).
+- **Pravidlo:** pred rozhodnutim o novem bitstreamu projdi seznam funkci, ktere na nem stoji (citac A/B, interval, 1PPS/GPSDO, kalibrace
+  TDC, SPI), a kazdou zmer aspon `status`em pred a po (1PPS prijato/odmitnuto, rozptyl sawtooth, SPI ERR). U vstupu meraneho dvema
+  nezavislymi cestami (jemny/hruby cas) loguj jejich rozdil -- rozlisi vadu cesty od vady signalu.
+- **Detekce:** `status` -> `GPSDO: 1PPS ... odmitnuto`, `sawtooth vypnuta`, rozptyl ns2; `gpsdo pps 64` (sloupec d).
+- **Stav:** aktivni pravidlo; vada bitstreamu bez APP_OSC opravena ve FW 0x050C (L-0315), ✅ SRAM i flash 2026-11-26, ⬜ po power-cyklu
+
+## L-0315 — Vstup z IDES8 (deserializer) zaregistrovat hned za blokem, nez z nej rozhoduje logika s clock enable (#369, FW 0x050C)
+- **Datum:** 2026-11-26
+- **Oblast:** FPGA v3 `pps_ides3` (`src/v3_core.v`), jemny cas 1PPS, domena PCLK (CLKDIV 4)
+- **Symptom:** bez APP_OSC jemny cas 1PPS obcas o ~190 taktu (~1,9 us) mimo (d = -128, saturace), chyby intervalu do +-1,9 us;
+  s APP_OSC (jine rozmisteni) chyba nebyla. STA i simulace bez nalezu, cesty PCLK s rezervou ~7 ns.
+- **Priciny:** vystup Q IDES8 vstupoval primo do detekce hrany a ta v tomtez taktu PCLK budila clock enable registru `p_ts`
+  (cesta 9,1 ns, rezerva +0,4..+0,8 ns podle seedu). Na hranici se zachyceni `p_ts` obcas nepovedlo/povedlo s jinym `pcnt`.
+  ⬜ HYPOTEZA: presny mechanismus (rozptyl zpozdeni IDES8 -> fabric, ktery model STA nepokryva) neoveren; overeno jen, ze registr
+  navic chybu odstranil (377 + ~5 700 intervalu, 0 chyb).
+- **Oprava:** FW 0x050C: `w_q <= w` (registrovane slovo), hit/poloha z `w_q`, `p_ts <= {pcnt - 1, pos}` (vyrovnani taktu, osa K beze
+  zmeny), maska N1 rozsirena o slovo z resetu `w_q` (4 slova). `w_q` v false_path rdy (`timing_v3.sdc`).
+- **Pravidlo:** data primo z hardoveho bloku (IDES/IDDR, DSP, BSRAM) do logiky, ktera v tomtez taktu rozhoduje o clock enable nebo
+  resetu, zaregistruj v jednom stupni hned za blokem -- zpozdeni vystupu hardoveho bloku je v modelu STA nejmene jiste a rezerva pod
+  ~1 ns nestaci. Zpozdeni o takt vyrovnej v aritmetice (zde `pcnt - 1`) a over, ze se osa (K) nezmenila: test proti puvodnimu RTL.
+- **Detekce:** `gpsdo pps 64` (sloupec d: ustaleny stav -4..-2), `status` 1PPS odmitnuto/pojistka; simulace `ppsv3` (K, d) + mutace.
+- **Stav:** ✅ simulace + mutace, ✅ deska SRAM (1,6 h, 0 odmitnuti) a flash (2026-11-26), ⬜ po power-cyklu

@@ -1,0 +1,46 @@
+# TODO: vstupní modul
+
+Stav k 24. 11. 2026, návrh verze 5. Co se udělá, odškrtnout a dopsat datum a výsledek.
+
+## Vyřešit později (rozhodnutí uživatele)
+
+- [ ] **R19, R20 na desce FPGA 120 Ω → 1 kΩ** (zakončení vstupů CH_A, CH_B, piny 25 a 27; `STATUS.md` #396).
+      Se 120 Ω je na pinu ≈ 2,33 V (VIH 2,0 V) a 19 mA, s 1 kΩ 3,14 V. Modul funguje s oběma; LMK00804B je zkoušený do 50 Ω k VDDO/2 (≈ 27 mA).
+- [ ] **Strop vstupního pinu FPGA** je pracovní předpoklad 200 MHz. Změřit nad 200 MHz (se 120 Ω i 1 kΩ) a podle výsledku
+      posunout prahy přepínání ÷1 / ÷16 (dnes 180 / 190 MHz).
+
+## Změřit na dnešních deskách, než se kreslí modul
+
+- [ ] Úroveň Si5356 CLK_2 do 50 Ω (útlum v cestě K_CAL je navržený na odhad 1,65 V š-š).
+- [ ] I2C2 a linky GPIO na J4 desky STM s pull-upy na přípravku (souběh s bývalými analogovými piny).
+- [ ] Typ konektoru a kabelu J4–J601 a proud kontaktů 19, 20 (modul bere 0,28 / 0,38 A při 12 V).
+
+## Cena (odhad 26. 11. 2026, kusově, bez DPH)
+
+- [x] **Relé ARJ22A03 ×12 jsou většina ceny modulu** (~86–350 USD/ks, 26. 11. 2026) → verze 6 se vstupem C bez relé (`ROZHODNUTI.md`).
+- [ ] **Verze 6: ověřit kandidáty v PDF, než se kreslí:** MAX9601 (vývody, VCCO 3,3 V, vstupní proud, HYS, jitter, zakončení 50 Ω
+      externě), AD8317 (rozsah, TADJ, odbočka pro −58…−14 dBm), relé Omron G6KK-2F-Y DC3 (bistabilní 2 cívky, útlum a izolace
+      do 200 MHz, cívka), zakončení 50 Ω 1 W. Rozpočet v6 ~300 USD kusově (odhad 26. 11. 2026, ceny distributorů, ne objednávka).
+
+## Ověřit `[?]`
+
+- [ ] Číslování vývodů cívek ARJ22A03 (katalog je nečitelný).
+- [ ] Odpor sepnutí TMUX6112 při +5,4 / −6 V (odhad 120–400 Ω; samokalibrace hystereze ho pokryje).
+- [ ] ADL5513: vývody a údaje v aktuální revizi B (stažena revize 0 ze zrcadla).
+- [ ] Rušení nábojových pump LM27762 (2 MHz) do komparátorů a BUF802 (změřit, případně silnější π filtry).
+- [ ] ESD odolnost vstupů (pistolí), PSV a izolace kanálů na hotové desce.
+- [ ] SY89871U: když se sežene PDF datasheetu, ušetří v kanálu A EP11 a obě EP33.
+
+## Návrh a dokumentace
+
+- [ ] Přenést výpočty a skripty výkresů do repa (`calc5.py`, `diagrams5.py`, `s345v5.py`, `s678v5.py`; dnes jen v pracovním adresáři sezení).
+- [ ] Přepsat `citac_zadani_predavaci.md` §3, §5 a STATUS #78 podle verze 5 (I2C2, adresy, mapa GPIO).
+- [ ] Kreslení desky v KiCadu: symboly a pouzdra; rozmístění: tlumivky ≥ 30 mm od relé, R701 a R711 u pinu VP, stejně dlouhé
+      vedení K_CAL k K106 a K206 a koaxy OUT A a OUT B, koplanární vedení 50 Ω v cestě 50 Ω bez odboček.
+- [ ] Uspořádání EEPROM 24LC256 (`FIRMWARE.md` bod 9).
+
+## Firmware
+
+- [ ] Ovladač I2C2 a modulu podle `FIRMWARE.md` (start, relé, ochrana, rozsah, sweep, detektory, K_CAL).
+- [ ] SCPI `INPut[n]:` napojit, doplnit `SLOPe` a `LEVel:AUTO`.
+- [ ] Encoder a okno nastavení vstupu (STATUS #78, #90).

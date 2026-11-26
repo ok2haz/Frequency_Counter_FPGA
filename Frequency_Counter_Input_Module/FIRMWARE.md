@@ -1,0 +1,94 @@
+# Požadavky na firmware STM32 (vstupní modul verze 5)
+
+Nic z toho zatím není v kódu. Dnešní stav: SCPI `INPut[n]:` vrací −241 (STATUS #189), encoder na hlavní obrazovce
+čeká na parametry vstupu (STATUS #78, #90). Číslování a adresy podle `ZAPOJENI.md`.
+
+## 1. Sběrnice a linky
+
+- **I2C2** (PH4, PH5; J4 piny 14 SDA, 15 SCL), 400 kHz. Deska STM nemá pull-upy, dává je modul (2,2 kΩ).
+  Bez modulu sběrnice plave: timeouty, obnova sběrnice (9 pulzů SCL), analogový filtr zapnutý, zvážit DNF 2–4
+  (`POZADAVKY_FW_Z_HW_REVIZE_2026-11-15.md` bod 11).
+- **Adresy:** MCP23017 0x20, ADS1115 0x48, TMP117 0x49, 24LC256 0x50, MCP4728 0x60. Sběrnice je jen pro modul.
+  MCP4728 nikdy General Call 0x06.
+- **GPIO na J4** (pomalé hrany `GPIO_SPEED_FREQ_LOW`, vedou vedle I2C2, bod 10 téhož dokumentu):
+
+| Pin J4 | Síť | Směr | Funkce |
+|---|---|---|---|
+| 7 | TIM3_CH1 | výstup | RESET̅ MCP23017 (klid H, pull-up na modulu) |
+| 8 | TIM3_CH2 | vstup | PG modulu (H = oba spínané zdroje v pořádku) |
+| 11 | PA6 | vstup, EXTI | ALERT/RDY ADS1115 (otevřený kolektor, pull-up na modulu) |
+| 13 | PA4 | výstup | LDAC̅ MCP4728 (klid H; L = převzít nové hodnoty všech kanálů naráz) |
+| 9 | PI8 | — | nepoužívat (rev. 2.1: USB-C) |
+
+## 2. Start
+
+1. Počkat na PG = H.
+2. MCP23017: pulz RESET̅, všechny linky výstupy v log. 0 (pull-down to drží i předtím).
+3. MCP4728: nejdřív D = 2048 (REF 1,024 V), pak A = B = 2048 (práh 0 V), C = VTADJ ≈ 0,85 V (kód ≈ 1700).
+   Stejné hodnoty uložit do EEPROM MCP4728 jako výchozí po zapnutí.
+4. Relé: pulz RST_A a RST_B 30 ms (bistabilní relé drží stav i bez napájení). Výsledek: BNC, DC, 1 MΩ, ÷10, útlum v cestě 50 Ω, K_CAL vypnuto.
+5. SEL0_A = 0 (÷16), SEL1 = 0 (náběžná), hystereze 12 mV (HYS = 01).
+6. TMP117: 2 Hz. EEPROM: přečíst identifikaci a kalibraci (bod 9).
+7. ADS1115: režim „conversion ready“ na ALERT, střídat AIN0 (DET_A) a AIN1 (DET_B), 860 SPS (≈ 2,3 ms na kanál).
+
+## 3. Přepínání vstupu
+
+- Pořadí: RST kanálu 30 ms → potřebné linky SET naráz 30 ms → čekat 10 ms (vazba AC v 1 MΩ dalších 0,5 s).
+- Linky SET: `50` (K102 + K105 → cesta 50 Ω), `X1` (K103 + K104 → bez útlumu), `AC` (K101 → vazba AC), `KCAL` (K106 + K206, oba kanály).
+- Nikdy současně SET a RST téhož kanálu. Relé nespínat se signálem nad 30 V (nelze změřit; výchozí 1 MΩ ÷10 je bezpečný).
+- K_CAL vrací RST kanálu (resetuje i K106, K206).
+
+## 4. Ochrana
+
+- Po zapnutí a při každé změně nastavení nejdřív s útlumem (×10).
+- Na ×1 přepnout až po změření amplitudy s útlumem (sweep, detektor): amplituda na VP v ×1 nesmí přesáhnout ≈ ±0,45 V.
+- V ×1 hlídat detektor; při překročení meze (nastavit u ≈ +10 dBm na VP) okamžitě RST kanálu a hlášení do UI a SCPI.
+- 1 MΩ v ×1 snese střídavě trvale jen ≈ 9 V š-š nad 30 MHz (dioda BUF802 100 mA); rozsah ×1 je stejně ±0,5 V, takže stačí totéž pravidlo.
+
+## 5. Rozsah a jednorázové události
+
+- Kanál A: nový signál přes ÷16 (SEL0_A = 0). Nad 190 MHz ÷16, pod 180 MHz ÷1 (SEL0_A = 1 zastaví i děličku).
+  Strop FPGA pracovně 200 MHz; ÷16 dá při 3 GHz 187,5 MHz.
+- V režimu ÷16 násobit změřený kmitočet 16× (k tomu vnitřní předdělička FPGA, jak dnes).
+- Kanál B: vždy ÷1; nad 200 MHz hlásit „mimo rozsah B“.
+- Jednorázové události (okno UDÁLOSTI, `fpga ev`, `fpga ab`, `fpga pw`): oba kanály ÷1 před spuštěním, během měření rozsah nepřepínat.
+
+## 6. Práh, hystereze, sklon
+
+- V_TH = (V_A − V_D) / 2; kód = 2048 + V_TH / 0,25 mV (×1). S útlumem 20 dB nebo ÷10 je práh na vstupu desetkrát větší.
+- Hystereze: HYS A1 A0 = 00 / 01 / 10 / 11 → 0 / 12 / 31 / 52 mV (skutečnou změří samokalibrace). Výchozí 12 mV; 0 jen pro strmé hrany (≥ 50 V/µs).
+- Sklon: SEL1 = 1 → sestupná hrana (oba kanály). V ÷16 bez vlivu.
+
+## 7. Prahový sweep
+
+- Automatický práh: binárním hledáním najít nejvyšší a nejnižší práh, při kterém FPGA ještě počítá hrany; 50 % = střed; ≈ 1 s, jen opakující se signál.
+- Samokalibrace ofsetu a hystereze: K_CAL zapnutý, generátor vypnutý (VP = 0 V); práh nahoru a dolů, FPGA hlásí překlopení:
+  střed = ofset, rozdíl = skutečná hystereze. Po startu a při změně teploty o 5 °C (TMP117).
+
+## 8. Detektory
+
+- Výkon na VP = (V − V0) / strmost + oprava odbočky 26,1 dB; ADL5513 21 mV/dB, průsečík −88 dBm; AD8307 25 mV/dB, průsečík −84 dBm `[D]`.
+- Strmost a průsečík pro každý kanál kalibrovat přes K_CAL dvěma úrovněmi (s útlumem a bez), uložit do EEPROM.
+- VTADJ (MCP4728 C) podle změřeného kmitočtu: 100 MHz 0,89 V; 900 MHz 0,86 V; 1,9 GHz 0,80 V; 2,14 GHz 0,84 V; 2,6 GHz 0,83 V; 3,6 GHz 0,90 V `[D]`.
+
+## 9. Kalibrace přes K_CAL
+
+- Si5356 CLK_2 (dnešní `gen 2`) → J105. KCAL = 1, oba kanály stejně nastavené.
+- **Nula A–B:** interval A→B pro každé nastavení, uložit posun.
+- **Matice zpoždění:** impedance × útlum × sklon × hystereze, vztaženo k referenční cestě.
+- **Kalibrace TDC přes vstupní cestu** (postup #347): kmitočet nesoudělný se 100 MHz (např. 11,603104 MHz jako `tdc cal gen`).
+- **Řetězec prahu ve výrobě:** multimetr na TP_TH_A a TP_TH_B při kódech 1024 a 3072 → zisk a ofset.
+
+Návrh obsahu EEPROM 24LC256: hlavička (značka, verze, výrobní číslo, datum), práh A/B (zisk, ofset), ofset komparátoru a hystereze
+(s teplotou), detektory A/B (strmost, průsečík), matice zpoždění, CRC. Uspořádání ještě navrhnout.
+
+## 10. Rozhraní pro uživatele
+
+- SCPI `INPut[n]:COUPling|IMPedance|ATTenuation|LEVel|HYSTeresis` napojit (dnes −241); doplnit `SLOPe` a `LEVel:AUTO`.
+  Hysterezi zaokrouhlit na nejbližší stupeň a vrátit skutečnou hodnotu.
+- Encoder na hlavní obrazovce: cyklus práh A/B, hystereze A/B (UI_ENCODER_NAVRH, STATUS #78).
+- `status`: řádek VSTUPNÍ MODUL (PG, chyby I2C2, stav relé, teplota, úrovně detektorů, poslední zásah ochrany).
+
+## 11. Dokumenty k přepsání
+
+- `citac_zadani_predavaci.md` §3, §5 (zadání vstupního modulu) a STATUS #78 (adresy, mapa GPIO, I2C2 místo I2C1).
