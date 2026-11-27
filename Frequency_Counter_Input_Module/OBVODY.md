@@ -13,7 +13,7 @@
 | U703 | ADL5513ACPZ | detektor C | 1 MHz – 4 GHz, 80 dB | PDF rev. 0 (v5) |
 | U611, U612 | TMUX6112PW | přepínání odporů hystereze | VDD − VSS ≥ 10 V → +5V4 / −5 V | PDF v5 |
 | U602, U603 | MCP23017 ×2 | expandéry 0x20, 0x21 | | PDF v5 |
-| Q601, Q602 | 2N7002 | relé filtru | | ⬜ ověřit Rds(on) při 3,3 V |
+| U609 | TBD62083AFNG (druhý) | relé filtru K105, K205 | vstup ≥ 2,5 V, Ron 2,0–3,25 Ω | PDF v5; 2N7002 zamítnut (VGS(th) až 2,5 V, onsemi) |
 | ~~ADCMP582, MC100EP11 (A), TPL7407L, TPS7A30, BAT54S, YAT-20A+~~ | — | odpadají | | |
 
 Zamítnuto po přečtení PDF: Omron „G6KK“ (dvoucívková verze neexistuje, G6KU má 1 cívku), HMC434 (bez ÷1 a prahu; „Last Time Buy“).

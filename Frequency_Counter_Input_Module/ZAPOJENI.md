@@ -1,4 +1,31 @@
-# Zapojení vstupního modulu (verze 7)
+# Zapojení vstupního modulu (verze 7, se změnami v8, v9 a v10)
+
+> **Změny v10** (27. 11. 2026, `ROZHODNUTI.md` „Verze 10“): **bez MC100EP57**; komparátor → relé K107 (A, bez cívky) / K207 (B: komparátor B nebo C÷16) → Y zakončení (49,9/49,9/47 Ω) → LMK00804B; Q0+Q1+Q2 paralelně přes 3× 110 Ω → SMA, Q3 přes 43,2 Ω → měřicí U.FL (neosazuje-li se U.FL, vypustit i R176). Hrana ↑/↓ ve FPGA (XOR, FPGA FW 0x050D). VCCO komparátorů A, B = +3V3_ECL, polovina C = +3V57_CO. ÷4/D3 a děliče SEL odpadají. Přehledné schéma: artefakt „Schéma vstupního modulu v10“.
+
+> **Změny v9** (26. 11. 2026, rozhodnutí z průchodu zjednodušení; úplné schéma v HTML reportu „Vstupní modul v9“, simulace v `sim/`):
+> - **Vstup C v pouzdře kanálu B:** komparátor C = U203 část B (IN+ = NODE_C, IN− = TH_C_F z U313 napájeného ±5V_B, hystereze U612 S4, výstup → U303 → U304); U103 část B = rezerva (IN+ 10 k k GND, IN− 10 k na +0,5 V). **EP11 (U305) odpadá**, C÷16 jde jen do D2 EP57 kanálu B (U207), v kanálu A je D2 volný.
+> - **÷4 pro 200–350 MHz:** U109/U209 MC100EP33 z QA/QB na D3 EP57 (osazeno). Firmware nad ~200 MHz zvolí D3; na pinu FPGA je ≤ 88 MHz.
+> - **Detektor C:** AD8317 (U703) místo ADL5513; větev +5V4_DET odpadá, napájení +3V3_D. Čísla vývodů a okolí `[?]` ověřit v PDF.
+> - **Výstup do FPGA:** R172/R173/R177 (R272/R273/R277) = 3× 110 Ω paralelně (deska FPGA R19/R20 → 1 kΩ); měření Q3 přes R176/R276 43,2 Ω na U.FL J103/J203; SMA J102/J202 do FPGA.
+> - **VDDO LMK00804B volitelné:** R174/R274 0 Ω z +3V3_ECL (výchozí), nebo R175/R275 z U806 TLV75525 (+2V5, jen do 200 MHz).
+> - **Spínače hystereze:** footprint TSSOP-16 pro TMUX6112 / DG412 / ADG412 (pin 12 = VL, R613/R614 0 Ω na +3V3_D). C hystereze v U612 S4 (R223).
+> - **L101/L201** 0402 u BNC (0 Ω, doladění přizpůsobení). Číslování smyčky BUF802 viz v8.
+> - **K_CAL:** `gen 4` (J6 desky FPGA = Si5356 CLK4/5).
+
+> **Změny v8** (kritická revize 26. 11. 2026, `REVIZE_2026-11-26.md` kap. 10; úplné schéma v8 ve 9 listech je v HTML reportu):
+> - Zakončení Y (2× 49,9 Ω + 56 Ω k GND) u **každého** přijímače ECL: U107/U207 D0–D1, D2, U108/U208 CLK, U304, U305 (R01).
+> - EP57 a LMK00804B ze stejné větve +3V3_ECL (rezerva VICM jen 45 mV `[D]`).
+> - Výstupy J102/J202 **SMA**, kabely SMA–SMA stejné délky k J1/J2 desky FPGA 2.1 (netlist: CH_A → pin 25 IOB8A, CH_B → pin 27 IOB11A) (R03).
+> - **Deska FPGA má na CH_A/CH_B R19/R20 120 Ω k GND (osazené)** → (historický údaj z v9) pro neupravenou desku s 120 Ω by bylo nutné znovu simulovat: s 3× 110 Ω (zdroj ~39 Ω) je dělič 120 Ω / (120 + 39) Ω jen ~75 %, hodnota **nesimulována**; platný stav je R19/R20 = 1 kΩ.
+> - OE LMK00804B ← U603 GPA7 (`OE_OUT`) s **10 kΩ** k GND (vnitřní pull-up 51 kΩ `[D]`); Q3 přes 43,2 Ω (R176/R276) na měřicí U.FL.
+> - Přečíslování smyčky BUF802 (kolize s 3xx vstupu C): A R180–R188, C181–C184, CF181, RV181, D181–D184, Rα R191/R192; B 28x/29x (R19).
+> - J601 = FPC 20 pin 1 mm (J4 STM AFA11-S20GLA-00, 0,5 A/kontakt): GND 1, 2, 10; VBUS 19, 20; NC 3–6, **9 (PI8 = /FLT USB-C)**, 12, 16–18 (R21).
+> - K_CAL J105 ← J6 „CLK_OUT_2“ desky FPGA = **Si5356 CLK_4** (pin 14), 33 Ω (R18).
+> - +5V4: cíl 5,40 V, R801/R802 100 k / 22,7 k 0,1 % (LM27762 vstup max. 5,5 V `[D]`) (R04).
+> - C101 1 µF X7R 100 V ∥ 1 nF C0G (AC v 50 Ω od 3,2 kHz) (R08).
+> - Výstupy detektorů do ADS1115 přes 10 kΩ + 100 nF; AIN3 dělič 100 k / 100 k (R09).
+> - Děliče SEL a RESET 1,5 kΩ / 3,9 kΩ místo 820 Ω / 2,2 kΩ (R07).
+> - U každého spínače hystereze footprint pro pevný odpor (R06). TMP117 mezi U103 a U203 (R15).
 
 Verze 7 (26. 11. 2026) vychází z kritické revize v6 (`REVIZE_2026-11-26.md`) a rozhodnutí v `ROZHODNUTI.md`.
 Kanál A má označení 1xx, kanál B 2xx, vstup C 3xx, řízení 6xx, detektory 7xx, napájení 8xx. Verze 5 je v historii gitu.
@@ -10,16 +37,14 @@ Značky: `[D]` přečteno v PDF datasheetu (u nových obvodů 26. 11. 2026, u p�
 BNC A ─K106 CAL─K101 AC/DC─┬─K102 50Ω─K104 ÷10─síť α─BUF802+OPA140─┐
                            └ (2× 100 Ω 1 W)                         ├─ U103a LMH7322 (A) ─┬─ U107 EP57 D0/D1 (A↑/A↓)
                                                práh TH_A ───────────┘                       │
-SMA C ─50 Ω─klamp───────────────────────────── U103b LMH7322 (C) ─ U301 EP11 ┬ Q0 ─ U302 EP11 ┬ U107 D2 (C÷1)
-                                               práh TH_C                     │                └ U207 D2 (C÷1)
-                                                                             └ Q1 ─ U303 EP33 ÷4 ─ U304 EP33 ÷4 ─ U305 EP11 ┬ U107 D3 (C÷16)
-                                                                                                                              └ U207 D3 (C÷16)
+SMA C ─50 Ω─klamp───────────────────────────── U103b LMH7322 (C) ─ U303 EP33 ÷4 ─ U304 EP33 ÷4 ─ U305 EP11 ┬ U107 D2 (C÷16)
+                                               práh TH_C                                                       └ U207 D2 (C÷16)
 BNC B ─(stejně jako A)─────────────────────── U203a LMH7322 (B) ─ U207 EP57 D0/D1 (B↑/B↓)
 U107 EP57 ─ U108 LMK00804B ─ 43,2 Ω ─ OUT A (pin A FPGA)      U207 EP57 ─ U208 LMK00804B ─ 43,2 Ω ─ OUT B (pin B FPGA)
 ```
 
-Výběr pinu A: A↑ / A↓ / C÷1 / C÷16; pinu B: B↑ / B↓ / C÷1 / C÷16 (dělení V5). Současně tedy A+B, A+C, C+B.
-Jednorázové děje a interval vždy ÷1 (do 200 MHz, strop pinu FPGA). C má jen sklon ↑.
+Výběr pinu A: A↑ / A↓ / C÷16 (D3 volný); pinu B: B↑ / B↓ / C÷16. Současně tedy A+B, A+C, C+B.
+Vstup C **dělí vždy ÷16** (rozhodnutí 26. 11.): jen kmitočet, bez jednorázových dějů. Děje a interval jen A, B v ÷1 (do 200 MHz).
 
 ## List 2: vstupní cesta kanálu A (B shodně, 2xx)
 
@@ -82,8 +107,8 @@ Abs. max. rozdíl vstupů ±13 V `[D]` (u ADCMP582 byl problém ±2 V — odpad�
 | D301, D302 | 2× BAT15-04W (dvě diody v sérii na každou stranu k GND) | klamp ≈ ±1,0–1,3 V; max. ≈ +15 dBm `[O]` (výpočet v5, BAT15 110 mA `[D]`) |
 | R331, R332 | **267 Ω, 49,9 Ω** | odbočka −16 dB k detektoru ADL5513 u pinu: uzel −42…+15 dBm → detektor −58…−1 dBm, tedy uvnitř pásma ±0,5 dB ADL5513 (−58…+6 dBm `[V]`); s 953 Ω (−26 dB) by spodních 10 dB leželo pod pásmem |
 | U103 část B | LMH7322 | IN+ = uzel C, IN− = TH_C |
-| U301, U302, U305 | MC100EP11DTG (1 : 2) `[D]` | U301: Q0 → U302 (C÷1 do U107 D2 a U207 D2), Q1 → U303; U305: C÷16 do U107 D3 a U207 D3 |
-| U303, U304 | MC100EP33DTG (÷4 + ÷4) `[D v5]` | RESET U303 ← RST_C16 (log. 1 drží ÷16 v klidu, když C÷16 není vybrán) |
+| U305 | MC100EP11DTG (1 : 2) `[D]` | C÷16 do U107 D2 a U207 D2 (U301, U302 odpadly: C bez ÷1) |
+| U303, U304 | MC100EP33DTG (÷4 + ÷4) `[D v5]` | vstup U303 přímo z výstupu LMH7322 C (zakončení Y u U303); RESET U303 ← RST_C16 (log. 1 drží ÷16 v klidu, když C není vybrán) |
 
 Nevyužitý vstup C: firmware nastaví TH_C = +0,5 V → výstup stojí, žádné GHz přepínání u ostatních kanálů.
 
@@ -125,7 +150,7 @@ RESET̅ obou expandérů společně z J601.7.
 | U603 GPA0–1 | SEL0_A, SEL1_A | U107 přes 820 Ω / 2,2 kΩ (2,39 V, VIH 2,075–2,42 `[D]`) |
 | U603 GPA2–3 | SEL0_B, SEL1_B | U207 tamtéž |
 | U603 GPA4 | RST_C16 | U303 RESET přes 820 Ω / 2,2 kΩ |
-| U603 GPA5, GPA6 | REL_FLT_A, REL_FLT_B | Q601, Q602 2N7002 (spínač k GND) → cívka K105 / K205 z +5V4, dioda 1N4148W přes cívku (TBD62083 má jen 8 kanálů) |
+| U603 GPA5, GPA6 | REL_FLT_A, REL_FLT_B | **U609 TBD62083AFNG** IN1, IN2 → cívka K105 / K205 z +5V4, COMMON na +5V4 (U604 má obsazených všech 8 kanálů; IN3–8 U609 rezerva, vstupy na GND). 2N7002 zamítnut: VGS(th) až 2,5 V, Rds(on) zaručen jen při 5 a 10 V `[D]` |
 | U603 ostatní | rezerva (vyvést na testovací body) | |
 
 Všechny linky pull-down 100 kΩ: po zapnutí a resetu relé bez proudu (bezpečná poloha), hystereze 0, SEL = 0 (A↑, B↑), ÷16 běží.
@@ -136,14 +161,21 @@ Příkon: 0,105 W na sepnuté relé; výchozí stav 0 W, typicky 50 Ω ×1 v obo
 
 ## List 7: detektory a K_CAL
 
-**A, B: AD8307ARZ** (DC – 500 MHz, 92 dB, 25 mV/dB `[D v5]`), zapojení jako v5 U702 (vstup přes 1 µF ∥ 100 pF, OFS 1 µF, ENB přes 10 kΩ),
-odbočka z výstupu bufferu přes R701 953 Ω / R702 49,9 Ω. Výstup → ADS1115 AIN0 (A), AIN1 (B).
-*Návrh místo LT5537 (rozhodnuto 26. 11. odpoledne): datasheet LT5537 se nepodařilo stáhnout (web ADI, zrcadla), AD8307 je ověřený z v5
-a má větší rozsah (92 proti 83 dB) — potvrdit u uživatele.*
+**A, B: LT5537EDDB** (datasheet LT5537fa přečten 26. 11. 2026 `[D]`): 10 MHz – 1 GHz, s vnějšími C níž; ±1 dB: 72,5 dB (10 MHz),
+82,8 dB (100 MHz), 83,5 dB (200 MHz); citlivost −77 dBm; max. vstup pro monotónní výstup +14 dBm (200 MHz), abs. max. +22 dBm;
+odezva 110 ns; teplotní koef. 0,004–0,01 dB/°C. Vstup 1,73 kΩ ∥ 1,45 pF, DC souhlasné napětí VCC − 0,4 V.
+Vývody DFN-8: 1 ENBL, 2 IN+, 3 IN−, 4 CAP+, 5 CAP−, 6 VCC, 7 VEE, 8 OUT, 9 plocha (GND).
+- **Napájení VCC = +3V3_D** (max. 5,25 V, abs. 5,5 V — +5V4 = 5,42 V by bylo mimo); 90 dB potřebuje VCC ≥ 2,8 V `[D]`; 13,5 mA.
+- **Nízké kmitočty: návrh 4 z tab. 3** — C1 = C2 = 47 nF (oddělovací na IN+ a IN−, IN− přes C na GND), C6 = 2,2 µF mezi CAP+ a CAP− →
+  nejnižší pracovní kmitočet 2,8 kHz, fázová rezerva 57° `[D]`. Pod 2,8 kHz úroveň jen prahovým sweepem.
+- Odbočka z výstupu bufferu: R701 953 Ω, R702 49,9 Ω k GND (vstup detektoru ~50 Ω jako v tab. 3, `[D]` Figure 13).
+- Výstup: R703 33 kΩ k GND → 20 mV/dB `[D]`; rozsah 0,4 V (bez signálu) až ~VCC − 0,6 = 2,7 V → ADS1115 AIN0 (A), AIN1 (B), PGA ±4,096 V.
+- ENBL ← +3V3_D přes 10 kΩ (stále zapnuto). AD8307 (DC–500 MHz, 92 dB, odezva pomalejší) zůstává jako náhrada.
 
 **C: ADL5513ACPZ** (1 MHz – 4 GHz, 80 dB, 21 mV/dB `[D v5, rev. 0]`), zapojení jako v5 U701; **VTADJ pevně 0,85 V** děličem
 z +5V4_DET (střed doporučeného rozsahu 0,80–0,90 V; DAC kanál C uvolněn pro TH_C). Výstup → ADS1115 AIN2.
-**ADS1115 AIN3:** ss složka výstupu bufferu A nebo B (dělič, přepínání firmwarem přes výběr kanálu… `[?]` — zatím jen A; rozhodnout).
+**ADS1115 AIN3:** napětí +5V4 přes dělič 100 k / 100 k + 100 nF (hlídání napájení modulu; v8, dřív 10 k / 10 k). Ss složku a pomalý průběh A, B měří prahový sweep
+(funguje i na DC), samostatný kanál ADC na to není potřeba.
 
 **K_CAL:** beze změny z v5: J105 SMA ← Si5356 CLK_2 → 10 nF → π 6 dB → dělič 3× 16,5 Ω → K106 a K206, vedení stejně dlouhá.
 
@@ -155,7 +187,7 @@ z +5V4_DET (střed doporučeného rozsahu 0,80–0,90 V; DAC kanál C uvolněn p
 | U801 LMR33630 | +5V4 (5,42 V) | ~0,55 A `[O]`: LM27762 ×2, relé ≤ 0,17 A, detektory, TLV759P, TMUX |
 | U802 LMR33630 | +3V3 (3,31 V) | ~0,7 A `[O]`: ECL (2× EP57 52 mA, 3× EP11 35 mA, 2× EP33, 2× LMK00804B) + zakončení Y ~26 mA na pár |
 | U803, U804 LM27762 | ±5V_A, ±5V_B | beze změny; A napájí i vstup C (U103 část B) |
-| **U805 TLV759PDRV** | **+3V57_CO** (VCCO komparátorů) | IN 6 ← +5V4, OUT 1, FB 2, GND 3, EN 4 ← IN, DNC 5 `[D]`; VFB 0,55 V, R1 54,9 kΩ / R2 10,0 kΩ → 3,57 V (±1 % `[D]`); CIN, COUT 1 µF; zátěž ~0,13 A, ztráta 0,24 W (80 °C/W → +20 °C) |
+| **U805 TLV759PDRV** | **+3V57_CO** (VCCO komparátorů) | IN 6 ← +5V4, OUT 1, FB 2, GND 3, **EN 4 ← +3V3** (VCCO naběhne až po napájení ECL: vstupy EP11/EP33/EP57 nesmí dostat napětí nad svým VCC, abs. max. VI ≤ VCC `[D]`; EN VIH ≥ 1,0 V `[D]`), DNC 5; VFB 0,55 V, R1 54,9 kΩ / R2 10,0 kΩ → 3,57 V (±1 % `[D]`); CIN, COUT 1 µF; zátěž ~0,13 A, ztráta 0,24 W (80 °C/W → +20 °C) |
 | FB803 + 10 µF | +5V4_DET | AD8307 ×2, ADL5513 |
 | FB811 + π 22 µF | +3V3_ECL | ECL, LMK00804B, zakončení Y, převody SEL |
 | FB812 + π 10 µF | +3V3_D | expandéry, DAC, ADC, TMP117, EEPROM, pull-upy I2C2 |

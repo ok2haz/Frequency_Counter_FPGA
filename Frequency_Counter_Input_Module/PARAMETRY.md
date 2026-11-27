@@ -1,4 +1,12 @@
-# Parametry vstupního modulu (verze 7)
+# Parametry vstupního modulu (verze 9)
+
+> **Verze 9 (26. 11. 2026) má přednost před tabulkami v7 níže.** Úplný přehled, schéma a cena: HTML report „Vstupní modul v9“; rozhodnutí v `ROZHODNUTI.md`.
+> - **Vstup C je připojený ke kanálu B** (komparátor C = druhá polovina U203, ÷16 do D2 výběru kanálu B): měří se **buď B, nebo C**; A a C současně lze. Kanál A má symetrický řetěz s nevyužitým D2.
+> - **Kmitočet A, B: DC–200 MHz přímo, 200–350 MHz přes ÷4 (U109/U209, MC100EP33 na D3 výběru).** Přímo na pin FPGA 350 MHz nelze zaručit (změřeno do 200 MHz, STA zaručuje 142/175 MHz). Děje a interval A–B jen do 200 MHz.
+> - **Detektor C: AD8317** (místo ADL5513), `[?]` ověřit v PDF; A, B: LT5537.
+> - **Výstup do FPGA:** SMA J102/J202, sériově 33 Ω, deska FPGA R19/R20 120 Ω → 1 kΩ (simulace: H nejhůř 2,35 V při 350 MHz); VDDO LMK00804B volitelné 3,3 V / 2,5 V odpory 0 Ω.
+> - **Hystereze:** footprint pro TMUX6112 / DG412 / ADG412; AC vazba C101 1 µF (0,16 Hz v 1 MΩ, 1,6 kHz v 50 Ω); +L101/L201 pro doladění 50 Ω.
+> - **Cena** součástek ~295 USD DigiKey, přes LCSC ~190–225 USD (cíl 200 USD).
 
 Verze 7 (26. 11. 2026), rozhodnutí v `ROZHODNUTI.md`, odvození v `REVIZE_2026-11-26.md` a `ZAPOJENI.md`.
 `[D]` datasheet, `[O]` výpočet/odhad, `[?]` ověřit, `[M]` změřeno. Verze 5 je v historii gitu.
@@ -9,7 +17,7 @@ Verze 7 (26. 11. 2026), rozhodnutí v `ROZHODNUTI.md`, odvození v `REVIZE_2026-
 |---|---|---|
 | Konektor | BNC | SMA |
 | Kmitočet | DC – 200 MHz (strop pinu FPGA, pracovní předpoklad) | DC – ~2 GHz (toggle LMH7322 3,9 Gb/s při překmitu 50 mV `[D]`); do FPGA ÷16 |
-| Dělení | ÷1 (sklon ↑ nebo ↓) | ÷1 (jen ↑) nebo ÷16; na pin A i na pin B |
+| Dělení | ÷1 (sklon ↑ nebo ↓) | vždy ÷16 (jen kmitočet); na pin A i na pin B |
 | Impedance | 50 Ω (relé, 2× 100 Ω 1 W) nebo 1 MΩ ∥ ~8 pF `[O]` | 50 Ω (59 Ω ∥ odbočka 317 Ω) `[O]` |
 | Vazba | DC / AC (od 16 kHz v 50 Ω, 1,6 Hz v 1 MΩ) | DC |
 | Útlum | ×1 / ÷10 (pro 50 Ω i 1 MΩ) | — |

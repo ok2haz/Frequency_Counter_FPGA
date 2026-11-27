@@ -2,15 +2,41 @@
 
 ## Změny ve verzi 7 (26. 11. 2026) — mají přednost před textem v5 níže
 
-- **Relé monostabilní**: jedna linka na relé (U602 GPA → TBD62083; filtr U603 GPA5/6 → 2N7002), log. 1 = sepnuto. Žádné pulzy
+- **Relé monostabilní**: jedna linka na relé (U602 GPA → TBD62083; filtr U603 GPA5/6 → U609 TBD62083), log. 1 = sepnuto. Žádné pulzy
   SET/RST ani časování 30 ms; po přepnutí čekat 5 ms (≤ 3 ms `[D]`), u AC v 1 MΩ 0,5 s. Výchozí stav = vše 0 (bezpečný).
 - **Druhý expandér U603 (0x21)**: SEL0/SEL1 pinu A a B, RST_C16, REL_FLT_A/B.
-- **Výběr pinu A**: SEL 00 A↑, 01 A↓, 10 C÷1, 11 C÷16; pin B obdobně s B. C na pinu A a B nikdy současně.
+- **Výběr pinu A**: SEL 00 A↑, 01 A↓, 10 C÷16, 11 nepoužito; pin B obdobně s B. C dělí vždy ÷16 (jen kmitočet). C na pinu A a B nikdy současně.
 - **Hystereze**: v kanálu nejvýš jeden spínač S1 (3,5 mV) / S2 (16 mV) / S3 (55 mV), nebo S1+S2 (21 mV); C jen S4 (3,5 mV).
 - **MCP4728**: A TH_A, B TH_B, **C TH_C**, D REF 1,024 V (VTADJ ADL5513 je pevný dělič). Nevyužitý C: TH_C = +0,5 V.
-- **ADS1115**: AIN0 detektor A, AIN1 detektor B, AIN2 detektor C, AIN3 ss buffer.
+- **ADS1115**: AIN0 detektor A, AIN1 detektor B, AIN2 detektor C, AIN3 hlídání +5V4 (dělič 1 : 2).
 - **Filtr 97 kHz**: s filtrem povolit jen kmitočet/periodu (zpoždění RC), interval a korekci zpoždění zakázat.
 - **Slabý signál**: podle detektoru varovat, že přesnost jednorázového času je omezena jitterem.
+- **K_CAL**: vždy s 50 Ω a ×1; generátor Si5356 CLK_2 po dobu K_CAL obsadit a pak vrátit nastavení uživatele.
+- **Nevybraný vstup C**: TH_C = +0,5 V, RST_C16 = 1 (bez přepínání na GHz vedle kanálu A); TH_C = +0,5 V i v EEPROM MCP4728.
+- **Detektor A, B**: v 50 Ω zobrazit dBm, v 1 MΩ V š-š; vždy zohlednit ÷10. ADS1115: AIN0 det. A, AIN1 det. B, AIN2 det. C, AIN3 +5V4.
+
+## Změny v10 (27. 11. 2026)
+
+- **Hrana ↑/↓ nastavuje FPGA** (XOR v LUT, rozšíření `SET_CONFIG 0x09` na kanál A i B — úkol FPGA), ne SEL EP57; firmware posílá volbu hrany do FPGA a kalibruje rozdíl zpoždění ↑/↓ (K_CAL).
+- **Vstup C:** U603 GPA0 = C_SEL → U609 IN3 → relé K207 (1 = C÷16 do kanálu B). Po přepnutí čekat ≥ 5 ms a zahodit rozpracované okno. Linky SEL0/SEL1 A, B odpadají.
+- Pravidlo klidu C beze změny (TH_C +0,5 V, RST_C16 = 1, když C není vybrán).
+- **Hrana je implementovaná** (27. 11. 2026, neověřeno na desce): FPGA FW 0x050D (`SET_CONFIG 0x09` p1 bit2 = A invertovaný,
+  bit1 = B invertovaný, CAPS bit26), STM v0.45.33 UART `fpga edge [a|b rise|fall]`. Po změně hrany je kanál 2 segmenty (50 ms)
+  neplatný. Kmitočet a perioda na hraně nezávisí; s předděličkou FPGA P > 1 hrana nemá význam.
+- **Start pro v10 (nahrazuje kap. 2 body 3–5 verze 5):** MCP4728 D = 2048 (REF 1,024 V), A = B = 2048 (práh 0 V), C = 4048
+  (TH_C +0,5 V, klid C); EEPROM MCP4728 viz v8 níže. Relé všechna 0 (monostabilní, bez pulzů). Hrana obou kanálů náběžná
+  (`SET_CONFIG 0x09` bit1, bit2 = 0). Hystereze nenulová — výchozí stupeň zatím nerozhodnut (TODO). Pak práh a `OE_OUT` = 1 (v8).
+- **Kap. 8 „VTADJ (MCP4728 C) podle kmitočtu“ neplatí:** detektor C je od v9 AD8317 bez VTADJ a kanál C DAC je TH_C.
+
+## Doplněno revizí v8 (26. 11. 2026, `REVIZE_2026-11-26.md` kap. 10)
+
+- **EEPROM MCP4728 při prvním startu**: A = B = C = kód 4048 (práh +0,5 V; V_A = 2,024 V), D = kód 2048 (REF 1,024 V). Po zapnutí pak komparátory stojí (R02, oprava R20).
+- **K_CAL bere J6 „CLK_OUT_2“ desky FPGA = Si5356 pár CLK4/5 = UART `gen 4`** (netlist: CLK4 pin 14 → R70 → J6; ověřeno v `uart_gen_cmd`: `gen 2` = CLK2/3 = J15 „CLK_OUT_1“, `gen 6` = CLK6/7 = J7 „CLK_OUT_3“). Starší text „`gen 2`“ pro K_CAL byl chybný (R18).
+- **J601 pin 9 (PI8)** je na desce STM /FLT USB-C: modul ho nepřipojuje, firmware na něm nic nečeká (R21).
+- **Pořadí inicializace**: hystereze → práh → teprve pak `OE_OUT` = 1 (U603 GPA7, výstupy LMK00804B do FPGA; po resetu Hi-Z, R11).
+- **AC v 1 MΩ**: C101 je 1 µF, τ = 1 s → po přepnutí čekat 5 s (dřív 0,5 s) (R08).
+- **Přetížení 50 Ω**: úroveň nad +24 dBm → okamžitě uvolnit K102 (≤ 3 ms) a ohlásit (R10).
+- **Vstup C** uvádět do 1,5 GHz, dokud mez neověří měření (R12). LT5537 pod 10 MHz: úroveň označit jako orientační (R13).
 
 # Verze 5
 

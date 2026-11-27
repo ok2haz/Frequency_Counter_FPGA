@@ -26,11 +26,13 @@ Stav k 24. 11. 2026, návrh verze 5. Co se udělá, odškrtnout a dopsat datum a
 
 - [ ] **PDF LT5537** uložit do `datasheets/` (web ADI automatické stažení blokuje) → rozhodnout LT5537 / AD8307 pro A, B.
 - [ ] ADL5513 rev. B: vývody a údaje (v5 četla rev. 0).
-- [ ] 2N7002: Rds(on) při VGS 3,3 V a proud 21 mA; nebo jiný MOSFET s logickou úrovní 3,3 V.
+- [x] 2N7002 zamítnut (VGS(th) až 2,5 V) → druhý TBD62083 (U609).
+- [ ] Kalibrace asymetrie náběžná/sestupná hrana kanálů A, B a zpoždění A/B po osazení modulu v10 (STATUS #401): uložit zvlášť pro obě hrany, ověřit vnější referencí.
+- [ ] Výchozí stupeň hystereze po startu (3,5 / 16 / 21 / 55 mV) — rozhodnout; `FIRMWARE.md` v10 „Start“ ho zatím nechává otevřený.
 - [ ] Šum komparátoru LMH7322 (DS neuvádí) a skutečná citlivost: změřit na prototypu (3,5 mV hystereze, filtr 97 kHz).
 - [ ] VF chování G6K-2F-Y do 200 MHz (PSV, útlum, kapacita kontaktů) změřit VNA na prototypu.
 - [ ] Příkon ~6,2 W: proud kontaktů J601 19, 20 a odvod tepla.
-- [ ] Rozpočet v7 přepočítat (filtr +~10 USD, 3× EP11, 2× MCP23017, TLV759P) — odhad ~290 USD.
+- [x] Rozpočet v7: ~290 USD ≈ 6 800 Kč kusově (LMH7322 22, buffery 24, práh 13, cesta C 33, MUX+výstupy 28, detektory 2× AD8307 + ADL5513 31, řízení 25, napájení 21, 10 relé 40, konektory 19, pasivní 31) — odhad cen distributorů 26. 11. 2026.
 - [ ] Stránku návrhu (artefakt) překreslit na v7.
 - [ ] Předzesilovač pro ještě slabší signály (~1 mV, +20 dB) — rozhodnout po změření šumu prototypu.
 
@@ -56,3 +58,13 @@ Stav k 24. 11. 2026, návrh verze 5. Co se udělá, odškrtnout a dopsat datum a
 - [ ] Ovladač I2C2 a modulu podle `FIRMWARE.md` (start, relé, ochrana, rozsah, sweep, detektory, K_CAL).
 - [ ] SCPI `INPut[n]:` napojit, doplnit `SLOPe` a `LEVel:AUTO`.
 - [ ] Encoder a okno nastavení vstupu (STATUS #78, #90).
+
+## Otevřené po auditu v9 (26. 11. 2026)
+
+- [ ] **AD8317 PDF** do `datasheets/` → ověřit vývody, TADJ/CLPF, vazební C, napájení; doplnit list 7 (A3).
+- [x] **Deska FPGA 2.1: R19/R20 → 1 kΩ** schváleno 27. 11. (změnu v KiCadu udělá uživatel); R172/R272 = 33 Ω (A1).
+- [ ] **÷4 U109/U209 + firmware** (přepnutí D3 nad ~200 MHz, `SEL` kódování, `fpga presc` souběh s předděličkou FPGA) (A2).
+- [ ] Tang Primer 20K: mez vstupu a banka 2,5 V v datasheetu; TLV75525 v PDF (A7).
+- [ ] TMUX6112 vs DG412/ADG412: práh logiky pro VL 3,3 V (A4).
+- [x] Cena ~190–225 USD přes LCSC schválena 27. 11. (A8).
+- [ ] Firmware: `gen 4` pro K_CAL a `tdc cal gen` (R18), pravidlo klidu C (TH_C +0,5 V, RST_C16 = 1).

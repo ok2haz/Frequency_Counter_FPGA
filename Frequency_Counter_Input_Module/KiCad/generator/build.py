@@ -1,0 +1,110 @@
+# Sestaveni projektu: koren + listy, zapis, ERC, netlist, PDF a porovnani se zamyslenym zapojenim.
+# python build.py <adresar projektu> [dpi]   (dpi = navic PDF a PNG stranek do out/)
+import os, sys, re, subprocess
+sys.stdout.reconfigure(encoding='utf-8')
+import kdraw as KD
+from kdraw import Doc, POWER, CLIB, PROJ, U
+
+CLI = r'C:\Program Files\KiCad\10.0\bin\kicad-cli.exe'
+OUT = sys.argv[1]
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+import s_root
+root, children = s_root.build()      # children: [(doc, hier_names, [(sheet_uuid, ctx, {pin: root_net}, page)])]
+
+def write():
+    os.makedirs(OUT, exist_ok=True)
+    ru = root.uuid
+    pwr = [0]
+    for doc, hn, insts in children:
+        paths = [('/%s/%s' % (ru, su), ctx) for su, ctx, mp, pg in insts]
+        open(os.path.join(OUT, doc.fname), 'w', encoding='utf-8', newline='\n').write(doc.render(paths, ru, None, pwr))
+    txt = root.render([('/%s' % ru, {})], ru, None, pwr).replace('{ROOT}', ru)
+    open(os.path.join(OUT, PROJ + '.kicad_sch'), 'w', encoding='utf-8', newline='\n').write(txt)
+    lib = ['(kicad_symbol_lib (version 20251024) (generator "kicad_symbol_editor") (generator_version "10.0")']
+    for n in KD.CUSTOM:
+        lib.append(KD.CUSTOM[n]())
+    for n in sorted(POWER):
+        lib.append(KD.K.power_sym(n, n == 'GND'))
+    lib.append(')')
+    open(os.path.join(OUT, CLIB + '.kicad_sym'), 'w', encoding='utf-8', newline='\n').write('\n'.join(lib))
+    open(os.path.join(OUT, 'sym-lib-table'), 'w', encoding='utf-8', newline='\n').write(
+        '(sym_lib_table (version 7)\n  (lib (name "%s")(type "KiCad")(uri "${KIPRJMOD}/%s.kicad_sym")(options "")(descr "Vstupni modul - vlastni symboly"))\n)\n' % (CLIB, CLIB))
+
+def expected():
+    """{(ref, pin): klic site}"""
+    exp = {}
+    def key(net, path, hn, mp):
+        if net in POWER:
+            return net
+        if net in hn:
+            r = mp.get(net)
+            if r is None:
+                return '%s/%s' % (path, net)        # nezapojeny vyvod listu
+            return r if r in POWER else 'ROOT/' + r
+        return '%s/%s' % (path, net)
+    for doc, hn, insts in children + [(root, set(), [(None, {}, {}, None)])]:
+        for su, ctx, mp, pg in insts:
+            path = su or 'ROOT'
+            for p in doc.parts:
+                ref = p.ref.format(**ctx)
+                for pin, net in p.nets.items():
+                    if net and not ref.startswith('#'):
+                        exp[(ref, pin)] = key(net.format(**ctx), path, hn, mp)
+    return exp
+
+def kicad_nets(netfile):
+    t = open(netfile, encoding='utf-8').read()
+    nets = {}
+    for blk in re.split(r'\n\s*\(net\b', t)[1:]:
+        nm = re.search(r'\(name "([^"]*)"\)', blk).group(1)
+        nets[nm] = re.findall(r'\(node\s*\(ref "([^"]+)"\)\s*\(pin "([^"]+)"\)', blk)
+    return nets
+
+def compare(netfile):
+    exp = expected()
+    kn = kicad_nets(netfile)
+    node2k = {}
+    for nm, nodes in kn.items():
+        for n in nodes:
+            node2k[n] = nm
+    bad = 0
+    groups = {}
+    for node, k in exp.items():
+        groups.setdefault(k, set()).add(node)
+    for k, nodes in groups.items():
+        kk = {node2k.get(n, 'CHYBI:%s.%s' % n) for n in nodes}
+        if len(nodes) > 1 and (len(kk) != 1 or any(x.startswith('unconnected') for x in kk)):
+            bad += 1
+            if bad <= 25:
+                print('ROZDELENA SIT', k, sorted(nodes)[:8], '->', sorted(kk)[:6])
+    for nm, nodes in kn.items():
+        ks = {exp.get(n, '?') for n in nodes}
+        if len(ks) > 1:
+            bad += 1
+            if bad <= 50:
+                print('SLOUCENE SITE', nm, sorted(ks)[:6], [n for n in nodes if exp.get(n, '?') == '?'][:6])
+    print('porovnani: %d rozdilu, ocekavanych uzlu %d, siti KiCad %d' % (bad, len(exp), len(kn)))
+    return bad
+
+if __name__ == '__main__':
+    write()
+    S = os.path.join(HERE, 'out'); os.makedirs(S, exist_ok=True)
+    sch = os.path.join(OUT, PROJ + '.kicad_sch')
+    r = subprocess.run([CLI, 'sch', 'erc', '--severity-all', '-o', os.path.join(S, 'erc.rpt'), sch], capture_output=True, text=True)
+    rpt = open(os.path.join(S, 'erc.rpt'), encoding='utf-8').read()
+    print(re.search(r'ERC messages.*', rpt).group(0))
+    cnt = {}
+    for m in re.finditer(r'^\[(\w+)\]', rpt, re.M):
+        cnt[m.group(1)] = cnt.get(m.group(1), 0) + 1
+    print(cnt)
+    r = subprocess.run([CLI, 'sch', 'export', 'netlist', '-o', os.path.join(S, 'net.net'), sch], capture_output=True, text=True)
+    if r.stdout.strip() or r.stderr.strip():
+        print((r.stdout + r.stderr).strip()[-300:])
+    compare(os.path.join(S, 'net.net'))
+    if len(sys.argv) > 2:
+        subprocess.run([CLI, 'sch', 'export', 'pdf', '-o', os.path.join(S, 'sch.pdf'), sch], capture_output=True)
+        for f in os.listdir(S):
+            if f.endswith('.png'):
+                os.remove(os.path.join(S, f))
+        subprocess.run(['pdftoppm', '-r', sys.argv[2], '-png', os.path.join(S, 'sch.pdf'), os.path.join(S, 'pg')])

@@ -17,7 +17,11 @@ Nejnovější nahoře. „Uživatel“ = rozhodl OK2HAZ, „návrh“ = rozhodnu
 | Hystereze LMH7322: odpor RHYS–RHREF přepínaný TMUX6112 (A: 10 k / 2,7 k / přímo, B totéž, C vyp/10 k); TMUX VDD +5V4, VSS −5 V kanálu | návrh | obr. 16 `[D]`: 10 kΩ ≈ 11 mV, 2,7 kΩ ≈ 31 mV, 0 Ω ≈ 58 mV, rozpojeno ≈ 0; VDD − VSS ≥ 10 V (±5 V by bylo 9,98 V) |
 | **Citlivost: nejmenší hystereze 3,5 mV** (odpory 22,1 k / 6,81 k / 0 Ω → 0 / 3,5 / 16 / 21 / 55 mV) | uživatel („rád bych měřil slabší signály“) | citlivost A, B ~7–8 mV š-š (≈ −38 dBm) místo 15 mV `[O]`, zdarma |
 | **Filtr pro nízké kmitočty** v A a B: relé K105/K205 připíná 33 nF za 49,9 Ω → 97 kHz | uživatel | pomalé slabé signály ~3–4 mV š-š `[O]`; relé, ne spínač (Ron by filtr znehodnotil); +2 relé, 2× 2N7002, ~10 USD; s filtrem jen kmitočet/perioda |
-| Detektory A, B: AD8307 místo LT5537 (návrh) | ⬜ čeká na PDF LT5537 | LT5537 datasheet se nepodařilo stáhnout; AD8307 ověřen ve v5, 92 dB |
+| Detektory A, B: **LT5537** (PDF dodal uživatel, přečteno) | uživatel + ověření | ±1 dB 83 dB (100–200 MHz), odezva 110 ns, napájení 3,3 V (max. 5,25 V), níz. kmitočty C 47 nF / 2,2 µF → 2,8 kHz `[D]`; AD8307 náhrada |
+| Hystereze zůstává odpory (ne DAC) | funkční revize | LMH7322 neudává napětí ani proudový zákon pinů RHYS/RHREF; DAC by stál na nedokumentovaném chování (`REVIZE` 8.1) |
+| Filtr 97 kHz (standard „100 kHz LPF“ čítačů) | funkční revize | odůvodnění `REVIZE` 8.2; jiná mez = jen hodnota C108 |
+| **Vstup C dělí vždy ÷16** (bez přepínání ÷1) | uživatel | C jen pro kmitočet; odpadají 2× MC100EP11 (~10 USD); D3 multiplexerů volný |
+| **Funkce v7 ponechat, levněji nakoupit přes LCSC** (odhad −25–35 % → ~190–220 USD) | uživatel (menu) | vstup C, detektory, K_CAL i filtr zůstávají; dostupnost relé a ECL na LCSC ověřit; kandidát na další úsporu: levnější ekvivalent relé (např. Hongfa HFD4 5 V, ~1 USD) — jen po ověření v PDF |
 | Druhý MCP23017 (0x21) | návrh | linek ~20 (relé 8, hystereze 7, výběr multiplexerů 4, reset ÷16 1) > 16 |
 
 ## 26. 11. 2026 (verze 6, zjednodušení kvůli ceně, ⬜ návrh, součástky ověřit v PDF)
@@ -72,3 +76,57 @@ Nejnovější nahoře. „Uživatel“ = rozhodl OK2HAZ, „návrh“ = rozhodnu
 |---|---|
 | Vstup od DC do nejméně 1,5 GHz s děličkou, co nejlepší parametry | uživatel |
 | Proměnná úroveň triggeru zůstává (potvrzeno znovu 24. 11.) | uživatel |
+
+## Průchod zjednodušení (26. 11. 2026 večer, odpovědi uživatele) → podklad pro v9
+
+| Blok | Rozhodnutí | Důsledek pro zapojení |
+|---|---|---|
+| Vstup C | C se připojí ke kanálu B: buď B, nebo C (SEL kanálu B). A/B musí zůstat symetrické a kalibrovatelné | komparátor C = druhá polovina U203 (pouzdro B), ÷16 (2× EP33) → D2 EP57 kanálu B; kanál A stejný řetěz, D2 nevyužit. **Odpadá EP11 a vedení C do kanálu A.** U103 část B = rezerva |
+| Detektor C | **AD8317** místo ADL5513 | `[?]` ověřit v PDF (rozsah, napájení, odbočka) |
+| Impedance A, B | **50 Ω + 1 MΩ zůstává** (BUF802 + OPA140, ÷10, AC/DC) | beze změny |
+| Cesta do FPGA | ECL (LMH7322 → EP57 → LMK00804B) zůstává; FPGA Tang Nano 9K 3,3 V, výhledově Tang Primer 20K, zpětná kompatibilita | **VDDO LMK00804B volitelné odpory 0 Ω** (3,3 V / 2,5 V z malého LDO) |
+| Detektory A, B | **LT5537 zůstává** | beze změny |
+| Hystereze | 4 spínače, footprint TSSOP-16 pro **TMUX6112 / DG412 / ADG412** (stejné vývody, tři výrobci), 5 stupňů + footprint pevného odporu | beze změny topologie |
+| Filtr | 97 kHz zůstává | beze změny |
+| K_CAL | zůstává | beze změny |
+| Napájení | vlastní zdroj z VBUS zůstává | beze změny |
+| Relé | 5 na kanál zůstává | beze změny |
+| Rozsah A, B | **DC–350 MHz přímo** (bez ÷4 na D3) | LMK00804B na mezi 350 MHz `[D]`; **FPGA musí projít časováním na 350 MHz** (dnes SDC 300 MHz, 400 MHz nevyšlo) → úkol FPGA; G6K a vstup FPGA při 350 MHz `[?]` změřit |
+| Vstup C | ~10 MHz–1,5 GHz zaručeně, typ. ~1,9 GHz, ÷16 | beze změny |
+| Práh, max. napětí | ±0,512 V po 0,25 mV (×1), ±5,12 V (÷10); 1 MΩ ±50 V ss; 50 Ω 5 V ef.; C +15 dBm | beze změny |
+| Drobnosti | **TMP117, EEPROM, monitor U.FL zůstávají** | beze změny |
+| Cena | cíl **do 200 USD** (součástky, bez DPS) | odhad v9 přes LCSC ~180–200 USD, přepočítat |
+
+### Oprava rozhodnutí „A a B DC–350 MHz přímo“ (audit v9, 26. 11. 2026)
+
+Rozhodnuto „přímo do 350 MHz“ se **neobhájilo**: `timing_v3.sdc` (komentář 2026-11-14) uvádí, že předdělička FPGA je taktovaná přímo
+vstupními piny; **změřeno do 200 MHz** (více generátor nedává), statická analýza zaručuje jen **142 MHz (pin B) / 175 MHz (pin A)**,
+vstupní buffer LVCMOS33 je 150/300 MHz. LMK00804B je na 350 MHz přesně na své zaručené mezi. → **U109/U209 MC100EP33 ÷4 na D3 EP57 se osazují**
+(ne jako záloha): nad ~200 MHz firmware zvolí D3, na pinu FPGA je ≤ 88 MHz. +~10 USD (LCSC ~195–225 USD celkem). Událostní režimy a interval A–B zůstávají
+do 200 MHz (÷1). Pro Tang Primer 20K zjistit mez vstupu v datasheetu.
+Report: artefakt „Vstupní modul v9“ (parametry, blokové schéma, audit, cena, úplné schéma). Simulace: `sim/` (LTspice, výstup do FPGA, 50 Ω, vstup C, K_CAL, práh).
+
+### Otevřené body v9 (27. 11. 2026, odpovědi uživatele)
+
+- **R19/R20 desky FPGA 2.1 = 1 kΩ** (místo 120 Ω, stejný footprint) → výstup LMK na modulu viz „Výstupy LMK00804B“ níže (27. 11.: 3× 110 Ω paralelně). Hodnotu v KiCadu desky FPGA změní uživatel (soubory KiCad needitovat).
+- **Zjednodušení:** žádný další blok se nevypouští (vstup C, detektory, AC vazba i filtr zůstávají).
+- **AD8317:** uživatel vloží PDF do `datasheets/`, pak ověřit a doplnit list 7.
+- **Cena** ~190–225 USD přes LCSC **vyhovuje**.
+- **Nízké kmitočty (dotaz):** vazba DC měří i 0,5 Hz (celá cesta DC, reciproké měření, hradlo ≥ perioda); u pomalých hran filtr 97 kHz a hystereze 16–55 mV. AC v 1 MΩ do 0,16 Hz (při 0,5 Hz fáze ~18°, jen kmitočet), AC v 50 Ω od 1,6 kHz. Úroveň pod 2,8 kHz jen prahovým sweepem.
+
+- **÷4 (U109/U209) osadit** (27. 11., uživatel souhlasí s +10 USD): pojistka, dokud FPGA neprokáže 350 MHz přímo; pak lze v sérii neosadit. Samostatný 50Ω atenuátor se nepřidává (útlum ÷10 v 50 Ω už je; přizpůsobení řešit kapacitou uzlu ≤ 5 pF a L101/L201).
+
+- **Oprava 27. 11.: dělení A/B = ÷1, C = ÷16** (zadání uživatele). ÷4 U109/U209 se NEOSAZUJE, zůstává jen footprint jako záloha pro případ, že FPGA nezvládne 350 MHz přímo. Cena zpět ~285 USD DigiKey / ~185–215 USD LCSC. Kmitočet, interval A–B i děje A/B jdou celé přes ÷1, rozsah 200–350 MHz podmíněn FPGA (dnes změřeno do 200 MHz) a LMK00804B (350 MHz na mezi).
+
+- **÷4 na A/B jako osazovací varianta (27. 11.):** U109/U209 jsou paralelní odbočka z výstupu komparátoru do D3 EP57; cesta ÷1 (D0/D1) zůstává vždy. Neosazeno = D3 prázdný, žádný bypass není potřeba; osazeno = firmware nad ~200 MHz volí D3. Výchozí kusovník: neosazeno. U109 umístit hned u EP57 (krátký pahýl).
+- **50Ω atenuátor: ne** (útlum ÷10 v 50 Ω už je; přizpůsobení řešit kapacitou uzlu ≤ 5 pF a L101/L201, doplnit až podle měření prototypu).
+
+### Verze 10 (27. 11. 2026, rozhodnutí uživatele): bez MC100EP57
+
+- **EP57 (U107/U207) vypuštěn** (~10,5–13 USD/ks, TSSOP-20 aktivní, QFN ukončený). Cesta: komparátor → relé K107/K207 → Y zakončení → LMK00804B → SMA.
+- **Volba hrany ↑/↓ ve FPGA** (XOR v LUT před TDC, jako dnes `SET_CONFIG 0x09` pro kanál B; rozšířit na oba kanály). Rozdíl zpoždění ↑/↓ kalibrovat přes K_CAL.
+- **Vstup C do kanálu B relé K207** (G6K-2F, DPDT, přepíná pár P/N: NC = komparátor B, NO = C÷16 z U304). V kanálu A **K107 stejné, bez cívky** (stejná cesta kvůli symetrii). Cívka K207 z U603 GPA0 přes U609 IN3. ⚠️ HF vlastnosti G6K do 350 MHz neudány → změřit na prototypu.
+- **÷4 (U109/U209) a vstup D3 odpadají**; dělení A/B = ÷1, C = ÷16. 350 MHz přímo do FPGA (podmíněno FPGA a LMK00804B na mezi).
+- **VCCO komparátorů A, B z +3V3_ECL** (VOH 2,2 V ≤ VDD − 0,85 V vstupu LMK00804B `[D]`, rezerva 0,25 V, stejná větev); s 3,57 V by bylo 2,47 V > 2,46 V. Polovina C (U203 B) dál +3V57_CO (budí EP33, VIHCMR ≥ 2,0 V). Y zakončení u LMK: 2× 49,9 Ω + **47 Ω** (uzel 1,3 V).
+- **Výstupy LMK00804B Q0 + Q1 + Q2 paralelně přes 3× 110 Ω** (R172/R173/R177) do J102, **Q3 přes 43,2 Ω (R176) na U.FL J103 (měření)** (změna 27. 11., dřív 2× 68 Ω a Q2 na měření): zdroj 39–46 Ω, simulace 350 MHz, R19 1 kΩ, koax 1,5 ns, nejhorší Ro 28 Ω: H 2,54 V / L 0,62 V, bez podběhu (2× 68 Ω: 2,51 / 0,64; 1× 33 Ω: 2,36 / 0,76; 4× 150 Ω: 2,55 / 0,60, tedy čtvrtý výstup nic nepřináší a přišli bychom o měřicí bod). 200 MHz: H 2,95 V, L 0,08 V, přeběh do 3,38 V. Skew výstupů ≤ 35 ps (max) a aditivní jitter 0,04 ps RMS (125 MHz) `[D]`: datasheet na počtu zapojených výstupů nezávisí, skew je statický posuv a na frekvenci ani interval A–B nemá vliv (A a B mají každé svůj LMK). **U.FL měření: je-li neosazen, vypustit i R176** (datasheet kap. 10.6.2: nepoužitý výstup nechat bez trasy). R176 dát těsně k pinu 10. Odpory 110 Ω a 43,2 Ω 0402.
+- Odpadá: 2× EP57, zakončení Y na vstupu EP57 (R141–R143, R241–R243, R247–R249), děliče SEL (R161–R164, R261–R264), U109/U209. Úspora ~15–20 USD (cena ~270–275 USD DigiKey, ~180–205 USD LCSC [O]) a ~0,1 A z +3V3.
