@@ -3012,6 +3012,9 @@ void UartTask_run(void *argument)
 				  printf("FPGA loop: hotovo (posl. RX0=0x%02X)\n", rx[0]);
 			  }
 			  else if (strncmp(RxBuffer, "inl", 3) == 0) {
+#if !FPGA_INL_ENABLE
+				  printf("INL: zaznamnik je vypnut prekladem (FPGA_INL_ENABLE 0 ve fpga_freq.h); plni se jen v protokolu v2 (FW 0x0418..0x04xx)\r\n");
+#else
 				  /* FW >= 0x0418: zaznamnik oken s kody TDC (INL). `inl` = stav, `inl dump` = vsechna okna
 				   * (seq;edges;gate_ps;code_st;code_end;gap), `inl reset` = smazat. Vstup: beat GPSDO x OCXO. */
 				  if (strcmp(RxBuffer, "inl reset") == 0) { fpga_freq_inl_reset(); printf("INL: zaznamnik vymazan\r\n"); }
@@ -3032,6 +3035,7 @@ void UartTask_run(void *argument)
 					  }
 					  printf("INL end\r\n");
 				  } else printf("INL: zaznamu %lu z %u (`inl dump`, `inl reset`)\r\n", (unsigned long)fpga_freq_inl_count(), (unsigned)FPGA_INL_N);
+#endif
 			  }
 			  else if (strcmp(RxBuffer, "regr") == 0 || strcmp(RxBuffer, "regr reset") == 0) {
 				  /* FW >= 0x0411: regresni blok (stredni hodnoty casovych znacek vnitrnich hran ve dvou segmentech

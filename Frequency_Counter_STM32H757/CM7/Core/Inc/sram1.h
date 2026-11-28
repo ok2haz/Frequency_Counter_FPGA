@@ -7,8 +7,8 @@
  * @file    sram1.h
  * @brief   Data v SRAM1 (D2, 0x30000000, 128 kB) -- STATUS U27, revize UI 2026-11-26.
  *
- * RAM_D1 byla z 95,6 % plna; do SRAM1 (do ni CM7 predtim nelinkoval nic) se presunuly dva velke buffery jen pro CPU:
- * `s_inl` (fpga_freq.c, 48 kB) a `sbuf` (sd_export.c, 32 kB test rychlosti SD).
+ * RAM_D1 byla z 95,6 % plna; do SRAM1 (do ni CM7 predtim nelinkoval nic) se presunuly velke buffery jen pro CPU:
+ * `sbuf` (sd_export.c, 32 kB test rychlosti SD) a `s_inl` (fpga_freq.c, 48 kB; od v0.45.36 jen s FPGA_INL_ENABLE=1, vychozi 0).
  *
  * Do sekce `.sram1_bss` patri JEN data, na ktera sahne vyhradne CM7 -- ⚠️ NIKDY buffer pro DMA (DMA1/2, SDMMC IDMA, LTDC,
  * DMA2D, ETH; SDMMC1 IDMA na D2 SRAM nedosahne) ani data sdilena s CM4 (ten vlastni SRAM2+3 na 0x10020000, SRAM1 nepouziva).

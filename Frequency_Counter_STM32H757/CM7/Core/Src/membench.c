@@ -37,7 +37,7 @@
  * Opraveno v `lwipopts.h` (halda je ted v `.bss` CM4 = SRAM2); tim se SRAM1 stala
  * skutecne volnou. ⚠️ Tyz problem mel i UART `ram write` — jen si toho nikdo nevsiml,
  * protoze se nespoustel za behu ETH. */
-/* v0.45.35 (U27): za sekci `.sram1_bss` (s_inl, sbuf = 80 kB, `sram1.h`) -- zaklad se odvozuje z linkerového symbolu, takze testovana
+/* v0.45.35 (U27): za sekci `.sram1_bss` (sbuf 32 kB, s FPGA_INL_ENABLE=1 i s_inl 48 kB; `sram1.h`) -- zaklad se odvozuje z linkerového symbolu, takze testovana
  * oblast se s daty nemuze prekryt. Dost mista pro max. 64 kB (dnes ~48 kB), zbytek SRAM1 je obsazen daty aplikace. */
 #define SRAM1_TEST_ADDR  sram1_free_base()
 #define SRAM1_TEST_SIZE  ((sram1_free_size() > (64u * 1024u)) ? (64u * 1024u) : sram1_free_size())

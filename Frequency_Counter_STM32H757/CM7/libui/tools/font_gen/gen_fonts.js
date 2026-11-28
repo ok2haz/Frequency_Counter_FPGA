@@ -68,7 +68,12 @@ function codepoints() {
     const set = new Set();
     const range = (a, b) => { for (let c = a; c <= b; c++) set.add(c); };
     range(0x20, 0x7E);          // ASCII
-    range(0xA0, 0x17F);         // Latin-1 + Latin Ext-A (czech, ·±×°)
+    range(0xA0, 0xFF);          // Latin-1 Supplement (·±×°÷ a ceske carky)
+    // Latin Ext-A JEN cestina (v0.45.36, optimalizace flash 2026-11-28, docs/audit/2026-11-28_optimalizace.md):
+    // C c D d E e N n R r S s T t U u Z z s hacky/krouzkem. Zbytek Ext-A (U+0100..U+017F) zadny retezec nepouziva.
+    // ⚠️ Recina, horni indexy a sipky NEORIZAT (uzivatel zakazal "krok 4", viz pamet font-reduction).
+    [0x10C, 0x10D, 0x10E, 0x10F, 0x11A, 0x11B, 0x147, 0x148, 0x158, 0x159, 0x160, 0x161, 0x164, 0x165, 0x16E, 0x16F, 0x17D, 0x17E]
+        .forEach((c) => set.add(c));
     range(0x0391, 0x03C9);      // Greek (Δ Ω α β π σ τ μ …)
     range(0x2070, 0x209F);      // super/subscripts
     range(0x2190, 0x2199);      // arrows ← ↑ → ↓ …

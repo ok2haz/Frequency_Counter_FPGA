@@ -540,6 +540,11 @@ typedef struct {
 void fpga_freq_regr_stat(fpga_regr_stat_t *out);
 
 /* ── Zaznamnik oken pro INL (FW >= 0x0418): kazde nove okno bez miscountu ─────── */
+/* v0.45.36: plni se JEN v ceste protokolu v2 (kody TDC v rameci); s FPGA v3 (FW >= 0x0500) zustava prazdny. Proto je pole `s_inl`
+ * (48 kB SRAM1) ve vychozim stavu VYPNUTE prekladem; API zustava a vraci 0 zaznamu. Pro starsi bitstream v2: -DFPGA_INL_ENABLE=1. */
+#ifndef FPGA_INL_ENABLE
+#define FPGA_INL_ENABLE 0
+#endif
 typedef struct {
     uint32_t seq;
     uint32_t edges;

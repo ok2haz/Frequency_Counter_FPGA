@@ -679,6 +679,7 @@ void fpga_freq_regr_stat(fpga_regr_stat_t *o)
 }
 
 /* ── zaznamnik oken pro INL ── */
+#if FPGA_INL_ENABLE
 /* v0.45.35 (U27): 48 kB jen pro CPU -> SRAM1 (`sram1.h`), uvolni RAM_D1; nuluje main() po zapnuti hodin D2 SRAM1. */
 static fpga_inl_rec_t s_inl[FPGA_INL_N] SRAM1_BSS;
 static uint32_t s_inl_w = 0u;      /* celkem zapsanych (index = s_inl_w % N) */
@@ -701,6 +702,11 @@ void fpga_freq_inl_reset(void)
     s_inl_w = 0u;
     __set_PRIMASK(pm);
 }
+#else  /* v0.45.36: zaznamnik vypnut prekladem (FPGA_INL_ENABLE 0) -- API zustava, bez pole s_inl */
+uint32_t fpga_freq_inl_count(void) { return 0u; }
+int fpga_freq_inl_get(uint32_t i, fpga_inl_rec_t *r) { (void)i; (void)r; return 0; }
+void fpga_freq_inl_reset(void) {}
+#endif
 
 static uint32_t rd_le24(const uint8_t *p) { return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16); }
 static uint64_t rd_le40(const uint8_t *p) { return (uint64_t)rd_le32(p) | ((uint64_t)p[4] << 32); }
@@ -2117,6 +2123,7 @@ bool fpga_freq_poll(fpga_meas_t *out)
     /* F-0193: NOVE nestaci — musi i NAVAZOVAT. Dira = mereni, ktere FPGA
      * prepsala drive, nez jsme ho precetli; spocitat a ohlasit volajicimu. */
     s_poll_gap = fpga_seq_gap(g_last_seq, tmp.sequence);
+#if FPGA_INL_ENABLE
     if (mc == 0 && tmp.codes_ok && (tmp.measurement_status & 0x01u) && !(tmp.error_flags & FPGA_ERR_SIGNAL_LOST)) {
         fpga_inl_rec_t *r = &s_inl[s_inl_w % FPGA_INL_N];
         r->seq = tmp.sequence; r->edges = (uint32_t)tmp.edge_count; r->gate_ps = tmp.gate_ps;
@@ -2124,6 +2131,7 @@ bool fpga_freq_poll(fpga_meas_t *out)
         r->gap = (s_poll_gap != 0u) ? 1u : 0u; r->pad = 0u;
         s_inl_w++;
     }
+#endif
     if (s_poll_gap == FPGA_SEQ_RESYNC)  s_seq_resync++;
     else if (s_poll_gap != 0u)        { s_seq_gaps++; s_seq_missed += s_poll_gap; }
 
