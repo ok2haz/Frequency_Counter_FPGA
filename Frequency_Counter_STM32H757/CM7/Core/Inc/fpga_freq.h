@@ -869,7 +869,7 @@ void     fpga_freq_lin_enable(int on);
 void     fpga_freq_lin_info(fpga_lin_info_t *o);
 #define FPGA_EV_PH_N 16u                              /* v0.45.4: dilu periody taktu pro statistiku podle faze startu */
 typedef struct {
-    uint8_t  proto, sim, ev_on, pair, bsrc, echo;     /* bsrc = odeslany SET_CONFIG 0x09, echo = bajt 66 bit3..4 */
+    uint8_t  proto, sim, ev_on, pair, bsrc, echo;     /* bsrc = odeslany SET_CONFIG 0x09, echo = bajt 66 bit3..5 */
     uint16_t fw;
     uint32_t caps, pps_seq;
     uint32_t ev_total, ev_fill, ab_fill;
@@ -894,6 +894,13 @@ int  fpga_freq_ab_ph(uint32_t back, uint16_t *ph_start, uint16_t *ph_stop);
 /* v0.44.5 (okno FUNKCE MERENI): parovani z UiTasku -- SET_CONFIG provede FpgaTask v dalsim pollu (fpga_freq_ev_pair);
  * fpga_freq_ev_pair_rc = jeho vysledek, 127 = jeste neprovedeno. */
 void fpga_freq_ev_pair_req(uint8_t mode);
+/* v0.45.33 (vstupni modul v10 bez vyberu hrany): hrana kanalu A a B ve FPGA -- XOR pred TDC (FW 0x050D: A, FW 0x0501: B).
+ * a_fall / b_fall: 0 = nabezna, 1 = sestupna. Odesle SET_CONFIG 0x09 slozeny z parovani a hran (fpga_freq_ev_pair).
+ * Pri parovani se zdrojem B z pinu A (sirka pulzu, zpozdeni) urcuje hranu B hrana A. Kmitocet a perioda na hrane
+ * nezavisi; s predelickou P > 1 hrana nema vyznam. Po zmene je kanal 2 hranice segmentu neplatny (FPGA hold).
+ * @return jako fpga_freq_ev_pair, navic -3 = FPGA bez CAPS bit26 (hrana A, FW < 0x050D); pri chybe se hrany nemeni. */
+int     fpga_freq_edge_set(uint8_t a_fall, uint8_t b_fall);
+uint8_t fpga_freq_edge_get(void);   /* bit0 = A sestupna, bit1 = B sestupna */
 int  fpga_freq_ev_pair_rc(void);
 /* v0.45.23: ULOZENE zpozdeni B-A z kalibrace (FPGA_EVP_SKEW, B = pin A; plati do restartu). Odecita se od sirky pulzu a stridy
  * (stejne cesty jako pri kalibraci); pro interval A-B z dvou ruznych pinu NEPLATI -- tam slouzi nula intervalu
@@ -902,6 +909,10 @@ int  fpga_freq_pw_skew(double *ps, double *sd, uint32_t *n);
 /* F-0299: zrusi ulozene zpozdeni a az do dalsiho startu kalibrace (`fpga pw cal`, KALIBROVAT) ho z bezici statistiky SKEW
  * znovu neulozi (drive ho FpgaTask do 25 ms obnovil, takze ZRUSIT KAL. behem kalibrace nic nezrusilo). */
 void fpga_freq_pw_skew_clear(void);
+/* v0.45.34: korekce sirky pulzu zvlast pro hranu A (high = A nabezna, low = A sestupna) [ps]; prebije jedinou hodnotu z `fpga pw cal`.
+ * Nepersistuje se; zrusi ji fpga_freq_pw_skew_clear. get vraci 1, je-li nastavena. */
+void fpga_freq_pw_corr_set(double high_ps, double low_ps);
+int  fpga_freq_pw_corr_get(double *high_ps, double *low_ps);
 void fpga_freq_ti_offset_set(double ps, int ok);
 int  fpga_freq_ti_offset(double *ps);
 /* F-0297 (v0.45.25): KANDIDAT NULY intervalu A-B = stredni ZNAMENKOVA vzdalenost nejblizsi hrany B od startu (hrana A),

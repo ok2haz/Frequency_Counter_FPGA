@@ -320,10 +320,14 @@
  * kanal B z dat v3; RTOS heap 48 KB; prekryvy/orezy v oknech Alarmy, Datalog, Analyza, Chyby, Citac, Animace, Math,
  * Histogram, SD, Displej, GPS; robustni osa Trendu; Kvalita GPS bez falesnych propadu; U+2014 z textu; demo okna
  * v Nastrojich; UART snimek z kopie front bufferu. IPC beze zmeny. */
+/* v0.45.33 (2026-11-27, vstupni modul v10 bez MC100EP57) = volba hrany A a B ve FPGA: `fpga edge [a|b rise|fall]`,
+ * SET_CONFIG 0x09 skladany z parovani a hran (bit2 = A invertovany, FPGA FW 0x050D, CAPS bit26); invertovany B smi mit
+ * predelicku (P 1 se vynucuje jen pri B z pinu A). IPC beze zmeny. */
+/* v0.45.34 (2026-11-27) = korekce sirky pulzu zvlast pro hranu A (`fpga pw corr <high_ps> <low_ps>`, nepersistuje se). */
 #define FW_NAME          "gpsdo-ui"
 #define FW_VERSION_MAJOR 0
 #define FW_VERSION_MINOR 45
-#define FW_VERSION_PATCH 32
+#define FW_VERSION_PATCH 34
 /* retezec se ODVOZUJE z cisel (v0.39.1 hlasil "v0.39.0", protoze se zvysilo jen PATCH) */
 #define FW_VER_S_(x)     #x
 #define FW_VER_S(x)      FW_VER_S_(x)

@@ -48,6 +48,7 @@
 #define FPGA_V3_CFG_SEGLEN     0x08u
 #define FPGA_V3_CFG_BSRC       0x09u   /* FW 0x0501: zdroj kanalu B -- bit0 = pin A misto pinu B, bit1 = invertovat */
 #define FPGA_V3_CAP_BSRC       (1u << 20)   /* CAPS: SET_CONFIG 0x09 (echo bajt 66 bit3..4) */
+#define FPGA_V3_CAP_AINV       (1u << 26)   /* CAPS: FW 0x050D, SET_CONFIG 0x09 bit2 = kanal A invertovany (hrana A), echo bajt 66 bit5 */
 /* v0.37.0 (FW 0x0502, etapa E4): 1PPS s jemnym casem pres IDES8 (krok 1,25 ns, PROTOKOL_V3 kap. 3.1 bajty 50, 68..95) */
 #define FPGA_V3_CAP_PPS_IDES   (1u << 17)   /* CAPS: PTS 1PPS je jemny cas (PFLAGS bit1) */
 /* v0.38.0 (FW 0x0503, etapa E5): predelicka vstupu P = 2^p (p 0..4), SET_CONFIG 0x07 p1 = kanal, p2 = p; plati od

@@ -461,6 +461,7 @@ static void uart_ev_pair_rc(int rc, const char *what)
 	else if (rc == 2)  printf("FPGA: %s (EMULATOR: zdroj B se neprepina, fazi B nastav `fpgasim v3 on <Hz_A> <Hz_B> <faze_B_ns>`)\n", what);
 	else if (rc == 0)  printf("FPGA: SET_CONFIG 0x09 se nepodaril (link?)\n");
 	else if (rc == -1) printf("FPGA: FW bez prepinani zdroje B (CAPS bit20, potreba FW >= 0x0501)\n");
+	else if (rc == -3) printf("FPGA: FW bez volby hrany A (CAPS bit26, potreba FW >= 0x050D)\n");
 	else               printf("FPGA: jen protokol v3 (`fpga v3`)\n");
 }
 static void uart_ab_stat(const char *nm, uint32_t n, double mean, double sd, double mn, double mx, double corr)
@@ -3334,6 +3335,23 @@ void UartTask_run(void *argument)
 				  else if (strcmp(a, "clear") == 0) { fpga_freq_ti_offset_set(0.0, 0); printf("FPGA: nula intervalu A->B zrusena\n"); }
 				  else uart_ab_show(uart_num(a, 0u, 64u), 0);
 			  }
+			  else if (strncmp(RxBuffer, "fpga edge", 9) == 0 && (RxBuffer[9] == '\0' || RxBuffer[9] == ' ')) {
+				  /* v0.45.33: `fpga edge` = stav, `fpga edge a|b rise|fall` = hrana kanalu ve FPGA (XOR pred TDC, FW 0x050D pro A).
+				   * Vstupni modul v10 vyber hrany nema; kmitocet a perioda na hrane nezavisi, vyznam ma pro interval, sirku, udalosti. */
+				  const char *a = (RxBuffer[9] == ' ') ? &RxBuffer[10] : "";
+				  uint8_t e = fpga_freq_edge_get();
+				  const int ch = (a[0] == 'a') ? 0 : ((a[0] == 'b') ? 1 : -1);
+				  if (ch >= 0 && a[1] == ' ' && (strcmp(&a[2], "rise") == 0 || strcmp(&a[2], "fall") == 0)) {
+					  const uint8_t f = (a[2] == 'f') ? 1u : 0u;
+					  e = (uint8_t)((e & (uint8_t)~(1u << ch)) | (uint8_t)(f << ch));
+					  uart_ev_pair_rc(fpga_freq_edge_set(e & 1u, (uint8_t)((e >> 1) & 1u)), "hrana nastavena (kanal 2 segmenty neplatny)");
+				  } else if (a[0] != '\0') printf("pouziti: fpga edge [a|b rise|fall]\n");
+				  fpga_ev_info_t ei; fpga_freq_ev_info(&ei);
+				  e = fpga_freq_edge_get();
+				  printf("FPGA hrany: A %s, B %s | SET_CONFIG 0x09 odeslan %u, echo %u, FW 0x%04X%s\n",
+				         (e & 1u) ? "sestupna" : "nabezna", (e & 2u) ? "sestupna" : "nabezna", (unsigned)ei.bsrc, (unsigned)ei.echo,
+				         (unsigned)ei.fw, (ei.caps & FPGA_V3_CAP_AINV) ? "" : " (bez volby hrany A, potreba FW >= 0x050D)");
+			  }
 			  else if (strncmp(RxBuffer, "fpga pw", 7) == 0 && (RxBuffer[7] == '\0' || RxBuffer[7] == ' ')) {
 				  /* v0.36.0: sirka pulzu na pinu A -- `fpga pw cal` (B = pin A: zpozdeni B-A tychz hran), `fpga pw on` (B = pin A
 				   * invertovany: start nabezna, stop sestupna; sirka = interval - zpozdeni), `fpga pw off` (B = pin B), `fpga pw [n]`. */
@@ -3341,6 +3359,14 @@ void UartTask_run(void *argument)
 				  if (strcmp(a, "on") == 0)       uart_ev_pair_rc(fpga_freq_ev_pair(FPGA_EVP_PW), "sirka pulzu ZAPNUTO (B = pin A invertovany)");
 				  else if (strcmp(a, "cal") == 0) uart_ev_pair_rc(fpga_freq_ev_pair(FPGA_EVP_SKEW), "kalibrace zpozdeni A/B (B = pin A), pak `fpga pw on`");
 				  else if (strcmp(a, "off") == 0) uart_ev_pair_rc(fpga_freq_ev_pair(FPGA_EVP_OFF), "parovani vypnuto, zdroj B = pin B");
+				  else if (strncmp(a, "corr", 4) == 0 && (a[4] == '\0' || a[4] == ' ')) {
+					  /* v0.45.34: `fpga pw corr <high_ps> <low_ps>` = korekce sirky pulzu pro A nabeznou / A sestupnou (nepersistuje se) */
+					  double h, l; char *e1, *e2;
+					  if (a[4] == ' ') { h = strtod(&a[5], &e1); l = (e1 != &a[5]) ? strtod(e1, &e2) : 0.0;
+						  if (e1 != &a[5] && e2 != e1) { fpga_freq_pw_corr_set(h, l); } else printf("pouziti: fpga pw corr <high_ps> <low_ps>\n"); }
+					  if (fpga_freq_pw_corr_get(&h, &l)) printf("FPGA: korekce sirky pulzu: high (A nabezna) %ld ps, low (A sestupna) %ld ps\n", (long)h, (long)l);
+					  else printf("FPGA: korekce sirky pulzu po hranach nenastavena (plati jedna hodnota z `fpga pw cal`)\n");
+				  }
 				  else if (strcmp(a, "clear") == 0) { fpga_freq_pw_skew_clear(); printf("FPGA: ulozene zpozdeni B-A zruseno (sirka pulzu bez korekce)\n"); }
 				  else uart_ab_show(uart_num(a, 0u, 64u), 1);
 			  }

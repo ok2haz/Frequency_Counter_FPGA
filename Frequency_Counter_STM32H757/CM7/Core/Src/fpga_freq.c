@@ -1346,6 +1346,7 @@ static volatile uint8_t s3tot_gen = 0u;
 static uint32_t s3tot_resync = 0u;      /* skok X0 (restart FPGA / zmena predelicky): navazano bez pricteni */
 static uint8_t        s3e_seen[4];
 static uint8_t        s3e_bsrc = 0u;    /* posledni odeslany SET_CONFIG 0x09 */
+static uint8_t        s3e_edge = 0u;    /* v0.45.33: bit0 = hrana A sestupna, bit1 = hrana B sestupna */
 /* v0.45.23: ULOZENE zpozdeni B-A (kalibrace `fpga pw cal` / tlacitko KAL v okne UDALOSTI) a NULA intervalu A-B.
  * Statistika kalibrace (s3e_pr.sk) se pri prepnuti parovani nuluje (fpga_v3_pr_init pri OFF -> ON), proto se vysledek ulozi
  * zvlast: FpgaTask ho prepise vzdy, kdyz sber v rezimu SKEW dosahne SKEW_MIN_N vzorku. Plati do restartu (nepersistuje se).
@@ -1354,6 +1355,12 @@ static uint8_t        s3e_bsrc = 0u;    /* posledni odeslany SET_CONFIG 0x09 */
  *  - s_ti_off: nulovani intervalu A-B pri spolecnem signalu na obou vstupech (rozbocovac) -- zapisuje UiTask / UART. */
 #define SKEW_MIN_N 50u
 static double          s_pw_skew_ps, s_pw_skew_sd;
+/* v0.45.34: korekce sirky pulzu zvlast pro hranu A (0 = high, A nabezna; 1 = low, A sestupna). Retezec casuje vzdy svoji
+ * vnitrni nabeznou hranu, ale cesta pinu A -> A / B pres XOR ma pro invertovany a neinvertovany smer ruzne zpozdeni; kalibrace
+ * `fpga pw cal` da jen B-A pro SHODNE nastaveni, ne dvojici (A nabezna, B invertovany) / (A sestupna, B nabezna). Dvojici
+ * dodava `fpga pw corr` (mereni pri vice kmitoctech, MERENI_A_KALIBRACE 2026-11-27). Nepersistuje se. */
+static double          s_pw_corr_ps[2];
+static uint8_t         s_pw_corr_set;
 static uint32_t        s_pw_skew_n;
 /* F-0299: 1 = ulozene zpozdeni zruseno (fpga_freq_pw_skew_clear) -> s3e_rec ho z BEZICI statistiky znovu neulozi, dokud se
  * statistika SKEW nespusti znovu (s3e_gen[2], tj. `fpga pw cal` / KALIBROVAT). Bez toho FpgaTask hodnotu do 25 ms obnovil. */
@@ -3283,7 +3290,9 @@ static void s3_range_ctl(const fpga_v3_hdr_t *h)
                 if (cur != S3_GUARD_LOG2 && s3_pr_cand[ch] == S3_GUARD_LOG2) s3_pr_guard_n[ch]++;
             }
         }
-        if (ch == 1u && (h->cfg_echo & 0x18u)) want = 0u;
+        /* B z pinu A (echo bit3) jde mimo predelicku -> P 1. Jen invertovany B (bit4, v0.45.33 sestupna hrana B) predelicku
+         * smi: XOR je za ni, kmitocet na hrane nezavisi. */
+        if (ch == 1u && (h->cfg_echo & 0x08u)) want = 0u;
         if (want == cur) { s3_pr_cand[ch] = 0xFFu; continue; }
         if (s3_pr_cand[ch] != want) { s3_pr_cand[ch] = want; continue; }
         if (s3_cfg_any(FPGA_V3_CFG_PRESC, ch, want)) { s3_pr_sw[ch]++; s3_brk = 1u; }
@@ -3489,10 +3498,15 @@ int fpga_freq_ev_pair(uint8_t mode)
     if (mode > FPGA_EVP_SKEW) mode = FPGA_EVP_OFF;
     if (s_proto != 3u) return -2;
     int rc = 1;
-    const uint8_t want = bs[mode];
+    uint8_t want = bs[mode];
+    /* v0.45.33: hrany. B z pinu A (bit0) -> invertovani B se ridi hranou A (sirka pulzu meri uroven zacinajici zvolenou hranou A),
+     * jinak hranou B. Bit2 = A invertovany (FPGA FW 0x050D). */
+    want ^= (uint8_t)((((want & 1u) ? s3e_edge : (uint8_t)(s3e_edge >> 1)) & 1u) << 1);
+    want |= (uint8_t)((s3e_edge & 1u) << 2);
     const uint8_t cap = (uint8_t)(s3_h_ok && (s3_h.caps & FPGA_V3_CAP_BSRC));
     if (s_sim_on) rc = 2;
     else if (want != 0u && !cap) return -1;
+    else if ((want & 4u) && !(s3_h.caps & FPGA_V3_CAP_AINV)) return -3;
     else if (cap && want != s3e_bsrc) {
         s3e_gen[3]++;                                   /* parovat az za drzenim B (pred prikazem: zadne zavody) */
         if (!v3_cfg(FPGA_V3_CFG_BSRC, want, 0u)) return 0;
@@ -3503,6 +3517,17 @@ int fpga_freq_ev_pair(uint8_t mode)
     s3e_pair = mode;
     return rc;
 }
+
+int fpga_freq_edge_set(uint8_t a_fall, uint8_t b_fall)
+{
+    const uint8_t old = s3e_edge;
+    s3e_edge = (uint8_t)((a_fall ? 1u : 0u) | (b_fall ? 2u : 0u));
+    const int rc = fpga_freq_ev_pair(s3e_pair);
+    if (rc <= 0) s3e_edge = old;                       /* FPGA hranu neprijala: stav beze zmeny */
+    return rc;
+}
+
+uint8_t fpga_freq_edge_get(void) { return s3e_edge; }
 
 void fpga_freq_ev_pair_req(uint8_t mode)
 {
@@ -3543,17 +3568,33 @@ int fpga_freq_pw_skew(double *ps, double *sd, uint32_t *n)
     __disable_irq();
     const double v = s_pw_skew_ps, s = s_pw_skew_sd; const uint32_t k = s_pw_skew_n;
     __set_PRIMASK(pm);
-    if (ps) *ps = (k >= SKEW_MIN_N) ? v : 0.0;
+    const uint8_t cs = s_pw_corr_set; const double cv = s_pw_corr_ps[s3e_edge & 1u];
+    if (ps) *ps = cs ? cv : ((k >= SKEW_MIN_N) ? v : 0.0);
     if (sd) *sd = s;
     if (n)  *n = k;
-    return k >= SKEW_MIN_N;
+    return cs || k >= SKEW_MIN_N;
+}
+
+void fpga_freq_pw_corr_set(double high_ps, double low_ps)
+{
+    const uint32_t pm = __get_PRIMASK();
+    __disable_irq();
+    s_pw_corr_ps[0] = high_ps; s_pw_corr_ps[1] = low_ps; s_pw_corr_set = 1u;
+    __set_PRIMASK(pm);
+}
+
+int fpga_freq_pw_corr_get(double *high_ps, double *low_ps)
+{
+    if (high_ps) *high_ps = s_pw_corr_ps[0];
+    if (low_ps) *low_ps = s_pw_corr_ps[1];
+    return s_pw_corr_set;
 }
 
 void fpga_freq_pw_skew_clear(void)
 {
     const uint32_t pm = __get_PRIMASK();
     __disable_irq();
-    s_pw_skew_n = 0u; s_pw_skew_ps = 0.0; s_pw_skew_sd = 0.0;
+    s_pw_skew_n = 0u; s_pw_skew_ps = 0.0; s_pw_skew_sd = 0.0; s_pw_corr_set = 0u;
     s_pw_skew_blk = 1u;                                 /* F-0299: bezici statistika SKEW uz hodnotu znovu neulozi */
     __set_PRIMASK(pm);
 }
@@ -3634,7 +3675,7 @@ void fpga_freq_ev_info(fpga_ev_info_t *o)
         o->ph_n[i] = sp.n; o->ph_mean[i] = fpga_v3_stat_mean(&sp); o->ph_sd[i] = fpga_v3_stat_sd(&sp);
     }
     if (s3_h_ok) {
-        o->fw = s3_h.fw_version; o->caps = s3_h.caps; o->echo = (uint8_t)((s3_h.cfg_echo >> 3) & 3u);
+        o->fw = s3_h.fw_version; o->caps = s3_h.caps; o->echo = (uint8_t)((s3_h.cfg_echo >> 3) & 7u);
         o->pps_seq = s3_h.pps[0].pseq;
     }
 }
