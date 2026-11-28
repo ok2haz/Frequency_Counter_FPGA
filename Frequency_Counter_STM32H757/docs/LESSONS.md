@@ -6861,3 +6861,17 @@ bitstream 0x0420 (ab_test/) + Si5356 CLK0/1 zpet na 100 MHz (REGMAP z HEAD). Ved
   projeví až s novým uživatelem bitu.
 - **Detekce:** `fpga edge b fall`, generátor > 40 MHz na B, `fpga v3` → předdělička B > 1 a platné záznamy.
 - **Stav:** aktivní; ✅ build v0.45.33, ⬜ na desce
+
+## L-0321 — Přesun dat do jiného RAM regionu: hodiny, nulování a pevné adresy diagnostik (U27, v0.45.35)
+- **Datum:** 2026-11-28
+- **Oblast:** `STM32H757BITX_FLASH.ld` (`.sram1_bss`), `main.c`, `membench.c`, `freertos_task_uart.c`, `sram1.h`
+- **Symptom:** (preventivně, nalezeno při návrhu přesunu `s_inl` a `sbuf` z RAM_D1 do SRAM1) tři pasti jedné změny.
+- **Příčina:** (1) NOLOAD sekce startup nenuluje; (2) D2 SRAM1 má vlastní hodiny, které CubeMX pro CM7 nezapíná, bez nich
+  čte region samé nuly a zápisy se ztratí; (3) `membench` měl SRAM1 test na pevné adrese 0x30001000 (64 kB) a UART `ram write`
+  zapisoval 80 000 B od téže adresy -- po přesunu by přepisovaly přesunutá data.
+- **Oprava:** hodiny `__HAL_RCC_C1_D2SRAM1_CLK_ENABLE()` + `memset` sekce v `main()` (USER CODE 2) před prvním použitím; testovací
+  oblast diagnostik se odvozuje z linkerového symbolu `_esram1_bss` (`sram1_free_base/size`), ne z pevné adresy.
+- **Pravidlo:** přesun dat do paměti, kterou dosud nic nelinkovalo, vždy ověř trojicí: hodiny domény, nulování NOLOAD sekce, a
+  `grep` na pevné adresy té paměti ve zdrojích obou jader (diagnostiky!). Adresu volné části odvozuj z linkeru.
+- **Detekce:** `nm` (`s_inl`/`sbuf` na 0x3000xxxx), `python tools/mem_report.py`, `membench` (SRAM1 oblast = zbytek za sekcí), `ram write/read`.
+- **Stav:** aktivní; ✅ HW po flashi (SW reset) 2026-11-28 (`membench` SRAM1 48 kB 0 chyb, `ram write/read`, `sd test`), ⬜ po power-cyklu
