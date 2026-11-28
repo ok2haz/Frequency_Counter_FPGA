@@ -2518,6 +2518,7 @@ mono_75 14,7 KB · mono_25 8,9 KB · mono_52 5,0 KB · mono_30 2,1 KB · sans_32
 **Slučování velikostí je proto nejúčinnější páka po Release** — `mono_20` (39,5 KB, jen 9 volání)
 sloučen do `mono_22` 2026-08-29 = **−39,5 KB**; stejným krokem dřív padly `sans_17`→`sans_16` a
 `sans_20`→`sans_18`. Další kandidáti (nedělat bez zadání): `mono_14`↔`mono_16`, `sans_14`↔`sans_16`.
+⚠️ **Aktualizace 2026-11-28 (v0.45.36):** plné fonty mají **322 glyfů místo 432** — generátor vynechává znaky Latin Extended-A mimo češtinu (U+0100..U+017F kromě Č č Ď ď Ě ě Ň ň Ř ř Š š Ť ť Ů ů Ž ž), **−65 kB flash**; řečtina, horní indexy, šipky a celý Latin-1 zůstaly (krok 4 zakázán). Dnešní cena fontu (bitmapa + tabulka 322 × 16 B): mono_22 31,5 KB · sans_18 24,4 · mono_18 23,4 · sans_16 20,8 · mono_16 19,3 · sans_14 17,4 · mono_14 16,4. Znak mimo charset se **tiše přeskočí** → po každé změně `status` → `FONTY: přeskočených glyfů 0` a `ui_check`; nepoužité znaky hledá `python tools/font_usage.py <kořen>` (`KEEP=used|cz|latin1|k4safe`). Rozbor: `docs/audit/2026-11-28_optimalizace.md`.
 `.text` 353 KB. **Mazání nepoužitých FUNKCÍ velikost NEZMĚNÍ** — `-ffunction-sections`
 + `--gc-sections` je zahodí už dnes (ověřeno: po odstranění 24 mrtvých funkcí byl `.elf`
 bajt za bajt stejný). ⚠️ **Neplatí to pro nedosažitelné VĚTVE uvnitř živé funkce** — ty

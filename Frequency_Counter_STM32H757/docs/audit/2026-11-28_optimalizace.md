@@ -45,3 +45,10 @@ Riziko ořezu: chybějící glyf se tiše přeskočí → po regeneraci ověřit
 2. Rozhodnout osud INL ve v3 (−48 kB SRAM1, nepatrně flash).
 3. FPGA: sestavit seed s rezervou ≥ 0,3 ns jako formální vydání (`pnr_seeds`), souvisí s #369.
 4. Nedělat: optimalizace CPU, slučování velikostí fontů (kvalita), nižší BPP (zakázáno).
+
+## 6. Provedeno (v0.45.36, `33a5b96`)
+- **Fonty `k4safe`:** 7 plných fontů 432 → 322 glyfů; zachované glyfy bit po bitu shodné s HEAD (`font_cmp`: 0 změněných), subsetové fonty beze změny.
+- **INL:** `FPGA_INL_ENABLE 0` (výchozí) — pole `s_inl` (48 kB SRAM1) a zápis mimo překlad, API a UART `inl` zůstaly (hlásí vypnutí). Pro bitstream v2: `-DFPGA_INL_ENABLE=1`.
+- **Výsledek:** `.text` 822 176 → 755 000 B (−67,2 kB); flash CM7 884,9 → **819,2 kB (80,0 %)**; SRAM1 62,5 → 25 % (zůstal jen `sbuf`, `membench` zase 64 kB).
+- **Ověřeno na desce po flashi (SW reset):** `selftest` 16/16, `FONTY` 0, **`ui_check` 57 oken: glyfů +0, LTDC +0**, nápověda s diakritikou i `÷`/`↔` OK (snímek), `membench` 0 chyb, `ram write`, `sd test`. ⬜ studený start po power-cyklu.
+- Zbývá z doporučení: FPGA seed s rezervou ≥ 0,3 ns (bod 3); odstranění kroku 4 (−82 kB navíc) jen s výslovným souhlasem.
