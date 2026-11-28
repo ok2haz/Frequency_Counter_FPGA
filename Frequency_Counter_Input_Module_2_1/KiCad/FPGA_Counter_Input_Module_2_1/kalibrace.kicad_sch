@@ -1,0 +1,626 @@
+(kicad_sch (version 20260306) (generator "eeschema") (generator_version "10.0") (uuid "36406870-1fc7-450d-a5cc-30b21b3b76a2") (paper "A4")
+(title_block (title "Kalibrace: signal K_CAL pro vstupy A a B") (date "2026-11-28") (rev "v11") (company "OK2HAZ - GPSDO citac, vstupni modul") (comment 1 "J105 SMA -> 10n -> pi 6 dB -> delic 3x 16R5 -> CAL_A, CAL_B"))
+(lib_symbols (symbol "Connector:Conn_Coaxial"
+		(pin_names
+			(offset 1.016)
+			(hide yes)
+		)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(duplicate_pin_numbers_are_jumpers no)
+		(property "Reference" "J"
+			(at 0.254 3.048 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "Conn_Coaxial"
+			(at 2.921 0 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 0 0 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 0 0 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "coaxial connector (BNC, SMA, SMB, SMC, Cinch/RCA, LEMO, ...)"
+			(at 0 0 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "ki_keywords" "BNC SMA SMB SMC LEMO coaxial connector CINCH RCA MCX MMCX U.FL UMRF"
+			(at 0 0 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "ki_fp_filters" "*BNC* *SMA* *SMB* *SMC* *Cinch* *LEMO* *UMRF* *MCX* *U.FL*"
+			(at 0 0 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(symbol "Conn_Coaxial_0_1"
+			(polyline
+				(pts
+					(xy -2.54 0) (xy -0.508 0)
+				)
+				(stroke
+					(width 0)
+					(type default)
+				)
+				(fill
+					(type none)
+				)
+			)
+			(arc
+				(start 1.778 0)
+				(mid 0.222 -1.8079)
+				(end -1.778 -0.508)
+				(stroke
+					(width 0.254)
+					(type default)
+				)
+				(fill
+					(type none)
+				)
+			)
+			(arc
+				(start -1.778 0.508)
+				(mid 0.2221 1.8084)
+				(end 1.778 0)
+				(stroke
+					(width 0.254)
+					(type default)
+				)
+				(fill
+					(type none)
+				)
+			)
+			(circle
+				(center 0 0)
+				(radius 0.508)
+				(stroke
+					(width 0.2032)
+					(type default)
+				)
+				(fill
+					(type none)
+				)
+			)
+			(polyline
+				(pts
+					(xy 0 -2.54) (xy 0 -1.778)
+				)
+				(stroke
+					(width 0)
+					(type default)
+				)
+				(fill
+					(type none)
+				)
+			)
+		)
+		(symbol "Conn_Coaxial_1_1"
+			(pin passive line
+				(at -5.08 0 0)
+				(length 2.54)
+				(name "In"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "1"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+			(pin passive line
+				(at 0 -5.08 90)
+				(length 2.54)
+				(name "Ext"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "2"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+		)
+		(embedded_fonts no)
+	) (symbol "Device:C"
+		(pin_numbers
+			(hide yes)
+		)
+		(pin_names
+			(offset 0.254)
+		)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(duplicate_pin_numbers_are_jumpers no)
+		(property "Reference" "C"
+			(at 0.635 2.54 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "C"
+			(at 0.635 -2.54 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" ""
+			(at 0.9652 -3.81 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 0 0 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Unpolarized capacitor"
+			(at 0 0 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "ki_keywords" "cap capacitor"
+			(at 0 0 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "ki_fp_filters" "C_*"
+			(at 0 0 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(symbol "C_0_1"
+			(polyline
+				(pts
+					(xy -2.032 0.762) (xy 2.032 0.762)
+				)
+				(stroke
+					(width 0.508)
+					(type default)
+				)
+				(fill
+					(type none)
+				)
+			)
+			(polyline
+				(pts
+					(xy -2.032 -0.762) (xy 2.032 -0.762)
+				)
+				(stroke
+					(width 0.508)
+					(type default)
+				)
+				(fill
+					(type none)
+				)
+			)
+		)
+		(symbol "C_1_1"
+			(pin passive line
+				(at 0 3.81 270)
+				(length 2.794)
+				(name ""
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "1"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+			(pin passive line
+				(at 0 -3.81 90)
+				(length 2.794)
+				(name ""
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "2"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+		)
+		(embedded_fonts no)
+	) (symbol "Device:R"
+		(pin_numbers
+			(hide yes)
+		)
+		(pin_names
+			(offset 0)
+		)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(duplicate_pin_numbers_are_jumpers no)
+		(property "Reference" "R"
+			(at 2.032 0 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "R"
+			(at 0 0 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at -1.778 0 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 0 0 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Resistor"
+			(at 0 0 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "ki_keywords" "R res resistor"
+			(at 0 0 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "ki_fp_filters" "R_*"
+			(at 0 0 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(symbol "R_0_1"
+			(rectangle
+				(start -1.016 -2.54)
+				(end 1.016 2.54)
+				(stroke
+					(width 0.254)
+					(type default)
+				)
+				(fill
+					(type none)
+				)
+			)
+		)
+		(symbol "R_1_1"
+			(pin passive line
+				(at 0 3.81 270)
+				(length 1.27)
+				(name ""
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "1"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+			(pin passive line
+				(at 0 -3.81 90)
+				(length 1.27)
+				(name ""
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "2"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+		)
+		(embedded_fonts no)
+	) (symbol "vstup:GND"
+		(power global)
+		(pin_numbers
+			(hide yes)
+		)
+		(pin_names
+			(offset 0)
+			(hide yes)
+		)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(duplicate_pin_numbers_are_jumpers no)
+		(property "Reference" "#PWR"
+			(at 0 -6.35 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GND"
+			(at 0 -3.81 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 0 0 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 0 0 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Napajeci sit GND"
+			(at 0 0 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "ki_keywords" "global power"
+			(at 0 0 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(symbol "GND_0_1"
+			(polyline
+				(pts
+					(xy 0 0) (xy 0 -1.27) (xy 1.27 -1.27) (xy 0 -2.54) (xy -1.27 -1.27) (xy 0 -1.27)
+				)
+				(stroke
+					(width 0)
+					(type default)
+				)
+				(fill
+					(type none)
+				)
+			)
+		)
+		(symbol "GND_1_1"
+			(pin power_in line
+				(at 0 0 270)
+				(length 0)
+				(name ""
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "1"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+		)
+		(embedded_fonts no)
+	))
+(symbol (lib_id "Connector:Conn_Coaxial") (at 40.64 60.96 0) (mirror y) (unit 1) (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no) (uuid "4ff3f623-fbc9-44d6-9122-29398d918372") (property "Reference" "J105" (at 42.3936 55.28 0) (effects (font (size 1.27 1.27)))) (property "Value" "SMA K_CAL" (at 42.3936 57.58 0) (effects (font (size 1.27 1.27)))) (property "Footprint" "" (at 40.64 60.96 0) (effects (font (size 1.27 1.27)) (hide yes))) (property "Datasheet" "" (at 40.64 60.96 0) (effects (font (size 1.27 1.27)) (hide yes))) (pin "1" (uuid "13d52569-a1f2-4518-8521-feb30c962b61")) (pin "2" (uuid "d8fa8ed9-ecc6-4981-a207-46a5693213e1")) (instances (project "FPGA_Counter_Input_Module_2_1" (path "/7c99f32e-70d6-4b3d-98c9-5c383c1562f7/3cc73beb-6a5e-4f70-88cd-8ddd174d12fc" (reference "J105") (unit 1)))))
+(symbol (lib_id "Device:C") (at 52.07 60.96 90) (unit 1) (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no) (uuid "d46c31dc-effc-4b84-b57b-195e6cc63f89") (property "Reference" "C150" (at 52.1724 55.0565 90) (effects (font (size 1.27 1.27)))) (property "Value" "10n" (at 52.1724 57.3565 90) (effects (font (size 1.27 1.27)))) (property "Footprint" "Capacitor_SMD:C_0603_1608Metric" (at 52.07 60.96 90) (effects (font (size 1.27 1.27)) (hide yes))) (property "Datasheet" "" (at 52.07 60.96 90) (effects (font (size 1.27 1.27)) (hide yes))) (pin "1" (uuid "398a447f-9b53-42d1-b984-38c2c34a76fd")) (pin "2" (uuid "c236eb92-07f6-4017-b1be-ab2100e2c342")) (instances (project "FPGA_Counter_Input_Module_2_1" (path "/7c99f32e-70d6-4b3d-98c9-5c383c1562f7/3cc73beb-6a5e-4f70-88cd-8ddd174d12fc" (reference "C150") (unit 1)))))
+(symbol (lib_id "Device:R") (at 59.69 64.77 0) (unit 1) (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no) (uuid "602d4895-4fae-4bfe-89f4-8377e7c87fa3") (property "Reference" "R153" (at 57.69 63.87 0) (effects (font (size 1.27 1.27)) (justify right))) (property "Value" "150R" (at 57.69 66.37 0) (effects (font (size 1.27 1.27)) (justify right))) (property "Footprint" "Resistor_SMD:R_0603_1608Metric" (at 59.69 64.77 0) (effects (font (size 1.27 1.27)) (hide yes))) (property "Datasheet" "" (at 59.69 64.77 0) (effects (font (size 1.27 1.27)) (hide yes))) (pin "1" (uuid "5c885e62-8b68-4a95-ac83-35a692e48e95")) (pin "2" (uuid "46c453bb-6737-4e3e-bec2-38b56b1ed495")) (instances (project "FPGA_Counter_Input_Module_2_1" (path "/7c99f32e-70d6-4b3d-98c9-5c383c1562f7/3cc73beb-6a5e-4f70-88cd-8ddd174d12fc" (reference "R153") (unit 1)))))
+(symbol (lib_id "Device:R") (at 67.31 60.96 90) (unit 1) (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no) (uuid "3871fc75-6020-48d9-bbe5-d80c4da7bda3") (property "Reference" "R154" (at 67.31 56.36 90) (effects (font (size 1.27 1.27)))) (property "Value" "37R4" (at 67.31 58.66 90) (effects (font (size 1.27 1.27)))) (property "Footprint" "Resistor_SMD:R_0603_1608Metric" (at 67.31 60.96 90) (effects (font (size 1.27 1.27)) (hide yes))) (property "Datasheet" "" (at 67.31 60.96 90) (effects (font (size 1.27 1.27)) (hide yes))) (pin "1" (uuid "6ab431ed-cf1e-4b91-bbf4-a5cf0d342508")) (pin "2" (uuid "11e3bd73-c757-4d36-a60c-d20f49f5c223")) (instances (project "FPGA_Counter_Input_Module_2_1" (path "/7c99f32e-70d6-4b3d-98c9-5c383c1562f7/3cc73beb-6a5e-4f70-88cd-8ddd174d12fc" (reference "R154") (unit 1)))))
+(symbol (lib_id "Device:R") (at 76.2 64.77 0) (unit 1) (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no) (uuid "93fec1f8-ba23-4da8-9488-7bcf07dd1c34") (property "Reference" "R155" (at 74.2 63.87 0) (effects (font (size 1.27 1.27)) (justify right))) (property "Value" "150R" (at 74.2 66.37 0) (effects (font (size 1.27 1.27)) (justify right))) (property "Footprint" "Resistor_SMD:R_0603_1608Metric" (at 76.2 64.77 0) (effects (font (size 1.27 1.27)) (hide yes))) (property "Datasheet" "" (at 76.2 64.77 0) (effects (font (size 1.27 1.27)) (hide yes))) (pin "1" (uuid "8a3bbd95-1385-4d68-be06-6e4284362ced")) (pin "2" (uuid "2ab0f528-9749-46fb-9e79-3f33e673521a")) (instances (project "FPGA_Counter_Input_Module_2_1" (path "/7c99f32e-70d6-4b3d-98c9-5c383c1562f7/3cc73beb-6a5e-4f70-88cd-8ddd174d12fc" (reference "R155") (unit 1)))))
+(symbol (lib_id "Device:R") (at 86.36 60.96 90) (unit 1) (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no) (uuid "00c8a285-9318-4944-80e3-1ebeef7fbb55") (property "Reference" "R150" (at 86.36 56.36 90) (effects (font (size 1.27 1.27)))) (property "Value" "16R5" (at 86.36 58.66 90) (effects (font (size 1.27 1.27)))) (property "Footprint" "Resistor_SMD:R_0603_1608Metric" (at 86.36 60.96 90) (effects (font (size 1.27 1.27)) (hide yes))) (property "Datasheet" "" (at 86.36 60.96 90) (effects (font (size 1.27 1.27)) (hide yes))) (pin "1" (uuid "84d3f861-3e65-4302-b975-74503c901865")) (pin "2" (uuid "4c050d1d-e161-4a3a-8785-7ecb8a9f2aeb")) (instances (project "FPGA_Counter_Input_Module_2_1" (path "/7c99f32e-70d6-4b3d-98c9-5c383c1562f7/3cc73beb-6a5e-4f70-88cd-8ddd174d12fc" (reference "R150") (unit 1)))))
+(symbol (lib_id "Device:R") (at 100.33 55.88 90) (unit 1) (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no) (uuid "a8765a7b-2b5a-41ab-aae4-f65fd8a5a606") (property "Reference" "R151" (at 100.33 51.28 90) (effects (font (size 1.27 1.27)))) (property "Value" "16R5" (at 100.33 53.58 90) (effects (font (size 1.27 1.27)))) (property "Footprint" "Resistor_SMD:R_0603_1608Metric" (at 100.33 55.88 90) (effects (font (size 1.27 1.27)) (hide yes))) (property "Datasheet" "" (at 100.33 55.88 90) (effects (font (size 1.27 1.27)) (hide yes))) (pin "1" (uuid "4c3b7d2a-e7ef-4644-ae91-6150a9f88c22")) (pin "2" (uuid "397a7df9-7e18-4246-bc46-472084dc93b4")) (instances (project "FPGA_Counter_Input_Module_2_1" (path "/7c99f32e-70d6-4b3d-98c9-5c383c1562f7/3cc73beb-6a5e-4f70-88cd-8ddd174d12fc" (reference "R151") (unit 1)))))
+(symbol (lib_id "Device:R") (at 100.33 66.04 90) (unit 1) (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no) (uuid "8bfb589e-445d-4464-a485-b72ca73a1c14") (property "Reference" "R152" (at 100.33 69.04 90) (effects (font (size 1.27 1.27)))) (property "Value" "16R5" (at 100.33 71.34 90) (effects (font (size 1.27 1.27)))) (property "Footprint" "Resistor_SMD:R_0603_1608Metric" (at 100.33 66.04 90) (effects (font (size 1.27 1.27)) (hide yes))) (property "Datasheet" "" (at 100.33 66.04 90) (effects (font (size 1.27 1.27)) (hide yes))) (pin "1" (uuid "33f76dc8-b16f-4973-940d-a019ad2b3557")) (pin "2" (uuid "3c7c8aef-879d-4e31-97ef-b90fb3edd8a0")) (instances (project "FPGA_Counter_Input_Module_2_1" (path "/7c99f32e-70d6-4b3d-98c9-5c383c1562f7/3cc73beb-6a5e-4f70-88cd-8ddd174d12fc" (reference "R152") (unit 1)))))
+(symbol (lib_id "vstup:GND") (at 40.64 66.04 0) (unit 1) (exclude_from_sim no) (in_bom no) (on_board yes) (dnp no) (uuid "415886fe-48f2-43a5-a621-ae51e66b29a5") (property "Reference" "#PWR" (at 40.64 66.04 0) (effects (font (size 1.27 1.27)) (hide yes))) (property "Value" "GND" (at 40.64 69.84 0) (effects (font (size 1.27 1.27)))) (property "Footprint" "" (at 40.64 66.04 0) (effects (font (size 1.27 1.27)) (hide yes))) (property "Datasheet" "" (at 40.64 66.04 0) (effects (font (size 1.27 1.27)) (hide yes))) (pin "1" (uuid "caaf1844-4cc8-4398-bedc-f81ce6701bd1")) (instances (project "FPGA_Counter_Input_Module_2_1" (path "/7c99f32e-70d6-4b3d-98c9-5c383c1562f7/3cc73beb-6a5e-4f70-88cd-8ddd174d12fc" (reference "#PWR0215") (unit 1)))))
+(symbol (lib_id "vstup:GND") (at 59.69 68.58 0) (unit 1) (exclude_from_sim no) (in_bom no) (on_board yes) (dnp no) (uuid "8ea46182-2c51-4d82-951c-d121d344f567") (property "Reference" "#PWR" (at 59.69 68.58 0) (effects (font (size 1.27 1.27)) (hide yes))) (property "Value" "GND" (at 59.69 72.38 0) (effects (font (size 1.27 1.27)))) (property "Footprint" "" (at 59.69 68.58 0) (effects (font (size 1.27 1.27)) (hide yes))) (property "Datasheet" "" (at 59.69 68.58 0) (effects (font (size 1.27 1.27)) (hide yes))) (pin "1" (uuid "ba688216-4730-4ba2-b998-2527b01659c0")) (instances (project "FPGA_Counter_Input_Module_2_1" (path "/7c99f32e-70d6-4b3d-98c9-5c383c1562f7/3cc73beb-6a5e-4f70-88cd-8ddd174d12fc" (reference "#PWR0216") (unit 1)))))
+(symbol (lib_id "vstup:GND") (at 76.2 68.58 0) (unit 1) (exclude_from_sim no) (in_bom no) (on_board yes) (dnp no) (uuid "f54f1626-ec80-4dcf-a33a-344a5b5545de") (property "Reference" "#PWR" (at 76.2 68.58 0) (effects (font (size 1.27 1.27)) (hide yes))) (property "Value" "GND" (at 76.2 72.38 0) (effects (font (size 1.27 1.27)))) (property "Footprint" "" (at 76.2 68.58 0) (effects (font (size 1.27 1.27)) (hide yes))) (property "Datasheet" "" (at 76.2 68.58 0) (effects (font (size 1.27 1.27)) (hide yes))) (pin "1" (uuid "6d753396-3138-426c-bb41-bd353e3859a6")) (instances (project "FPGA_Counter_Input_Module_2_1" (path "/7c99f32e-70d6-4b3d-98c9-5c383c1562f7/3cc73beb-6a5e-4f70-88cd-8ddd174d12fc" (reference "#PWR0217") (unit 1)))))
+(wire (pts (xy 45.72 60.96) (xy 48.26 60.96)) (stroke (width 0) (type default)) (uuid "16c91793-755b-454f-94a6-681732621652"))
+(wire (pts (xy 55.88 60.96) (xy 59.69 60.96)) (stroke (width 0) (type default)) (uuid "e80f0b3f-b333-48f8-ab35-82fe82efb1be"))
+(wire (pts (xy 59.69 60.96) (xy 63.5 60.96)) (stroke (width 0) (type default)) (uuid "f3a555b2-be12-45a0-be7f-fe6ceb879ee7"))
+(wire (pts (xy 71.12 60.96) (xy 76.2 60.96)) (stroke (width 0) (type default)) (uuid "b4bed3e5-447c-45da-9f4d-a98e9db14e54"))
+(wire (pts (xy 76.2 60.96) (xy 82.55 60.96)) (stroke (width 0) (type default)) (uuid "759d9558-eab0-4b7d-8dfc-d4320d7ecb7c"))
+(wire (pts (xy 90.17 60.96) (xy 92.71 60.96)) (stroke (width 0) (type default)) (uuid "f41917d8-2146-4d9c-afca-1a77d12b2d27"))
+(wire (pts (xy 92.71 55.88) (xy 92.71 60.96)) (stroke (width 0) (type default)) (uuid "d70ec8bd-25db-4dde-b5a7-152fe129c127"))
+(wire (pts (xy 92.71 60.96) (xy 92.71 66.04)) (stroke (width 0) (type default)) (uuid "00eb3012-45b6-4942-b9be-fc982caaa7a7"))
+(wire (pts (xy 92.71 55.88) (xy 96.52 55.88)) (stroke (width 0) (type default)) (uuid "3d4821a7-9bf5-4435-86f7-6bfa86a63ea0"))
+(wire (pts (xy 92.71 66.04) (xy 96.52 66.04)) (stroke (width 0) (type default)) (uuid "9848f916-8b86-427b-b2e8-6d8e0e65c322"))
+(wire (pts (xy 104.14 55.88) (xy 109.22 55.88)) (stroke (width 0) (type default)) (uuid "cc8af053-346f-4442-a194-391207beec52"))
+(wire (pts (xy 104.14 66.04) (xy 109.22 66.04)) (stroke (width 0) (type default)) (uuid "cd67b4bf-8c71-4fe1-9357-d3f6c5f340dd"))
+(junction (at 59.69 60.96) (diameter 0) (color 0 0 0 0) (uuid "ab3615dd-8b1e-4d9b-82fa-2f06dc29cbba"))
+(junction (at 76.2 60.96) (diameter 0) (color 0 0 0 0) (uuid "f300bf3d-9f0e-43ef-a304-195cc213f4a9"))
+(junction (at 92.71 60.96) (diameter 0) (color 0 0 0 0) (uuid "7a470c1a-4a67-4fac-8884-31b082967081"))
+(text "K_CAL: J105 <- J6 desky FPGA (Si5356 CLK4/5, UART gen 4); pi 6 dB; delic 3x 16R5" (exclude_from_sim no) (at 15.24 15.24 0) (effects (font (size 1.8 1.8) (bold yes)) (justify left bottom)) (uuid "440671d6-e5bb-4208-85c8-c96d6383e43e"))
+(text "vedeni k K106 (kanal A) a K206 (kanal B) stejne dlouhe; 0,44 V s-s v 50 Ohm" (exclude_from_sim no) (at 15.24 20.32 0) (effects (font (size 1 1)) (justify left bottom)) (uuid "e6c6652a-c936-4d5b-b5c2-2859aee00556"))
+(global_label "CAL_A" (shape passive) (at 109.22 55.88 0) (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify left)) (uuid "1a370477-d8e3-4baa-9807-2b130bb7e25c") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 109.22 55.88 0) (effects (font (size 1.27 1.27)) (justify left) (hide yes))))
+(global_label "CAL_B" (shape passive) (at 109.22 66.04 0) (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify left)) (uuid "ecedb7bf-931b-46ae-ba5c-492637de121c") (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 109.22 66.04 0) (effects (font (size 1.27 1.27)) (justify left) (hide yes))))
+(embedded_fonts no))

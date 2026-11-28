@@ -58,7 +58,7 @@ Nejnovější nahoře. „Uživatel“ = rozhodl OK2HAZ, „návrh“ = rozhodnu
 | **TPL7407L** pro cívky K_CAL | návrh | TBD62083A má jen 8 kanálů; COM na VBUS (≥ 8,5 V) |
 | K_CAL se vrací linkou **RST** svého kanálu | návrh | jedna společná linka KCAL stačí, expandér má 16 z 16 linek |
 | Bez oddělovače **TCA9517** | návrh | I2C2 je jen pro modul, krátký kabel, pull-upy na modulu |
-| SY89871U zatím **ne** | návrh | ušetřil by EP11 a 2× EP33, ale datasheet nejde ověřit (web Microchip blokuje stažení); NB6L239 je ukončený |
+| SY89871U **ano (28. 11. 2026, uživatel)** | uživatel + ověření PDF `datasheets/sy89871u.pdf` | dělení ÷16 jedním obvodem místo 2× MC100EP33 na kanál C a D (4 EP33 → 2 SY89871U), fMAX > 2,5 GHz, LVPECL; VT 49,9 Ω + 10 nF, /RESET aktivní L (polarita RST_C16/D16 obrácena). Dřívější zamítnutí (v6) platilo, dokud PDF nebylo k dispozici; NB6L239 je ukončený |
 
 ## 23. 11. 2026 (verze 4)
 
@@ -85,7 +85,7 @@ Nejnovější nahoře. „Uživatel“ = rozhodl OK2HAZ, „návrh“ = rozhodnu
 | Detektor C | **AD8317** místo ADL5513 | `[?]` ověřit v PDF (rozsah, napájení, odbočka) |
 | Impedance A, B | **50 Ω + 1 MΩ zůstává** (BUF802 + OPA140, ÷10, AC/DC) | beze změny |
 | Cesta do FPGA | ECL (LMH7322 → EP57 → LMK00804B) zůstává; FPGA Tang Nano 9K 3,3 V, výhledově Tang Primer 20K, zpětná kompatibilita | **VDDO LMK00804B volitelné odpory 0 Ω** (3,3 V / 2,5 V z malého LDO) |
-| Detektory A, B | **LT5537 zůstává** | beze změny |
+| Detektory A, B | **AD8307ARZ místo LT5537** (28. 11. 2026, uživatel) | DC – 500 MHz, 92 dB, dostupný (LT5537 ≈ 55 ks); napájení +5V3, C1 = C2 = 100 nF, výstup 25 mV/dB, bez nastavení OFS, INT |
 | Hystereze | 4 spínače, footprint TSSOP-16 pro **TMUX6112 / DG412 / ADG412** (stejné vývody, tři výrobci), 5 stupňů + footprint pevného odporu | beze změny topologie |
 | Filtr | 97 kHz zůstává | beze změny |
 | K_CAL | zůstává | beze změny |
@@ -130,3 +130,23 @@ Report: artefakt „Vstupní modul v9“ (parametry, blokové schéma, audit, ce
 - **VCCO komparátorů A, B z +3V3_ECL** (VOH 2,2 V ≤ VDD − 0,85 V vstupu LMK00804B `[D]`, rezerva 0,25 V, stejná větev); s 3,57 V by bylo 2,47 V > 2,46 V. Polovina C (U203 B) dál +3V57_CO (budí EP33, VIHCMR ≥ 2,0 V). Y zakončení u LMK: 2× 49,9 Ω + **47 Ω** (uzel 1,3 V).
 - **Výstupy LMK00804B Q0 + Q1 + Q2 paralelně přes 3× 110 Ω** (R172/R173/R177) do J102, **Q3 přes 43,2 Ω (R176) na U.FL J103 (měření)** (změna 27. 11., dřív 2× 68 Ω a Q2 na měření): zdroj 39–46 Ω, simulace 350 MHz, R19 1 kΩ, koax 1,5 ns, nejhorší Ro 28 Ω: H 2,54 V / L 0,62 V, bez podběhu (2× 68 Ω: 2,51 / 0,64; 1× 33 Ω: 2,36 / 0,76; 4× 150 Ω: 2,55 / 0,60, tedy čtvrtý výstup nic nepřináší a přišli bychom o měřicí bod). 200 MHz: H 2,95 V, L 0,08 V, přeběh do 3,38 V. Skew výstupů ≤ 35 ps (max) a aditivní jitter 0,04 ps RMS (125 MHz) `[D]`: datasheet na počtu zapojených výstupů nezávisí, skew je statický posuv a na frekvenci ani interval A–B nemá vliv (A a B mají každé svůj LMK). **U.FL měření: je-li neosazen, vypustit i R176** (datasheet kap. 10.6.2: nepoužitý výstup nechat bez trasy). R176 dát těsně k pinu 10. Odpory 110 Ω a 43,2 Ω 0402.
 - Odpadá: 2× EP57, zakončení Y na vstupu EP57 (R141–R143, R241–R243, R247–R249), děliče SEL (R161–R164, R261–R264), U109/U209. Úspora ~15–20 USD (cena ~270–275 USD DigiKey, ~180–205 USD LCSC [O]) a ~0,1 A z +3V3.
+
+### Funkční revize schématu v10 (28. 11. 2026, rozhodnutí uživatele)
+
+- **+5V4 → +5V3 (5,31 V):** R802 22,7 kΩ → **23,2 kΩ** (R801 100 kΩ, obě 1 %). S VFB LMR33630 0,985–1,015 V `[D]` a 22,7 kΩ
+  vycházelo nejhůř 5,58 V, nad doporučeným VIN max. 5,5 V LM27762 `[D]` (abs. 5,8 V). Nově nejhůř 5,15–5,48 V; LDO ±4,99 V má
+  dropout 45 mV při 100 mA `[D]`, relé G6K (cívka 5 V) beze změny. **Nahrazuje R04** z revize 26. 11. (5,40 V s odpory 0,1 %),
+  které se do schématu nedostalo. Hladina přejmenována na `+5V3` (název = napětí, `ZAPOJENI.md` list 8).
+
+### Verze 11 (28. 11. 2026, zadání uživatele)
+
+- **Druhý vstup do GHz:** kanál **C** se napojuje do **A** (relé K107 přepíná páry P/N komparátoru A a C÷16, komparátor = druhá polovina U103), dřívější vstup C do B je přejmenován na **D**
+  (U203B, K207). Obě poloviny čipů LMH7322 jsou tak využité, polovina „rezerva U103B“ zaniká. Každý vstup má SMA 50 Ω, klamp, AD8317, 2× MC100EP33 s Y zakončením a vlastní prahový zesilovač.
+- **Zdroje, které kanál D vyčerpal:** MCP4728 má 4 výstupy → **TH_C a TH_D sdílí jeden výstup DAC** (TH_CD_DAC), prahové zesilovače jsou dva; ADS1115 má 4 vstupy → **AIN3 = DET_D**,
+  hlídání +5V3 zrušeno (PG měničů zůstává). Obojí potvrdil uživatel.
+- **Napájení +3V57_CO** (TLV75901P, 1 A) nově napájí VCCO obou komparátorů C a D (oba dříve nezávislé části čipů): odběr ≈ 2 × 0,13 A, ztráta ≈ 0,4–0,5 W při 80 °C/W: přípustné, ověřit teplotu.
+- **Struktura schématu:** soubory podle kanálu (`vstup_a/b/c/d`, `komparator_a/b`, `kalibrace`), ne list použitý víckrát. Důvod: napájení u součástky jen napájecím symbolem (symbol nejde měnit podle instance),
+  globální návěští (vlajky s ohrádkou) jsou jedinečná, propojené vývody listů se jmenují stejně. Kořen je A3.
+- **Kalibrace K_CAL** je samostatný list; `CAL_A`, `CAL_B` jsou globální návěští (jeden zdroj, dva listy).
+- **Jména vývodů listů = jména sítí:** `OE` → `OE_OUT`, `HYS1` → `HYS_A1` (`HYS_B1`), `DET` → `DET_A`, `CMP` → `CMP_A` / `CMP_B`, `K_CAL` … `K_FLT` → `K106_D` … `K105_D`, `K_SEL` → `K107_D` / `K207_D`, `VREF` → `VREF1024`.
+- **Nový výstup HYS_D** na U602 GPB7 (dosud volný); HYS_C = S4 komparátoru A, HYS_D = S4 komparátoru B. Pull-down síť RN606 (6. pack) pro REL_FLT_A/B a OE_OUT.

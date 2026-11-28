@@ -43,7 +43,7 @@ Stav k 24. 11. 2026, návrh verze 5. Co se udělá, odškrtnout a dopsat datum a
 - [ ] ADL5513: vývody a údaje v aktuální revizi B (stažena revize 0 ze zrcadla).
 - [ ] Rušení nábojových pump LM27762 (2 MHz) do komparátorů a BUF802 (změřit, případně silnější π filtry).
 - [ ] ESD odolnost vstupů (pistolí), PSV a izolace kanálů na hotové desce.
-- [ ] SY89871U: když se sežene PDF datasheetu, ušetří v kanálu A EP11 a obě EP33.
+- [x] SY89871U zvolen pro ÷16 kanálů C a D (28. 11.): [ ] ověřit v prototypu VT (obr. 3c), pouzdro QFN-16: DS výkres má EP 1,55 × 1,55 mm, pitch 0,5, vývod 0,4 × 0,23 `[D]`; v knihovně je EP 1,7 × 1,7 (o 0,15 mm větší, přijatelné, při návrhu DPS zkontrolovat pastu pod EP), polaritu /RESET ve firmwaru.
 
 ## Návrh a dokumentace
 
@@ -71,6 +71,33 @@ Měřeno nástrojem `kbtools.checks_schstyle` (pravidla STY, báze `KiCAD_AI_che
 - [ ] Zbývá jen `info`: napájecí symboly naležato v blocích LM27762 (PGOOD, EN, děliče FB), GND u J601 pin 10, +3V3_D u U603 a U606;
       jedno křížení v kořeni (VREF1024 × CMP_A); čtyřcestná spojka v Komparátoru. Rozhodnout, zda kreslit jinak.
 - [ ] Symbol diod klampu C kreslený jako BAT54S `[?]` (vývody BAT15-04W ověřit v PDF) — beze změny.
+- [x] Jména napájecích hladin sjednocena (28. 11.): `VP`/`VN` v listech Vstup a Komparátor → `+5V_X`/`-5V_X`; v dokumentaci
+      přesná jména sítí (`-5V_A` místo `−5V_A`, `±5V_B` rozepsáno); tabulka hladin v `ZAPOJENI.md`, list 8. ERC 0, netlist 0 rozdílů.
+- [x] `ZAPOJENI.md`: detektor C/D přepsán na AD8317 (28. 11.); [x] rozsah AD8317 ověřen v PDF (28. 11.).
+
+## Verze 11: vstupy C a D, jména signálů, napájení (28. 11. 2026)
+
+- [x] Kanál C do A (K107, U103B), dřívější C do B je D (K207, U203B); soubory podle kanálu, kořen A3; ERC 0, netlist 0 rozdílů z 1174 uzlů, kontrola kresby 0 varování.
+- [x] Jména vývodů listů = jména sítí (OE_OUT, HYS_A1, DET_A, CMP_A ...); napájení u součástky symbol, u zdroje symbol + hier. návěští; globální návěští ve tvaru vlajky v listech jednou použitých.
+- [x] `POSUDEK_LT5537.md` (rozsah měření 61 dB na bufferu, ÷10: −30,7…+30,7 dBm, ×1: −49,9…+11,5 dBm; kalibrace po kmitočtu).
+- [x] `BOM_CENA_2026-11-28.md`: 323 USD (autorizovaní) / 239 USD (nejlevnější nalezené) bez DPS a osazení; SY89871UMG (2 ks) je dostupnostní riziko (dřív MC100EP33DTG ×4).
+- [ ] **Objednat SY89871UMG (2 ks) jako první** (nahradil MC100EP33DTG), ověřit BAT15-04W (Farnell JP „ukončeno“), LT5537 (zásoba ~55 ks).
+- [ ] Firmware: nová mapa expanderů, `TH_CD_DAC` společný, AIN3 = DET_D (viz `FIRMWARE.md` „Změny v11“).
+- [ ] +3V57_CO nese dva komparátory (≈ 0,26 A): změřit oteplení TLV75901P.
+- [x] A, B: detektor AD8307ARZ místo LT5537 (28. 11.); [ ] ověřit v PDF zbytek (OFS bez kondenzátoru, 2,9 kHz horní mez) a změřit linearitu 10–350 MHz, kalibrační tabulka po kmitočtech (`POSUDEK_LT5537.md` bod 3).
+- [x] Projektové tabulky knihoven (`sym-lib-table`, `fp-lib-table`) obsahují všechny standardní knihovny KiCadu 10 a knihovny z `11_Kicad_lib_PLUS_AI` (generuje `build.py`).
+
+## Funkční revize schématu v10 (28. 11. 2026, `REVIZE_FUNKCNI_2026-11-28.md`)
+
+- [x] F01–F10 opraveno: +5V4 → **+5V3** (R802 23k2, LM27762 VIN ≤ 5,5 V), R147/R247 4k7 (OE LMK), R186/R286 20k3 (α/β = G),
+      C197/C198/C297/C298 (blokování OPA140), C705/C715 1 nF (LT5537), R333 18k, C812/C822 220 nF, pouzdra vlastních symbolů,
+      návěští VBUS_F; `FIRMWARE.md` (J601.9 = GND na desce rev. 2.0, nepoužité vývody expanderů, hlídání +5V3).
+- [ ] O1 pouzdra konektorů (BNC, SMA, U.FL, J601 z projektu STM) a trimrů CT106/206, RV181/281 — vybrat díly.
+- [ ] O2 AD8317: plošku pouzdra ověřit proti výkresu CP-8-23 v DS; vývody a rozsah ověřeny 28. 11.
+- [ ] O3 TMUX6112 VSS −4,99 V (DS ≤ −5 V): změřit RON/hysterezi na prototypu, záloha DG412.
+- [ ] O4 napěťové třídy kondenzátorů (pole Voltage), COUT 22 µF ≥ 16 V 1210.
+- [ ] O5 firmware: nepoužité vývody MCP23017 jako výstupy v 0.
+- [ ] O6 napájení přes I2C/GPIO od desky STM před náběhem +3V3_D — ověřit na prototypu.
 
 ## Otevřené po auditu v9 (26. 11. 2026)
 
@@ -81,3 +108,25 @@ Měřeno nástrojem `kbtools.checks_schstyle` (pravidla STY, báze `KiCAD_AI_che
 - [ ] TMUX6112 vs DG412/ADG412: práh logiky pro VL 3,3 V (A4).
 - [x] Cena ~190–225 USD přes LCSC schválena 27. 11. (A8).
 - [ ] Firmware: `gen 4` pro K_CAL a `tdc cal gen` (R18), pravidlo klidu C (TH_C +0,5 V, RST_C16 = 1).
+
+## PG zdrojů (28. 11. 2026)
+
+- [x] Čtyři signály PG zvlášť na J601 3–6 (PG_5V3, PG_3V3, PG_A, PG_B), společné PG na 8 zrušeno; pull-upy R604, R607–R609.
+- [x] Mapa J4 ověřena podle netlistu STM rev. 2.0 (28. 11.): J4.3–6 SPI3, J4.7 TIM3_CH2 (RESET expandérů), J4.8 PH14 volný, J4.11 ADC1_INP3 = PA6, J4.13 DAC1_OUT1 = PA4; opraveno v `FIRMWARE.md` (pin 7 = TIM3_CH2).
+- [x] LM27762 PGOOD ověřen v DS (28. 11.): otevřený kolektor, **aktivní L** (L = OUT+ i OUT− > 95 %, H = chyba nebo EN+ = EN− = L), pull-up 10 kΩ doporučen; zapojení v pořádku, firmware musí číst PG_A, PG_B obráceně než PG_5V3, PG_3V3.
+
+- [x] Přepínatelné dělení SY89871U (28. 11.): DIV_C0/C1/D0/D1 z U603 GPB0–3, výchozí ÷16; [ ] firmware: po resetu OLAT = 1 před IODIR, volba dělení podle kmitočtu.
+- [x] Ochrana vstupů STM na PG: seriové 1 kΩ R620–R623 (28. 11.). [ ] Ověřit, že J4.3 (PB3) a J4.6 (PA15) nejsou ve firmwaru použité jako JTAG/SWO a že ST-LINK jede v režimu SWD.
+- [x] Seriové 1 kΩ R624–R626 na EXP_RST, ALERT, LDAC (28. 11.). EN+/EN− LM27762 ověřeny: pin 12 a 8 na +5V3 (DS).
+- [x] I2C2 adresy zkontrolovány a popsány ve schématu (28. 11.): 0x20, 0x21, 0x48, 0x49, 0x50, 0x60, bez kolize; na desce STM nejsou na I2C2 jiné součástky.
+- [x] LDAC MCP4728 na GND (28. 11.): výstupy se mění hned po zápisu; R606, R626 a J601.13 zrušeny.
+- [x] PG zdrojů přesunuty z J601 3–6 (SPI3, JTAG) do U603: GPB4 PG_5V3, GPB5 PG_3V3, GPB6 PG_A, GPA3 PG_B (GPA7 a GPB7 jsou u MCP23017 jen výstupy); R620–R623 zrušeny (28. 11.).
+- [ ] Firmware: U603 IODIR GPA3, GPB4–6 = 1 (vstupy), GPB0–3 OLAT = 1 před IODIR = 0, PG_A, PG_B čtou aktivní L.
+- [x] I2C2 rozpočet a pravidla do `FIRMWARE.md` (28. 11.): ADS1115 128 SPS kruhově AIN0–3 s RDY, klidná sběrnice během měřicího okna.
+- [ ] Prototyp: změřit náběh SCL (≤ 300 ns při 400 kHz) a vliv provozu I2C na jitter TDC (I2C v klidu proti ADS1115 860 SPS).
+- [x] Optimalizace 28. 11. večer: RST_C16/D16 pull-down 4k7 (R345, R445; oprava proti vnitřnímu pull-upu 25 kΩ SY89871U), RN606 zrušena (RN605 = C_SEL, D_SEL, REL_FLT_A/B), dvojí pouzdra sjednocena na 0603.
+- [x] Celá deska převedena na 0603 (28. 11. večer): 268 R/C/L 0603, 60 řádků R/C v BOM. [ ] PCB: při aktualizaci `.kicad_pcb` počítat s většími pouzdry.
+- [x] U603 přeřazen pro DPS, OPA277 ×4 → OPA2277 ×2, AD8317 doplněn 100 pF C335/C435 (28. 11. večer). [x] Blokování LMK00804B, BUF802, LMH7322, TMUX6112 ověřeno v doplněných PDF.
+- [x] LED na zdroje (D601–D606) a stavová LED D607 (U603 GPB7), testovací body TP601–TP629 (28. 11. večer).
+- [x] ESD U608 USBLC6-4SC6 na linkách J601, TVS D801 SMAJ24A na VBUS; pull-down sítě relé zrušeny (vnitřní pull-down TBD62083A), RN601/RN602 jen pro TMUX6112 (28. 11. noc).
+- [x] J601 pin 8 = EXP_INT (INTB U603, přerušení při změně PG), R606 10k, R626 1k, ESD U610 (28. 11. noc). [ ] Firmware: IOCON.ODR, GPINTENB, EXTI PH14.

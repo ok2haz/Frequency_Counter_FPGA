@@ -40,32 +40,38 @@ a otevři znovu, protože uložení by přepsalo nové soubory starým obsahem z
   součástky vpravo (`RIGHT`) nebo vlevo (`LEFT`), vodorovné nad (`ABOVE`) nebo pod (`BELOW`).
 - Kontakty relé u funkce, kterou spínají; cívky pohromadě. Vývody kontaktu v symbolu OK2HAZ:
   rot 90 → P vpravo, O vlevo nahoře, S vlevo dole; rot 270 + mirror x → P vlevo, O vpravo nahoře.
-- Kladné napětí nahoru, zem a záporné napětí dolů. Blokování ±V jako sloupec
-  +V / C / zem odbočkou / C / −V. VP, VN v listech se dvěma instancemi jsou hierarchická návěští
-  (napájecí symbol nejde měnit podle instance), kreslená jako napájecí symbol.
+- **Jména hladin:** znaménko + napětí zápisem RKM + `_účel` (`+5V3`, `+3V3_ECL`, `+3V57_CO`, `-5V_A`); tabulka v `ZAPOJENI.md`, list 8.
+- **Napájení:** u součástky jen napájecí symbol (kladné nahoru, zem a záporné dolů); u zdroje napájecí symbol + hierarchické návěští (`passive`),
+  na kořeni vývod listu zakončený napájecím symbolem. Blokování ±V jako sloupec +V / C / zem odbočkou / C / −V.
+- **Soubor podle kanálu:** list použitý pro více kanálů se negeneruje jako jedna instance, ale jako samostatné soubory (`vstup_a/b`, `komparator_a/b`,
+  `vstup_c/d`) z jedné funkce `build(ch)`. Důvod: napájecí symbol ani globální návěští nejde měnit podle instance. Názvy sítí a referencí se do
+  `{ch}`, `{n}`, `{k}`, `{host}`, `{X}` doplňují kontextem `Doc.ctx` (`Doc.fmt`).
+- **Návěští:** v listech bez opakování globální (`Doc.G`, tvar vlajky s ohrádkou, jména jedinečná v celém návrhu: `CLH_A`, `TH_C`, `SDA2` ...),
+  lokální jen tam, kde se jméno vyskytuje jednou (název sítě). Mezi listy hierarchické (`Doc.H`).
+- **Vývody listů:** spojené vývody se jmenují stejně na obou stranách (`OE_OUT`, `HYS_A1`, `DET_A`, `CMP_A`, `K106_D` ...); mapování `s_root.py` je identické.
 - Žádná čtyřcestná spojka: sběrnici rozdělit na dvě T-spojky posunuté o 2,54 mm.
-- V kořeni signály jen na levé a pravé straně listů a vývody ve výšce svých protějšků.
-- Nic do rohového razítka (A4: x ≥ 175 mm, y ≥ 164 mm).
+- V kořeni signály jen na levé a pravé straně listů a vývody ve výšce svých protějšků; kořen je A3.
+- Nic do rohového razítka (A4: x ≥ 175 mm, y ≥ 164 mm). `Doc.dy` posune svisle všechno následně kreslené (pozor na vodiče od pevných pinů).
 
 ## Struktura (styl desek STM a FPGA)
 
 | list | soubor | obsah |
 |---|---|---|
-| kořen | `FPGA_Counter_Input_Module_2_1.kicad_sch` | bloky propojené dráty mezi piny listů, žádná návěští |
-| Vstup A, Vstup B | `vstup.kicad_sch` (1 list, 2 instance) | BNC, relé, AC/DC, 50 Ω, ÷10, BUF802 + OPA140, filtr 97 kHz, detektor LT5537 |
-| Vstup C | `vstup_c.kicad_sch` | SMA 50 Ω, klamp, detektor AD8317, komparátor C (U203 část B), ÷4 ÷4 (MC100EP33), práh C, kalibrační signál J105 → CAL_A/B |
-| Komparátor A, B | `komparator.kicad_sch` (1 list, 2 instance) | LMH7322, práh (OPA277), hystereze (TMUX6112), relé K_07, LMK00804B |
-| Řízení | `rizeni.kicad_sch` | J601, I2C2, MCP23017 ×2, budiče relé, MCP4728, ADS1115, TMP117, 24LC256 |
-| Napájení | `napajeni.kicad_sch` | VBUS → +5V4, +3V3 (LMR33630B), ±5V_A/B (LM27762), +3V57_CO, větve +3V3, +2V5 |
+| kořen (A3) | `FPGA_Counter_Input_Module_2_1.kicad_sch` | bloky propojené dráty mezi piny listů, napájecí symboly u vývodů Napájení |
+| Vstup A, Vstup B | `vstup_a.kicad_sch`, `vstup_b.kicad_sch` | BNC, relé, AC/DC, 50 Ω, ÷10, BUF802 + OPA140, filtr 97 kHz, detektor AD8307, globální CLH/CLL/CAL |
+| Vstup C, Vstup D | `vstup_c.kicad_sch`, `vstup_d.kicad_sch` | SMA 50 Ω, klamp, AD8317, komparátor (druhá polovina U103 resp. U203), ÷16 (SY89871U), prahový zesilovač; C → A, D → B |
+| Komparátor A, B | `komparator_a.kicad_sch`, `komparator_b.kicad_sch` | LMH7322, práh (OPA277), hystereze (TMUX6112 S1–S4), relé K107 / K207, LMK00804B |
+| Kalibrace | `kalibrace.kicad_sch` | J105, π 6 dB, dělič 3× 16R5, globální CAL_A, CAL_B |
+| Řízení (A3) | `rizeni.kicad_sch` | J601, I2C2, MCP23017 ×2, budiče relé, MCP4728, ADS1115, TMP117, 24LC256 |
+| Napájení | `napajeni.kicad_sch` | VBUS → +5V3, +3V3 (LMR33630B), ±5V_A/B (LM27762), +3V57_CO, větve +3V3, +2V5 |
 
-Instance listů nesou vlastní reference: kanál A = 1xx, kanál B = 2xx (v `s_root.py`
-kontext `n`, `ch`, `d`, `u`, `v`, `w`).
+Reference: kanál A = 1xx, B = 2xx, C = 3xx, D = 4xx (kontext `n` v `s_vstup.py`, `s_komp.py`, `s_vstupc.py`); komparátor vstupu C je U103B, vstupu D U203B (`k`).
 
 ## Soubory
 
 - `kdraw.py`: kreslení s ručním umístěním, rotace a zrcadlení, vícejednotkové
-  symboly, automatické dělení vodičů a spoje, hierarchická návěští, listy s více
-  instancemi, vlastní symboly (`vstup:`).
+  symboly, automatické dělení vodičů a spoje, hierarchická a globální návěští, kontext
+  instance (`Doc.ctx`), vlastní symboly (`vstup:`).
 - `s_*.py`: jednotlivé listy; `nets={pin: síť}` u každé součástky je zamýšlené
   zapojení, se kterým `build.py` porovnává netlist z KiCadu.
 - `s_root.py`: kořen, rozmístění bloků a mapování pinů listů na sítě kořene.

@@ -1,12 +1,14 @@
-# Korenovy list: bloky propojene draty mezi piny listu (styl desek STM a FPGA, bez navesti).
-# Rozvrzeni (stabni kultura, revize 2026-11-28):
-#   Rizeni vlevo, vstupy A / C / B uprostred, komparatory A / B vpravo, Napajeni pod Rizenim.
-#   Signaly jen na leve (vstupy) a prave (vystupy) strane listu, napajeni napajecimi symboly.
-#   Vyvody Rizeni ve stejne vysce jako vyvody cilovych listu -> rovne vodice: skupina pro komparator A
-#   vede nad Vstupem A, skupina pro komparator B pod Vstupem B. VREF1024 svisle mezi sloupci,
-#   OE_OUT ke komparatoru B obchvatem nad komparatorem A, kalibracni signaly kratkymi smyckami.
+# Korenovy list (A3): bloky propojene draty mezi piny listu (styl desek STM a FPGA).
+# Pravidla (revize 2026-11-28):
+#   * spojene vyvody listu se jmenuji STEJNE (OE_OUT, HYS_A1, DET_A ...); mapovani vyvodu je identicke
+#   * signaly jen vlevo (vstupy) a vpravo (vystupy) listu, napajeni napajecimi symboly (zdroj = symbol + hier. navesti)
+#   * vyvody Rizeni ve vysce vyvodu cilovych listu -> rovne vodice; spolecne site (TH_CD_DAC, VREF1024, OE_OUT) sbernicemi
+# Rozmisteni: Rizeni vlevo; uprostred Vstup A, C, D, B (C se napojuje do A, D do B); vpravo Komparator A (nahore) a B (dole);
+# Napajeni a Kalibrace dole.
 from kdraw import Doc
-import s_vstup, s_komp, s_vstupc, s_rizeni, s_napajeni
+import s_vstup, s_komp, s_vstupc, s_rizeni, s_napajeni, s_kcal
+
+RAILS = ['+5V3', '+3V3', '+3V3_ECL', '+3V3_D', '+3V57_CO', '+2V5', '+5V_A', '-5V_A', '+5V_B', '-5V_B']
 
 
 def shapes(doc):
@@ -14,104 +16,106 @@ def shapes(doc):
 
 
 def build():
-    root = Doc('FPGA_Counter_Input_Module_2_1.kicad_sch', 'Vstupni modul citace v10 - prehled')
-    v, k, c, r, n = s_vstup.build(), s_komp.build(), s_vstupc.build(), s_rizeni.build(), s_napajeni.build()
-    shp = {id(d): shapes(d) for d in (v, k, c, r, n)}
+    root = Doc('FPGA_Counter_Input_Module_2_1.kicad_sch', 'Vstupni modul citace v11 - prehled', paper='A3')
+    docs = dict(va=s_vstup.build('A'), vb=s_vstup.build('B'), vc=s_vstupc.build('C'), vd=s_vstupc.build('D'),
+                ka=s_komp.build('A'), kb=s_komp.build('B'), kc=s_kcal.build(), r=s_rizeni.build(), n=s_napajeni.build())
+    shp = {id(d): shapes(d) for d in docs.values()}
 
     def sheet(doc, name, x, y, w, h, pins, page):
         sp = shp[id(doc)]
         return root.sheet(doc, name, x, y, w, h, [(nm, sp.get(nm, 'passive'), side, t) for nm, side, t in pins], page)
 
-    W, P, N = root.W, root.P, root.N
-    # ---------------- Rizeni (vlevo)
-    R_PINS = [('OE_OUT', 22.86), ('HYS_A3', 25.4), ('HYS_A2', 27.94), ('HYS_A1', 30.48), ('TH_A_DAC', 33.02), ('VREF1024', 35.56),
-              ('K106_D', 43.18), ('K101_D', 45.72), ('K102_D', 48.26), ('K104_D', 50.8), ('K105_D', 53.34), ('DET_A', 55.88),
-              ('TH_C_DAC', 68.58), ('RST_C16', 71.12), ('DET_C', 73.66),
-              ('K206_D', 106.68), ('K201_D', 109.22), ('K202_D', 111.76), ('K204_D', 114.3), ('K205_D', 116.84), ('DET_B', 119.38),
-              ('TH_B_DAC', 124.46), ('HYS_B1', 127.0), ('HYS_B2', 129.54), ('HYS_B3', 132.08), ('HYS_C', 134.62), ('K207_D', 137.16),
-              ('PG', 152.4)]
-    RX, RY = 20.32, 20.32
-    su_r, pr = sheet(r, 'Rizeni', RX, RY, 40.64, 137.16, [(nm, 'R', yy - RY) for nm, yy in R_PINS], '7')
-    # ---------------- Napajeni (pod Rizenim), PG smyckou po prave strane
-    su_n, pn = sheet(n, 'Napajeni', 20.32, 167.64, 40.64, 12.7, [('PG', 'R', 5.08)], '8')
-    W(pn['PG'], (66.04, pn['PG'][1]), (66.04, pr['PG'][1]), pr['PG'])
-    # ---------------- Vstup A, C, B (stredni sloupec)
-    VX, VW = 101.6, 40.64
-    su_va, pva = sheet(v, 'Vstup A', VX, 40.64, VW, 17.78,
-                       [('K_CAL', 'L', 2.54), ('K_AC', 'L', 5.08), ('K_50', 'L', 7.62), ('K_X1', 'L', 10.16), ('K_FLT', 'L', 12.7), ('DET', 'L', 15.24),
-                        ('CMP', 'R', 2.54), ('VP', 'R', 7.62), ('VN', 'R', 10.16), ('CAL', 'R', 15.24)], '2')
-    su_vc, pvc = sheet(c, 'Vstup C', VX, 66.04, VW, 22.86,
-                       [('TH_C_DAC', 'L', 2.54), ('RST_C16', 'L', 5.08), ('DET_C', 'L', 7.62),
-                        ('CAL_A', 'R', 2.54), ('VREF', 'R', 5.08), ('C_RHYS', 'R', 10.16), ('C_H4', 'R', 12.7), ('C16_P', 'R', 15.24),
-                        ('C16_N', 'R', 17.78), ('CAL_B', 'R', 20.32)], '4')
-    su_vb, pvb = sheet(v, 'Vstup B', VX, 104.14, VW, 17.78,
-                       [('K_CAL', 'L', 2.54), ('K_AC', 'L', 5.08), ('K_50', 'L', 7.62), ('K_X1', 'L', 10.16), ('K_FLT', 'L', 12.7), ('DET', 'L', 15.24),
-                        ('CAL', 'R', 2.54), ('CMP', 'R', 5.08), ('VP', 'R', 10.16), ('VN', 'R', 12.7)], '3')
-    # ---------------- Komparator A, B (vpravo)
-    KX, KW = 185.42, 45.72
-    su_ka, pka = sheet(k, 'Komparator A', KX, 20.32, KW, 45.72,
-                       [('OE', 'L', 2.54), ('HYS3', 'L', 5.08), ('HYS2', 'L', 7.62), ('HYS1', 'L', 10.16), ('TH_DAC', 'L', 12.7), ('VREF', 'L', 15.24),
-                        ('CMP', 'L', 22.86), ('HYS4', 'L', 27.94), ('K_SEL', 'L', 33.02), ('C_RHYS', 'L', 35.56), ('C_H4', 'L', 38.1),
-                        ('C16_P', 'L', 40.64), ('C16_N', 'L', 43.18), ('VP', 'R', 5.08), ('VN', 'R', 7.62)], '5')
-    su_kb, pkb = sheet(k, 'Komparator B', KX, 93.98, KW, 45.72,
-                       [('VREF', 'L', 2.54), ('C_RHYS', 'L', 5.08), ('C_H4', 'L', 7.62), ('C16_P', 'L', 10.16), ('C16_N', 'L', 12.7),
-                        ('CMP', 'L', 15.24), ('TH_DAC', 'L', 30.48), ('HYS1', 'L', 33.02), ('HYS2', 'L', 35.56), ('HYS3', 'L', 38.1),
-                        ('HYS4', 'L', 40.64), ('K_SEL', 'L', 43.18), ('VP', 'R', 5.08), ('VN', 'R', 7.62), ('OE', 'R', 12.7)], '6')
-    # ---------------- rovne vodice Rizeni -> listy
-    for a, b in (('OE_OUT', 'OE'), ('HYS_A3', 'HYS3'), ('HYS_A2', 'HYS2'), ('HYS_A1', 'HYS1'), ('TH_A_DAC', 'TH_DAC'), ('VREF1024', 'VREF')):
-        W(pr[a], pka[b])
-    for a, b in (('K106_D', 'K_CAL'), ('K101_D', 'K_AC'), ('K102_D', 'K_50'), ('K104_D', 'K_X1'), ('K105_D', 'K_FLT'), ('DET_A', 'DET')):
-        W(pr[a], pva[b])
-    for a in ('TH_C_DAC', 'RST_C16', 'DET_C'):
-        W(pr[a], pvc[a])
-    for a, b in (('K206_D', 'K_CAL'), ('K201_D', 'K_AC'), ('K202_D', 'K_50'), ('K204_D', 'K_X1'), ('K205_D', 'K_FLT'), ('DET_B', 'DET')):
-        W(pr[a], pvb[b])
-    for a, b in (('TH_B_DAC', 'TH_DAC'), ('HYS_B1', 'HYS1'), ('HYS_B2', 'HYS2'), ('HYS_B3', 'HYS3'), ('HYS_C', 'HYS4'), ('K207_D', 'K_SEL')):
-        W(pr[a], pkb[b])
-    W(pva['CMP'], pka['CMP']); W(pvb['CMP'], pkb['CMP'])
-    # ---------------- VREF1024: svisle na x 157,48 ke vstupu C a komparatoru B
-    XV = 157.48
-    W((XV, pka['VREF'][1]), (XV, pkb['VREF'][1]), pkb['VREF'])
-    W((XV, pvc['VREF'][1]), pvc['VREF'])
-    # ---------------- OE_OUT: obchvat nad komparatorem A ke komparatoru B (vyvod vpravo)
-    W((177.8, pka['OE'][1]), (177.8, 17.78), (246.38, 17.78), (246.38, pkb['OE'][1]), pkb['OE'])
-    # ---------------- vstup C -> komparator B (schody bez kriseni)
-    for nm, xx in (('C_RHYS', 154.94), ('C_H4', 152.4), ('C16_P', 149.86), ('C16_N', 147.32)):
-        (x0, y0), (x1, y1) = pvc[nm], pkb[nm]
-        W((x0, y0), (xx, y0), (xx, y1), (x1, y1))
-    # ---------------- kalibracni signal C -> A, B
-    W(pvc['CAL_A'], (144.78, pvc['CAL_A'][1]), (144.78, pva['CAL'][1]), pva['CAL'])
-    W(pvc['CAL_B'], (144.78, pvc['CAL_B'][1]), (144.78, pvb['CAL'][1]), pvb['CAL'])
-    # ---------------- napajeni kanalu (symboly vpravo od listu), nepouzite vyvody komparatoru A
-    for (pp, ch) in ((pva, 'A'), (pka, 'A'), (pvb, 'B'), (pkb, 'B')):
-        for nm, net in (('VP', '+5V_' + ch), ('VN', '-5V_' + ch)):
-            x, y = pp[nm]
-            W((x, y), (x + 5.08, y)); P(net, x + 5.08, y, 0 if nm == 'VP' else 180)
-    x, y = pka['HYS4']; W((x, y), (x - 2.54, y)); P('GND', x - 2.54, y)
-    for nm in ('C_RHYS', 'C_H4', 'K_SEL', 'C16_P', 'C16_N'):
-        N(*pka[nm])
-    # ---------------- poznamky
-    root.T(20.32, 15.24, 'Vstupni modul citace v10: A, B DC-200 MHz (pin FPGA), C SMA 50 Ohm /16; hrana nabezna / sestupna ve FPGA (FW 0x050D)', 1.27, True)
-    root.T(73.66, 152.4, 'Rizeni: I2C2 z desky STM pres J601 (rele, prah, hystereze, OE, detektory).', 1.0)
-    root.T(73.66, 154.94, 'Komparator A nema vstup C: HYS4 na GND, vyvody C/16 a K_SEL nezapojene.', 1.0)
-    root.T(73.66, 157.48, 'VREF1024 ke vstupu C a komparatoru B svisle mezi sloupci; OE_OUT ke komparatoru B obchvatem nahore.', 1.0)
+    W, P, T = root.W, root.P, root.T
+    MX, MW, KX, KW, RX, RY = 101.6, 40.64, 190.5, 45.72, 20.32, 20.32
+    XM, XK, XR = MX + MW, KX, RX + 40.64           # prava hrana strednich bloku, leva hrana komparatoru, prava hrana Rizeni
+    drv = lambda ch: s_vstup.hier(ch)[:5]          # K106_D ... K105_D
+    # ---------------- vstupy (stredni sloupec): y a vyvody
+    A_Y, C_Y, D_Y, B_Y = 46.99, 69.85, 95.25, 120.65
+    left_drv = lambda ch: [(nm, 'L', 2.54 + 2.54 * i) for i, nm in enumerate(drv(ch))] + [('DET_%s' % ch, 'L', 15.24)]
+    su_va, pva = sheet(docs['va'], 'Vstup A', MX, A_Y, MW, 17.78, left_drv('A') + [('CMP_A', 'R', 2.54)], '2')
+    su_vb, pvb = sheet(docs['vb'], 'Vstup B', MX, B_Y, MW, 17.78, left_drv('B') + [('CMP_B', 'R', 2.54)], '3')
 
-    mp_va = {'CAL': 'CAL_A', 'K_CAL': 'K106_D', 'K_AC': 'K101_D', 'K_50': 'K102_D', 'K_X1': 'K104_D', 'K_FLT': 'K105_D',
-             'VP': '+5V_A', 'VN': '-5V_A', 'CMP': 'CMP_A', 'DET': 'DET_A'}
-    mp_vb = {'CAL': 'CAL_B', 'K_CAL': 'K206_D', 'K_AC': 'K201_D', 'K_50': 'K202_D', 'K_X1': 'K204_D', 'K_FLT': 'K205_D',
-             'VP': '+5V_B', 'VN': '-5V_B', 'CMP': 'CMP_B', 'DET': 'DET_B'}
-    mp_ka = {'CMP': 'CMP_A', 'TH_DAC': 'TH_A_DAC', 'VREF': 'VREF1024', 'HYS1': 'HYS_A1', 'HYS2': 'HYS_A2', 'HYS3': 'HYS_A3',
-             'HYS4': 'GND', 'OE': 'OE_OUT', 'VP': '+5V_A', 'VN': '-5V_A'}
-    mp_kb = {'CMP': 'CMP_B', 'TH_DAC': 'TH_B_DAC', 'VREF': 'VREF1024', 'HYS1': 'HYS_B1', 'HYS2': 'HYS_B2', 'HYS3': 'HYS_B3',
-             'HYS4': 'HYS_C', 'K_SEL': 'K207_D', 'C_RHYS': 'C_RHYS', 'C_H4': 'C_H4', 'C16_P': 'C16_P', 'C16_N': 'C16_N',
-             'OE': 'OE_OUT', 'VP': '+5V_B', 'VN': '-5V_B'}
-    mp_vc = {h: h for h in s_vstupc.HIER}
-    mp_vc['VREF'] = 'VREF1024'
-    mp_r = {h: h for h in s_rizeni.HIER}
-    ctx_a = dict(n='1', ch='A', d='0', u='1', v='1', w='3')
-    ctx_b = dict(n='2', ch='B', d='1', u='2', v='2', w='4')
-    return root, [(v, set(s_vstup.HIER), [(su_va, ctx_a, mp_va, '2'), (su_vb, ctx_b, mp_vb, '3')]),
-                  (c, set(s_vstupc.HIER), [(su_vc, {}, mp_vc, '4')]),
-                  (k, set(s_komp.HIER), [(su_ka, ctx_a, mp_ka, '5'), (su_kb, ctx_b, mp_kb, '6')]),
-                  (r, set(s_rizeni.HIER), [(su_r, {}, mp_r, '7')]),
-                  (n, set(s_napajeni.HIER), [(su_n, {}, {'PG': 'PG'}, '8')])]
+    def cd(doc, ch, y, page):
+        pins = [('TH_CD_DAC', 'L', 2.54), ('RST_%s16' % ch, 'L', 5.08), ('DET_%s' % ch, 'L', 7.62), ('DIV_%s0' % ch, 'L', 10.16), ('DIV_%s1' % ch, 'L', 12.7),
+                ('VREF1024', 'R', 2.54), ('%s_RHYS' % ch, 'R', 7.62), ('%s_H4' % ch, 'R', 10.16), ('%s16_P' % ch, 'R', 12.7), ('%s16_N' % ch, 'R', 15.24)]
+        return sheet(doc, 'Vstup %s' % ch, MX, y, MW, 20.32, pins, page)
+    su_vc, pvc = cd(docs['vc'], 'C', C_Y, '4')
+    su_vd, pvd = cd(docs['vd'], 'D', D_Y, '5')
+    # ---------------- Rizeni: vyvody ve vysce cilu
+    ctrl_a = ['HYS_A1', 'HYS_A2', 'HYS_A3', 'HYS_C', 'TH_A_DAC', 'K107_D', 'OE_OUT', 'VREF1024']
+    ctrl_b = ['TH_B_DAC', 'HYS_B1', 'HYS_B2', 'HYS_B3', 'HYS_D', 'K207_D']
+    ya = {nm: 22.86 + 2.54 * i for i, nm in enumerate(ctrl_a)}
+    yb = {nm: 142.24 + 2.54 * i for i, nm in enumerate(ctrl_b)}
+    rpins = dict(ya)
+    rpins.update(yb)
+    for ch, y0 in (('A', A_Y), ('B', B_Y)):
+        for nm, side, t in left_drv(ch):
+            rpins[nm] = y0 + t
+    rpins.update({'TH_CD_DAC': C_Y + 2.54, 'RST_C16': C_Y + 5.08, 'DET_C': C_Y + 7.62, 'RST_D16': D_Y + 5.08, 'DET_D': D_Y + 7.62,
+                  'DIV_C0': C_Y + 10.16, 'DIV_C1': C_Y + 12.7, 'DIV_D0': D_Y + 10.16, 'DIV_D1': D_Y + 12.7})
+    rpins['VBUS'] = 160.02
+    PGS = ['PG_5V3', 'PG_3V3', 'PG_A', 'PG_B']
+    for i, nm in enumerate(PGS):
+        rpins[nm] = 162.56 + 2.54 * i
+    R_H = 162.56 + 2.54 * 3 - RY + 5.08
+    su_r, pr = sheet(docs['r'], 'Rizeni', RX, RY, 40.64, R_H, [(nm, 'R', y - RY) for nm, y in rpins.items()], '9')
+    # ---------------- komparatory (vpravo)
+    ka_pins = [(nm, ya[nm]) for nm in ctrl_a] + [('CMP_A', A_Y + 2.54)] + [(nm, C_Y + 7.62 + 2.54 * i) for i, nm in enumerate(('C_RHYS', 'C_H4', 'C16_P', 'C16_N'))]
+    KA_Y = 20.32
+    su_ka, pka = sheet(docs['ka'], 'Komparator A', KX, KA_Y, KW, ka_pins[-1][1] - KA_Y + 5.08, [(nm, 'L', y - KA_Y) for nm, y in ka_pins], '6')
+    KB_Y = 95.25
+    kb_pins = [('OE_OUT', KB_Y + 2.54), ('VREF1024', KB_Y + 5.08)] + [(nm, D_Y + 7.62 + 2.54 * i) for i, nm in enumerate(('D_RHYS', 'D_H4', 'D16_P', 'D16_N'))] \
+        + [('CMP_B', B_Y + 2.54)] + [(nm, yb[nm]) for nm in ctrl_b]
+    su_kb, pkb = sheet(docs['kb'], 'Komparator B', KX, KB_Y, KW, kb_pins[-1][1] - KB_Y + 5.08, [(nm, 'L', y - KB_Y) for nm, y in kb_pins], '7')
+    su_kc, _ = sheet(docs['kc'], 'Kalibrace', RX, 185.42, 40.64, 12.7, [], '8')
+    # ---------------- Napajeni: PG vlevo, napajeci vetve vpravo (hier. navesti zdroje -> napajeci symbol)
+    NY = 182.88 - 2.54
+    n_pins = [(nm, 'L', 2.54 + 2.54 * i) for i, nm in enumerate(PGS)] + [(nm, 'R', 2.54 + 7.62 * i) for i, nm in enumerate(RAILS)]
+    su_n, pn = sheet(docs['n'], 'Napajeni', MX, NY, MW, 2.54 + 7.62 * (len(RAILS) - 1) + 5.08, n_pins, '10')
+
+    # ---------------- vodice
+    for pv, ch in ((pva, 'A'), (pvb, 'B')):
+        for nm, side, t in left_drv(ch):
+            W(pr[nm], pv[nm])                                       # rele a detektor: rovne vodice Rizeni -> vstup
+    for pv, ch in ((pvc, 'C'), (pvd, 'D')):
+        for nm in ('RST_%s16' % ch, 'DET_%s' % ch, 'DIV_%s0' % ch, 'DIV_%s1' % ch):
+            W(pr[nm], pv[nm])
+    W(pr['TH_CD_DAC'], pvc['TH_CD_DAC'])
+    W((86.36, pr['TH_CD_DAC'][1]), (86.36, pvd['TH_CD_DAC'][1]), pvd['TH_CD_DAC'])      # spolecny prah C a D: odbocka k bloku D
+    for nm in ctrl_a:
+        W(pr[nm], pka[nm])                                          # ovladani komparatoru A (vcetne OE_OUT, VREF1024)
+    for nm in ctrl_b:
+        W(pr[nm], pkb[nm])
+    W((165.1, pr['OE_OUT'][1]), (165.1, pkb['OE_OUT'][1]), pkb['OE_OUT'])               # OE_OUT ke komparatoru B
+    W((160.02, pr['VREF1024'][1]), (160.02, pkb['VREF1024'][1]), pkb['VREF1024'])       # VREF1024 ke komparatoru B
+    W(pvc['VREF1024'], (160.02, pvc['VREF1024'][1])); W(pvd['VREF1024'], (160.02, pvd['VREF1024'][1]))   # ... a ke vstupum C, D
+    W(pva['CMP_A'], pka['CMP_A']); W(pvb['CMP_B'], pkb['CMP_B'])
+    for nm in ('C_RHYS', 'C_H4', 'C16_P', 'C16_N'):
+        W(pvc[nm], pka[nm])
+    for nm in ('D_RHYS', 'D_H4', 'D16_P', 'D16_N'):
+        W(pvd[nm], pkb[nm])
+    # napajeni: zdroj Napajeni konci napajecimi symboly; VBUS a PG z Rizeni
+    for nm in RAILS:
+        x, y = pn[nm]
+        W((x, y), (x + 5.08, y)); P(nm, x + 5.08, y, 180 if nm.startswith('-') else 0)
+    W(pr['VBUS'], (66.04, pr['VBUS'][1])); P('VBUS', 66.04, pr['VBUS'][1])
+    for i, nm in enumerate(PGS):
+        xv = 66.04 + 2.54 * (3 - i)
+        W(pr[nm], (xv, pr[nm][1]), (xv, pn[nm][1]), pn[nm])
+    # ---------------- poznamky
+    T(20.32, 16.51, 'Vstupni modul citace v11: A, B DC-200 MHz (pin FPGA), C a D SMA 50 Ohm /16 (C do A, D do B); hrana nabezna / sestupna ve FPGA (FW 0x050D)', 1.27, True)
+    T(160.02, 190.5, 'Rizeni: I2C2 z desky STM pres J601 (rele, prah, hystereze, OE, detektory).', 1.0)
+    T(160.02, 262.0, 'TH_CD_DAC: jeden vystup DAC pro prah kanalu C i D (kazdy kanal ma vlastni zesilovac prahu).', 1.0)
+    T(160.02, 264.54, 'VREF1024 a OE_OUT: svisle sbernice mezi bloky; CAL_A, CAL_B z listu Kalibrace jsou globalni navesti.', 1.0)
+
+    ident = lambda doc, names: {nm: nm for nm in names}
+    kids = []
+    for key, mod, fl in (('va', s_vstup, 'A'), ('vb', s_vstup, 'B'), ('vc', s_vstupc, 'C'), ('vd', s_vstupc, 'D'), ('ka', s_komp, 'A'), ('kb', s_komp, 'B')):
+        names = mod.hier(fl)
+        su = {'va': su_va, 'vb': su_vb, 'vc': su_vc, 'vd': su_vd, 'ka': su_ka, 'kb': su_kb}[key]
+        page = {'va': '2', 'vb': '3', 'vc': '4', 'vd': '5', 'ka': '6', 'kb': '7'}[key]
+        kids.append((docs[key], set(names), [(su, docs[key].ctx, ident(docs[key], names), page)]))
+    kids.append((docs['kc'], set(), [(su_kc, {}, {}, '8')]))
+    kids.append((docs['r'], set(s_rizeni.HIER), [(su_r, {}, ident(docs['r'], s_rizeni.HIER), '9')]))
+    kids.append((docs['n'], set(s_napajeni.HIER), [(su_n, {}, ident(docs['n'], s_napajeni.HIER), '10')]))
+    return root, kids

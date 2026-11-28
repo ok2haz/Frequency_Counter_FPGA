@@ -2,24 +2,24 @@
 
 ## Změny ve verzi 7 (26. 11. 2026) — mají přednost před textem v5 níže
 
-- **Relé monostabilní**: jedna linka na relé (U602 GPA → TBD62083; filtr U603 GPA5/6 → U609 TBD62083), log. 1 = sepnuto. Žádné pulzy
+- **Relé monostabilní**: jedna linka na relé (U602 GPA → TBD62083; filtr U603 GPA0/1 → U609 TBD62083), log. 1 = sepnuto. Žádné pulzy
   SET/RST ani časování 30 ms; po přepnutí čekat 5 ms (≤ 3 ms `[D]`), u AC v 1 MΩ 0,5 s. Výchozí stav = vše 0 (bezpečný).
 - **Druhý expandér U603 (0x21)**: SEL0/SEL1 pinu A a B, RST_C16, REL_FLT_A/B.
 - **Výběr pinu A**: SEL 00 A↑, 01 A↓, 10 C÷16, 11 nepoužito; pin B obdobně s B. C dělí vždy ÷16 (jen kmitočet). C na pinu A a B nikdy současně.
 - **Hystereze**: v kanálu nejvýš jeden spínač S1 (3,5 mV) / S2 (16 mV) / S3 (55 mV), nebo S1+S2 (21 mV); C jen S4 (3,5 mV).
 - **MCP4728**: A TH_A, B TH_B, **C TH_C**, D REF 1,024 V (VTADJ ADL5513 je pevný dělič). Nevyužitý C: TH_C = +0,5 V.
-- **ADS1115**: AIN0 detektor A, AIN1 detektor B, AIN2 detektor C, AIN3 hlídání +5V4 (dělič 1 : 2).
+- **ADS1115**: AIN0 detektor A, AIN1 detektor B, AIN2 detektor C, AIN3 hlídání +5V3 (dělič 1 : 2).
 - **Filtr 97 kHz**: s filtrem povolit jen kmitočet/periodu (zpoždění RC), interval a korekci zpoždění zakázat.
 - **Slabý signál**: podle detektoru varovat, že přesnost jednorázového času je omezena jitterem.
 - **K_CAL**: vždy s 50 Ω a ×1; generátor Si5356 CLK_2 po dobu K_CAL obsadit a pak vrátit nastavení uživatele.
-- **Nevybraný vstup C**: TH_C = +0,5 V, RST_C16 = 1 (bez přepínání na GHz vedle kanálu A); TH_C = +0,5 V i v EEPROM MCP4728.
-- **Detektor A, B**: v 50 Ω zobrazit dBm, v 1 MΩ V š-š; vždy zohlednit ÷10. ADS1115: AIN0 det. A, AIN1 det. B, AIN2 det. C, AIN3 +5V4.
+- **Nevybraný vstup C**: TH_C = +0,5 V, RST_C16 = 0 (aktivní L u SY89871U; bez přepínání na GHz vedle kanálu A); TH_C = +0,5 V i v EEPROM MCP4728.
+- **Detektor A, B**: v 50 Ω zobrazit dBm, v 1 MΩ V š-š; vždy zohlednit ÷10. ADS1115: AIN0 det. A, AIN1 det. B, AIN2 det. C, AIN3 +5V3.
 
 ## Změny v10 (27. 11. 2026)
 
 - **Hrana ↑/↓ nastavuje FPGA** (XOR v LUT, rozšíření `SET_CONFIG 0x09` na kanál A i B — úkol FPGA), ne SEL EP57; firmware posílá volbu hrany do FPGA a kalibruje rozdíl zpoždění ↑/↓ (K_CAL).
-- **Vstup C:** U603 GPA0 = C_SEL → U609 IN3 → relé K207 (1 = C÷16 do kanálu B). Po přepnutí čekat ≥ 5 ms a zahodit rozpracované okno. Linky SEL0/SEL1 A, B odpadají.
-- Pravidlo klidu C beze změny (TH_C +0,5 V, RST_C16 = 1, když C není vybrán).
+- **Vstup C:** U603 GPA2 = C_SEL → U609 IN3 → relé K207 (1 = C÷16 do kanálu B). Po přepnutí čekat ≥ 5 ms a zahodit rozpracované okno. Linky SEL0/SEL1 A, B odpadají.
+- Pravidlo klidu C beze změny (TH_C +0,5 V, RST_C16 = 0, když C není vybrán; od v11 aktivní L, po resetu expanderu drží pull-down 4,7 kΩ R345/R445 dělič v klidu; do 28. 11. byl jen 100 kΩ v RN605, což proti vnitřnímu 25 kΩ nestačilo).
 - **Hrana je implementovaná** (27. 11. 2026, neověřeno na desce): FPGA FW 0x050D (`SET_CONFIG 0x09` p1 bit2 = A invertovaný,
   bit1 = B invertovaný, CAPS bit26), STM v0.45.33 UART `fpga edge [a|b rise|fall]`. Po změně hrany je kanál 2 segmenty (50 ms)
   neplatný. Kmitočet a perioda na hraně nezávisí; s předděličkou FPGA P > 1 hrana nemá význam.
@@ -31,6 +31,36 @@
   (TH_C +0,5 V, klid C); EEPROM MCP4728 viz v8 níže. Relé všechna 0 (monostabilní, bez pulzů). Hrana obou kanálů náběžná
   (`SET_CONFIG 0x09` bit1, bit2 = 0). Hystereze nenulová — výchozí stupeň zatím nerozhodnut (TODO). Pak práh a `OE_OUT` = 1 (v8).
 - **Kap. 8 „VTADJ (MCP4728 C) podle kmitočtu“ neplatí:** detektor C je od v9 AD8317 bez VTADJ a kanál C DAC je TH_C.
+
+## Změny v11 (28. 11. 2026): vstupy C a D, jména signálů
+
+- **Dva vstupy 50 Ω / ÷16: C do kanálu A (relé K107, komparátor U103B), D do kanálu B (relé K207, komparátor U203B).** Dřívější „vstup C“ do B je nyní D.
+  Všechna dřívější pravidla pro C (klidový stav, odměna ÷16, jen kmitočet, nikdy současně s přímým vstupem téhož kanálu) platí pro C i D.
+- **Mapa expanderů (U602 0x20):** GPA0–7 = REL_CAL_A, REL_AC_A, REL_50_A, REL_X1_A, REL_CAL_B, REL_AC_B, REL_50_B, REL_X1_B;
+  GPB0–7 = HYS_A1, HYS_A2, HYS_A3, **HYS_C**, HYS_B1, HYS_B2, HYS_B3, **HYS_D** (HYS_C = S4 komparátoru A pro vstup C, HYS_D = S4 komparátoru B pro vstup D).
+- **U603 0x21 (pořadí pinů pro DPS, 28. 11. večer):** GPA0 **REL_FLT_A**, GPA1 **REL_FLT_B**, GPA2 **C_SEL** (K107, 1 = vstup C do A), GPA3 **D_SEL** (K207, 1 = vstup D do B) = U609 IN1–IN4;
+  GPA4 **RST_C16** (aktivní L, 0 = dělič v klidu), GPA5 **DIV_C0** (S0), GPA6 **DIV_C1** (S1), GPA7 **OE_OUT**;
+  GPB0 **PG_5V3** (H = v pořádku), GPB1 **PG_3V3** (H), GPB2 **PG_A** (L = v pořádku), GPB3 **PG_B** (L) — vstupy, jedno čtení GPIOB a maska 0x0F, v pořádku = 0b0011;
+  GPB4 **RST_D16**, GPB5 **DIV_D0**, GPB6 **DIV_D1**, GPB7 **LED_STAT** (výstup, 1 = D607 svítí; doporučení: blikání 1 Hz = v pořádku, trvale = porucha napájení nebo I2C, zhasnuto = firmware neběží). Dělení SY89871U: S1 S0 = 11 ÷16 (výchozí), 10 ÷8, 01 ÷4, 00 ÷2; vnitřní pull-up 25 kΩ drží ÷16, dokud jsou piny vstupy.
+  **Pozor při inicializaci:** DIV piny (GPA5, GPA6, GPB5, GPB6) nastavit jako výstupy až po zápisu OLAT = 1 (jinak by chvíli platilo 00 = ÷2); ostatní nepoužité piny na výstupu 0. Volba: výstup dělení ≤ 200 MHz na pin FPGA, tedy ÷2 do 400 MHz, ÷4 do 800 MHz, ÷8 do 1,6 GHz, ÷16 do 3,2 GHz; číst hodnotu a násobit zvoleným dělením.
+  Budiče U609: I1/O1 REL_FLT_A → K105, I2/O2 REL_FLT_B → K205, I3/O3 C_SEL → **K107_D**, I4/O4 D_SEL → K207_D.
+- **MCP4728:** A TH_A, B TH_B, C **TH_CD** (jeden výstup pro oba vstupy, prahový zesilovač je v každém kanálu vlastní), D REF 1,024 V.
+  Společný práh C a D: nelze nastavit různý; klid obou = +0,5 V (kód 4048).
+- **ADS1115:** AIN0 DET_A, AIN1 DET_B, AIN2 DET_C, **AIN3 DET_D**. Hlídání +5V3 na AIN3 zrušeno (PG zdrojů se od v11 čtou zvlášť přes U603, viz níže).
+- **Přepsané dřívější body:** „C na pinu A a B nikdy současně“ platí jen pro kanál, do kterého se vstup napojuje (C jen do A, D jen do B);
+  C a D mohou běžet současně. „K207 / U609 IN3 = C_SEL“ z v10 je nyní IN4 = D_SEL → K207, IN3 = C_SEL → K107.
+
+## Funkční revize schématu v10 (28. 11. 2026)
+
+- **Nepoužité vývody expandérů:** po resetu jsou MCP23017 vstupy bez pull-upu (plavou). Při inicializaci nastavit U603 GPA1–GPA3
+  a GPB0–GPB7 jako výstupy v log. 0 (IODIR = 0, OLAT = 0); od 28. 11. jen U603 GPB7 (DIV piny OLAT = 1, GPB0–3 jsou vstupy PG; viz mapa U603 výše).
+  GPA7 a GPB7 jsou u MCP23017 jen výstupy (DS20001952); použité jsou jako výstupy (U602 GPA7 = REL_X1_B, GPB7 = HYS_D, U603 GPA7 = OE_OUT).
+- **J601 pin 9:** na dnešní desce STM (rev. 2.0, netlist KiCadu) je J4.9 **GND**, PI8 = /FLT USB-C platí až pro plánovanou rev. 2.1
+  (STATUS #387). Modul pin 9 nepřipojuje, takže je to bezpečné pro obě revize; firmware na něm nic nečeká.
+- **OE LMK00804B:** pull-down zesílen na 4,7 kΩ (vnitřní pull-up 51 kΩ, IIL až 150 µA): bez zápisu `OE_OUT` = 1 jsou výstupy
+  spolehlivě v Hi-Z.
+- **Hladina +5V3** (do 28. 11. 2026 +5V4): jmenovitě 5,31 V (R802 23,2 kΩ), nejhůř 5,15–5,48 V. Hlídání na ADS1115 AIN3 **zrušeno ve v11**
+  (AIN3 je DET_D), napájení hlídají čtyři signály PG zvlášť, čtené z expanderu U603 (GPB0 PG_5V3, GPB1 PG_3V3, GPB2 PG_A, GPB3 PG_B).
 
 ## Doplněno revizí v8 (26. 11. 2026, `REVIZE_2026-11-26.md` kap. 10)
 
@@ -54,26 +84,46 @@ Nic z toho zatím není v kódu. Dnešní stav: SCPI `INPut[n]:` vrací −241 (
   (`POZADAVKY_FW_Z_HW_REVIZE_2026-11-15.md` bod 11).
 - **Adresy:** MCP23017 0x20, ADS1115 0x48, TMP117 0x49, 24LC256 0x50, MCP4728 0x60. Sběrnice je jen pro modul.
   MCP4728 nikdy General Call 0x06.
+- **Rozpočet I2C2 (28. 11. 2026, výpočet `[O]`; bajt = 9 hodin SCL, start/stop ≈ 1 hodina):**
+
+| Provoz | Hodin SCL na přenos | Četnost | 100 kHz | 400 kHz |
+|---|---|---|---|---|
+| ADS1115: zápis konfigurace (kanál, single-shot) + nastavení ukazatele + čtení 2 B | ≈ 85 | **128 SPS** (4 kanály, 32 vzorků/s na kanál) | ≈ 11 % | ≈ 2,7 % |
+| (pro srovnání ADS1115 na 860 SPS) | ≈ 85 | 860 SPS | ≈ 73 % | ≈ 18 % |
+| PG z U603: GPIOB (1 bajt) | ≈ 39 | 10 Hz | 0,5 % | 0,1 % |
+| TMP117: čtení teploty (ukazatel zůstává na 0x00) | ≈ 30 | 2 Hz | < 0,1 % | < 0,1 % |
+| MCP4728: binární hledání prahu (≈ 24 zápisů po 38 hodinách) | ≈ 900 | jednou za ≈ 1 s hledání | ≈ 1 % | 0,2 % |
+| MCP23017: relé, hystereze, SEL, DIV (OLATA + OLATB jedním zápisem) | ≈ 30 | jen při změně | ~0 | ~0 |
+| 24LC256: čtení ≈ 1 kB kalibrace | ≈ 9 300 | jednou při startu | 93 ms | 23 ms |
+
+  Pravidla: **400 kHz** (24LC256 dovoluje nejvýš 400 kHz, Fast-mode Plus by chtěl 24FC256); pull-upy 2,2 kΩ stačí pro náběh ≤ 300 ns do ≈ 160 pF,
+  na prototypu změřit náběh SCL. **ADS1115 128 SPS**, single-shot, kruhově AIN0 → AIN3, konec převodu hlásí ALERT/RDY
+  (Hi_thresh MSB = 1, Lo_thresh MSB = 0, COMP_QUE ≠ 11), bit OS nepollovat. Šum při ±4,096 V: 128 SPS 125 µV š-š, 860 SPS 267 µV š-š
+  (DS tab. 6-1), obojí ≤ 0,01 dB detektoru, takže 860 SPS nic nepřináší. MCP23017 číst a zapisovat oba porty jedním přenosem.
+  24LC256 zapisovat po stránkách 64 B a po každé stránce čekat 5 ms časovačem (ne ACK polling, který blokuje sběrnici).
+- **Klidná sběrnice při měření:** během jemného měření (okno TDC, interval, jednorázový děj) nespouštět žádný I2C přenos;
+  ADS1115 a PG jen mezi okny (převod ADS1115 smí běžet, je analogově na modulu, ale čtení až po okně). Změny relé, hystereze
+  a prahu nikdy během okna. Vliv provozu I2C na jitter ověřit měřením (stejný signál s I2C v klidu a s ADS1115 na 860 SPS).
 - **GPIO na J4** (pomalé hrany `GPIO_SPEED_FREQ_LOW`, vedou vedle I2C2, bod 10 téhož dokumentu):
 
 | Pin J4 | Síť | Směr | Funkce |
 |---|---|---|---|
-| 7 | TIM3_CH1 | výstup | RESET̅ MCP23017 (klid H, pull-up na modulu) |
-| 8 | TIM3_CH2 | vstup | PG modulu (H = oba spínané zdroje v pořádku) |
+| 7 | TIM3_CH2 | výstup | RESET̅ MCP23017 (klid H, pull-up na modulu) |
+| 8 | PH14 | vstup, EXTI sestupná | **EXP_INT** = INTB U603 (od 28. 11.): IOCON.ODR = 1 (otevřený kolektor; pull-up 10 kΩ R606 a 1 kΩ R626 na modulu), GPINTENB = 0x0F (PG_5V3…PG_B), INTCONB = 0 (přerušení při každé změně); v obsluze přečíst INTCAPB a GPIOB, tím se INT uvolní. PG se dál čte i periodicky (kontrola) |
 | 11 | PA6 | vstup, EXTI | ALERT/RDY ADS1115 (otevřený kolektor, pull-up na modulu) |
-| 13 | PA4 | výstup | LDAC̅ MCP4728 (klid H; L = převzít nové hodnoty všech kanálů naráz) |
 | 9 | PI8 | — | nepoužívat (rev. 2.1: USB-C) |
+| 3–6, 12, 13, 16, 17, 18 | SPI3, ADC1_INP5, DAC1_OUT1 (PA4), USART2, +5V | — | od v11 **nepřipojeny** (modul tam nic nevede); PG zdrojů jsou v U603, LDAC MCP4728 je na GND |
 
 ## 2. Start
 
-1. Počkat na PG = H.
+1. Po pulzu RESET̅ a nastavení IODIR (krok 2) číst PG z U603 (GPIOB bity 0–3, vstupy; v pořádku = 0b0011): počkat, až PG_5V3 a PG_3V3 = H a PG_A, PG_B = L (opačná polarita než u LMR33630, DS LM27762 tab. 6-1: PGOOD = L při OUT± > 95 %), případně hlásit, který chybí. Žádný PG nevede na J601.
 2. MCP23017: pulz RESET̅, všechny linky výstupy v log. 0 (pull-down to drží i předtím).
 3. MCP4728: nejdřív D = 2048 (REF 1,024 V), pak A = B = 2048 (práh 0 V), C = VTADJ ≈ 0,85 V (kód ≈ 1700).
    Stejné hodnoty uložit do EEPROM MCP4728 jako výchozí po zapnutí.
 4. Relé: pulz RST_A a RST_B 30 ms (bistabilní relé drží stav i bez napájení). Výsledek: BNC, DC, 1 MΩ, ÷10, útlum v cestě 50 Ω, K_CAL vypnuto.
 5. SEL0_A = 0 (÷16), SEL1 = 0 (náběžná), hystereze 12 mV (HYS = 01).
 6. TMP117: 2 Hz. EEPROM: přečíst identifikaci a kalibraci (bod 9).
-7. ADS1115: režim „conversion ready“ na ALERT, střídat AIN0 (DET_A) a AIN1 (DET_B), 860 SPS (≈ 2,3 ms na kanál).
+7. ADS1115: režim „conversion ready“ na ALERT, single-shot, kruhově AIN0–AIN3 (DET_A až DET_D), **128 SPS** (7,8 ms převod, 32 vzorků/s na kanál); nepoužívané kanály vynechat. Mezi měřicími okny, viz „Klidná sběrnice“ v bodě 1.
 
 ## 3. Přepínání vstupu
 
@@ -111,7 +161,7 @@ Nic z toho zatím není v kódu. Dnešní stav: SCPI `INPut[n]:` vrací −241 (
 
 ## 8. Detektory
 
-- Výkon na VP = (V − V0) / strmost + oprava odbočky 26,1 dB; ADL5513 21 mV/dB, průsečík −88 dBm; AD8307 25 mV/dB, průsečík −84 dBm `[D]`.
+- Výkon na bufferu A, B (AD8307, v11) = V / 0,025 − 84 + 18,0 dB (odbočka 332 Ω / 49,9 Ω se zátěží 1,1 kΩ), tedy ve dBm ekvivalentu sinusu; strmost 25 mV/dB, průsečík −84 dBm, na konektoru ×1 +0,2 dB, ÷10 +19,4 dB `[D]`. Platný rozsah detektoru 0,25–1,72 V. Kanál C a D: AD8317 22 mV/dB.
 - Strmost a průsečík pro každý kanál kalibrovat přes K_CAL dvěma úrovněmi (s útlumem a bez), uložit do EEPROM.
 - VTADJ (MCP4728 C) podle změřeného kmitočtu: 100 MHz 0,89 V; 900 MHz 0,86 V; 1,9 GHz 0,80 V; 2,14 GHz 0,84 V; 2,6 GHz 0,83 V; 3,6 GHz 0,90 V `[D]`.
 

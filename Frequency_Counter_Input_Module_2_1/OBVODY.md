@@ -9,9 +9,9 @@
 | U107, U207 | MC100EP57DTG | MUX 4 : 1 (A↑/A↓/C÷1/C÷16, B↑/B↓/C÷1/C÷16) | VIHCMR 2,0–3,3 V při 3,3 V (tab. 8) | PDF onsemi (znovu 26. 11.) |
 | U805 | **TLV759PDRV** | LDO VCCO 3,57 V | VIN 1,5–6 V, VFB 0,55 V, ±1 %, 1 A, WSON-6 | PDF TI SBVS352A |
 | K101–K106, K201–K206 | **Omron G6K-2F-Y 5 VDC** | relé monostabilní (CAL, AC, 50 Ω, ÷10, filtr) | 237 Ω, 21,1 mA, sepne ≤ 4,0 V, max. 7,5 V, 3 ms; VF parametry výrobce neudává | PDF Omron (1999); VF změřit |
-| U701, U702 | AD8307ARZ (návrh) / LT5537 | detektor A, B | DC–500 MHz 92 dB / ~DC–1 GHz 83 dB | AD8307 PDF v5; LT5537 PDF nedostupné (web ADI) |
+| U701, U702 | AD8307ARZ (od v11; dřív LT5537) | detektor A, B | DC–500 MHz 92 dB | AD8307 PDF v5; LT5537 PDF nedostupné (web ADI) |
 | U703 | ADL5513ACPZ | detektor C | 1 MHz – 4 GHz, 80 dB | PDF rev. 0 (v5) |
-| U611, U612 | TMUX6112PW | přepínání odporů hystereze | VDD − VSS ≥ 10 V → +5V4 / −5 V | PDF v5 |
+| U611, U612 | TMUX6112PW | přepínání odporů hystereze | VDD − VSS ≥ 10 V → +5V3 / −5 V | PDF v5 |
 | U602, U603 | MCP23017 ×2 | expandéry 0x20, 0x21 | | PDF v5 |
 | U609 | TBD62083AFNG (druhý) | relé filtru K105, K205 | vstup ≥ 2,5 V, Ron 2,0–3,25 Ω | PDF v5; 2N7002 zamítnut (VGS(th) až 2,5 V, onsemi) |
 | ~~ADCMP582, MC100EP11 (A), TPL7407L, TPS7A30, BAT54S, YAT-20A+~~ | — | odpadají | | |
@@ -42,7 +42,7 @@ Zamítnuto po přečtení PDF: Omron „G6KK“ (dvoucívková verze neexistuje,
 | U604 | TPL7407LPW | budič cívek K_CAL | 7 kanálů, COM ≥ 8,5 V, vstupy 1 MΩ pull-down | PDF TI |
 | U606 | TMP117AIDRV | teplota | ±0,1 °C, 0x49 (ADD0 na V+) | PDF TI |
 | U607 | 24LC256 | EEPROM | 32 kB, 0x50 | katalog |
-| U801, U802 | LMR33630BDDA | +5,42 V, +3,3 V | 3,8–36 V, 1,4 MHz, 2,2 µH, 2× 22 µF (tab. 9-2) | PDF TI |
+| U801, U802 | LMR33630BDDA | +5,31 V, +3,3 V | 3,8–36 V, 1,4 MHz, 2,2 µH, 2× 22 µF (tab. 9-2) | PDF TI |
 | U803, U804 | LM27762DSS | ±5 V pro každý kanál | vstup 2,7–5,5 V, ±250 mA, 22 µV ef., 2 MHz | PDF TI |
 | U805 | TPS7A30DGN | −6V_HYS | vstup −3 až −35 V, úbytek 216 mV při 100 mA | PDF TI |
 | D801 | BAT54S | nábojová pumpa | 30 V, 200 mA; 1 anoda, 2 katoda, 3 společný | PDF Diodes |

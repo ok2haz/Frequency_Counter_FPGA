@@ -1,6 +1,6 @@
 # Sestaveni projektu: koren + listy, zapis, ERC, netlist, PDF a porovnani se zamyslenym zapojenim.
 # python build.py <adresar projektu> [dpi]   (dpi = navic PDF a PNG stranek do out/)
-import os, sys, re, subprocess
+import os, glob, sys, re, subprocess
 sys.stdout.reconfigure(encoding='utf-8')
 import kdraw as KD
 from kdraw import Doc, POWER, CLIB, PROJ, U
@@ -14,6 +14,9 @@ root, children = s_root.build()      # children: [(doc, hier_names, [(sheet_uuid
 
 def write():
     os.makedirs(OUT, exist_ok=True)
+    for old in ('vstup.kicad_sch', 'komparator.kicad_sch', 'vstup_c.kicad_sch'):     # soubory z doby listu s vice instancemi
+        if os.path.exists(os.path.join(OUT, old)):
+            os.remove(os.path.join(OUT, old))
     ru = root.uuid
     pwr = [0]
     for doc, hn, insts in children:
@@ -28,15 +31,41 @@ def write():
         lib.append(KD.K.power_sym(n, n == 'GND'))
     lib.append(')')
     open(os.path.join(OUT, CLIB + '.kicad_sym'), 'w', encoding='utf-8', newline='\n').write('\n'.join(lib))
-    open(os.path.join(OUT, 'sym-lib-table'), 'w', encoding='utf-8', newline='\n').write(
-        '(sym_lib_table (version 7)\n  (lib (name "%s")(type "KiCad")(uri "${KIPRJMOD}/%s.kicad_sym")(options "")(descr "Vstupni modul - vlastni symboly"))\n)\n' % (CLIB, CLIB))
+    write_lib_tables(CLIB)
+
+JNJ = r'G:/My Drive/JNJ-HAZ/11_Kicad_lib_PLUS_AI'
+KICAD_TPL = r'C:/Program Files/KiCad/10.0/share/kicad/template'
+
+def write_lib_tables(clib):
+    """Projektove tabulky knihoven: vlastni symboly + vsechny standardni knihovny KiCadu (podle sablony instalace) + knihovny uzivatele z JNJ_LIB."""
+    def std(fn):
+        try:
+            return [l for l in open(os.path.join(KICAD_TPL, fn), encoding='utf-8').read().split(chr(10)) if l.lstrip().startswith('(lib ')]
+        except OSError:
+            return []
+    sym = ['  (lib (name "%s")(type "KiCad")(uri "${KIPRJMOD}/%s.kicad_sym")(options "")(descr "Vstupni modul - vlastni symboly"))' % (clib, clib)]
+    sym += std('sym-lib-table')
+    fp = std('fp-lib-table')
+    for d, pre in ((JNJ + '/kicad/library', 'JNJ'), (JNJ + '/!Kicad_lib_work/Library', 'JNJ_work')):
+        for f in sorted(glob.glob(d + '/*.lib')):
+            n = os.path.splitext(os.path.basename(f))[0]
+            name = ('%s_%s' % (pre, n)) if pre == 'JNJ_work' or n == 'power' else n
+            sym.append('  (lib (name "%s")(type "Legacy")(uri "%s")(options "")(descr "OK2HAZ, soubor %s"))' % (name, f, os.path.basename(f)))
+    for d, pre in ((JNJ + '/!Kicad_lib_work/modules', 'JNJ_'), (JNJ, 'JNJ_')):
+        for f in sorted(glob.glob(d + '/*.pretty')):
+            n = os.path.basename(f)[:-7].lstrip('!')
+            fp.append('  (lib (name "%s%s")(type "KiCad")(uri "%s")(options "")(descr "OK2HAZ, adresar %s"))' % (pre, n, f, os.path.basename(f)))
+    for fn, head, rows in (('sym-lib-table', 'sym_lib_table', sym), ('fp-lib-table', 'fp_lib_table', fp)):
+        open(os.path.join(OUT, fn), 'w', encoding='utf-8', newline=chr(10)).write('(' + head + chr(10) + '  (version 7)' + chr(10) + chr(10).join(rows) + chr(10) + ')' + chr(10))
 
 def expected():
     """{(ref, pin): klic site}"""
     exp = {}
-    def key(net, path, hn, mp):
+    def key(net, path, hn, mp, doc):
         if net in POWER:
             return net
+        if net in doc.globals:
+            return 'GLOBAL/' + net
         if net in hn:
             r = mp.get(net)
             if r is None:
@@ -50,7 +79,7 @@ def expected():
                 ref = p.ref.format(**ctx)
                 for pin, net in p.nets.items():
                     if net and not ref.startswith('#'):
-                        exp[(ref, pin)] = key(net.format(**ctx), path, hn, mp)
+                        exp[(ref, pin)] = key(net.format(**ctx), path, hn, mp, doc)
     return exp
 
 def kicad_nets(netfile):

@@ -25,7 +25,7 @@ Výkresy (systém, blokové schéma a sedm podrobných listů) a grafy citlivost
 
 | Konektor | Kam | Co |
 |---|---|---|
-| J601 (20 pin) | J4 „Board 2“ desky STM | VBUS 12–24 V, I2C2 (PH4, PH5), 5 linek GPIO; SPI3 a USART2 v rezervě |
+| J601 (20 pin) | J4 „Board 2“ desky STM | VBUS, I2C2 (PH4, PH5), RESET̅ expandérů, ALERT ADS1115 a INT U603 (3 GPIO, ESD); ostatní piny nepřipojeny (SPI3, USART2, PA4, ADC v rezervě) |
 | J102 (OUT A), J202 (OUT B), SMA | J1, J2 desky FPGA (piny 25, 27) | LVCMOS 3,3 V, zdroj 50 Ω, stejně dlouhé koaxy |
 | J105 (CAL), SMA | Si5356 CLK_2 desky FPGA | kalibrační signál K_CAL |
 | J101 (A), J201 (B), BNC | přední panel | měřené vstupy |
