@@ -44,7 +44,7 @@ const FONTS = [
     //   ukazoval jen "CITAC" a modal "Opravdu restartovat?" jen "O".
     //   Pri dalsim orezu fontu tenhle charset NEZUZOVAT zpet na velka pismena.
     ['ui_font_mono_25', MONO, 25,
-     '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz :.,-/()=?Δ'],
+     '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz :.,-/()=?ΔÁČĎÉĚÍŇÓŘŠŤÚŮÝŽáčďéěíňóřšťúůýž'],
     // mono_30 = decimal_font velkeho cisla ("," ) + velky kmitocet v okne Dvojkanal
     // + velke znamenkove cislo v okne Odchylka xN -> cislice, ",", ".", "+", "-".
     // (Jednotka "Hz" se u obou kresli zvlast mensim sans_18 — sem se nedava.)

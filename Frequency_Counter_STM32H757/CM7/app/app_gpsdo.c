@@ -682,7 +682,7 @@ static void window_chrome(const char *title, int16_t title_y)
     btnreg_reset();
     prim_blit((prim_rect_t){0, 0, UI_DIM_SCREEN_W, UI_DIM_SCREEN_H},
               screen_main_bg(), UI_DIM_SCREEN_W * (int16_t)sizeof(prim_pixel_t));
-    ui_button_t back = {.rect = BACK_RECT, .variant = UI_BUTTON_NORMAL, .label = "< ZPET"};
+    ui_button_t back = {.rect = BACK_RECT, .variant = UI_BUTTON_NORMAL, .label = "< ZPĚT"};
     ui_button_render(&back);
     prim_draw_text((prim_point_t){UI_DIM_SCREEN_W / 2, title_y}, title,
                    &ui_font_mono_25, UI_COLOR_ACC, PRIM_ALIGN_CENTER);
@@ -1985,7 +1985,7 @@ static void app_gpsdo_render_hbars(void)
     int first = window_first(30);
     if (first) {
         view_set(30);
-        window_chrome("PREHLED KANALU", WIN_TITLE_Y);
+        window_chrome("PŘEHLED KANÁLU", WIN_TITLE_Y);
         hbar_legend();
         ui_card_t ct = {.rect = HB_CARD_T, .header_label = "Teploty [C]"};
         ui_card_render_chrome(&ct);
@@ -2379,7 +2379,7 @@ void app_gpsdo_render_mem(void)
     int first = window_first(5);
     if (first) {
         view_set(5);
-        window_chrome("PAMET", WIN_TITLE_Y);
+        window_chrome("PAMĚŤ", WIN_TITLE_Y);
         ui_card_t card = {.rect = DG_CARD_FULL_A,
                           .header_label = "Vyuziti pameti  (pouzite / celkem)"};
         ui_card_render_chrome(&card);
@@ -2629,7 +2629,7 @@ void app_gpsdo_render_about(void)
     int first = window_first(10);
     if (first) {
         view_set(10);
-        window_chrome("O PRISTROJI", WIN_TITLE_Y);
+        window_chrome("O PŘÍSTROJI", WIN_TITLE_Y);
         ui_card_t c1 = {.rect = {DG_LX, 62, 764, 200}, .header_label = "GPSDO / citac kmitoctu"};
         ui_card_render_chrome(&c1);
         prim_draw_text((prim_point_t){DG_LLBL, 108}, "Firmware:", &ui_font_sans_18, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
@@ -2833,19 +2833,19 @@ void app_gpsdo_render_settings(void)
 {
     window_prep();
     view_set(7);
-    window_chrome("NASTAVENI", WIN_TITLE_Y_TIGHT);
+    window_chrome("NASTAVENÍ", WIN_TITLE_Y_TIGHT);
     anim_reset(&s_settings_br, (float)g_brightness);   /* bez nabehu pri OTEVRENI okna */
 
     settings_upd_lang();
     static const struct { const prim_rect_t *r; const char *label; } SETNAV[] = {
         { &DISPNAV_RECT,    "DISPLEJ >"     },   /* jas/auto-dim/vzhled/rozlozeni uvnitr */
         { &ALRMNAV_RECT,    "ALARMY >"      },   /* mute + prahy */
-        { &CASNAV_RECT,     "CAS >"         },
-        { &NET_RECT,        "SIT >"         },
+        { &CASNAV_RECT,     "ČAS >"         },
+        { &NET_RECT,        "SÍŤ >"         },
         { &KALIBNAV_RECT,   "KALIBRACE >"   },
         { &ANIMNAV_RECT,    "ANIMACE >"     },   /* footer: EFEKTY / PRIKLADY */
         { &SETUP_ENTER_RECT,"SESTAVY >"     },
-        { &ABOUT_RECT,      "O PRISTROJI >" },
+        { &ABOUT_RECT,      "O PŘÍSTROJI >" },
         { &GENNAV_RECT,     "GENERATOR >"   },   /* CLK2/3, CLK4/5, CLK6/7 (Si5356) */
         { &GPSNAV_RECT,     "GPS >"         },   /* antenni koax -> zpozdeni 1PPS */
     };
@@ -3251,10 +3251,10 @@ static int list_hit(const menu_list_t *L, int16_t x, int16_t y)
 
 #define MENU_N 4
 static const menu_item_t MENU_ITEMS[MENU_N] = {
-    { "NASTAVENI",     app_gpsdo_render_settings  },
+    { "NASTAVENÍ",     app_gpsdo_render_settings  },
     { "DIAGNOSTIKA",   app_gpsdo_render_diag      },
     { "SYSTEM HEALTH", app_gpsdo_render_health    },
-    { "MERENI",        app_gpsdo_render_meas_menu },
+    { "MĚŘENÍ",        app_gpsdo_render_meas_menu },
 };
 /* 2 sloupce x 2 radky, vysoke radky (160 px = 18,7 mm) — telo 56..416 se vyplni.
  * Poradi PO SLOUPCICH: Nastaveni, Diagnostika | System Health, Mereni. */
@@ -3272,13 +3272,13 @@ static const menu_item_t MEAS_ITEMS[MEAS_N] = {
     /* „Funkce" nahradila „Citac": vyber funkce podle zadani §4 IMPLIKUJE
      * navrat na hlavni obrazovku, takze zvlastni polozka „Citac" byla nadbytecna. */
     { "FUNKCE",       app_gpsdo_render_func     },   /* s_view=49 */
-    { "CITAC DETAIL", app_gpsdo_render_counter  },   /* s_view=19 (FPGA reciproke) */
+    { "ČÍTAČ DETAIL", app_gpsdo_render_counter  },   /* s_view=19 (FPGA reciproke) */
     { "PREZENTACE",   app_gpsdo_render_meas     },   /* s_view=34 (#67) */
-    { "DVOJKANAL",    app_gpsdo_render_dualch   },   /* s_view=46 */
-    { "UDALOSTI",     app_gpsdo_render_events   },   /* s_view=55 (interval A-B, sirka pulzu, kalibrace zpozdeni) */
+    { "DVOJKANÁL",    app_gpsdo_render_dualch   },   /* s_view=46 */
+    { "UDÁLOSTI",     app_gpsdo_render_events   },   /* s_view=55 (interval A-B, sirka pulzu, kalibrace zpozdeni) */
 
-    { "SPOJITE",      app_gpsdo_render_contin   },   /* s_view=56 (totalizace, prijem bez mrtve doby) */
-    { "ANALYZA",      app_gpsdo_render_analyza  },   /* s_view=41 */
+    { "SPOJITÉ",      app_gpsdo_render_contin   },   /* s_view=56 (totalizace, prijem bez mrtve doby) */
+    { "ANALÝZA",      app_gpsdo_render_analyza  },   /* s_view=41 */
     { "HISTOGRAM",    app_gpsdo_render_histogram},   /* s_view=6 */
     { "DATALOG",      app_gpsdo_render_datalog  },   /* s_view=17 */
     { "KVALITA GPS",  app_gpsdo_render_gpsq     },   /* s_view=38 */
@@ -3301,14 +3301,14 @@ static const menu_list_t MEAS_LIST = {
  * oken Animace (24) a Efekty (27) -- nejsou to nastaveni, ale servisni ukazky. Okno 24 zustava v Nastaveni,
  * protoze nese globalni prepinac animaci. */
 static const menu_item_t TOOLS_ITEMS[TOOLS_N] = {
-    { "BLOK. SCHEMA", app_gpsdo_render_commdiag },   /* s_view=21 */
-    { "PAMET",        app_gpsdo_render_mem      },   /* s_view=5  */
+    { "BLOK. SCHÉMA", app_gpsdo_render_commdiag },   /* s_view=21 */
+    { "PAMĚŤ",        app_gpsdo_render_mem      },   /* s_view=5  */
     { "SELFTEST",     app_gpsdo_render_selftest },   /* s_view=20 */
     { "BENCHMARK",    app_gpsdo_render_membench },   /* s_view=43 */
     { "SD KARTA",     app_gpsdo_render_sd       },   /* s_view=37 */
     { "REFERENCE",    app_gpsdo_render_reference},   /* s_view=14 */
     { "CHYBY",        app_gpsdo_render_errlog   },   /* s_view=51 */
-    { "UKAZKY ANIM.", app_gpsdo_render_animdemo },   /* s_view=25 */
+    { "UKÁZKY ANIM.", app_gpsdo_render_animdemo },   /* s_view=25 */
     { "STATUS RIBBON", app_gpsdo_render_ribbon  },   /* s_view=28 */
 };
 static const menu_list_t TOOLS_LIST = {
@@ -3361,7 +3361,7 @@ void app_gpsdo_render_meas_menu(void)   /* s_view=44 — podrozcestnik meracich 
 {
     window_prep();
     view_set(44);
-    window_chrome("MERENI", WIN_TITLE_Y);
+    window_chrome("MĚŘENÍ", WIN_TITLE_Y);
     list_draw(&MEAS_LIST);
     present_now();
 }
@@ -3501,7 +3501,7 @@ void app_gpsdo_render_tools(void)   /* s_view=48 — NASTROJE (z footeru Diagnos
 {
     window_prep();
     view_set(48);
-    window_chrome("NASTROJE", WIN_TITLE_Y);
+    window_chrome("NÁSTROJE", WIN_TITLE_Y);
     list_draw(&TOOLS_LIST);
     present_now();
 }
@@ -3774,7 +3774,7 @@ static void app_gpsdo_render_ti(void)
     int first = window_first(45);
     if (first) {
         view_set(45);
-        window_chrome("GPSDO  TIE a stav smycky", WIN_TITLE_Y);
+        window_chrome("GPSDO  TIE a stav smyčky", WIN_TITLE_Y);
         ui_card_t c = {.rect = DG_CARD_FULL_A, .header_label = "Fazova chyba OCXO vs GPS 1PPS, stav smycky"};
         ui_card_render_chrome(&c);
         prim_draw_line((prim_point_t){572, 92}, (prim_point_t){572, 398}, 1, UI_COLOR_LINE);
@@ -4114,7 +4114,7 @@ static void app_gpsdo_render_dualch(void)
     static char c_in[2][100], c_hd[2][48];
     if (first) {
         view_set(46);
-        window_chrome("DVOJKANAL", WIN_TITLE_Y);
+        window_chrome("DVOJKANÁL", WIN_TITLE_Y);
         ui_card_t a = {.rect = {DG_LX, DUALCH_CA_Y, 764, DUALCH_CH}, .header_label = "CH A"};
         ui_card_t b = {.rect = {DG_LX, DUALCH_CB_Y, 764, DUALCH_CH}, .header_label = "CH B"};
         ui_card_render_chrome(&a);
@@ -4466,7 +4466,7 @@ static void app_gpsdo_render_events(void)
     if (first) {
         view_set(55);
         if (!s_ev_win) { s_ev_win = 1u; fpga_freq_ev_pair_req(EV_PAIR[s_ev_mode]); }
-        window_chrome("UDALOSTI", WIN_TITLE_Y);
+        window_chrome("UDÁLOSTI", WIN_TITLE_Y);
         ui_card_t c = {.rect = DG_CARD_FULL_B, .header_label = "Jednorazove deje: hrany casovane ve FPGA (protokol v3)"};
         ui_card_render_chrome(&c);
         c_big[0] = c_inf[0] = c_sd[0] = c_n[0] = c_mm[0] = c_cor[0] = c_mode[0] = c_act[0] = '\0';
@@ -4614,7 +4614,7 @@ static void app_gpsdo_render_contin(void)
     static uint64_t p_n; static uint32_t p_ms; static double s_rate; static uint8_t s_rate_ok;
     if (first) {
         view_set(56);
-        window_chrome("SPOJITE MERENI", WIN_TITLE_Y);
+        window_chrome("SPOJITÉ MĚŘENÍ", WIN_TITLE_Y);
         ui_card_t c = {.rect = DG_CARD_FULL_B, .header_label = "Totalizace a prijem bez mrtve doby (absolutni index hran)"};
         ui_card_render_chrome(&c);
         c_tot[0] = c_rate[0] = c_rec[0] = c_gap[0] = c_log[0] = c_inf[0] = '\0';
@@ -4889,7 +4889,7 @@ static void app_gpsdo_render_calwiz(void)
           "AUTOKALIBRACE." } };
     if (first) {
         view_set(58);
-        window_chrome("PRUVODCE KALIBRACE", WIN_TITLE_Y);
+        window_chrome("PRŮVODCE KALIBRACE", WIN_TITLE_Y);
         ui_card_t cd = {.rect = DG_CARD_FULL_B, .header_label = TIT[s_wz_step]};
         ui_card_render_chrome(&cd);
         for (int i = 0; i < 4; i++)
@@ -5051,7 +5051,7 @@ static void app_gpsdo_render_adret(void)
             double nn = screen_main_freq_nominal();
             s_dm_nom = (nn > 0.0) ? nn : screen_main_freq_hz();
         }
-        window_chrome("ADRET: FAZE NORMALU", WIN_TITLE_Y);
+        window_chrome("ADRET: FÁZE NORMÁLU", WIN_TITLE_Y);
         ui_card_t cg = {.rect = AD_CARD_G, .header_label = "Faze f - f0 (integrovana z 1 s vzorku)"};
         ui_card_render_chrome(&cg);
         ui_card_t cn = {.rect = AD_CARD_N};
@@ -5326,7 +5326,7 @@ static void app_gpsdo_render_generator(void)
 {
     window_prep();
     view_set(52);
-    window_chrome("GENERATOR", WIN_TITLE_Y);
+    window_chrome("GENERÁTOR", WIN_TITLE_Y);
     for (int i = 0; i < (int)SI5356_GEN_N; i++) {
         char hd[24];
         snprintf(hd, sizeof hd, "CLK%d/%d", 2 + 2 * i, 3 + 2 * i);
@@ -5455,7 +5455,7 @@ static void app_gpsdo_render_gpscfg(void)
 {
     window_prep();
     view_set(53);
-    window_chrome("NASTAVENI GPS", WIN_TITLE_Y);
+    window_chrome("NASTAVENÍ GPS", WIN_TITLE_Y);
     ui_card_t c = {.rect = GPSCFG_CARD, .header_label = "Antenni koax (zpozdeni pulzu 1PPS)"};
     ui_card_render_chrome(&c);
     ui_card_t n = {.rect = GPSCFG_NOTE};
@@ -6396,7 +6396,7 @@ static void app_gpsdo_render_wizard(void)
     static int  c_br = -1;
     if (first) {
         view_set(40);
-        window_chrome("PRUVODCE KALIBRACI", WIN_TITLE_Y);
+        window_chrome("PRŮVODCE KALIBRACÍ", WIN_TITLE_Y);
         ui_card_t c = {.rect = {DG_LX, 62, 764, 300},
                        .header_label = "Kalibrace delice podle multimetru"};
         ui_card_render_chrome(&c);
@@ -6598,7 +6598,7 @@ static void app_gpsdo_render_analyza(void)
                 c_dr[48], c_tc[48], c_span[32], c_pn[40];
     if (first) {
         view_set(41);
-        window_chrome("ANALYZA", WIN_TITLE_Y);
+        window_chrome("ANALÝZA", WIN_TITLE_Y);
         ui_card_t c = {.rect = DG_CARD_FULL_C,
                        .header_label = "Rozpocet nejistoty / drift / tempco"};
         ui_card_render_chrome(&c);
@@ -7009,7 +7009,7 @@ static void app_gpsdo_render_prahy(void)
     static uint8_t c_en[THR_ROWS], c_bad[THR_ROWS];
     if (first) {
         view_set(39);
-        window_chrome("PRAHY", WIN_TITLE_Y);
+        window_chrome("PRÁHY", WIN_TITLE_Y);
         ui_card_t c = {.rect = {DG_LX, 62, 764, 300},
                        .header_label = "Meze hlidanych velicin (alarm + SYS pilulka)"};
         ui_card_render_chrome(&c);
@@ -7084,7 +7084,7 @@ static void app_gpsdo_render_alarms(void)
                           .label = "RESET ALARMU"};
         ui_button_render(&rb);
         ui_button_t tb = {.rect = ALARM_THR_RECT, .variant = UI_BUTTON_NORMAL,
-                          .label = "PRAHY >"};
+                          .label = "PRÁHY >"};
         ui_button_render(&tb);
         kv_row(116, "FPGA SIGNAL_LOST:", "hlidano (3x pip)", UI_COLOR_INK_2);
         kv_row(152, "Ztrata GPS locku:", "hlidano (2x pip)", UI_COLOR_INK_2);
@@ -7253,7 +7253,7 @@ static void app_gpsdo_render_animdemo(void)
 {
     window_prep();
     view_set(25);
-    window_chrome("PRIKLADY ANIMACI", WIN_TITLE_Y);
+    window_chrome("PŘÍKLADY ANIMACÍ", WIN_TITLE_Y);
     for (int i = 0; i < 6; i++) {
         ui_card_t c = {.rect = AD_TILE[i], .header_label = AD_HDR[i]};
         ui_card_render_chrome(&c);
@@ -7462,7 +7462,7 @@ static void app_gpsdo_render_meas(void)
                 c_n[24], c_mean[48], c_sd[48], c_pp[64], c_spread[48];
     if (first) {
         view_set(34);
-        window_chrome("MERENI  prezentace", WIN_TITLE_Y);
+        window_chrome("MĚŘENÍ  prezentace", WIN_TITLE_Y);
         ui_card_t c = {.rect = DG_CARD_FULL_C, .header_label = "Perioda / odchylka / statistika / TFOM"};
         ui_card_render_chrome(&c);
         ui_button_t bm = {.rect = MEAS_MODE_BTN, .variant = UI_BUTTON_NORMAL,
@@ -7644,7 +7644,7 @@ static void app_gpsdo_render_counter(void)
     static char c_link[64], c_f4[48], c_f16[48], c_edge[24], c_gate[24], c_seq[16], c_err[24];
     if (first) {
         view_set(19);
-        window_chrome("CITAC  detail mereni", WIN_TITLE_Y);
+        window_chrome("ČÍTAČ  detail měření", WIN_TITLE_Y);
         ui_card_t c = {.rect = DG_CARD_FULL_C, .header_label = "FPGA reciproke mereni (SPI2)"};
         ui_card_render_chrome(&c);
         /* U14 (revize UI 2026-11-26): radky o 12 px niz (prvni 104 -> 116) -- 104 se dotykal nadpisu karty (baseline 87). */
@@ -8286,7 +8286,7 @@ static void app_gpsdo_render_membench(void)
     int first = window_first(43);
     if (first) {
         view_set(43);
-        window_chrome("BENCHMARK PAMETI", WIN_TITLE_Y);
+        window_chrome("BENCHMARK PAMĚTI", WIN_TITLE_Y);
         /* FULL_A (58..404), ne FULL_B — tabulka 7 radku + zahlavi + stavovy radek
          * se do 300 px vysky nevejde, viz rozpocet u MEMB_ROW0. */
         ui_card_t c = {.rect = DG_CARD_FULL_A,
@@ -8393,7 +8393,7 @@ static void app_gpsdo_render_access(void)
     int first = window_first(42);
     if (first) {
         view_set(42);
-        window_chrome("PRISTUP  vzdalene ovladani", WIN_TITLE_Y);
+        window_chrome("PŘÍSTUP  vzdálené ovládání", WIN_TITLE_Y);
         ui_card_t c = {.rect = {18, 58, 764, 330},
                        .header_label = "Prihlaseni pro SCPI/TCP a web"};
         ui_card_render_chrome(&c);
@@ -8426,7 +8426,7 @@ static void app_gpsdo_render_net(void)
     int first = window_first(35);
     if (first) {
         view_set(35);
-        window_chrome("SIT  Ethernet", WIN_TITLE_Y);
+        window_chrome("SÍŤ  Ethernet", WIN_TITLE_Y);
 
         ui_card_t c1 = {.rect = {18, 58, 764, 182},
                         .header_label = "Stav linky (zivy, z lwIP na CM4)"};
@@ -8448,7 +8448,7 @@ static void app_gpsdo_render_net(void)
         ui_button_render(&pb);
         net_upd_values();
         ui_button_t ab = {.rect = NET_ACCESS_RECT, .variant = UI_BUTTON_NORMAL,
-                          .label = "PRISTUP >"};
+                          .label = "PŘÍSTUP >"};
         ui_button_render(&ab);
     }
 
@@ -8491,7 +8491,7 @@ static void app_gpsdo_render_cas(void)
     static char c_utc[26], c_loc[34], c_sync[8];
     if (first) {
         view_set(22);
-        window_chrome("CAS  zobrazovaci zona", WIN_TITLE_Y);
+        window_chrome("ČAS  zobrazovací zóna", WIN_TITLE_Y);
         ui_card_t c = {.rect = DG_CARD_FULL_C,
                        .header_label = "Casova zona (RTC bezi v UTC z GPS)"};
         ui_card_render_chrome(&c);
@@ -8785,7 +8785,7 @@ static void app_gpsdo_render_commdiag(void)
     static uint32_t c_key = 0xFFFFFFFFu;
     if (first) {
         view_set(21);
-        window_chrome("KOMUNIKACE  blokove schema", WIN_TITLE_Y);
+        window_chrome("KOMUNIKACE  blokové schéma", WIN_TITLE_Y);
         ui_card_t c = {.rect = {DG_LX, 62, 764, 320}, .header_label = "Zive spoje (barva = stav)"};
         ui_card_render_chrome(&c);
         c_key = 0xFFFFFFFFu;   /* vynuti prvni redraw */
@@ -9258,7 +9258,7 @@ void app_gpsdo_render_func(void)
 {
     window_prep();
     view_set(49);
-    window_chrome("FUNKCE MERENI", WIN_TITLE_Y);
+    window_chrome("FUNKCE MĚŘENÍ", WIN_TITLE_Y);
     int show = encoder_seen();
     for (int i = 0; i < FUNC_N; i++) func_item_draw(i, show && i == s_focus);
     prim_draw_text((prim_point_t){18, 462},
@@ -9360,7 +9360,7 @@ void app_gpsdo_render_help(void)
     window_prep();
     view_set(50);
     if (s_help_topic < 0) {
-        window_chrome("NAPOVEDA", WIN_TITLE_Y);
+        window_chrome("NÁPOVĚDA", WIN_TITLE_Y);
         int show = encoder_seen();
         for (int i = 0; i < HELP_N; i++) help_item_draw(i, show && i == s_focus);
         prim_draw_text((prim_point_t){18, 462},
