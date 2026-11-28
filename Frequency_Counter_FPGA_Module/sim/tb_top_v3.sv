@@ -160,7 +160,8 @@ module tb_top_v3;
     reg [39:0] px0 [0:1]; reg [47:0] pt0 [0:1]; reg [31:0] pord [0:1];
     real f2, ferr, maxe [0:1], sl, slerr, maxsl [0:1], U, P, Fc;
     // FW 0x0501: zdroj kanalu B (bfa = pin A, binv = invertovany) a parovani A/B v jednom segmentu
-    reg bfa = 0, binv = 0, haveA = 0; reg [47:0] tA0, dd; reg [31:0] ordA;
+    reg bfa = 0, binv = 0, ainv = 0, haveA = 0;
+    real wexp; reg [47:0] tA0, dd; reg [31:0] ordA;
     real dps, dmod, werr, wmax = 0.0; integer nw = 0;
     reg [31:0] pps_last_seq = 0; reg [47:0] pps_last_ts = 0; integer npps = 0;
     // FW 0x0502: jemny cas 1PPS (IDES8). Skutecna hrana k (PSEQ = k + 1) v 700 us + k * (1 ms + DPS).
@@ -183,8 +184,8 @@ module tb_top_v3;
               && (dut.u_sa.first_b === dut.u_sa.first) && (dut.u_sb.first_b === dut.u_sb.first)
               && (dut.u_ring.nfc_a === (~dut.u_ring.freeze & ~dut.u_ring.clear_a))
               && (dut.u_ring.nfc_b === (~dut.u_ring.freeze & ~dut.u_ring.clear_b))
-              && (dut.bs2_s === dut.bs2) && (dut.pr_a_s === dut.pr_a) && (dut.pr_b_s === dut.pr_b)
-              && (dut.hx_a === (~dut.boot_done | (dut.pchg_a != 2'd0)))
+              && (dut.bs2_s === dut.bs2[1:0]) && (dut.pr_a_s === dut.pr_a) && (dut.pr_b_s === dut.pr_b)
+              && (dut.hx_a === (~dut.boot_done | (dut.pchg_a != 2'd0) | (dut.achg != 2'd0)))
               && (dut.hx_b === (~dut.boot_done | (dut.bchg != 2'd0) | (dut.pchg_b != 2'd0)))
               && (dut.hold_a_s === dut.hold_a) && (dut.hold_b_s === dut.hold_b);
         if (!inv_ok) chk(1'b0, "invariant optimalizace (kopie / predpocitany registr)");
@@ -212,7 +213,9 @@ module tb_top_v3;
             // FW 0x0509: kalibrace TDC ze vstupniho pinu (CAPS bit24). FW 0x050A: clear DSP lokalne registrovany (L-0252), ramec beze zmeny.
             // FW 0x050B: SET_CONFIG 0x07 hodnota 7 = kanal vypnut (CAPS bit25, STATUS #382).
             // FW 0x050C (#369 t398): pps_ides3 registruje slovo IDES8 (w_q); protokol beze zmeny.
-            chk(rd(20, 2) == 16'h050C, "FW_VERSION 0x050C");
+            // FW 0x050D: SET_CONFIG 0x09 p1 bit2 = kanal A invertovany (volba hrany A, CAPS bit26).
+            chk(rd(20, 2) == 16'h050D, "FW_VERSION 0x050D");
+            chk(caps[26], "CAPS bit26 (volba hrany A)");
             chk(caps[23], "CAPS bit23 (citace pulzu na CS)");
             chk(caps[24], "CAPS bit24 (kalibrace ze vstupniho pinu)");
             chk(caps[25], "CAPS bit25 (vypnuti kanalu, P 7)");
@@ -278,7 +281,12 @@ module tb_top_v3;
                                 dd = r_t0 - tA0;
                                 dps = dd[47] ? (real'(dd) - 281474976710656.0) * U : real'(dd) * U;
                                 dmod = dps - $floor(dps / PA) * PA;
-                                werr = binv ? (dmod - WA) : ((dmod > PA / 2.0) ? dmod - PA : dmod);
+                                // FW 0x050D: A invertovany casuje sestupne hrany (posun +WA) -> ocekavano (B - A) mod P
+                                wexp = (binv ? WA : 0.0) - (ainv ? WA : 0.0);
+                                wexp = wexp - $floor(wexp / PA) * PA;
+                                werr = dmod - wexp;
+                                if (werr > PA / 2.0) werr = werr - PA;
+                                if (werr < -PA / 2.0) werr = werr + PA;
                                 if (werr < 0) werr = -werr;
                                 if (werr > wmax) wmax = werr;
                                 nw = nw + 1;
@@ -579,14 +587,23 @@ module tb_top_v3;
             for (f = 0; f < 6; f = f + 1) begin build_ack(nxt); xfer(1024); check_frame(1); end
             $display("zpozdeni A/B (stejna hrana): %0d dvojic, max |rozdil| %.0f ps", nw, wmax);
             chk(nw >= 6, "zpozdeni A/B: dvojice");
+            // ---- FW 0x050D: hrana A = sestupna (A invertovany), B = pin A neinvertovany -> P - WA ----
+            nw = 0; wmax = 0.0;
+            build(8'h01, 8'h09, 8'h05, 0, 0); xfer(1024); ainv = 1; binv = 0;
+            #(64'd600_000_000);                                          // A i B 2 segmenty neplatne
+            build_ack(nxt); xfer(1024); nxt = unw(rd(32, 2), nxt); haveA = 0; t0have[0] = 0; t0have[1] = 0; have[0] = 0; have[1] = 0;
+            chk(mi[66][5:3] == 3'b101, "CFG echo: A invertovany, B z pinu A");
+            for (f = 0; f < 6; f = f + 1) begin build_ack(nxt); xfer(1024); check_frame(1); end
+            $display("hrana A sestupna, B nabezna tehoz pinu: %0d dvojic, max |chyba| %.0f ps (ceka P - WA = %.0f ps)", nw, wmax, PA - WA);
+            chk(nw >= 6, "hrana A: dvojice");
             // ---- zpet na pin B: B meri zase svuj signal ----
-            build(8'h01, 8'h09, 8'h00, 0, 0); xfer(1024); bfa = 0;
+            build(8'h01, 8'h09, 8'h00, 0, 0); xfer(1024); bfa = 0; ainv = 0;
             #(64'd600_000_000);
-            build_ack(nxt); xfer(1024); nxt = unw(rd(32, 2), nxt); t0have[1] = 0; have[1] = 0;
+            build_ack(nxt); xfer(1024); nxt = unw(rd(32, 2), nxt); t0have[0] = 0; t0have[1] = 0; have[0] = 0; have[1] = 0;
             e0 = nvalid_b;
             for (f = 0; f < 4; f = f + 1) begin build_ack(nxt); xfer(1024); check_frame(1); end
             chk(nvalid_b > e0 + 4, "zpet na pin B: platne zaznamy B");
-            chk(mi[66][4:3] == 2'b00, "CFG echo: B z pinu B");
+            chk(mi[66][5:3] == 3'b000, "CFG echo: B z pinu B, A neinvertovany");
         end else if (`TB_MODE == 4) begin
             // ---- FW 0x0503 predelicka: B ~143,3 MHz (primo pres TDC nejde), P_B = 8 a pak 16; sonda, PRESC, FLAGS 7:5 ----
             build(8'h01, 8'h05, 8'h00, 0, 0); xfer(1024);              // bez maskovani pri CS

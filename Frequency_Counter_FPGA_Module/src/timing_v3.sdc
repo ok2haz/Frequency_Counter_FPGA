@@ -67,6 +67,11 @@ set_input_delay  -clock spi_sck -clock_fall -min 0.0 [get_ports {spi_mosi}]
 // Presne to se meri, ne casova cesta k uzavreni => false path pres tento net.
 // Cesta CE (zmrazeni) a vse ostatni zustava casovane.
 // ============================================================
+// FW 0x050D: zapis tabulky TDC (lut_wr_sync3). app_v3 nastavi lw_a/lw_neg 3 takty aplikace (~300 ns) pred prepnutim
+// lw_tgl a meni je nejdrive za dalsi polozku (> 400 ns); zapis je navic o takt zpozdeny (lwt_s 4 FF) -> lw_a_q*/lw_n_q*
+// jsou pred zapisem stabilni desitky taktu 100 MHz. Multicycle 2 je s rezervou (do 0x050C nejcastejsi porusena cesta).
+set_multicycle_path -setup -end 2 -from [get_regs {u_lws/lw_n_qa* u_lws/lw_n_qb* u_lws/lw_a_qa* u_lws/lw_a_qb*}]
+set_multicycle_path -hold  -end 1 -from [get_regs {u_lws/lw_n_qa* u_lws/lw_n_qb* u_lws/lw_a_qa* u_lws/lw_a_qb*}]
 set_false_path -through [get_nets {u_tdca/sig_eff}]
 // FW 0x0506: cp1 (kontrolni pocitani hran, prvni synchronizacni FF) vzorkuje asynchronni vstup sig_pin; volba zdroje (bs2) a
 // predelicky (pr_a/pr_b) se meni jen na hranici segmentu -> cesta pr_* / bs2 -> cp1 neni casovana

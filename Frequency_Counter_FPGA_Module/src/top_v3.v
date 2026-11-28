@@ -226,13 +226,14 @@ module top_v3 (
     // hrany -> invertovany signal = sestupne hrany). A nabezne + B sestupne tehoz pinu = sirka pulzu bez prepojeni;
     // B = A neinvertovany = kalibrace zpozdeni mezi kanaly. Vyber z registru 100 MHz (z 10 MHz pres 2 FF, kvazistaticky);
     // cesta pin -> LUT -> retez je asynchronni jako dosud (SDC: false_path pres u_tdcb/sig_eff).
-    wire [1:0]  bsrc;
-    reg  [1:0]  bs1 = 2'b00, bs2 = 2'b00;
+    // FW 0x050D: bit2 = kanal A invertovany (volba hrany A ve FPGA; B ma volbu hrany v bitu 1 uz od 0x0501).
+    wire [2:0]  bsrc;
+    reg  [2:0]  bs1 = 3'b000, bs2 = 3'b000;
     always @(posedge clk_p0_100m) begin bs1 <= bsrc; bs2 <= bs1; end
     // 2026-10-24 (casovani, pnr_seeds: bs2 / pr_b -> u_sb/p_chg ve 4 z 8 sestaveni): kopie pro seg_chan3 (P&R ji
     // umisti k souctum), shodna s bs2 v kazdem taktu
     (* syn_preserve = 1 *) reg [1:0] bs2_s = 2'b00;
-    always @(posedge clk_p0_100m) bs2_s <= bs1;
+    always @(posedge clk_p0_100m) bs2_s <= bs1[1:0];
     // FW 0x0503 (E5): predelicka kazdeho pinu (pin_cnt3 u IOB), log2 P z SET_CONFIG 0x07 (10 MHz -> 2 FF), plati od
     // hranice segmentu. Zdroj B z pinu A (SET_CONFIG 0x09) bere pin A primo (sirka pulzu / zpozdeni jen pri P = 1).
     wire [2:0]  pr_a_req, pr_b_req;
@@ -255,7 +256,7 @@ module top_v3 (
     end
     pin_cnt3 u_pca (.pin(ch_a), .clk(clk_p0_100m), .wend(pwend), .sel(pr_a), .sig_out(div_a), .probe(prb_a));
     pin_cnt3 u_pcb (.pin(ch_b), .clk(clk_p0_100m), .wend(pwend), .sel(pr_b), .sig_out(div_b), .probe(prb_b));
-    wire        sig_a = div_a;
+    wire        sig_a = div_a ^ bs2[2];                         // FW 0x050D: hrana A (XOR v LUT jako u B)
     wire        sig_b = (bs2[0] ? ch_a : div_b) ^ bs2[1];
     // audit 2026-10-23 (F-0269): B z pinu A jde mimo predelicku (P = 1) -> log2 P v zaznamu B musi byt 0, jinak STM
     // nasobi X kanalu B starym P_B (STM sice P_B v tom rezimu stahne na 0, ale az po ozvene a dvou ramcich)
@@ -335,6 +336,10 @@ module top_v3 (
     // FW 0x0501: po zmene zdroje kanalu B je B 2 hranice segmentu neplatny (rozpracovany segment meri jiny signal; X a
     // kontrolni pocitani se srovnaji az v dalsim segmentu)
     reg  [1:0] bs3 = 2'b00, bchg = 2'd0;
+    // FW 0x050D: po zmene hrany A je A 2 hranice segmentu neplatny (prepnuti XOR muze dat hranu navic). Samostatny citac:
+    // zmena zdroje B (parovani) A nezneplatni a hrana A nezneplatni B (B z pinu A bere ch_a, ne sig_a).
+    reg        as3 = 1'b0;
+    reg  [1:0] achg = 2'd0;
     // FW 0x0503: po zmene predelicky 2 hranice segmentu neplatne (prepnuti vystupu muze dat hranu navic, meritko X)
     reg  [2:0] pra_d = 3'd0, prb_d = 3'd0;
     reg  [1:0] pchg_a = 2'd0, pchg_b = 2'd0;
@@ -344,9 +349,12 @@ module top_v3 (
         if (prb_d != pr_b) pchg_b <= 2'd2; else if (seg_tick && pchg_b != 2'd0) pchg_b <= pchg_b - 2'd1;
     end
     always @(posedge clk_p0_100m) begin
-        bs3 <= bs2;
-        if (bs3 != bs2)                   bchg <= 2'd2;
+        bs3 <= bs2[1:0];
+        if (bs3 != bs2[1:0])              bchg <= 2'd2;
         else if (seg_tick && bchg != 2'd0) bchg <= bchg - 2'd1;
+        as3 <= bs2[2];
+        if (as3 != bs2[2])                achg <= 2'd2;
+        else if (seg_tick && achg != 2'd0) achg <= achg - 2'd1;
     end
     // 2026-10-24 (casovani): mistni cast podminky hold kopii _s jako registr hx_a / hx_b, spocteny z PRISTICH hodnot
     // boot_done (= ok_s[1] & (boot_done | boot_tc)), pchg_* a bchg -> hx_x == ~boot_done | (pchg_x != 0) [| (bchg != 0)]
@@ -355,11 +363,12 @@ module top_v3 (
     wire bd_nx  = ok_s[1] & (boot_done | boot_tc);
     wire pca_nz = (pra_d != pr_a) | ((pchg_a != 2'd0) & ~(seg_tick & (pchg_a == 2'd1)));
     wire pcb_nz = (prb_d != pr_b) | ((pchg_b != 2'd0) & ~(seg_tick & (pchg_b == 2'd1)));
-    wire bch_nz = (bs3 != bs2)    | ((bchg   != 2'd0) & ~(seg_tick & (bchg   == 2'd1)));
+    wire bch_nz = (bs3 != bs2[1:0]) | ((bchg   != 2'd0) & ~(seg_tick & (bchg   == 2'd1)));
+    wire ach_nz = (as3 != bs2[2])   | ((achg   != 2'd0) & ~(seg_tick & (achg   == 2'd1)));
     always @(posedge clk_p0_100m) begin
-        hold_a <= cal_busy_a | ~cal_valid_a | ~boot_done | (pchg_a != 2'd0);
+        hold_a <= cal_busy_a | ~cal_valid_a | ~boot_done | (pchg_a != 2'd0) | (achg != 2'd0);
         hold_b <= cal_busy_b | ~cal_valid_b | ~boot_done | (bchg != 2'd0) | (pchg_b != 2'd0);
-        hx_a   <= ~bd_nx | pca_nz;
+        hx_a   <= ~bd_nx | pca_nz | ach_nz;
         hx_b   <= ~bd_nx | pcb_nz | bch_nz;
         hold_a_s <= cal_busy_a | ~cal_valid_a | hx_a;
         hold_b_s <= cal_busy_b | ~cal_valid_b | hx_b;

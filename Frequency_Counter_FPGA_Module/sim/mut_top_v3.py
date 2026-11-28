@@ -113,6 +113,10 @@ M = [
     ('ring: odpocet bez vypujcky hornich 11 b', 'v3_core.v', "            chi <= chi - 11'd1;", "            chi <= chi;", 0),
     ('1PPS: seq > 1 vzdy', 'v3_core.v', "seq_nz <= 1'b1; seq_gt1 <= seq_nz;", "seq_nz <= 1'b1; seq_gt1 <= 1'b1;", 0),
     ('B zdroj ignorovan', 'top_v3.v', "    wire        sig_b = (bs2[0] ? ch_a : div_b) ^ bs2[1];", "    wire        sig_b = div_b;", 3),
+    # 2026-11-27 (FW 0x050D): volba hrany A
+    ('A hrana ignorovana', 'top_v3.v', "    wire        sig_a = div_a ^ bs2[2];", "    wire        sig_a = div_a;", 3),
+    ('A hrana: echo bez bitu 5', 'app_v3.v', "8'd66: hb = {2'd0, bsrc[2], bsrc[1], bsrc[0],", "8'd66: hb = {3'd0, bsrc[1], bsrc[0],", 3),
+    ('A hrana: SET_CONFIG bere jen 2 bity', 'app_v3.v', "8'h09: bsrc <= rx_p1[2:0];", "8'h09: bsrc <= {1'b0, rx_p1[1:0]};", 3),
     ('RAW: prohozene poloviny', 'app_v3.v', "it_src = g_cur[0] ? raw_q[47:24] : raw_q[23:0];", "it_src = g_cur[0] ? raw_q[23:0] : raw_q[47:24];", 0),
     # 2026-10-24 (optimalizace casovani): nove struktury -- kazda musi test shodit
     ('1PPS: wnz se pri hrane nenuluje', 'v3_core.v', "win <= 5'd0; wnz <= 1'b0; wnz_b <= 1'b0;\n", "win <= 5'd0; wnz_b <= 1'b0;\n", 0),

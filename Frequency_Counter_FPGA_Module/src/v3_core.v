@@ -698,19 +698,22 @@ module lut_wr_sync3 (
     (* syn_preserve = 1 *) output reg [13:0] lw_n_qa,   // data pro kanal A
     (* syn_preserve = 1 *) output reg [13:0] lw_n_qb    // data pro kanal B
 );
-    reg [2:0]  lwt_s = 3'b000, lwc_s = 3'b000;
+    // FW 0x050D (casovani): zapis o takt pozdeji (lwt_s 4 FF) -> lw_a_q* / lw_n_q* jsou pred zapisem stabilni 2 takty,
+    // SDC multicycle 2 z nich do LUT (cesta u_lws -> u_tdc*/lut DI byla nejcastejsi porusena v pnr_seeds 0x050C i 0x050D).
+    reg [3:0]  lwt_s = 4'b0000;
+    reg [2:0]  lwc_s = 3'b000;
     reg [9:0]  lwa_s1 = 10'd0;
     reg [13:0] lwn_s1 = 14'd0;
     reg [1:0]  lwh_s = 2'b00;
     initial begin lw_a_qa = 10'd0; lw_a_qb = 10'd0; lw_n_qa = 14'd0; lw_n_qb = 14'd0; end
     always @(posedge clk) begin
-        lwt_s  <= {lwt_s[1:0], lw_tgl};
+        lwt_s  <= {lwt_s[2:0], lw_tgl};
         lwc_s  <= {lwc_s[1:0], lw_commit_tgl};
         lwa_s1 <= lw_a;   lw_a_qa <= lwa_s1; lw_a_qb <= lwa_s1;
         lwn_s1 <= lw_neg; lw_n_qa <= lwn_s1; lw_n_qb <= lwn_s1;
         lwh_s  <= {lwh_s[0], lw_ch};
     end
-    wire lw_wr_p = lwt_s[2] ^ lwt_s[1];
+    wire lw_wr_p = lwt_s[3] ^ lwt_s[2];
     assign lw_cm_p = lwc_s[2] ^ lwc_s[1];
     assign lw_en_a = lw_wr_p & ~lwh_s[1];
     assign lw_en_b = lw_wr_p &  lwh_s[1];

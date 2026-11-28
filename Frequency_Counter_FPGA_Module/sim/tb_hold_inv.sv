@@ -57,8 +57,8 @@ module tb_hold_inv;
               && (dut.u_sa.first_b === dut.u_sa.first) && (dut.u_sb.first_b === dut.u_sb.first)
               && (dut.u_ring.nfc_a === (~dut.u_ring.freeze & ~dut.u_ring.clear_a))
               && (dut.u_ring.nfc_b === (~dut.u_ring.freeze & ~dut.u_ring.clear_b))
-              && (dut.bs2_s === dut.bs2) && (dut.pr_a_s === dut.pr_a) && (dut.pr_b_s === dut.pr_b)
-              && (dut.hx_a === (~dut.boot_done | (dut.pchg_a != 2'd0)))
+              && (dut.bs2_s === dut.bs2[1:0]) && (dut.pr_a_s === dut.pr_a) && (dut.pr_b_s === dut.pr_b)
+              && (dut.hx_a === (~dut.boot_done | (dut.pchg_a != 2'd0) | (dut.achg != 2'd0)))
               && (dut.hx_b === (~dut.boot_done | (dut.bchg != 2'd0) | (dut.pchg_b != 2'd0)))
               && (dut.hold_a_s === dut.hold_a) && (dut.hold_b_s === dut.hold_b);
         if (!inv_ok) chk(1'b0, "invariant optimalizace (kopie / predpocitany registr)");
