@@ -1,6 +1,6 @@
 # List "Rizeni": J601, I2C2, expandery, pull-down, budice rele, DAC, ADC, TMP117, EEPROM
 from kdraw import Doc
-from s_common import R, C, R0402, R0603, C0402, C0603, LEFT, ABOVE, BELOW
+from s_common import R, C, R0402, R0603, C0402, C0603, LEFT, RIGHT, ABOVE, BELOW
 
 DRV = ['K106_D', 'K101_D', 'K102_D', 'K104_D', 'K206_D', 'K201_D', 'K202_D', 'K204_D', 'K105_D', 'K205_D', 'K207_D']
 HYS = ['HYS_A1', 'HYS_A2', 'HYS_A3', 'HYS_C', 'HYS_B1', 'HYS_B2', 'HYS_B3']
@@ -29,11 +29,11 @@ def build():
     d.T(15.24, 114.3, 'VBUS 19, 20; pin 9 = PI8 (/FLT USB-C) nepripojen', 1.0)
     # pull-upy
     d.T(40.64, 25.4, 'Pull-upy, nikdy General Call 0x06 na I2C2', 1.0)
-    d.P('+3V3_D', 43.18, 30.48); d.W((43.18, 30.48), (43.18, 33.02)); d.W((43.18, 33.02), (81.28, 33.02))
+    d.P('+3V3_D', 43.18, 30.48); d.W((43.18, 30.48), (43.18, 33.02)); d.W((43.18, 33.02), (87.63, 33.02))
     for i, (ref, val, nm) in enumerate((('R601', '2k2', 'SDA2'), ('R602', '2k2', 'SCL2'), ('R603', '10k', 'EXP_RST'), ('R604', '10k', 'PG'),
                                         ('R605', '10k', 'ALERT'), ('R606', '10k', 'LDAC'))):
-        x = 43.18 + i * 7.62
-        d.S(R, ref, val, x, 36.83, fp=R0402, nets={1: '+3V3_D', 2: nm}, rp=(1.3, -0.9), vp=(1.3, 1.6))
+        x = 43.18 + i * 8.89
+        d.S(R, ref, val, x, 36.83, fp=R0402, nets={1: '+3V3_D', 2: nm}, rp=(1.6, -0.9, 'left'), vp=(1.6, 1.6, 'left'))
         d.W((x, 40.64), (x, 43.18))
         if nm == 'PG':
             d.H('PG', x, 43.18, 270, 'output')
@@ -133,9 +133,9 @@ def build():
         d.W((x0, yc + 17.78), (x0, yc + 20.32)); d.P('GND', x0, yc + 20.32)
     d.T(142.24, 86.36, 'Civky rele 237 Ohm mezi +5V4 a vystupem budice; diody budice ke COM', 1.0)
     # ---------------- DAC
-    d.T(233.68, 86.36, 'DAC prahu MCP4728 0x60', 1.27, True)
-    d.T(233.68, 88.9, 'EEPROM: A = B = C 4048 (+0,5 V), D 2048', 1.0)
-    XD, YD = 243.84, 109.22
+    d.T(233.68, 83.82, 'DAC prahu MCP4728 0x60', 1.27, True)
+    d.T(233.68, 86.36, 'EEPROM: A = B = C 4048 (+0,5 V), D 2048', 1.0)
+    XD, YD = 251.46, 109.22
     d.S('Analog_DAC:MCP4728', 'U605', 'MCP4728-E/UN', XD, YD, fp='Package_SO:MSOP-10_3x3mm_P0.5mm',
         nets={1: '+3V3_D', 10: 'GND', 2: 'SCL2', 3: 'SDA2', 4: 'LDAC', 5: '', 6: 'TH_A_DAC', 7: 'TH_B_DAC', 8: 'TH_C_DAC', 9: 'VREF1024'}, rp=(4.0, 13.0), vp=(4.0, 15.5))
     for dy, nm in ((-2.54, 'SCL2'), (0, 'SDA2'), (2.54, 'LDAC')):
@@ -143,12 +143,12 @@ def build():
     d.N(XD - 15.24, YD + 5.08)
     for dy, nm in ((-2.54, 'TH_A_DAC'), (0, 'TH_B_DAC'), (2.54, 'TH_C_DAC'), (5.08, 'VREF1024')):
         d.W((XD + 15.24, YD + dy), (XD + 20.32, YD + dy)); d.H(nm, XD + 20.32, YD + dy, 0, 'output')
-    d.W((XD, YD - 7.62), (XD, YD - 10.16)); d.P('+3V3_D', XD, YD - 10.16)
-    d.W((XD, YD - 10.16), (XD + 10.16, YD - 10.16))
-    d.S(C, 'C605', '100n', XD + 10.16, YD - 6.35, fp=C0402, nets={1: '+3V3_D', 2: 'GND'}); d.P('GND', XD + 10.16, YD - 2.54)
+    d.W((XD, YD - 7.62), (XD, YD - 20.32)); d.P('+3V3_D', XD, YD - 20.32)
+    d.W((XD, YD - 20.32), (XD + 12.7, YD - 20.32))
+    d.S(C, 'C605', '100n', XD + 12.7, YD - 16.51, fp=C0402, nets={1: '+3V3_D', 2: 'GND'}, rp=RIGHT[0], vp=RIGHT[1]); d.P('GND', XD + 12.7, YD - 12.7)
     d.W((XD, YD + 10.16), (XD, YD + 12.7)); d.P('GND', XD, YD + 12.7)
     # ---------------- ADC
-    d.T(180.34, 129.54, 'ADC ADS1115 0x48: AIN0..2 detektory A, B, C; AIN3 +5V4 / 2', 1.27, True)
+    d.T(182.88, 124.46, 'ADC ADS1115 0x48: AIN0..2 detektory A, B, C; AIN3 +5V4 / 2', 1.27, True)
     XA, YA = 254.0, 147.32
     d.S('Analog_ADC:ADS1115IDGS', 'U601', 'ADS1115IDGS', XA, YA, fp='Package_SO:TSSOP-10_3x3mm_P0.5mm',
         nets={1: 'GND', 2: 'ALERT', 3: 'GND', 4: 'AIN0', 5: 'AIN1', 6: 'AIN2', 7: 'AIN3', 8: '+3V3_D', 9: 'SDA2', 10: 'SCL2'})
@@ -159,11 +159,11 @@ def build():
     d.W((XA + 10.16, YA + 2.54), (XA + 12.7, YA + 2.54)); d.L('SDA2', XA + 12.7, YA + 2.54, 0)
     d.W((XA + 10.16, YA + 5.08), (XA + 12.7, YA + 5.08), (XA + 12.7, YA + 7.62)); d.P('GND', XA + 12.7, YA + 7.62)
     d.W((XA, YA - 12.7), (XA, YA - 15.24)); d.P('+3V3_D', XA, YA - 15.24)
-    d.W((XA, YA - 15.24), (XA - 7.62, YA - 15.24))
-    d.S(C, 'C601', '100n', XA - 7.62, YA - 11.43, fp=C0402, nets={1: '+3V3_D', 2: 'GND'}, rp=LEFT[0], vp=LEFT[1]); d.P('GND', XA - 7.62, YA - 7.62)
+    d.W((XA, YA - 15.24), (XA - 10.16, YA - 15.24))
+    d.S(C, 'C601', '100n', XA - 10.16, YA - 11.43, fp=C0402, nets={1: '+3V3_D', 2: 'GND'}, rp=LEFT[0], vp=LEFT[1]); d.P('GND', XA - 10.16, YA - 7.62)
     d.W((XA, YA + 10.16), (XA, YA + 12.7)); d.P('GND', XA, YA + 12.7)
     for i, (h, rr, cc) in enumerate((('DET_A', 'R641', 'C641'), ('DET_B', 'R642', 'C642'), ('DET_C', 'R643', 'C643'))):
-        yy = 137.16 + i * 10.16
+        yy = 128.27 + i * 11.43
         d.H(h, 182.88, yy, 180, 'input'); d.W((182.88, yy), (186.69, yy))
         d.S(R, rr, '10k', 190.5, yy, rot=90, fp=R0402, nets={1: h, 2: 'AIN%d' % i}, rp=ABOVE[0], vp=ABOVE[1])
         d.W((194.31, yy), (205.74, yy)); d.L('AIN%d' % i, 205.74, yy, 0)
@@ -189,7 +189,7 @@ def build():
     d.W((XT, YT + 10.16), (XT, YT + 12.7)); d.P('GND', XT, YT + 12.7)
     XE, YE = 45.72, 177.8
     d.S('Memory_EEPROM:24LC256', 'U607', '24LC256-I/SN', XE, YE, fp='Package_SO:SOIC-8_3.9x4.9mm_P1.27mm',
-        nets={1: 'GND', 2: 'GND', 3: 'GND', 4: 'GND', 5: 'SDA2', 6: 'SCL2', 7: 'GND', 8: '+3V3_D'}, rp=(20.0, 4.0), vp=(20.0, 6.5))
+        nets={1: 'GND', 2: 'GND', 3: 'GND', 4: 'GND', 5: 'SDA2', 6: 'SCL2', 7: 'GND', 8: '+3V3_D'}, rp=(2.54, -9.0, 'left'), vp=(2.54, 10.5, 'left'))
     for k in range(3):
         d.W((XE - 10.16, YE - 2.54 + 2.54 * k), (XE - 12.7, YE - 2.54 + 2.54 * k))
     d.W((XE - 12.7, YE - 2.54), (XE - 12.7, YE + 5.08)); d.P('GND', XE - 12.7, YE + 5.08)
@@ -201,8 +201,8 @@ def build():
     d.S(C, 'C608', '100n', XE - 20.32, YE - 6.35, fp=C0402, nets={1: '+3V3_D', 2: 'GND'}, rp=LEFT[0], vp=LEFT[1]); d.P('GND', XE - 20.32, YE - 2.54)
     d.W((XE, YE + 7.62), (XE, YE + 10.16)); d.P('GND', XE, YE + 10.16)
     # ---------------- blokovani expanderu a budicu
-    d.T(142.24, 160.02, 'Blokovani U602, U603 (+3V3_D), U604, U609 (+5V4)', 1.0)
+    d.T(124.46, 147.32, 'Blokovani U602, U603 (+3V3_D), U604, U609 (+5V4)', 1.0)
     for i, (ref, net) in enumerate((('C602', '+3V3_D'), ('C603', '+3V3_D'), ('C604', '+5V4'), ('C609', '+5V4'))):
-        x = 147.32 + i * 10.16
-        d.P(net, x, 165.1); d.S(C, ref, '100n', x, 168.91, fp=C0402, nets={1: net, 2: 'GND'}); d.P('GND', x, 172.72)
+        x = 129.54 + i * 10.16
+        d.P(net, x, 152.4); d.S(C, ref, '100n', x, 156.21, fp=C0402, nets={1: net, 2: 'GND'}, rp=RIGHT[0], vp=RIGHT[1]); d.P('GND', x, 160.02)
     return d

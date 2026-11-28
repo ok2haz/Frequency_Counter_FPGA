@@ -6,20 +6,46 @@ v KiCadu se při dalším spuštění přepíšou, takže každou změnu zapojen
 ## Spuštění
 
 ```
+set PYTHONUTF8=1
 python build.py ../FPGA_Counter_Input_Module_2_1 110
 ```
 
-Skript zapíše listy, knihovnu `vstup.kicad_sym` a `sym-lib-table`, spustí ERC,
-exportuje netlist a porovná ho s očekávaným zapojením. Druhý argument (DPI) navíc
-vyrobí `out/sch.pdf` a PNG stránek. Výsledek musí být:
+Skript zapíše listy, knihovnu `vstup.kicad_sym` a `sym-lib-table`, odsune kolidující
+pole symbolů a zkontroluje kresbu (štábní kulturu), spustí ERC, exportuje netlist
+a porovná ho s očekávaným zapojením. Druhý argument (DPI) navíc vyrobí PNG stránek
+do `out/`. Výsledek musí být:
 
 ```
+stabni kultura: {'error': 0, 'warning': 0, ...}
 ERC messages: 0  Errors 0  Warnings 0
 porovnani: 0 rozdilu
 ```
 
+Kontrola kresby a posun polí jsou nástroje `checks_schstyle` a `sch_fieldfix` ze znalostní
+báze `KiCAD_AI_check` (kapitola 6.27 a 10.17 báze). Cesta k ní je v proměnné `KBTOOLS`
+(výchozí `G:\My Drive\JNJ-HAZ\11_Kicad_lib_PLUS_AI\KiCAD_AI_check`); potřebují PyMuPDF
+(`pip install pymupdf`). Bez nich se krok přeskočí a zbytek sestavení proběhne.
+Nálezy jsou v `out/styl.json`, stránky s očíslovanými nálezy v `out/styl/`.
+Posun polí mění jen polohy textů, zapojení ne. Pole, které se nevejde, skript vypíše:
+to je chyba rozvržení a opravuje se rozestupy v `s_*.py`, ne ručním posunem.
+
 Projekt nesmí být během generování otevřený v KiCadu. Jinak ho zavři **bez uložení**
 a otevři znovu, protože uložení by přepsalo nové soubory starým obsahem z paměti.
+
+## Zásady kreslení (revize 28. 11. 2026)
+
+- Signál zleva doprava po jedné lince; pomocné obvody (napájení, blokování, nastavení, detektory)
+  ve vlastních blocích pod ní nebo nad ní, s nadpisem.
+- Rozestupy na mřížce 2,54 mm tak, aby blok polí (reference + hodnota) měl místo; pole svislé
+  součástky vpravo (`RIGHT`) nebo vlevo (`LEFT`), vodorovné nad (`ABOVE`) nebo pod (`BELOW`).
+- Kontakty relé u funkce, kterou spínají; cívky pohromadě. Vývody kontaktu v symbolu OK2HAZ:
+  rot 90 → P vpravo, O vlevo nahoře, S vlevo dole; rot 270 + mirror x → P vlevo, O vpravo nahoře.
+- Kladné napětí nahoru, zem a záporné napětí dolů. Blokování ±V jako sloupec
+  +V / C / zem odbočkou / C / −V. VP, VN v listech se dvěma instancemi jsou hierarchická návěští
+  (napájecí symbol nejde měnit podle instance), kreslená jako napájecí symbol.
+- Žádná čtyřcestná spojka: sběrnici rozdělit na dvě T-spojky posunuté o 2,54 mm.
+- V kořeni signály jen na levé a pravé straně listů a vývody ve výšce svých protějšků.
+- Nic do rohového razítka (A4: x ≥ 175 mm, y ≥ 164 mm).
 
 ## Struktura (styl desek STM a FPGA)
 

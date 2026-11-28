@@ -59,6 +59,19 @@ Stav k 24. 11. 2026, návrh verze 5. Co se udělá, odškrtnout a dopsat datum a
 - [ ] SCPI `INPut[n]:` napojit, doplnit `SLOPe` a `LEVel:AUTO`.
 - [ ] Encoder a okno nastavení vstupu (STATUS #78, #90).
 
+## Schéma v10: štábní kultura (28. 11. 2026)
+
+Měřeno nástrojem `kbtools.checks_schstyle` (pravidla STY, báze `KiCAD_AI_check` 0.9.0); vzorová schémata FPGA a STM mají 12 a 13 varování.
+
+- [x] Listy Vstup (A, B), Vstup C, Komparátor (A, B) a kořen překresleny podle toku signálu; Řízení a Napájení opraveny místně.
+      Varování STY 206 → 0, křížení vodičů 4 → 1, zapojení beze změny (ERC 0, netlist 0 rozdílů z 1061 uzlů).
+- [x] Kořen: všechny signálové vývody listů vlevo / vpravo (dřív 25 nahoře a dole), vývody Řízení ve výšce protějšků → rovné vodiče.
+- [x] Opraven vlastní symbol AD8317 (jména spodních vývodů se překrývala s bočními); C605 a C601 už neleží v tělech U605 a U601.
+- [x] `build.py` po sestavení odsune kolidující pole (`sch_fieldfix`) a vypíše kontrolu STY; obrázky s nálezy v `generator/out/styl/`.
+- [ ] Zbývá jen `info`: napájecí symboly naležato v blocích LM27762 (PGOOD, EN, děliče FB), GND u J601 pin 10, +3V3_D u U603 a U606;
+      jedno křížení v kořeni (VREF1024 × CMP_A); čtyřcestná spojka v Komparátoru. Rozhodnout, zda kreslit jinak.
+- [ ] Symbol diod klampu C kreslený jako BAT54S `[?]` (vývody BAT15-04W ověřit v PDF) — beze změny.
+
 ## Otevřené po auditu v9 (26. 11. 2026)
 
 - [ ] **AD8317 PDF** do `datasheets/` → ověřit vývody, TADJ/CLPF, vazební C, napájení; doplnit list 7 (A3).

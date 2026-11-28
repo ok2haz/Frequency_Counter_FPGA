@@ -87,10 +87,47 @@ def compare(netfile):
     print('porovnani: %d rozdilu, ocekavanych uzlu %d, siti KiCad %d' % (bad, len(exp), len(kn)))
     return bad
 
+KB = os.environ.get('KBTOOLS', r'G:\My Drive\JNJ-HAZ\11_Kicad_lib_PLUS_AI\KiCAD_AI_check')
+
+def kbtools():
+    """kbtools ze znalostni baze (checks_schstyle, sch_fieldfix); None, kdyz neni k dispozici."""
+    if not os.path.isdir(os.path.join(KB, 'kbtools')):
+        print('kbtools nenalezeno (%s) - kontrola stabni kultury se preskakuje' % KB)
+        return None
+    sys.path.insert(0, KB)
+    try:
+        from kbtools import checks_schstyle, sch_fieldfix
+        return checks_schstyle, sch_fieldfix
+    except ImportError as e:
+        print('kbtools nelze nacist (%s) - kontrola stabni kultury se preskakuje' % e)
+        return None
+
+def style(sch, S):
+    """Odsunuti kolidujicich poli (jen pozice textu, zapojeni se nemeni) a kontrola STY-*."""
+    kb = kbtools()
+    if not kb:
+        return
+    chk, fix = kb
+    n, uns = fix.run(sch, rounds=3)
+    print('sch_fieldfix: posunuto poli %d, nevyreseno %d' % (n, len(uns)))
+    for u in uns:
+        print('   ', u)
+    pdf = os.path.join(S, 'sch.pdf')
+    chk.export_pdf(sch, pdf)
+    findings, pages = chk.run(sch, pdf, png_dir=os.path.join(S, 'styl'))
+    import json
+    from kbtools.findings import summary
+    json.dump({'summary': summary(findings), 'pages': pages, 'findings': [f.__dict__ for f in findings]},
+              open(os.path.join(S, 'styl.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1, default=str)
+    for p in pages:
+        print('  str. %d %-16s %s' % (p['page'], p['sheet'], p['metrics']))
+    print('stabni kultura:', summary(findings), '(podrobnosti out/styl.json, obrazky out/styl/)')
+
 if __name__ == '__main__':
     write()
     S = os.path.join(HERE, 'out'); os.makedirs(S, exist_ok=True)
     sch = os.path.join(OUT, PROJ + '.kicad_sch')
+    style(sch, S)
     r = subprocess.run([CLI, 'sch', 'erc', '--severity-all', '-o', os.path.join(S, 'erc.rpt'), sch], capture_output=True, text=True)
     rpt = open(os.path.join(S, 'erc.rpt'), encoding='utf-8').read()
     print(re.search(r'ERC messages.*', rpt).group(0))

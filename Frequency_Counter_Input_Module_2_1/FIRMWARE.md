@@ -23,6 +23,10 @@
 - **Hrana je implementovaná** (27. 11. 2026, neověřeno na desce): FPGA FW 0x050D (`SET_CONFIG 0x09` p1 bit2 = A invertovaný,
   bit1 = B invertovaný, CAPS bit26), STM v0.45.33 UART `fpga edge [a|b rise|fall]`. Po změně hrany je kanál 2 segmenty (50 ms)
   neplatný. Kmitočet a perioda na hraně nezávisí; s předděličkou FPGA P > 1 hrana nemá význam.
+  **Ověřeno na desce 28. 11. 2026** (v0.45.34, FW 0x050D, bez vstupního modulu, A = ~137 MHz): `fpga edge` odešle `SET_CONFIG 0x09`
+  0 / 4 / 6 / 2 podle hran, FPGA je přijme (echo o jeden poll pozadu), naměřený kmitočet se po přepnutí hrany A nezměnil (rozdíl < 2 mHz).
+  **Neověřeno:** skutečný posun mezi hranami (šířka pulzu, interval) — potřebuje modul a vnější referenci. Korekci šířky pulzu po hranách
+  zadává `fpga pw corr <high_ps> <low_ps>` (v0.45.34, nepersistuje se; `fpga pw clear` ji zruší); do doby kalibrace ze STATUS #401 se plní ručně.
 - **Start pro v10 (nahrazuje kap. 2 body 3–5 verze 5):** MCP4728 D = 2048 (REF 1,024 V), A = B = 2048 (práh 0 V), C = 4048
   (TH_C +0,5 V, klid C); EEPROM MCP4728 viz v8 níže. Relé všechna 0 (monostabilní, bez pulzů). Hrana obou kanálů náběžná
   (`SET_CONFIG 0x09` bit1, bit2 = 0). Hystereze nenulová — výchozí stupeň zatím nerozhodnut (TODO). Pak práh a `OE_OUT` = 1 (v8).

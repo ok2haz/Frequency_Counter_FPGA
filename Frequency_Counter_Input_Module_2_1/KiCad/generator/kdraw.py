@@ -126,10 +126,11 @@ def sym_lt5537():
                    'datasheets/LT5537fa.pdf')
 
 def sym_ad8317():
-    P = [('1', 'INHI', -12.7, 2.54, 0, 'input', 0), ('8', 'INLO', -12.7, -2.54, 0, 'input', 0), ('7', 'VPOS', 0, 10.16, 270, 'power_in', 0),
-         ('5', 'VOUT', 12.7, 2.54, 180, 'output', 0), ('4', 'VSET', 12.7, -2.54, 180, 'input', 0), ('2', 'COMM', -7.62, -10.16, 90, 'power_in', 0),
-         ('9', 'EPAD', -7.62, -10.16, 90, 'passive', 1), ('3', 'CLPF', 0, -10.16, 90, 'passive', 0), ('6', 'TADJ', 7.62, -10.16, 90, 'passive', 0)]
-    return sym_box('AD8317', 20.32, 15.24, P, 'Log. detektor 1 MHz - 10 GHz, LFCSP-8 2x3 mm (ADI AD8317 rev. D)', '', 'datasheets/ad8317.pdf')
+    # telo 25,4 x 20,32: spodni vyvody (svisla jmena) nesmi zasahovat do jmen bocnich vyvodu (STY-TXT-01, revize 2026-11-28)
+    P = [('1', 'INHI', -15.24, 2.54, 0, 'input', 0), ('8', 'INLO', -15.24, -2.54, 0, 'input', 0), ('7', 'VPOS', 0, 12.7, 270, 'power_in', 0),
+         ('5', 'VOUT', 15.24, 2.54, 180, 'output', 0), ('4', 'VSET', 15.24, -2.54, 180, 'input', 0), ('2', 'COMM', -5.08, -12.7, 90, 'power_in', 0),
+         ('9', 'EPAD', -5.08, -12.7, 90, 'passive', 1), ('3', 'CLPF', 0, -12.7, 90, 'passive', 0), ('6', 'TADJ', 5.08, -12.7, 90, 'passive', 0)]
+    return sym_box('AD8317', 25.4, 20.32, P, 'Log. detektor 1 MHz - 10 GHz, LFCSP-8 2x3 mm (ADI AD8317 rev. D)', '', 'datasheets/ad8317.pdf')
 
 def sym_tlv759():
     P = [('6', 'IN', -10.16, 2.54, 0, 'power_in', 0), ('4', 'EN', -10.16, -2.54, 0, 'input', 0), ('1', 'OUT', 10.16, 2.54, 180, 'power_out', 0),
@@ -210,14 +211,15 @@ class Doc:
         self.xf2 = lambda x, y: x
 
     # -- soucastky
-    def S(self, libid, ref, val, x, y, rot=0, unit=1, mirror=False, fp='', nets=None, note='', dnp=False, rp=None, vp=None, hv=None):
+    def S(self, libid, ref, val, x, y, rot=0, unit=1, mirror=False, fp='', nets=None, note='', dnp=False, rp=None, vp=None, hv=None,
+          stubs=False):
         fields = {'Pozn.': note} if note else {}
         x = self.xf2(self.xf(x), y)
         p = Part(self, libid, ref, val, x, y, rot, unit, mirror, fp, {str(k): v for k, v in (nets or {}).items()}, fields, dnp, rp, vp)
         p.hv = hv if hv is not None else (libid.endswith('G6K-2F-Y') and unit != 1) or (libid.endswith('TMUX6112') and unit != 5)
         self.parts.append(p)
         if libid.endswith('G6K-2F-Y'):
-            self._relay_stubs(p)
+            self._relay_stubs(p, stubs)
         return p
 
     # puvodni polohy vyvodu rele (symbol z prvni verze); vodice v listech konci tam
@@ -225,12 +227,13 @@ class Doc:
                  2: {'3': (-5.08, 0), '2': (5.08, 0), '4': (5.08, 2.54)},
                  3: {'6': (-5.08, 0), '7': (5.08, 0), '5': (5.08, 2.54)}}
 
-    def _relay_stubs(self, p):
+    def _relay_stubs(self, p, stubs):
+        """Nezapojene vyvody rele oznacit; stubs=True doplni vodic z puvodni polohy vyvodu civky (stare listy)."""
         for num, (X, Y, typ, nm) in p.pins.items():
             if not p.nets.get(num):
                 self.ncs.append((snap(X), snap(Y)))
                 continue
-            if p.unit != 1:
+            if p.unit != 1 or not stubs:
                 continue
             ox, oy = p.tf(*self.RELAY_OLD[p.unit][num])
             ox, oy = snap(ox), snap(oy)
