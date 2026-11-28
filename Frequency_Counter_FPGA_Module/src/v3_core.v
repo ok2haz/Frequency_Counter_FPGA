@@ -656,10 +656,16 @@ module pps_ides3 #(
     // 2026-10-24 (casovani, pnr_seeds: bw -> f_ts[47:35] ve 4 z 8 sestaveni): f_ts[47:35] - 1 jako registr fm1 (f_ts[47:35]
     // se od nacteni v taktu prijmu do fix 3 nemeni) -> ve fix 3 vypujcka jen vybira, zadny 13b odecet za bw
     reg [12:0] fm1 = 13'd0;
+    // 2026-11-28 (casovani, pnr_seeds 0x050D: bw -> bw / f_ts[34:22] ve 2 z 8): totez pro dolnich 13 b - dm1 = f_ts[34:22] - 1
+    // a dz = (f_ts[34:22] == 0) jako registry -> ve fix 2 jen vyber, zadny 13b odecet s vypujckou do bw
+    reg [12:0] dm1 = 13'd0;
+    reg        dz  = 1'b0;
     reg [7:0] hl  = 8'd0;                        // p_ts a t_rel se meni nejpozdeji o 3 takty driv, nez se hl pouzije
     always @(posedge clk) begin
         hl  <= p_ts[10:3] + t_rel;
         fm1 <= f_ts[47:35] - 13'd1;
+        dm1 <= f_ts[34:22] - 13'd1;
+        dz  <= (f_ts[34:22] == 13'd0);
         t_s <= {t_s[1:0], p_tgl};
         if (!rdy) begin t_s <= 3'b000; fix <= 3'd0; end
         else if (t_s[2] ^ t_s[1]) begin
@@ -669,7 +675,7 @@ module pps_ides3 #(
             bw  <= (f_ts[21:14] < hl);
             fix <= 3'd2;
         end else if (fix == 3'd2) begin             // dolnich 13 b horni casti - vypujcka, prenos do fix 3
-            {bw, f_ts[34:22]} <= {1'b0, f_ts[34:22]} - {13'd0, bw};
+            if (bw) begin f_ts[34:22] <= dm1; bw <= dz; end
             f_ts[21:14]       <= hl;
             fix <= 3'd3;
         end else if (fix == 3'd3) begin             // hornich 13 b - prenos
