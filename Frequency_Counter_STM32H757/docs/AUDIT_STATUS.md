@@ -3,7 +3,9 @@
 > Aktualizuj **na začátku a na konci každého sezení**. Tenhle soubor je jediný
 > zdroj pravdy o tom, co je hotové — kontext CLI sezení se nepřenáší.
 
-**Poslední aktualizace:** 2026-11-26 (odpoledne, NECOMMITNUTO) - **v0.45.32 = revize UI displeje U01-U29** (`docs/audit/2026-11-26_revize-ui.md`,
+**Poslední aktualizace:** 2026-11-28 - **commit v0.45.33 + v0.45.34** (`4324a04`, tag `v0.45.34`; `fpga edge` volba hrany A/B pro FW 0x050D, `fpga pw corr`; docs `205270e`). Build Release CM7 0 varovani, `.text` 812 800 -> 822 032, `audit.py` 103/0/2. ✅ Deska po power-cyklu (COM10, v0.45.34, FPGA FW 0x050D): `selftest` 16/16, `fpga v3 test` PASS, LTDC 0/930, FONTY 0, 1PPS odmitnuto 0, GPSDO FLL -> LOCK. ✅ Z revize UI overeno U01 (pilulka LOCK ze smycky), U28 (CAL zelena = TDC kalibrace OK), U03 (Prezentace: pri zmene signalu 10 -> 20 MHz v `fpgasim` se statistika vynuluje, N 13 -> 7, bez michani). ⬜ Neovereno: U01 HOLD s dobou (GPS bez 1PPS), U28 CAL amber po ohrati FPGA o 3 C; v0.45.33/34 funkcne (`fpga edge`, `fpga pw corr`) na HW nezkouseno. 🔑 **Pokracovat zde:** FPGA - test kandidata #398 v SRAM a oprava `pps_ides3` (#369); flash FPGA jen se souhlasem uzivatele (ve flash je TEST FW 0x050D).
+
+**Předtím:** 2026-11-26 (odpoledne, NECOMMITNUTO) - **v0.45.32 = revize UI displeje U01-U29** (`docs/audit/2026-11-26_revize-ui.md`,
 STATUS #397, L-0316..L-0318): opraveno 27 nalezu (pilulka smycky GPSDO misto konstanty HOLD, CAL = stav kalibrace TDC, Prezentace nominal + statistika
 pri zmene signalu, Holdover ze smycky, kanal B v Citac detail, heap 48 KB, prekryvy/orezy v 15 oknech, osa Trendu, Kvalita GPS, U+2014, demo okna do
 NASTROJU, UART snimek z kopie FB); U25 diakritika odlozena, U27 RAM D1 jen rozbor. Build 0 varovani, `.text` 811 288 -> 812 800, audit 103/0/2;
