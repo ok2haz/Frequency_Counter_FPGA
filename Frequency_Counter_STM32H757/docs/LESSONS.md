@@ -6832,3 +6832,32 @@ bitstream 0x0420 (ab_test/) + Si5356 CLK0/1 zpet na 100 MHz (REGMAP z HEAD). Ved
   v sesterské cestě je nález, ne dokumentace (navazuje L-0018).
 - **Detekce:** `screenshot` na hlavní obrazovce (Allan se překresluje) -- bez švu v grafu.
 - **Stav:** aktivní; ✅ po flashi v0.45.32, ⬜ po power-cyklu
+
+## L-0319 — Invariant `===` mezi registry různé šířky je slepý na bity navíc (FW 0x050D)
+- **Datum:** 2026-11-27
+- **Oblast:** `sim/tb_top_v3.sv`, `sim/tb_hold_inv.sv` (invarianty optimalizace časování), `top_v3.v` `bs2`/`bs2_s`
+- **Symptom:** po rozšíření `bs2` na 3 bity (bit2 = hrana A) prošel `tb_hold_inv` bez chyby, `tb_top_v3` režim 3 hlásil 513 543
+  chyb invariantu.
+- **Příčina:** invariant `dut.bs2_s === dut.bs2` porovnával 2bitovou kopii se 3bitovým originálem. Verilog kratší operand doplní
+  nulami, takže porovnání je pravdivé, dokud bit2 = 0 -- v `tb_hold_inv` vždy. Kontrola tak tiše přestala kontrolovat to, co měla.
+  Druhá chyba téhož kroku: předpočítaný `hx_a` dostal nový člen (`achg`), invariant ne.
+- **Oprava:** `bs2_s === bs2[1:0]`, `hx_a` v invariantu včetně `achg != 0`.
+- **Pravidlo:** při změně šířky nebo výrazu registru, který má v testbenchi invariant (kopie, předpočítaný registr), uprav invariant
+  v TÉŽE změně a ve všech testbenchích, které ho mají; porovnání musí mít stejnou šířku na obou stranách (výběr bitů explicitně).
+- **Detekce:** `grep -n "dut\.<jmeno>" sim/tb_*.sv` po každé změně deklarace v `top_v3.v`; Icarus `-Wall` hlásí rozdíl šířek
+  jen u přiřazení, u `===` ne.
+- **Stav:** aktivní; ✅ simulace (topv3pw, holdinv) 2026-11-27
+
+## L-0320 — Volba hrany za předděličkou nesmí vynutit P 1 (STM v0.45.33)
+- **Datum:** 2026-11-27
+- **Oblast:** `fpga_freq.c` (automatická předdělička v3, `cfg_echo` bajt 66)
+- **Symptom:** (latentní, nalezeno při návrhu volby hrany) STM vynucoval kanálu B předděličku P 1 vždy, když echo zdroje B mělo
+  bit3 NEBO bit4 (`& 0x18`). Bit4 = jen „B invertovaný“; se vstupním modulem v10 (hrana ve FPGA) by sestupná hrana B nad ~33 MHz
+  zakázala předděličku a kanál B by neměřil.
+- **Příčina:** podmínka psaná pro režimy párování, kde B bere pin A mimo předděličku (bit3); invertování (bit4) je XOR ZA
+  předděličkou a kmitočet na hraně nezávisí.
+- **Oprava:** P 1 jen pro `cfg_echo & 0x08` (B z pinu A).
+- **Pravidlo:** podmínka na bitové pole má testovat jen bit, kterého se omezení fyzicky týká; kombinovaná maska je dluh, který se
+  projeví až s novým uživatelem bitu.
+- **Detekce:** `fpga edge b fall`, generátor > 40 MHz na B, `fpga v3` → předdělička B > 1 a platné záznamy.
+- **Stav:** aktivní; ✅ build v0.45.33, ⬜ na desce

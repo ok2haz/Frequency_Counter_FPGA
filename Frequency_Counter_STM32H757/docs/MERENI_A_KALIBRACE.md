@@ -2164,3 +2164,96 @@ CLS 79 % -> `TEST_FW_0x050C_v3_noAppOscWq5_20261126-0446.fs`; brana `fpga_releas
   -- totez jako u 0x041A (TDC_MATEMATIKA O7), tedy znamy falesny poplach overeni. Rozhodujici je nacteni z flash: `--run 1` (Reprogram)
   -> `status` FW 0x050C, TDC kalibrace znovu probehla, `fpga diag` koherence 100/10 MHz **platne** (= bez APP_OSC), `gpsdo pps 64`
   d -3 / -2, odmitnuto 0. ⬜ jeste po power-cyklu.
+
+### 2026-11-27 08:05 -> 16:05 — holdover 8 h (TODO #303), STM v0.45.32, FPGA flash TEST 0x050C Wq5
+
+Smycka GPSDO vypnuta (`gpsdo off`), DAC drzi kod 24945.93 (posledni povel z LOCK, dither bezi dal), TIE proti 1PPS GPS
+kazdych 64 s (`scratchpad/soak/hold.py`, 452 bodu). 1PPS 0 odmitnuto, druzic 8..12, T_ocxo 45,61..45,94 °C, T_deska 26,55..27,02 °C.
+
+| model TIE(t) | vysledek |
+|---|---|
+| linearni | y = +0,0645 ppb, rezidua rms 93 ns / max 197 ns |
+| kvadraticky | y0 = +0,033 ppb, drift +1,9e-10/den, y na konci +0,096 ppb, rezidua rms 65 ns / max 185 ns |
+| TIE po 8 h | +1,62 µs |
+
+Kmitocet po hodinach (z TIE): +0,025 / +0,030 / +0,073 / +0,053 / +0,083 / +0,106 / +0,052 ppb. Kolisani hodina od hodiny
+~0,03 ppb je vetsi nez zdanlivy drift za 8 h -- „drift 1,9e-10/den“ z jednoho behu NENI starnuti OCXO (8 h je na to kratko,
+kolisani sleduje teplotu desky jen castecne). Pro odhad holdoveru plati zatim jen namerene: **TIE < 0,3 µs za 1 h, 1,6 µs za 8 h**
+pri startu z LOCK. Starnuti merit dny (kod DAC v case v datalogu, #311). Po mereni `gpsdo on` (FLL, 1PPS 0 odmitnuto).
+
+### 2026-11-27 16:15 -> 16:35 — volba hrany A/B (FPGA FW 0x050D TEST tim2@4, STM v0.45.33, po flashi bez power-cyklu)
+
+FPGA `TEST_FW_0x050D_v3_edge_20261127-1030.fs` do flash (op 6 „Verify Failed“ falesne, op 1 + `fpga v3` FW 0x050D CAPS 0x07DF7C32,
+`fpga diag` koherence OK), STM v0.45.33 (SELFTEST 16/16). Generator Si5356 CLK2/3 -> CH_A, `fpga pw cal` / `fpga pw on`
+s `fpga edge a rise|fall` (pri B z pinu A ridi inverzi B hrana A).
+
+Koherentni 5 MHz (hrana stoji na jedne fazi taktu): sigma 0..17 ps, ale stredni hodnoty nesou INL jedne faze a meni se pri
+kazdem prenastaveni generatoru (zpozdeni B-A nabezne -1,764 / -2,036 ns). Proto nekoherentni 5 000 000,1 Hz (faze 20 ns/s):
+
+| | beh 1 | beh 2 |
+|---|---|---|
+| zpozdeni B-A sestupne hrany | -2,146 ns | -2,157 ns |
+| zpozdeni B-A nabezne hrany | -1,894 ns | -1,897 ns |
+| asymetrie retezcu (sestupne - nabezne) | -252 ps | -260 ps |
+| sirka high (A nabezna, korekce nabezna) | 98,798 ns | 98,783 ns |
+| sirka low (A sestupna, korekce nabezna) | 100,867 ns | 100,918 ns |
+| H + L - P | -335 ps | -299 ps |
+
+- Volba hrany A funguje: low misto high, echo bajt 66 = 5 (A invertovany, B z pinu A), soucet H + L = perioda az na asymetrii.
+- Kontrola H + L - P = asymetrie (ocekavano -255 ps) sedi na 40..80 ps (2..3 smerodatne chyby).
+- **Omezeni:** sirka nese asymetrii nabezna/sestupna JEDNOHO retezce (high: ΔB, low: -ΔA); z vnitrnich mereni jde zjistit
+  jen rozdil ΔB - ΔA (~-255 ps), ne kazdou zvlast. Absolutni sirka pulzu ma tedy nejistotu radu 100 ps navic, dokud ji
+  nezkalibruje vnejsi reference se znamou stridou.
+- Sigma zpozdeni ~210 ps a sirky ~400 ps pri tocici se fazi = znama chyba casovani podle faze taktu (STATUS #366), ne volbou hrany.
+- Generator vracen na 137 123 456 Hz, hrany A i B nabezne, parovani vypnuto. ⬜ po power-cyklu.
+
+### 2026-11-27 17:10 -> 18:00 — kalibrace hran A/B pri vice kmitoctech, STM v0.45.34 (`fpga pw corr`)
+
+Po vymene R19/R20 na 1k0. Generator Si5356 CLK2/3 -> CH_A, 1 / 2 / 5 / 10 MHz (cela cisla Hz mimo 100 MHz mrizku, faze se toci), pro kazdy
+`fpga edge a fall|rise` + `fpga pw cal` (zpozdeni B-A) a `fpga pw on` (sirka high, low); korekce nabezna pri sirce.
+Mereni preruseno vypadkem napajeni (power-on reset, 1 MHz a 20 MHz zahozeno, 20 MHz je mimo rozsah: H + L != P), 1 a 2 MHz zopakovano 2x.
+
+| f [MHz] | P [ns] | zpozdeni B-A sestupne | zpozdeni B-A nabezne | H - L (hodnoty po korekci nabezne) |
+|---|---|---|---|---|
+| 1 | 1000 | -2,358 / -2,378 ns | -2,097 / -2,100 ns | -0,77 / -0,85 ns |
+| 2 | 500 | -2,319 / -2,332 ns | -2,036 / -2,056 ns | -0,89 ns |
+| 5 | 200 | -2,326 ns | -1,993 ns | -1,05 ns |
+| 10 | 100 | -2,379 ns | -2,078 ns | -0,99 ns |
+
+Teorie: kazdy retez casuje vlastni vnitrni nabeznou hranu, zpozdeni nese XOR + trasa pinu. Oznaceni dBn / dBi (B bez / s inverzi), dAn / dAi:
+rs = dBn - dAn = -2,07 ns, fs = dBi - dAi = -2,35 ns (merene); sirka high (A nabezna, B invertovany) nese x = dBi - dAn, sirka low
+(A sestupna, B nabezna) nese rs + fs - x. H - L po korekci rs = 2x - (rs + fs) + (H - L)skutecne. Z tabulky: sklon H - L podle periody
+je zanedbatelny (0,0002, tj. chyba strid generatoru ~0,02 %), posun pri P -> 0 je -1,0 ns -> **x = -2,70 ns, rs + fs - x = -1,71 ns**
+(nejistota ~20 ps, bez vnejsi reference nelze oddelit pevny rozdil zpozdeni vystupu generatoru nabezna/sestupna).
+Zjisteno: A invertovany je o 0,35 ns rychlejsi (dAi = -0,35 ns vuci dAn = 0), B invertovany o 0,63 ns pomalejsi nez B neinvertovany.
+
+Overeni po `fpga pw corr -2700 -1710`: 2 MHz 250,19 / 250,03 ns, 5 MHz 100,11 / 99,93 ns, 10 MHz 50,11 / 50,04 ns (high / low) -> H - L
+-0,2..+0,2 ns (z -1,0 ns), soucet = perioda. Sigma 200..430 ps = faze se toci (znama chyba casovani podle faze, #366).
+STM v0.45.34: `fpga pw corr <high_ps> <low_ps>` (korekce se vybira podle hrany A, nepersistuje se; `fpga pw clear` ji zrusi).
+⬜ trvale ulozeni do syscfg a power-cyklus.
+
+### 2026-11-27 ~18:30 — opakovani kalibrace hran po dalsim vypadku napajeni (power-on, STM v0.45.34)
+
+Studeny start (smycka FLL, uptime ~5 min). Zpozdeni B-A nabezne -2,057 / -1,988 / -1,911 / -1,993 ns, sestupne -2,254 / -2,253 / -2,185 / -2,298 ns
+(1 / 2 / 5 / 10 MHz) -- o ~80 ps mene nez pred vypadkem (teplotni ustalovani po zapnuti). H - L po korekci nabezne -0,735 / -0,858 / -0,942 / -0,962 ns,
+sklon 0,00025, posun pri P -> 0 -0,99 ns -> **korekce high -2,61 ns, low -1,62 ns** (pred vypadkem -2,70 / -1,71 ns, oba posunute shodne o 90 ps).
+Overeni `fpga pw corr -2610 -1620`: 2 MHz 250,06 / 249,96 ns, 5 MHz 100,00 / 99,98 ns, 10 MHz 50,03 / 49,96 ns -> H - L 0,03..0,10 ns.
+Zaver: rozdil korekci high - low (-0,99 ns) je stabilni, spolecny posun ~0,1 ns se meni s teplotou po zapnuti -> kalibrovat po ustaleni
+(>= 30 min), pripadne `fpga pw cal` (nabezna) obcas zopakovat a rozdil drzet pevny.
+
+### 2026-11-27 ~19:00 — rozsireny test (STM v0.45.34, FPGA TEST 0x050D, 1k0, uptime 17..24 min po vypadku napajeni)
+
+Stav: SELFTEST 16/16, LOCK, 1PPS 1418 / 0 odmitnuto, link FPGA CRC 0, samokontrola 0, koherence OK, LTDC 0/9144, I2C4 0 chyb.
+Korekce sirky -2610 / -1620 ps (z kalibrace po 5 min od zapnuti).
+
+| f | zpozdeni B-A nabezne / sestupne | high / low [ns] | H - L | (H + L) - P |
+|---|---|---|---|---|
+| 1 MHz | -1,839 / -2,120 ns | 500,198 / 500,081 | +117 ps | +0,28 ns |
+| 2 MHz | -1,923 / -2,246 ns | 250,093 / 249,980 | +113 ps | +0,08 ns |
+| 5 MHz | -1,893 / -2,206 ns | 100,148 / 100,041 | +107 ps | +0,19 ns |
+| 10 MHz | -1,978 / -2,283 ns | 49,995 / 49,965 | +30 ps | -0,04 ns |
+
+Srovnani behu: asymetrie zpozdeni (sestupne - nabezne) -255 ps (120R) / -280..-330 ps (1k0, tri behy) -- stabilni. Spolecna cast zpozdeni
+B-A se mezi behy posouva o +-0,1 ns (po zapnuti -1,99, po 20 min -1,91 ns) -> (H + L) - P = +0,13 ns prumerne = dvakrat posun proti
+okamziku kalibrace; H - L (rozdil korekci) drzi na 0,03..0,12 ns. Hrana B (pin B, 150 MHz): SET_CONFIG 0x09 = 2 prijat (echo 2),
+kmitocet B ale nemeren -- nemereny kanal je vypnut (P 7), test B je tedy jen protokolovy.
