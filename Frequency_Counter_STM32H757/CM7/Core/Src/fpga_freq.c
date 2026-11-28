@@ -34,6 +34,7 @@
 #include <string.h>
 #include <stdio.h>
 #include <math.h>     /* fabs v selftestu */
+#include "sram1.h"    /* SRAM1_BSS: s_inl v SRAM1 (U27) */
 
 extern SPI_HandleTypeDef hspi2;
 
@@ -678,7 +679,8 @@ void fpga_freq_regr_stat(fpga_regr_stat_t *o)
 }
 
 /* ── zaznamnik oken pro INL ── */
-static fpga_inl_rec_t s_inl[FPGA_INL_N];
+/* v0.45.35 (U27): 48 kB jen pro CPU -> SRAM1 (`sram1.h`), uvolni RAM_D1; nuluje main() po zapnuti hodin D2 SRAM1. */
+static fpga_inl_rec_t s_inl[FPGA_INL_N] SRAM1_BSS;
 static uint32_t s_inl_w = 0u;      /* celkem zapsanych (index = s_inl_w % N) */
 uint32_t fpga_freq_inl_count(void) { return (s_inl_w < FPGA_INL_N) ? s_inl_w : FPGA_INL_N; }
 int fpga_freq_inl_get(uint32_t i, fpga_inl_rec_t *r)

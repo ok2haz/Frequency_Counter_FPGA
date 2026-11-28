@@ -25,6 +25,7 @@
 #include "ff_gen_drv.h"      /* Disk_drvTypeDef — reset is_initialized pri unmountu */
 #include "gpio_guard.h"      /* gpio_cfg_lock — GPIOC pisou obe jadra (audit F-0027) */
 #include "cmsis_os2.h"       /* osDelay — polite polling v BSP_SD_GetCardState */
+#include "sram1.h"          /* SRAM1_BSS: sbuf testu rychlosti v SRAM1 (U27) */
 #endif
 
 /* ⚠️ Rolling index misto pevneho nazvu (2026-08-13). Drive se psalo vzdy do
@@ -1138,7 +1139,9 @@ void sd_export_diag(void)
 #ifdef SD_EXPORT_FATFS
 static bool sd_speed_test(uint32_t *out_w_kbs, uint32_t *out_r_kbs)
 {
-    static uint8_t sbuf[SD_SPEED_BUF];   /* static: 32 KB na stack UartTasku nepatri */
+    /* static: 32 KB na stack UartTasku nepatri. v0.45.35 (U27): v SRAM1 (`sram1.h`), ne v RAM_D1. Jen pro CPU: FatFs/`sd_diskio`
+     * kopiruje pres FIFO (ENABLE_SD_DMA_CACHE_MAINTENANCE=0), buffer nejde do IDMA. */
+    static uint8_t sbuf[SD_SPEED_BUF] SRAM1_BSS __attribute__((aligned(32)));
     /* ⚠️ `FIL` je STATICKY, ne na stacku: pri `_FS_TINY=0` v sobe nese vlastni
      * 512B sektorovy buffer (~560 B). Na stacku delal ze `selftest_body` 1176 B
      * a z `export_body` 920 B, takze po SD operacich klesla rezerva UartTasku

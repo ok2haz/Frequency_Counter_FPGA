@@ -9,6 +9,7 @@
 #include "freertos_shared.h"   /* qspiMutexHandle */
 #include "ipc_shared.h"        /* g_ipc.cm4.heartbeat — presne prirazeni padu CM4 (jen CTENI) */
 #include "stm32h7xx_hal.h"
+#include "sram1.h"       /* sram1_free_base/size: testovana oblast SRAM1 (U27) */
 #include <string.h>
 #include <stdio.h>
 
@@ -36,8 +37,10 @@
  * Opraveno v `lwipopts.h` (halda je ted v `.bss` CM4 = SRAM2); tim se SRAM1 stala
  * skutecne volnou. ⚠️ Tyz problem mel i UART `ram write` — jen si toho nikdo nevsiml,
  * protoze se nespoustel za behu ETH. */
-#define SRAM1_TEST_ADDR  0x30001000u
-#define SRAM1_TEST_SIZE  (64u * 1024u)
+/* v0.45.35 (U27): za sekci `.sram1_bss` (s_inl, sbuf = 80 kB, `sram1.h`) -- zaklad se odvozuje z linkerového symbolu, takze testovana
+ * oblast se s daty nemuze prekryt. Dost mista pro max. 64 kB (dnes ~48 kB), zbytek SRAM1 je obsazen daty aplikace. */
+#define SRAM1_TEST_ADDR  sram1_free_base()
+#define SRAM1_TEST_SIZE  ((sram1_free_size() > (64u * 1024u)) ? (64u * 1024u) : sram1_free_size())
 
 /* ⚠️ SRAM4 / D3 (0x38000000) se netestuje.
  * Do 2026-08-23 se testovala jeji „volna" horni polovina (0x38008000, 16 kB, nad

@@ -412,6 +412,14 @@ g_cm4_absent = 1;
    * pouzitim (statistika Allan/trend). ~20 kB = desitky us, boot se tim nezdrzi. */
   { extern uint8_t _sdtcm_bss[], _edtcm_bss[];
     memset(_sdtcm_bss, 0, (size_t)(_edtcm_bss - _sdtcm_bss)); }
+  /* SRAM1 (`sram1.h`, U27): sekce .sram1_bss (s_inl, sbuf) je NOLOAD, startup ji nenuluje. D2 SRAM1 ma vlastni hodiny, ktere CubeMX
+   * pro CM7 nezapina (bez nich by region cetl same nuly) -> zapnout VARIANTU C1 (tak jako membench) a az pak nulovat.
+   * ~80 kB = desitky us, nic pred bring-upem displeje to nezdrzi. */
+  { extern uint8_t _ssram1_bss[], _esram1_bss[];
+    __HAL_RCC_C1_D2SRAM1_CLK_ENABLE();
+    (void)RCC_C1->AHB2ENR;                      /* zpozdeni po zapnuti hodin (jako ostatni enable makra) */
+    __DSB();
+    memset(_ssram1_bss, 0, (size_t)(_esram1_bss - _ssram1_bss)); }
   /* 🔑 CSS (Clock Security System): pri vypadku krystalu HSE vyvola NMI.
    * ⚠️ PROC to u tohohle pristroje neni kosmetika: cela casova zakladna stoji
    * na HSE 25 MHz. Bez CSS by se pri jeho ztrate mlcky prepnulo na HSI a

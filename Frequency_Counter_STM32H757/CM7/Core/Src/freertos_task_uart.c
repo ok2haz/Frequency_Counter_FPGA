@@ -75,9 +75,7 @@
  * qspiMutexHandle. Timeout velkorysy: prikaz je manualni diagnostika a klidne
  * pocka i na bezici erase (~400 ms/sektor). */
 #define QSPI_CMD_LOCK_MS  2000u
-#define RAM_BASE          0x30000000UL
 #define SDRAM_BASE        0xC0000000UL
-#define TEST_OFFSET       0x00001000UL   /* RAM_D2 test (bezpecne mimo struktury) */
 #define SDRAM_TEST_OFFSET 0x00400000UL   /* SDRAM test @0xC0400000 = MPU region 1 (WB
                                           * scratch), MIMO triple-buffer region 0 (4MB,
                                           * FB0/FB1/FB2). Drive bylo 0x1C0000 = uvnitr
@@ -87,6 +85,7 @@
 #include "tc358762.h"   /* tc358762_init (prikaz `panel`) */
 #include "usb_console.h"   /* usb_console_tx/rx_dropped — radek KONZOLE ve `status` */
 #include "bootled.h"   /* BOOTLED_STEP_* (stav bring-upu displeje) */
+#include "sram1.h"        /* sram1_free_base/size: oblast `ram write/read` (U27) */
 extern LTDC_HandleTypeDef hltdc;  /* HAL_LTDC_Reload (prikaz `panel`) */
 extern DSI_HandleTypeDef hdsi;   /* prikaz testDSI */
 
@@ -837,7 +836,9 @@ static uint8_t RxIndex = 0;
 static uint8_t  s_rx_trunc = 0;
 static uint32_t s_rx_trunc_n = 0;   /* kolikrat se to stalo — do `status` (L-0017) */
 
-static uint32_t *ram_buf   = (uint32_t *)(RAM_BASE + TEST_OFFSET);
+/* v0.45.35 (U27): zaklad = prvni volna adresa SRAM1 za `.sram1_bss` (`sram1.h`), ne pevne 0x30001000 (tam lezi s_inl, sbuf). */
+#define ram_buf   ((uint32_t *)sram1_free_base())
+#define RAM_WORDS ((sram1_free_size() / 4u) < 20000u ? (sram1_free_size() / 4u) : 20000u)
 static uint32_t *sdram_buf = (uint32_t *)(SDRAM_BASE + SDRAM_TEST_OFFSET);
 
 /* ── stacktest: ZAMERNE pretece stack UartTasku (test detekce -> IWDG reset) ──
@@ -1352,7 +1353,7 @@ void UartTask_run(void *argument)
 				  printf("LED OFF - OK \n");
 			  }
 			  else if (strcmp(RxBuffer, "ram write") == 0) {
-				  for (size_t i = 0; i < 20000; i++) {
+				  for (size_t i = 0; i < RAM_WORDS; i++) {
 					  ram_buf[i] = 0xA5A50000UL | i;
 				  }
 				  printf("RAM WRITE - OK \n");

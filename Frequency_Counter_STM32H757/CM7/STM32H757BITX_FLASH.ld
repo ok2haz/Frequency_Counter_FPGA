@@ -208,6 +208,19 @@ SECTIONS
     _edtcm_bss = .;
   } >DTCM_APP
 
+  /* Data v SRAM1 (D2, 0x30000000) -- NOLOAD, jen data pro CPU (zadne DMA, zadny CM4); STATUS U27, audit 2026-11-26.
+   * Nulovana v main.c USER CODE 2 PO zapnuti hodin D2 SRAM1 (C1). Volna cast za sekci (od `_esram1_bss`) patri `membench`
+   * a UART `ram write/read` (viz `sram1.h`). */
+  .sram1_bss (NOLOAD) :
+  {
+    . = ALIGN(32);
+    _ssram1_bss = .;
+    *(.sram1_bss)
+    *(.sram1_bss*)
+    . = ALIGN(32);
+    _esram1_bss = .;
+  } >RAM_D2
+
   /* Externi SDRAM scratch (NOLOAD): libprim glow scratch + GPSDO screen caches.
    * Naplnuje se za behu, takze zadny load z FLASH. @0xC0800000 (viz MEMORY). */
   .sdram (NOLOAD) :
