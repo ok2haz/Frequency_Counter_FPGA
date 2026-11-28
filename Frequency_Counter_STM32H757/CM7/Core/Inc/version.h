@@ -324,6 +324,7 @@
  * SET_CONFIG 0x09 skladany z parovani a hran (bit2 = A invertovany, FPGA FW 0x050D, CAPS bit26); invertovany B smi mit
  * predelicku (P 1 se vynucuje jen pri B z pinu A). IPC beze zmeny. */
 /* v0.45.34 (2026-11-27) = korekce sirky pulzu zvlast pro hranu A (`fpga pw corr <high_ps> <low_ps>`, nepersistuje se). */
+/* v0.45.38 (2026-11-28, U25 dokonceni) = diakritika v textech uvnitr oken (~390 retezcu slovnikem jednoznacnych slov; printf/SCPI/strcmp beze zmeny). */
 /* v0.45.37 (2026-11-28, U25 krok 1+2) = diakritika v nadpisech oken (27) a navigacnich popiscich (16, vc. "< ZPET"); mono_25 + cestina (+30 glyfu, +4,6 kB). */
 /* v0.45.36 (2026-11-28, optimalizace flash) = fonty: z plnych fontu odstraneny nepouzite znaky Latin Ext-A mimo cestinu (7 fontu, 432 -> 322 glyfu, ~-65 kB flash;
  * recina, indexy, sipky a Latin-1 zustavaji); zaznamnik INL vypnut prekladem (FPGA_INL_ENABLE 0, s FPGA v3 stejne prazdny; -48 kB SRAM1). IPC beze zmeny. */
@@ -332,7 +333,7 @@
 #define FW_NAME          "gpsdo-ui"
 #define FW_VERSION_MAJOR 0
 #define FW_VERSION_MINOR 45
-#define FW_VERSION_PATCH 37
+#define FW_VERSION_PATCH 38
 /* retezec se ODVOZUJE z cisel (v0.39.1 hlasil "v0.39.0", protoze se zvysilo jen PATCH) */
 #define FW_VER_S_(x)     #x
 #define FW_VER_S(x)      FW_VER_S_(x)

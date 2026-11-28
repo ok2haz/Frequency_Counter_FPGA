@@ -831,7 +831,7 @@ static int draw_diag_values(int force)
     }
     for (int k = 0; k < 2; k++) {
         const sensor_stat_t *mv = &g_sensors[SENS_VDDA + k];
-        if (k == 1 && vbat_missing(mv)) snprintf(buf, sizeof(buf), "chybi");   /* STATUS #386: bez CR2032, ne vybita */
+        if (k == 1 && vbat_missing(mv)) snprintf(buf, sizeof(buf), "chybí");   /* STATUS #386: bez CR2032, ne vybita */
         else snprintf(buf, sizeof(buf), "%ld mV", lround_f(mv->last));
         snprintf(key, sizeof(key), "%c%s", mv->valid ? 'V' : 'X', buf);
         if (force || dchg(c_mcu[k], sizeof(c_mcu[k]), key)) {
@@ -905,7 +905,7 @@ void app_gpsdo_render_diag(void)
         /* Footer: jedine tlacitko NASTROJE > (s_view=48) — Blok.schema / Pamet /
          * Selftest / Benchmark / SD karta / Reference jsou tam v mrizce (2026-08-29). */
         ui_button_t toolsbtn = {.rect = DIAG_TOOLS_BTN_RECT, .variant = UI_BUTTON_NORMAL,
-                                .label = "NASTROJE >"};
+                                .label = "NÁSTROJE >"};
         ui_button_render(&toolsbtn);
         ui_button_t srstbtn = {.rect = DIAG_SENS_RESET_RECT, .variant = UI_BUTTON_NORMAL,
                                .label = "RESET MIN/MAX"};
@@ -919,12 +919,12 @@ void app_gpsdo_render_diag(void)
                             .header_label = "Teploty  (last  min/max)"};
         ui_card_render_chrome(&c_temp);
         dlabel(DG_LLBL, 104, "STM board");    /* TMP117 0x48 (I2C4) */
-        dlabel(DG_LLBL, 130, "MCU jadro");    /* ADC3 interni senzor */
+        dlabel(DG_LLBL, 130, "MCU jádro");    /* ADC3 interni senzor */
         dlabel(DG_LLBL, 156, "OCXO");         /* TMP117 0x49 (I2C1, FPGA deska) */
         dlabel(DG_LLBL, 182, "FPGA board");   /* TMP117 0x4A (I2C1, neosazen) */
 
         ui_card_t c_adc = {.rect = {DG_LX, 212, DG_COLW, 192},
-                           .header_label = "Napeti (ADS1115 + MCU)"};
+                           .header_label = "Napětí (ADS1115 + MCU)"};
         ui_card_render_chrome(&c_adc);
         dlabel(DG_LLBL, 258, "AIN0 OCXO_VC");      /* AIN0: ladici napeti OCXO */
         /* 🔴 2026-10-02: AIN1 je VBUS, ne RF_Level (AD8307 na desce neni —
@@ -938,7 +938,7 @@ void app_gpsdo_render_diag(void)
 
         /* Right column: FPGA + Reference + System. */
         ui_card_t c_fpga = {.rect = {DG_RX, 58, DG_COLW, 92},
-                            .header_label = "Komunikace + mereni FPGA"};
+                            .header_label = "Komunikace + měření FPGA"};
         ui_card_render_chrome(&c_fpga);
 
         ui_card_t c_ref = {.rect = {DG_RX, 160, DG_COLW, 72},
@@ -996,7 +996,7 @@ static int draw_gps_values(int force)
                        &ui_font_mono_18, tc, PRIM_ALIGN_RIGHT); drew = 1; }
 
     /* ── Radek 2 karty FIX: pocet druzic (vlevo) + HDOP/PDOP (vpravo, presunuto sem) ── */
-    snprintf(buf, sizeof buf, "%u / %u druzic", g.num_sat, g.sats_in_view);
+    snprintf(buf, sizeof buf, "%u / %u družic", g.num_sat, g.sats_in_view);
     if (force || dchg(c_sat, sizeof c_sat, buf)) {
         dtext(GPS_LLBL, 134, 200, buf, UI_COLOR_INK_3, &ui_font_sans_18); drew = 1; }
     fmt_d1(g.hdop, a, sizeof a); fmt_d1(g.pdop, b, sizeof b);
@@ -1045,7 +1045,7 @@ static int draw_gps_values(int force)
                            UI_COLOR_BG_CARD, PRIM_BLEND_REPLACE);
             if (nsv == 0) {
                 dtext_c((int16_t)(GPS_LX + GPS_LW / 2), 330, GPS_LW - 24,
-                        "Hledam druzice...", UI_COLOR_WARN, &ui_font_sans_18);
+                        "Hledám družice...", UI_COLOR_WARN, &ui_font_sans_18);
             } else if (s_gps_polar) {
                 /* ── Sky plot na plnou plochu: velky kruh r=132, stred=zenit, N nahore ── */
                 const int16_t scx = (int16_t)(GPS_LX + GPS_LW / 2), scy = 332, sr = 132;
@@ -1182,23 +1182,23 @@ void app_gpsdo_render_gps(void)
         ui_card_t c_fix = {.rect = {GPS_LX, 58, GPS_LW, 96}};   /* bez header_label */
         ui_card_render_chrome(&c_fix);
         ui_card_t c_sat = {.rect = {GPS_LX, 160, GPS_LW, 318},   /* 160..478 = spodni okraj */
-                           .header_label = "Druzice"};
+                           .header_label = "Družice"};
         ui_card_render_chrome(&c_sat);
         /* Pravy (uzsi) sloupec: cas/poloha/lokator/prijimac. */
-        ui_card_t c_time = {.rect = {GPS_RX, 58, GPS_RW, 76}, .header_label = "Cas / datum (UTC)"};
+        ui_card_t c_time = {.rect = {GPS_RX, 58, GPS_RW, 76}, .header_label = "Čas / datum (UTC)"};
         ui_card_render_chrome(&c_time);
         ui_card_t c_pos = {.rect = {GPS_RX, 144, GPS_RW, 98}, .header_label = "Poloha"};
         ui_card_render_chrome(&c_pos);
         ui_card_t c_loc = {.rect = {GPS_RX, 252, GPS_RW, 68}};   /* Lokator — bez nadpisu */
         ui_card_render_chrome(&c_loc);
         ui_card_t c_rx = {.rect = GPS_QUAL_RECT,
-                          .header_label = "Prijimac NEO-7M"};
+                          .header_label = "Přijímač NEO-7M"};
         ui_card_render_chrome(&c_rx);
         /* Ztlumene '↗' hned za titulkem = naznak, ze karta je klikaci (tap -> okno
          * KVALITA GPS). Pozice se pocita STEJNE jako u Allan/trend karet na hlavni
          * obrazovce (sirka titulku z tabulky fontu + 6 px), aby to sedelo i kdyby
          * se popisek zmenil. */
-        {   const char *rxt = "Prijimac NEO-7M";
+        {   const char *rxt = "Přijímač NEO-7M";
             int16_t hx = (int16_t)(GPS_QUAL_RECT.x + UI_DIM_CARD_PAD_X
                                    + prim_text_width(rxt, &ui_font_sans_18) + 6);
             prim_draw_text((prim_point_t){hx, (int16_t)(GPS_QUAL_RECT.y + UI_DIM_CARD_PAD_Y + 16)},
@@ -1405,7 +1405,7 @@ void app_gpsdo_render_health(void)
 
         /* Levy: RTOS + Stack tasku. */
         ui_card_t c_rtos = {.rect = {DG_LX, 58, DG_COLW, 122},
-                            .header_label = "RTOS / Pamet"};
+                            .header_label = "RTOS / Paměť"};
         ui_card_render_chrome(&c_rtos);
         dlabel(DG_LLBL, 104, "Heap free");
         dlabel(DG_LLBL, 132, "Heap min");
@@ -1423,7 +1423,7 @@ void app_gpsdo_render_health(void)
 
         /* Pravy: I2C + Linky + Napajeni. */
         ui_card_t c_i2c = {.rect = {DG_RX, 58, DG_COLW, 86},
-                           .header_label = "I2C sbernice (chyby)"};
+                           .header_label = "I2C sběrnice (chyby)"};
         ui_card_render_chrome(&c_i2c);
 
         ui_card_t c_lnk = {.rect = {DG_RX, 154, DG_COLW, 116},
@@ -1604,7 +1604,7 @@ static void graph_render_temps(int32_t win_s, int use_dlog)
     if (!any) {
         prim_draw_text((prim_point_t){(int16_t)(GRAPH_PLOT_T.x + GRAPH_PLOT_T.w / 2),
                        (int16_t)(GRAPH_PLOT_T.y + GRAPH_PLOT_T.h / 2)},
-                       "cekam na data", &ui_font_sans_18, UI_COLOR_INK_4, PRIM_ALIGN_CENTER);
+                       "čekám na data", &ui_font_sans_18, UI_COLOR_INK_4, PRIM_ALIGN_CENTER);
     } else {
         float pad = (gmx - gmn) * 0.08f; if (pad < 0.1f) pad = 0.1f;
         gmn -= pad; gmx += pad;
@@ -1654,7 +1654,7 @@ static void graph_render_vc(int32_t win_s, int use_dlog)
     if (n < 2) {
         prim_draw_text((prim_point_t){(int16_t)(GRAPH_PLOT_V.x + GRAPH_PLOT_V.w / 2),
                        (int16_t)(GRAPH_PLOT_V.y + GRAPH_PLOT_V.h / 2)},
-                       "cekam na data", &ui_font_sans_18, UI_COLOR_INK_4, PRIM_ALIGN_CENTER);
+                       "čekám na data", &ui_font_sans_18, UI_COLOR_INK_4, PRIM_ALIGN_CENTER);
         return;
     }
     float pad = (mx - mn) * 0.08f; if (pad < 1.0f) pad = 1.0f;
@@ -1717,7 +1717,7 @@ static void graph_render_footer(void)
                    &ui_font_mono_14, UI_COLOR_INK_4, PRIM_ALIGN_CENTER);
     /* Prepinac na sesterske okno PREHLED KANALU (horizontalni bargrafy). */
     ui_button_t hb = {.rect = GRAPH_BARS_BTN, .variant = UI_BUTTON_NORMAL,
-                      .label = "PREHLED >"};
+                      .label = "PŘEHLED >"};
     ui_button_render(&hb);
 }
 
@@ -1741,14 +1741,14 @@ static void app_gpsdo_render_graphs(void)
         ui_card_t ct = {.rect = GRAPH_CARD_T, .header_label = "Teploty [C] v case"};
         ui_card_render_chrome(&ct);
         ui_card_t cv = {.rect = GRAPH_CARD_V,
-                        .header_label = s_graph_vbat ? "VBAT: zalozni baterie [mV]"
-                                                     : "OCXO ladici napeti [mV]"};
+                        .header_label = s_graph_vbat ? "VBAT: záložní baterie [mV]"
+                                                     : "OCXO ladicí napětí [mV]"};
         ui_card_render_chrome(&cv);
         /* Naznak prepinatelnosti — stejny vzor jako "TAP: bar/sky" u karty Druzice. */
         prim_draw_text((prim_point_t){(int16_t)(GRAPH_CARD_V.x + GRAPH_CARD_V.w - 12),
                                       (int16_t)(GRAPH_CARD_V.y + 25)},
                        "TAP: Vc/VBAT", &ui_font_mono_14, UI_COLOR_INK_4, PRIM_ALIGN_RIGHT);
-        ui_card_t cb = {.rect = GRAPH_CARD_B, .header_label = "Napajeci vetve [V]"};
+        ui_card_t cb = {.rect = GRAPH_CARD_B, .header_label = "Napájecí větve [V]"};
         ui_card_render_chrome(&cb);
         graph_render_footer();
     }
@@ -1806,7 +1806,7 @@ static const struct {
     { SENS_T48,    "STM board",  0.f, 70.f,  -1.f, 1.f,     2, " C",   0 },
     /* ⚠️ `deci` 1 (ostatni teploty 2): cidlo v kremiku ma sum v jednotkach °C,
      * druha desetina by byla vymyslena — viz `temp_deci`. */
-    { SENS_CORE_T, "MCU jadro",  0.f, 90.f,  -1.f, 1.f,     1, " C",   0 },
+    { SENS_CORE_T, "MCU jádro",  0.f, 90.f,  -1.f, 1.f,     1, " C",   0 },
     { SENS_T49,    "OCXO",       0.f, 70.f,  -1.f, 1.f,     2, " C",   0 },
     { SENS_T4A,    "FPGA board", 0.f, 70.f,  -1.f, 1.f,     2, " C",   0 },
     /* ⚠️ `lo`/`hi`/`nom` MUSI byt v ZOBRAZOVANE jednotce (tedy uz po `scale`), ne
@@ -1989,7 +1989,7 @@ static void app_gpsdo_render_hbars(void)
         hbar_legend();
         ui_card_t ct = {.rect = HB_CARD_T, .header_label = "Teploty [C]"};
         ui_card_render_chrome(&ct);
-        ui_card_t cv = {.rect = HB_CARD_V, .header_label = "Napajeni + RF"};
+        ui_card_t cv = {.rect = HB_CARD_V, .header_label = "Napájení + RF"};
         ui_card_render_chrome(&cv);
         /* Staticke labely radku (kresli se jednou; dynamicka cast je vpravo). */
         for (int r = 0; r < HBAR_ROWS; r++)
@@ -2242,16 +2242,16 @@ static void math_limit_bar(double y)
 /* Staticke prvky (karty + labely + poznamka) — jen pri prvnim vstupu. */
 static void math_render_static(void)
 {
-    ui_card_t ca = {.rect = MATH_CARD_A, .header_label = "Vypocet   Y = M * X + B"};
+    ui_card_t ca = {.rect = MATH_CARD_A, .header_label = "Výpočet   Y = M * X + B"};
     ui_card_render_chrome(&ca);
     ui_card_t cb = {.rect = MATH_CARD_B, .header_label = "Limity   (PASS / FAIL)"};
     ui_card_render_chrome(&cb);
-    prim_draw_text((prim_point_t){MATH_LBL_X, MATH_X_BASE}, "X (mereno)",
+    prim_draw_text((prim_point_t){MATH_LBL_X, MATH_X_BASE}, "X (měřeno)",
                    &ui_font_mono_18, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
-    prim_draw_text((prim_point_t){MATH_LBL_X, MATH_Y_BASE}, "Y (vysledek)",
+    prim_draw_text((prim_point_t){MATH_LBL_X, MATH_Y_BASE}, "Y (výsledek)",
                    &ui_font_mono_18, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
     prim_draw_text((prim_point_t){30, 462},
-                   "Aplikuje se na mereny kmitocet (hlavni cislo).",   /* U09: driv "dnes simulace, viz #2" */
+                   "Aplikuje se na měřený kmitočet (hlavní číslo).",   /* U09: driv "dnes simulace, viz #2" */
                    &ui_font_sans_16, UI_COLOR_INK_4, PRIM_ALIGN_LEFT);
 }
 
@@ -2290,15 +2290,15 @@ static void math_render_controls(void)
     fmt_hz(g_meas_cfg.hi, tmp, sizeof tmp); snprintf(line, sizeof line, "Hi  %s", tmp);
     prim_draw_text((prim_point_t){240, 336}, line, &ui_font_mono_16, UI_COLOR_INK_2, PRIM_ALIGN_LEFT);
     fmt_hz(MATH_BAND_PRESETS[s_math_band_idx], tmp, sizeof tmp);
-    snprintf(line, sizeof line, "Pasmo +/- %s", tmp);
+    snprintf(line, sizeof line, "Pásmo +/- %s", tmp);
     prim_draw_text((prim_point_t){560, 308}, line, &ui_font_mono_16, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
 
     ui_button_t bL = {.rect = MATH_BTN_LIM,
                       .variant = g_meas_cfg.limit_en ? UI_BUTTON_RUN : UI_BUTTON_NORMAL,
                       .label = g_meas_cfg.limit_en ? "LIMITY ZAP" : "LIMITY VYP"};
     ui_button_render(&bL);
-    ui_button_t bpm = {.rect = MATH_BTN_BANDM, .variant = UI_BUTTON_NORMAL, .label = "PASMO -"};
-    ui_button_t bpp = {.rect = MATH_BTN_BANDP, .variant = UI_BUTTON_NORMAL, .label = "PASMO +"};
+    ui_button_t bpm = {.rect = MATH_BTN_BANDM, .variant = UI_BUTTON_NORMAL, .label = "PÁSMO -"};
+    ui_button_t bpp = {.rect = MATH_BTN_BANDP, .variant = UI_BUTTON_NORMAL, .label = "PÁSMO +"};
     ui_button_render(&bpm); ui_button_render(&bpp);
     ui_button_t bA = {.rect = MATH_BTN_ALRM,
                       .variant = g_meas_cfg.alarm_en ? UI_BUTTON_RUN : UI_BUTTON_NORMAL,
@@ -2381,12 +2381,12 @@ void app_gpsdo_render_mem(void)
         view_set(5);
         window_chrome("PAMĚŤ", WIN_TITLE_Y);
         ui_card_t card = {.rect = DG_CARD_FULL_A,
-                          .header_label = "Vyuziti pameti  (pouzite / celkem)"};
+                          .header_label = "Využití paměti  (použité / celkem)"};
         ui_card_render_chrome(&card);
 
-        prim_draw_text((prim_point_t){DG_LLBL, 104}, "INTERNI", &ui_font_mono_18,
+        prim_draw_text((prim_point_t){DG_LLBL, 104}, "INTERNÍ", &ui_font_mono_18,
                        UI_COLOR_INK_2, PRIM_ALIGN_LEFT);
-        prim_draw_text((prim_point_t){DG_RLBL, 104}, "EXTERNI", &ui_font_mono_18,
+        prim_draw_text((prim_point_t){DG_RLBL, 104}, "EXTERNÍ", &ui_font_mono_18,
                        UI_COLOR_INK_2, PRIM_ALIGN_LEFT);
         dlabel(DG_LLBL, SENS_R0 + 0 * SENS_DY, "FLASH (CM7)");
         dlabel(DG_LLBL, SENS_R0 + 1 * SENS_DY, "RAM D1");
@@ -2401,7 +2401,7 @@ void app_gpsdo_render_mem(void)
          * protoze je to stav TOHO cipu o dva radky vys — a byla to do teto opravy
          * TICHA vada: neuspesny init byl trvaly a nikde se neprojevil.
          * ⚠️ Rady 3 a 4 praveho sloupce byly volne, takze zadna zmena rozlozeni. */
-        dlabel(DG_RLBL, SENS_R0 + 3 * SENS_DY, "  uloziste");
+        dlabel(DG_RLBL, SENS_R0 + 3 * SENS_DY, "  úložiště");
 
         char b[24];
         /* interni FLASH (CM7 bank 1024 KB): image = _sidata + velikost .data - 0x08000000 */
@@ -2417,7 +2417,7 @@ void app_gpsdo_render_mem(void)
          * `ULOZISTE:`. ⚠️ Cislo bere z `syscfg_storage_ready_count()`, tedy z TEHOZ
          * zdroje jako ten radek, aby se ty dva udaje nemohly rozejit (F-0100). */
         { int nrdy = syscfg_storage_ready_count();
-          snprintf(b, sizeof b, "%d/5 %s", nrdy, (nrdy == 5) ? "OK" : "CHYBI");
+          snprintf(b, sizeof b, "%d/5 %s", nrdy, (nrdy == 5) ? "OK" : "CHYBÍ");
           dval(DG_RVAL, SENS_R0 + 3 * SENS_DY, 175, b, nrdy == 5); }
 
         /* CM4 (v16, IPC) — staticka velikost obrazu, ale zavisi na CM4 zijici
@@ -2471,7 +2471,7 @@ void app_gpsdo_render_histogram(void)
         view_set(6);
         window_chrome("HISTOGRAM", WIN_TITLE_Y);
         ui_card_t card = {.rect = DG_CARD_FULL_A,
-                          .header_label = "Rozdeleni y = (f-f0)/f0   |   Allan σy(τ)"};
+                          .header_label = "Rozdělení y = (f-f0)/f0   |   Allan σy(τ)"};
         ui_card_render_chrome(&card);
         /* svisly delic mezi plotem a tabulkou */
         prim_draw_line((prim_point_t){572, 92}, (prim_point_t){572, 398}, 1, UI_COLOR_LINE);
@@ -2523,7 +2523,7 @@ static void allan_reset_btn_render(void)
                      .label = s_allan_rst_armed ? "OK?" : "RESET"};
     prim_fill_rect(ALLAN_RESET_RECT, UI_COLOR_BG_CARD, PRIM_BLEND_REPLACE);   /* zmena labelu/barvy */
     ui_button_render(&b);
-    static const char *const WL[3] = {"VSE", "OKNO", "RAW"};          /* VSE = od resetu, OKNO = ~600 clenu, RAW = bez filtru odlehlych */
+    static const char *const WL[3] = {"VŠE", "OKNO", "RAW"};          /* VSE = od resetu, OKNO = ~600 clenu, RAW = bez filtru odlehlych */
     ui_button_t w = {.rect = ALLAN_WIN_RECT, .variant = screen_main_allan_win() ? UI_BUTTON_ACTIVE : UI_BUTTON_NORMAL,
                      .label = WL[screen_main_allan_win() % 3]};
     prim_fill_rect(ALLAN_WIN_RECT, UI_COLOR_BG_CARD, PRIM_BLEND_REPLACE);
@@ -2612,7 +2612,7 @@ void app_gpsdo_render_trend(void)
         window_chrome("TREND  y = (f-f0)/f0", WIN_TITLE_Y);
         render_trend_scale_btns();
         ui_card_t card = {.rect = DG_CARD_FULL_A,
-                          .header_label = "Frakcni odchylka v case"};
+                          .header_label = "Frakční odchylka v case"};
         ui_card_render_chrome(&card);
     }
     if (first || screen_main_stats_version() != s_trend_key) {
@@ -2630,18 +2630,18 @@ void app_gpsdo_render_about(void)
     if (first) {
         view_set(10);
         window_chrome("O PŘÍSTROJI", WIN_TITLE_Y);
-        ui_card_t c1 = {.rect = {DG_LX, 62, 764, 200}, .header_label = "GPSDO / citac kmitoctu"};
+        ui_card_t c1 = {.rect = {DG_LX, 62, 764, 200}, .header_label = "GPSDO / čítač kmitočtu"};
         ui_card_render_chrome(&c1);
         prim_draw_text((prim_point_t){DG_LLBL, 108}, "Firmware:", &ui_font_sans_18, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
         prim_draw_text((prim_point_t){(int16_t)(DG_LLBL + 160), 108}, FW_VERSION_FULL, &ui_font_mono_18, UI_COLOR_INK, PRIM_ALIGN_LEFT);
         prim_draw_text((prim_point_t){DG_LLBL, 140}, "Build:", &ui_font_sans_18, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
         prim_draw_text((prim_point_t){(int16_t)(DG_LLBL + 160), 140}, __DATE__ " " __TIME__, &ui_font_mono_18, UI_COLOR_INK_2, PRIM_ALIGN_LEFT);
-        prim_draw_text((prim_point_t){DG_LLBL, 172}, "Autori:", &ui_font_sans_18, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
+        prim_draw_text((prim_point_t){DG_LLBL, 172}, "Autoři:", &ui_font_sans_18, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
         prim_draw_text((prim_point_t){(int16_t)(DG_LLBL + 160), 172}, "OK2HAZ & OK2JNJ", &ui_font_mono_18, UI_COLOR_ACC, PRIM_ALIGN_LEFT);
         prim_draw_text((prim_point_t){DG_LLBL, 204}, "MCU:", &ui_font_sans_18, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
         prim_draw_text((prim_point_t){(int16_t)(DG_LLBL + 160), 204}, "STM32H757 (CM7+CM4) @ 480 MHz", &ui_font_mono_18, UI_COLOR_INK_2, PRIM_ALIGN_LEFT);
         prim_draw_text((prim_point_t){DG_LLBL, 236}, "Serial:", &ui_font_sans_18, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
-        prim_draw_text((prim_point_t){(int16_t)(DG_LLBL + 160), 236}, "(neprideleno)", &ui_font_mono_18, UI_COLOR_INK_4, PRIM_ALIGN_LEFT);
+        prim_draw_text((prim_point_t){(int16_t)(DG_LLBL + 160), 236}, "(nepřiděleno)", &ui_font_mono_18, UI_COLOR_INK_4, PRIM_ALIGN_LEFT);
 
         ui_card_t c2 = {.rect = {DG_LX, 274, 764, 130}, .header_label = "Stav"};
         ui_card_render_chrome(&c2);
@@ -2763,7 +2763,7 @@ static void settings_upd_dim(void)
  * tlacitkem uz ma header "Vzhled", a "KONTRAST" s prefixem (16 zn.) by pri
  * mono_22 (13 px/zn.) pretekl 200px tlacitko. Cyklicke (viz touch handler). */
 static const char *const THEME_LABELS[UI_THEME_COUNT] = {
-    "TMAVE", "SVETLE", "STREDNI", "OBRYS", "KONTRAST" };
+    "TMAVÉ", "SVĚTLÉ", "STŘEDNÍ", "OBRYS", "KONTRAST" };
 
 static void settings_upd_theme(void)
 {
@@ -2777,7 +2777,7 @@ static void settings_upd_theme(void)
 static void settings_upd_layout(void)
 {
     ui_button_t lb = {.rect = LAYOUT_RECT, .variant = UI_BUTTON_NORMAL,
-                      .label = screen_main_layout_is_classic() ? "KLASICKE" : "HYBRIDNI"};
+                      .label = screen_main_layout_is_classic() ? "KLASICKÉ" : "HYBRIDNÍ"};
     prim_fill_rect(LAYOUT_RECT, UI_COLOR_BG_CARD, PRIM_BLEND_REPLACE);  /* meni se label */
     ui_button_render(&lb);
 }
@@ -2785,9 +2785,9 @@ static void settings_upd_layout(void)
  * Rozlozeni; vedle pocet bodu. Sirky zmerene z tabulek fontu: nejdelsi label
  * "1-2-3-5-7" mono_22 = 117 px (tlacitko 150), radky sans_16 <= 186 px od x=192
  * (karta konci na 394). Pred kreslenim clear — meni se label i text. */
-static const char *const ALLAN_DENS_LABELS[3] = { "1-2-5", "1-2-3-5-7", "1 AZ 9" };
-static const char *const ALLAN_DENS_TEXT[3]   = { "3 body na dekadu", "5 bodu na dekadu",
-                                                  "9 bodu na dekadu" };
+static const char *const ALLAN_DENS_LABELS[3] = { "1-2-5", "1-2-3-5-7", "1 AŽ 9" };
+static const char *const ALLAN_DENS_TEXT[3]   = { "3 body na dekadu", "5 bodů na dekadu",
+                                                  "9 bodů na dekadu" };
 static void settings_upd_allan(void)
 {
     int d = screen_main_allan_density();
@@ -2800,13 +2800,13 @@ static void settings_upd_allan(void)
     prim_draw_text((prim_point_t){192, 370}, ALLAN_DENS_TEXT[d],
                    &ui_font_sans_16, UI_COLOR_INK_2, PRIM_ALIGN_LEFT);
     prim_draw_text((prim_point_t){192, 394},
-                   d ? "hustsi krivka, stejna data" : "vychozi",
+                   d ? "hustší křivka, stejná data" : "výchozí",
                    &ui_font_sans_16, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
 }
 static void settings_upd_lang(void)
 {
     ui_button_t lb = {.rect = LANG_RECT, .variant = UI_BUTTON_NORMAL,
-                      .label = g_lang_en ? "JAZYK: ENGLISH" : "JAZYK: CESKY"};
+                      .label = g_lang_en ? "JAZYK: ENGLISH" : "JAZYK: ČESKY"};
     ui_button_render(&lb);
 }
 
@@ -2846,7 +2846,7 @@ void app_gpsdo_render_settings(void)
         { &ANIMNAV_RECT,    "ANIMACE >"     },   /* footer: EFEKTY / PRIKLADY */
         { &SETUP_ENTER_RECT,"SESTAVY >"     },
         { &ABOUT_RECT,      "O PŘÍSTROJI >" },
-        { &GENNAV_RECT,     "GENERATOR >"   },   /* CLK2/3, CLK4/5, CLK6/7 (Si5356) */
+        { &GENNAV_RECT,     "GENERÁTOR >"   },   /* CLK2/3, CLK4/5, CLK6/7 (Si5356) */
         { &GPSNAV_RECT,     "GPS >"         },   /* antenni koax -> zpozdeni 1PPS */
     };
     for (unsigned i = 0; i < sizeof SETNAV / sizeof SETNAV[0]; i++) {
@@ -2981,7 +2981,7 @@ static void splash_draw_content(float t)
                    PRIM_RGB(0, 0, 0), PRIM_BLEND_REPLACE);
     prim_draw_text((prim_point_t){UI_DIM_SCREEN_W / 2, 180}, "GPSDO",
                    &ui_font_mono_75, fade_color(UI_COLOR_ACC, t), PRIM_ALIGN_CENTER);
-    prim_draw_text((prim_point_t){UI_DIM_SCREEN_W / 2, 218}, "citac kmitoctu",
+    prim_draw_text((prim_point_t){UI_DIM_SCREEN_W / 2, 218}, "čítač kmitočtu",
                    &ui_font_sans_18, fade_color(UI_COLOR_INK_2, t), PRIM_ALIGN_CENTER);
     prim_draw_line((prim_point_t){260, 240}, (prim_point_t){540, 240}, 2, fade_color(UI_COLOR_LINE_HI, t));
     prim_draw_text((prim_point_t){UI_DIM_SCREEN_W / 2, 268}, FW_VERSION_FULL "   " __DATE__,
@@ -3301,7 +3301,7 @@ static const menu_list_t MEAS_LIST = {
  * oken Animace (24) a Efekty (27) -- nejsou to nastaveni, ale servisni ukazky. Okno 24 zustava v Nastaveni,
  * protoze nese globalni prepinac animaci. */
 static const menu_item_t TOOLS_ITEMS[TOOLS_N] = {
-    { "BLOK. SCHÉMA", app_gpsdo_render_commdiag },   /* s_view=21 */
+    { "BLOK. SCHÉMÁ", app_gpsdo_render_commdiag },   /* s_view=21 */
     { "PAMĚŤ",        app_gpsdo_render_mem      },   /* s_view=5  */
     { "SELFTEST",     app_gpsdo_render_selftest },   /* s_view=20 */
     { "BENCHMARK",    app_gpsdo_render_membench },   /* s_view=43 */
@@ -3345,7 +3345,7 @@ static void menu_draw_body(void)
     /* Restart ve footeru vpravo (vedle ZPET) — systemova akce mimo mrizku. */
     ui_button_t rst = {.rect = MENU_RESTART_RECT, .variant = UI_BUTTON_ACTIVE, .label = "RESTART"};
     ui_button_render(&rst);
-    ui_button_t hlp = {.rect = MENU_HELP_RECT, .variant = UI_BUTTON_NORMAL, .label = "? NAPOVEDA"};
+    ui_button_t hlp = {.rect = MENU_HELP_RECT, .variant = UI_BUTTON_NORMAL, .label = "? NÁPOVĚDA"};
     ui_button_render(&hlp);
 }
 
@@ -3406,19 +3406,19 @@ static void app_gpsdo_render_errlog(void)
 
     char hdr[64];
     uint32_t total = errlog_count();
-    snprintf(hdr, sizeof hdr, "Trvaly zaznam (W25Q): %lu zaznamu, ring zahodil %lu",   /* U23: bez U+2014 */
+    snprintf(hdr, sizeof hdr, "Trvalý záznam (W25Q): %lu záznamů, ring zahodil %lu",   /* U23: bez U+2014 */
              (unsigned long)total, (unsigned long)errlog_dropped());
     ui_card_t c = {.rect = DG_CARD_FULL_B, .header_label = hdr};
     ui_card_render_chrome(&c);
 
     if (total == 0u) {
         prim_draw_text((prim_point_t){DG_LLBL, EL_ROW0 + 40},
-                       "Zatim zadna chyba, to je dobra zprava.",   /* U23 */
+                       "Zatím žádná chyba, to je dobrá zpráva.",   /* U23 */
                        &ui_font_sans_18, UI_COLOR_OK, PRIM_ALIGN_LEFT);
     } else {
         /* Zahlavi sloupcu + delici cara — bez nich pusobil vypis jako neoznaceny
          * sloupec cisel (puvodni stiznost "neprehledne"). */
-        prim_draw_text((prim_point_t){EL_COL_TIME, EL_ROW0 - 22}, "BEH",
+        prim_draw_text((prim_point_t){EL_COL_TIME, EL_ROW0 - 22}, "BĚH",
                        &ui_font_sans_14, UI_COLOR_INK_4, PRIM_ALIGN_LEFT);
         prim_draw_text((prim_point_t){EL_COL_KIND, EL_ROW0 - 22}, "DRUH",
                        &ui_font_sans_14, UI_COLOR_INK_4, PRIM_ALIGN_LEFT);
@@ -3623,7 +3623,7 @@ static int16_t card_freq_draw(int16_t x, int16_t base, const char *num,
  * protoze se stejne meni zive cisla (a skip by porusil pravidlo o trech framebufferech).
  * ⚠️ Zadne %f (nano.specs): hodnoty se tisknou celociselne po prenasobeni. */
 static const prim_rect_t GP_SEG_RECT = {18, 417, 300, 61};          /* prepinac TIE / y / KOD (footer vlevo) */
-static const char *const GP_SEG_LBL[3] = {"TIE", "y", "KOD"};
+static const char *const GP_SEG_LBL[3] = {"TIE", "y", "KÓD"};
 static uint8_t s_gp_mode;                                           /* 0 = TIE [ns], 1 = y [ppb], 2 = kod DAC */
 
 static prim_color_t gp_state_color(uint8_t st)
@@ -3678,7 +3678,7 @@ static void gp_plot(prim_rect_t area)
     uint16_t n = gpsdo_hist_count();
     if (n < 2) {
         prim_draw_text((prim_point_t){(int16_t)(in.x + in.w / 2), (int16_t)(in.y + in.h / 2)},
-                       "ceka na data (1 bod / 10 s)...", &ui_font_sans_18, UI_COLOR_INK_3, PRIM_ALIGN_CENTER);
+                       "čeká na data (1 bod / 10 s)...", &ui_font_sans_18, UI_COLOR_INK_3, PRIM_ALIGN_CENTER);
         return;
     }
     /* rozsah osy: z bodu LOCK, kdyz jich je dost, jinak ze vsech */
@@ -3694,7 +3694,7 @@ static void gp_plot(prim_rect_t area)
     }
     if (!have) {
         prim_draw_text((prim_point_t){(int16_t)(in.x + in.w / 2), (int16_t)(in.y + in.h / 2)},
-                       s_gp_mode == 0 ? "TIE se meri jen ve stavu LOCK" : "zatim zadna data",
+                       s_gp_mode == 0 ? "TIE se měří jen ve stavu LOCK" : "zatím žádná data",
                        &ui_font_sans_18, UI_COLOR_INK_3, PRIM_ALIGN_CENTER);
         return;
     }
@@ -3775,7 +3775,7 @@ static void app_gpsdo_render_ti(void)
     if (first) {
         view_set(45);
         window_chrome("GPSDO  TIE a stav smyčky", WIN_TITLE_Y);
-        ui_card_t c = {.rect = DG_CARD_FULL_A, .header_label = "Fazova chyba OCXO vs GPS 1PPS, stav smycky"};
+        ui_card_t c = {.rect = DG_CARD_FULL_A, .header_label = "Fázová chyba OCXO vs GPS 1PPS, stav smyčky"};
         ui_card_render_chrome(&c);
         prim_draw_line((prim_point_t){572, 92}, (prim_point_t){572, 398}, 1, UI_COLOR_LINE);
     }
@@ -3786,7 +3786,7 @@ static void app_gpsdo_render_ti(void)
     prim_rect_t sl = {26, 94, 540, 30};
     prim_fill_rect(sl, UI_COLOR_BG_CARD, PRIM_BLEND_REPLACE);
     char b[96];
-    snprintf(b, sizeof b, "%s%s", gpsdo_state_name(s.state), s.locked ? "  ZAMCENO" : "");
+    snprintf(b, sizeof b, "%s%s", gpsdo_state_name(s.state), s.locked ? "  ZAMČENO" : "");
     prim_draw_text((prim_point_t){30, 118}, b, &ui_font_mono_22, gp_state_color(s.state), PRIM_ALIGN_LEFT);
     if (s.why != GPSDO_WHY_NONE)
         prim_draw_text((prim_point_t){566, 117}, gpsdo_why_text(s.why), &ui_font_sans_16, UI_COLOR_WARN, PRIM_ALIGN_RIGHT);
@@ -3805,10 +3805,10 @@ static void app_gpsdo_render_ti(void)
     snprintf(b, sizeof b, "%c%ld.%03ld", yp < 0 ? '-' : '+', labs(yp) / 1000, labs(yp) % 1000);
     gp_row(118, "y [ppb]", b, UI_COLOR_INK);
     snprintf(b, sizeof b, "%+ld", (long)(s.x_raw_ns + (s.x_raw_ns >= 0.0 ? 0.5 : -0.5)));
-    gp_row(148, "faze [ns]", s.state == GPSDO_LOCK ? b : "--", UI_COLOR_INK);
+    gp_row(148, "fáze [ns]", s.state == GPSDO_LOCK ? b : "--", UI_COLOR_INK);
     long cd = (long)(s.code * 100.0 + 0.5);
     snprintf(b, sizeof b, "%ld.%02ld", cd / 100, cd % 100);
-    gp_row(178, "kod DAC", b, UI_COLOR_INK);
+    gp_row(178, "kód DAC", b, UI_COLOR_INK);
     long kk = (long)(s.kdac * 1e13 + 0.5);
     snprintf(b, sizeof b, "%ld.%02lde-11", kk / 100, kk % 100);
     gp_row(208, "K / LSB", b, UI_COLOR_INK_2);
@@ -4003,7 +4003,7 @@ static void dualch_info_text(char ln[3][32], size_t n, const fpga_meas_t *m, int
     }
     if (vi->proto == 3u && (vi->caps & FPGA_V3_CAP_PRESC)) {
         const uint8_t pr = vi->presc[ch & 1];
-        if (pr & FPGA_V3_PRESC_PEND) snprintf(p, sizeof p, "/? meni");
+        if (pr & FPGA_V3_PRESC_PEND) snprintf(p, sizeof p, "/? mění");
         else snprintf(p, sizeof p, "/%u %s", 1u << (pr & 0x07u),
                       vi->pr_mode[ch & 1] == 0xFFu ? "auto" : "pev");
     }
@@ -4024,16 +4024,16 @@ static const char *dualch_status(int seen, const fpga_meas_t *m, int ch, int sec
     const int prim = ((ch != 0) == (fpga_meas_chb_primary(m) != 0));
     const int lost = (m->error_flags & FPGA_ERR_SIGNAL_LOST) != 0;
     if (prim) {
-        if (lost)                                       return "BEZ SIGNALU";
-        if (fpga_meas_err_ch(m, ch))                    return "chyba mereni (dt = 0)";
-        if (m->error_flags & FPGA_ERR_OVERFLOW)         return "preteceni hradla";
+        if (lost)                                       return "BEZ SIGNÁLU";
+        if (fpga_meas_err_ch(m, ch))                    return "chyba měření (dt = 0)";
+        if (m->error_flags & FPGA_ERR_OVERFLOW)         return "přetečení hradla";
     } else {
         /* v0.44.5 (STATUS #361): pri ztrate signalu vybraneho kanalu nese sekundarni slot samostatne okno druheho
          * kanalu (fpga_freq_v3_sec, dosadi volajici); bez nej (v2, okno starsi nez 2,5 s) druhy kanal signal nema. */
-        if (lost && !sec_live)                          return "BEZ SIGNALU";
-        if (fpga_meas_err_ch(m, ch))                    return "chyba mereni (dt = 0)";
+        if (lost && !sec_live)                          return "BEZ SIGNÁLU";
+        if (fpga_meas_err_ch(m, ch))                    return "chyba měření (dt = 0)";
     }
-    if (fpga_meas_freq_ch(m, ch) == 0u)                 return "BEZ SIGNALU";
+    if (fpga_meas_freq_ch(m, ch) == 0u)                 return "BEZ SIGNÁLU";
     *present = 1;
     return "OK";
 }
@@ -4111,7 +4111,7 @@ static void app_gpsdo_render_dualch(void)
 {
     int first = window_first(46);
     static char c_fa[40], c_fb[40], c_rf[16], c_sa[36], c_sb[36], c_dl[40];
-    static char c_in[2][100], c_hd[2][48];
+    static char c_in[2][100], c_hd[2][56];   /* U25: UTF-8 diakritika = 2 B na znak */
     if (first) {
         view_set(46);
         window_chrome("DVOJKANÁL", WIN_TITLE_Y);
@@ -4213,8 +4213,8 @@ static void app_gpsdo_render_dualch(void)
         if (seen && fpga_freq_link_ok() && ((ch != 0) == (fpga_meas_chb_primary(&m) != 0))) {
             char rb[20] = "";
             if (ok && relres > 0.0) fmt_sci_ppb(relres, rb, sizeof rb);
-            if (rb[0]) snprintf(h, sizeof h, "hlavni cislo, rozliseni %s", rb);
-            else       snprintf(h, sizeof h, "hlavni cislo");
+            if (rb[0]) snprintf(h, sizeof h, "hlavní číslo, rozlišení %s", rb);
+            else       snprintf(h, sizeof h, "hlavní číslo");
         }
         if (first || dchg(c_hd[ch], sizeof c_hd[ch], h)) {
             prim_fill_rect((prim_rect_t){DUALCH_DX, (int16_t)(cy + 6), DUALCH_DW, 26},
@@ -4331,7 +4331,7 @@ static void app_gpsdo_render_devmult(void)
             s_dm_nom = (n > 0.0) ? n : screen_main_freq_hz();
         }
         window_chrome("ODCHYLKA  x N", WIN_TITLE_Y);
-        ui_card_t c = {.rect = DG_CARD_FULL_B, .header_label = "Kmitoctova odchylka s nasobenim chyby (ADRET 4110)"};
+        ui_card_t c = {.rect = DG_CARD_FULL_B, .header_label = "Kmitočtová odchylka s násobením chyby (ADRET 4110)"};
         ui_card_render_chrome(&c);
         /* ⚠️ Radky posunuty na 236/272/308/344 (bylo 250..358): `kv_row_live` cisti
          * box `baseline-22 .. +8`, takze radek na 358 sahal na 366 = 4 px ZA dolni
@@ -4340,7 +4340,7 @@ static void app_gpsdo_render_devmult(void)
          * jinym fontem na jine x -> dve prekryte kresby ("df(Hłz):"). */
         ui_button_t mb = {.rect = DM_MUL_RECT, .variant = UI_BUTTON_NORMAL, .label = DM_MUL_L[s_dm_mul_i]};
         ui_button_t nb = {.rect = DM_NUL_RECT, .variant = UI_BUTTON_NORMAL, .label = "NUL f0"};
-        ui_button_t ab = {.rect = DM_ADRET_RECT, .variant = UI_BUTTON_NORMAL, .label = "FAZE >"};
+        ui_button_t ab = {.rect = DM_ADRET_RECT, .variant = UI_BUTTON_NORMAL, .label = "FÁZE >"};
         ui_button_render(&mb);
         ui_button_render(&nb);
         ui_button_render(&ab);
@@ -4401,7 +4401,7 @@ static uint8_t s_ev_win;             /* 1 = okno drzi parovani FPGA */
 static const prim_rect_t EV_MODE_RECT = {  18, 417, 190, 61 };
 static const prim_rect_t EV_RST_RECT  = { 218, 417, 140, 61 };
 static const prim_rect_t EV_ACT_RECT  = { 368, 417, 270, 61 };
-static const char *const EV_MODE_L[3] = { "INTERVAL A-B", "SIRKA PULZU", "KAL. ZPOZDENI" };
+static const char *const EV_MODE_L[3] = { "INTERVAL A-B", "ŠÍŘKA PULZU", "KAL. ZPOŽDĚNÍ" };
 static const uint8_t EV_PAIR[3] = { FPGA_EVP_AB, FPGA_EVP_PW, FPGA_EVP_SKEW };
 
 /* Parovani, ktere ma bezet podle funkce hlavni obrazovky (po odchodu z okna). */
@@ -4467,7 +4467,7 @@ static void app_gpsdo_render_events(void)
         view_set(55);
         if (!s_ev_win) { s_ev_win = 1u; fpga_freq_ev_pair_req(EV_PAIR[s_ev_mode]); }
         window_chrome("UDÁLOSTI", WIN_TITLE_Y);
-        ui_card_t c = {.rect = DG_CARD_FULL_B, .header_label = "Jednorazove deje: hrany casovane ve FPGA (protokol v3)"};
+        ui_card_t c = {.rect = DG_CARD_FULL_B, .header_label = "Jednorázové deje: hrany časované ve FPGA (protokol v3)"};
         ui_card_render_chrome(&c);
         c_big[0] = c_inf[0] = c_sd[0] = c_n[0] = c_mm[0] = c_cor[0] = c_mode[0] = c_act[0] = '\0';
         ui_button_t rb = {.rect = EV_RST_RECT, .variant = UI_BUTTON_NORMAL, .label = "VYNUL."};
@@ -4490,13 +4490,13 @@ static void app_gpsdo_render_events(void)
     char b[64], info[64];
     const char *why = NULL;
     if (pr != 3u && pr != 0u)  why = "jen protokol v3 (FPGA FW 0x05xx)";
-    else if (rc == 127)        why = "ceka na nastaveni FPGA";
+    else if (rc == 127)        why = "čeká na nastavení FPGA";
     else if (rc == -2)         why = "jen protokol v3 (FPGA FW 0x05xx)";
-    else if (rc == -1)         why = "FPGA FW bez parovani (CAPS bit20)";
+    else if (rc == -1)         why = "FPGA FW bez párování (CAPS bit20)";
     else if (rc == 0)          why = "SET_CONFIG do FPGA selhal";
-    else if (n == 0u)          why = (m == 1) ? "zadny pulz na A" : (m == 2 ? "zadny signal na A (kalibrace B = pin A)" : "zadny par A->B (signal A i B?)");
+    else if (n == 0u)          why = (m == 1) ? "žádný pulz na A" : (m == 2 ? "žádný signál na A (kalibrace B = pin A)" : "žádný par A->B (signál A i B?)");
     if (why) snprintf(info, sizeof info, "%s", why);
-    else snprintf(info, sizeof info, "%s%s", ei.sim ? "EMULATOR  " : "", (m == 2) ? "zpozdeni B-A stejne hrany" : (m == 1 ? "sirka pulzu = stop (B inv.) - start (A)" : "interval start A -> stop B"));
+    else snprintf(info, sizeof info, "%s%s", ei.sim ? "EMULATOR  " : "", (m == 2) ? "zpoždění B-A stejné hrany" : (m == 1 ? "šířka pulzu = stop (B inv.) - start (A)" : "interval start A -> stop B"));
     int drew = 0;
 
     /* velke cislo */
@@ -4537,7 +4537,7 @@ static void app_gpsdo_render_events(void)
     {
         char t[28];
         if (m == 0) {
-            if (cok) { ev_time_str(t, sizeof t, corr); snprintf(b, sizeof b, "nula %s odectena", t); }
+            if (cok) { ev_time_str(t, sizeof t, corr); snprintf(b, sizeof b, "nula %s odečtena", t); }
             else {
                 /* F-0297: co by NULA A-B nastavila (nejblizsi hrana B, fpga_freq_ti_zero_eval) nebo proc ne. Text <= 34 znaku
                  * (kv_row_live, F-0301); sigma bez '+' (ev_time_str ho vynucuje). */
@@ -4552,14 +4552,14 @@ static void app_gpsdo_render_events(void)
                     ev_time_str(t, sizeof t, FPGA_TI_ZERO_MAX_SD_PS);
                     snprintf(b, sizeof b, "nelze: sd %s > %s", t2 + (t2[0] == '+'), t + (t[0] == '+'));
                     ccol = UI_COLOR_WARN;
-                } else snprintf(b, sizeof b, "zadna (NULA A-B, spolecny signal)");   /* F-0301: <= 34 znaku (kv_row_live) */
+                } else snprintf(b, sizeof b, "žádná (NULA A-B, společný signál)");   /* F-0301: <= 34 znaku (kv_row_live) */
             }
         } else if (m == 1) {
-            if (cok) { ev_time_str(t, sizeof t, corr); snprintf(b, sizeof b, "zpozdeni B-A %s odecteno", t); }
+            if (cok) { ev_time_str(t, sizeof t, corr); snprintf(b, sizeof b, "zpoždění B-A %s odečteno", t); }
             else snprintf(b, sizeof b, "BEZ KALIBRACE (KALIBROVAT >)");
         } else {
-            if (cok) { ev_time_str(t, sizeof t, corr); snprintf(b, sizeof b, "ulozeno %s (%lu vz.)", t, (unsigned long)cn); }
-            else snprintf(b, sizeof b, "ulozi se po 50 vzorcich");
+            if (cok) { ev_time_str(t, sizeof t, corr); snprintf(b, sizeof b, "uloženo %s (%lu vz.)", t, (unsigned long)cn); }
+            else snprintf(b, sizeof b, "uloží se po 50 vzorcích");
         }
     }
     if (first || dchg(c_cor, sizeof c_cor, b)) { kv_row_live(352, "korekce:", b, ccol, first); drew = 1; }
@@ -4571,7 +4571,7 @@ static void app_gpsdo_render_events(void)
         ui_button_render(&mb);
         drew = 1;
     }
-    const char *al = (m == 0) ? (cok ? "NULA ZRUSIT" : "NULA A-B") : (m == 1 ? "KALIBROVAT >" : "ZRUSIT KAL.");
+    const char *al = (m == 0) ? (cok ? "NULA ZRUŠIT" : "NULA A-B") : (m == 1 ? "KALIBROVAT >" : "ZRUŠIT KAL.");
     if (first || dchg(c_act, sizeof c_act, al)) {
         prim_fill_rect(EV_ACT_RECT, UI_COLOR_BG_0, PRIM_BLEND_REPLACE);
         ui_button_t ab = {.rect = EV_ACT_RECT, .variant = UI_BUTTON_NORMAL, .label = al};
@@ -4615,7 +4615,7 @@ static void app_gpsdo_render_contin(void)
     if (first) {
         view_set(56);
         window_chrome("SPOJITÉ MĚŘENÍ", WIN_TITLE_Y);
-        ui_card_t c = {.rect = DG_CARD_FULL_B, .header_label = "Totalizace a prijem bez mrtve doby (absolutni index hran)"};
+        ui_card_t c = {.rect = DG_CARD_FULL_B, .header_label = "Totalizace a příjem bez mrtvé doby (absolutní index hran)"};
         ui_card_render_chrome(&c);
         c_tot[0] = c_rate[0] = c_rec[0] = c_gap[0] = c_log[0] = c_inf[0] = '\0';
         p_ms = 0u; s_rate_ok = 0u;
@@ -4646,8 +4646,8 @@ static void app_gpsdo_render_contin(void)
         drew = 1;
     }
     const char *inf = (pr != 3u && pr != 0u) ? "jen protokol v3 (FPGA FW 0x05xx)"
-                    : !tok ? "ceka na hrany A od vynulovani"
-                    : (rs ? "preruseni totalizace (restart FPGA / zmena predelicky), navazano" : "bez preruseni, mezery v prijmu hrany neztraci");
+                    : !tok ? "čeká na hrany A od vynulování"
+                    : (rs ? "přerušení totalizace (restart FPGA / změna predelicky), navázáno" : "bez přerušení, mezery v příjmu hrany neztrácí");
     if (first || dchg(c_inf, sizeof c_inf, inf)) {
         prim_fill_rect((prim_rect_t){DG_LLBL, 198, 740, 22}, UI_COLOR_BG_CARD, PRIM_BLEND_REPLACE);
         prim_draw_text((prim_point_t){DG_LLBL, 214}, inf, &ui_font_sans_16, (rs || !tok) ? UI_COLOR_WARN : UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
@@ -4658,13 +4658,13 @@ static void app_gpsdo_render_contin(void)
     /* F-0301: hodnota kv_row_live smi mit nejvys 34 znaku (mazaci box 380 px, mono_18 = 11 px/znak); drive jeden radek
      * "zaznamy / mezery (zmeskano), preruseni" prerostl box od 10 000 zaznamu (~2 min) a jeho konec se nemazal. */
     snprintf(b, sizeof b, "%lu", (unsigned long)vi.recs);
-    if (first || dchg(c_rec, sizeof c_rec, b)) { kv_row_live(280, "zaznamy:", b, UI_COLOR_INK_2, first); drew = 1; }
-    snprintf(b, sizeof b, "%lu (zmeskano %lu) / %lu", (unsigned long)vi.gaps, (unsigned long)vi.gap_recs, (unsigned long)rs);
-    if (first || dchg(c_gap, sizeof c_gap, b)) { kv_row_live(316, "mezery / preruseni:", b, (vi.gaps || rs) ? UI_COLOR_WARN : UI_COLOR_INK_2, first); drew = 1; }
+    if (first || dchg(c_rec, sizeof c_rec, b)) { kv_row_live(280, "záznamy:", b, UI_COLOR_INK_2, first); drew = 1; }
+    snprintf(b, sizeof b, "%lu (zmeškáno %lu) / %lu", (unsigned long)vi.gaps, (unsigned long)vi.gap_recs, (unsigned long)rs);
+    if (first || dchg(c_gap, sizeof c_gap, b)) { kv_row_live(316, "mezery / přerušení:", b, (vi.gaps || rs) ? UI_COLOR_WARN : UI_COLOR_INK_2, first); drew = 1; }
     {
         sdram_log_stat_t ls;
         sdram_log_stat(&ls);
-        if (ls.ready) snprintf(b, sizeof b, "%lu / %lu zaznamu%s", (unsigned long)ls.count, (unsigned long)ls.capacity,
+        if (ls.ready) snprintf(b, sizeof b, "%lu / %lu záznamů%s", (unsigned long)ls.count, (unsigned long)ls.capacity,
                                ls.wrapped ? " (kruh)" : "");
         else          snprintf(b, sizeof b, "VYPNUT %.26s", ls.fail);
     }
@@ -4726,12 +4726,12 @@ static void ak_tdc_state(char *b, size_t n, uint8_t *ci)
                              (el > 3000u && !(st & FPGA_TDC_CAL_BUSY) && (st & both) == both))) { s_ak_req = 0u; s_ak_res = 1u; }
         else if (el > 15000u)                      { s_ak_req = 0u; s_ak_res = 3u; }
     }
-    if (s_ak_req)               { snprintf(b, n, "%s", (rc == 127) ? "ceka na FPGA" : "BEZI (mereni stoji ~1 s)"); *ci = 1u; }
+    if (s_ak_req)               { snprintf(b, n, "%s", (rc == 127) ? "čeká na FPGA" : "BĚŽÍ (měření stojí ~1 s)"); *ci = 1u; }
     else if (s_ak_res == 4u)    { snprintf(b, n, "nelze spustit (emulator?)"); *ci = 2u; }
     else if (s_ak_res == 3u)    { snprintf(b, n, "bez odezvy FPGA"); *ci = 2u; }
     else if (s_ak_res == 2u)    { snprintf(b, n, "SELHALA (chyba %u)", (unsigned)ti.last_err); *ci = 2u; }
-    else if (!have)             { snprintf(b, n, "bez spojeni s FPGA"); *ci = 3u; }
-    else if (st & FPGA_TDC_CAL_BUSY) { snprintf(b, n, "BEZI"); *ci = 1u; }
+    else if (!have)             { snprintf(b, n, "bez spojení s FPGA"); *ci = 3u; }
+    else if (st & FPGA_TDC_CAL_BUSY) { snprintf(b, n, "BĚŽÍ"); *ci = 1u; }
     else {
         snprintf(b, n, "%s / %s%s%s", (st & FPGA_TDC_CAL_A) ? "OK" : "NE", (st & FPGA_TDC_CAL_B) ? "OK" : "NE",
                  (st & FPGA_TDC_CAL_FAIL) ? "  SELHALA" : "", (s_ak_res == 1u) ? "  hotovo" : "");
@@ -4755,16 +4755,16 @@ static void app_gpsdo_render_autocal(void)
     if (first) {
         view_set(57);
         window_chrome("AUTOKALIBRACE", WIN_TITLE_Y);
-        ui_card_t cd = {.rect = DG_CARD_FULL_B, .header_label = "Co pristroj overi a zkalibruje sam"};
+        ui_card_t cd = {.rect = DG_CARD_FULL_B, .header_label = "Co přístroj overi a zkalibruje sam"};
         ui_card_render_chrome(&cd);
         for (int i = 0; i < 8; i++) c_row[i][0] = '\0';
         ui_button_t b1 = {.rect = AK_RUN_RECT,  .variant = UI_BUTTON_NORMAL, .label = "SPUSTIT"};
-        ui_button_t b2 = {.rect = AK_WZ_RECT,   .variant = UI_BUTTON_NORMAL, .label = "PRUVODCE >"};
+        ui_button_t b2 = {.rect = AK_WZ_RECT,   .variant = UI_BUTTON_NORMAL, .label = "PRŮVODCE >"};
         ui_button_render(&b1);
         ui_button_render(&b2);
     }
     static const char *const LBL[8] = { "VREF+ (2,5 V):", "+3V3:", "+5V:", "VBAT (baterie RTC):",
-                                         "TDC kalibrace A / B:", "rezerva retezu A / B:", "zpozdeni B-A:", "nula intervalu A-B:" };
+                                         "TDC kalibrace A / B:", "rezerva retezu A / B:", "zpoždění B-A:", "nula intervalu A-B:" };
     char v[8][44];
     uint8_t ci[8];
 
@@ -4774,7 +4774,7 @@ static void app_gpsdo_render_autocal(void)
     ak_volt(v[0], sizeof v[0], &g_sensors[SENS_VDDA], ac.vref);   ci[0] = ak_ci(ac.vref);
     ak_volt(v[1], sizeof v[1], &g_sensors[SENS_ADS2], ac.rail12); ci[1] = ak_ci(ac.rail12);
     ak_volt(v[2], sizeof v[2], &g_sensors[SENS_ADS3], ac.rail5);  ci[2] = ak_ci(ac.rail5);
-    if (vbat_missing(&g_sensors[SENS_VBAT])) snprintf(v[3], sizeof v[3], "chybi  %s", ak_verdict(ac.vbat));
+    if (vbat_missing(&g_sensors[SENS_VBAT])) snprintf(v[3], sizeof v[3], "chybí  %s", ak_verdict(ac.vbat));
     else ak_volt(v[3], sizeof v[3], &g_sensors[SENS_VBAT], ac.vbat);
     ci[3] = ak_ci(ac.vbat);
 
@@ -4785,7 +4785,7 @@ static void app_gpsdo_render_autocal(void)
     {
         fpga_tdc_rez_t rz;
         if (fpga_tdc_rez_get(&rz)) {
-            if (ti.last_tick) snprintf(v[5], sizeof v[5], "%d / %d tapu, pred %lu s", (int)rz.rez_tap[0], (int)rz.rez_tap[1],
+            if (ti.last_tick) snprintf(v[5], sizeof v[5], "%d / %d tapu, před %lu s", (int)rz.rez_tap[0], (int)rz.rez_tap[1],
                                        (unsigned long)((now - ti.last_tick) / 1000u));
             else              snprintf(v[5], sizeof v[5], "%d / %d tapu", (int)rz.rez_tap[0], (int)rz.rez_tap[1]);
             const uint8_t lv = (rz.lvl[0] > rz.lvl[1]) ? rz.lvl[0] : rz.lvl[1];
@@ -4795,9 +4795,9 @@ static void app_gpsdo_render_autocal(void)
     {
         double ps, sd; uint32_t n; char t[28];
         if (fpga_freq_pw_skew(&ps, &sd, &n)) { ev_time_str(t, sizeof t, ps); snprintf(v[6], sizeof v[6], "%s (%lu vz.)", t, (unsigned long)n); ci[6] = 0u; }
-        else { snprintf(v[6], sizeof v[6], "nezmereno (PRUVODCE >)"); ci[6] = 3u; }
+        else { snprintf(v[6], sizeof v[6], "nezměřeno (PRŮVODCE >)"); ci[6] = 3u; }
         if (fpga_freq_ti_offset(&ps)) { ev_time_str(t, sizeof t, ps); snprintf(v[7], sizeof v[7], "%s", t); ci[7] = 0u; }
-        else { snprintf(v[7], sizeof v[7], "nenastavena (PRUVODCE >)"); ci[7] = 3u; }
+        else { snprintf(v[7], sizeof v[7], "nenastavena (PRŮVODCE >)"); ci[7] = 3u; }
     }
 
     int drew = 0;
@@ -4868,24 +4868,24 @@ static void app_gpsdo_render_calwiz(void)
 {
     int first = window_first(58);
     static char c_a[48], c_b[48], c_c[48], c_s[24], c_n[24], c_p[24];
-    static const char *const TIT[4] = { "Krok 1 / 4: kalibrace TDC", "Krok 2 / 4: zpozdeni kanalu B-A",
-                                         "Krok 3 / 4: nula intervalu A-B", "Krok 4 / 4: shrnuti" };
+    static const char *const TIT[4] = { "Krok 1 / 4: kalibrace TDC", "Krok 2 / 4: zpoždění kanálu B-A",
+                                         "Krok 3 / 4: nula intervalu A-B", "Krok 4 / 4: shrnutí" };
     static const char *const TXT[4][4] = {
-        { "Kalibrace tabulky TDC obou kanalu z ring oscilatoru (jako `tdc cal`).",
-          "Nepotrebuje zadny signal na vstupech.",
-          "Mereni se na ~1 s zastavi. Opakuj po zahrati pristroje a po",
-          "vyrazne zmene teploty." },
-        { "Pripoj signal (napr. 10 MHz, kabel jako pri mereni) na vstup A.",
-          "Vstup B nech volny: FPGA ho pro toto mereni privede z pinu A.",
-          "START zmeri zpozdeni B-A (~200 vzorku) a ulozi ho.",
-          "Odecita se u funkci SIRKA PULZU a STRIDA." },
-        { "Rozdel TENTYZ signal rozbocovacem (stejne kabely) na A i B.",
-          "START zmeri vzdalenost nejblizsi hrany B od hrany A.",
-          "Nula se ulozi jen pri rozptylu do 1 ns (jinak neni na A a B",
-          "tentyz signal) a odecita se od intervalu a faze A-B." },
-        { "Hotovo. Hodnoty se odecitaji hned a plati do restartu",
-          "(neukladaji se do flash).",
-          "Odpoj rozbocovac. ZPET (vpravo dole) vrati do okna",
+        { "Kalibrace tabulky TDC obou kanálu z ring oscilatoru (jako `tdc cal`).",
+          "Nepotřebuje žádný signál na vstupech.",
+          "Měření se na ~1 s zastaví. Opakuj po zahřátí přístroje a po",
+          "výrazně změně teploty." },
+        { "Připoj signál (napr. 10 MHz, kabel jako při měření) na vstup A.",
+          "Vstup B nech volný: FPGA ho pro toto měření přivede z pinu A.",
+          "START změří zpoždění B-A (~200 vzorků) a uloží ho.",
+          "Odečítá se u funkci ŠÍŘKA PULZU a STŘÍDA." },
+        { "Rozdel TENTÝŽ signál rozbočovačem (stejné kabely) na A i B.",
+          "START změří vzdálenost nejbližší hrany B od hrany A.",
+          "Nula se uloží jen při rozptylu do 1 ns (jinak není na A a B",
+          "tentýž signál) a odečítá se od intervalu a fáze A-B." },
+        { "Hotovo. Hodnoty se odečítají hned a platí do restartu",
+          "(neukládají se do flash).",
+          "Odpoj rozbočovač. ZPĚT (vpravo dole) vrátí do okna",
           "AUTOKALIBRACE." } };
     if (first) {
         view_set(58);
@@ -4899,7 +4899,7 @@ static void app_gpsdo_render_calwiz(void)
     }
     char va[44] = "", vb[44] = "--", vc[44] = "";
     uint8_t ca = 3u, cb = 3u, cc = 3u;
-    const char *la = "stav:", *lb = "vysledek:", *lc = "";
+    const char *la = "stav:", *lb = "výsledek:", *lc = "";
     const uint32_t now = HAL_GetTick();
     const int rc = fpga_freq_ev_pair_rc();
     /* 1,5 s od START: pri OPAKOVAT FpgaTask statistiku vynuluje az pri dalsim zaznamu, drive by se vyhodnotila stara */
@@ -4922,18 +4922,18 @@ static void app_gpsdo_render_calwiz(void)
         const int ok = fpga_freq_pw_skew(&ps, &sd, NULL);
         if (s_wz_run == 1u) {
             if (rc == -2)      { s_wz_run = 3u; snprintf(s_wz_why, sizeof s_wz_why, "jen protokol v3 (FW 0x05xx)"); }
-            else if (rc == -1) { s_wz_run = 3u; snprintf(s_wz_why, sizeof s_wz_why, "FPGA FW bez parovani"); }
+            else if (rc == -1) { s_wz_run = 3u; snprintf(s_wz_why, sizeof s_wz_why, "FPGA FW bez párování"); }
             else if (rc == 0)  { s_wz_run = 3u; snprintf(s_wz_why, sizeof s_wz_why, "SET_CONFIG do FPGA selhal"); }
             /* F-0306: pocet z BEZICI statistiky (po START znovu od nuly), ne z ulozene hodnoty -- ta drzi do prvnich
              * SKEW_MIN_N novych vzorku drivejsi kalibraci, takze nezdareny pokus o ni neprijde */
             else if (rc != 127 && settled && ok && ei.sk_n >= WZ_SKEW_N) s_wz_run = 2u;
-            else if ((uint32_t)(now - s_wz_t0) > WZ_TMO_MS) { s_wz_run = 3u; snprintf(s_wz_why, sizeof s_wz_why, "malo vzorku: signal na A?"); }
+            else if ((uint32_t)(now - s_wz_t0) > WZ_TMO_MS) { s_wz_run = 3u; snprintf(s_wz_why, sizeof s_wz_why, "málo vzorků: signál na A?"); }
         }
-        if (s_wz_run == 0u)      { snprintf(va, sizeof va, "ceka na START (signal na A)"); }
-        else if (s_wz_run == 1u) { snprintf(va, sizeof va, "bezi: vzorku %lu / %u", (unsigned long)ei.sk_n, (unsigned)WZ_SKEW_N); ca = 1u; }
+        if (s_wz_run == 0u)      { snprintf(va, sizeof va, "čeká na START (signál na A)"); }
+        else if (s_wz_run == 1u) { snprintf(va, sizeof va, "běží: vzorků %lu / %u", (unsigned long)ei.sk_n, (unsigned)WZ_SKEW_N); ca = 1u; }
         else if (s_wz_run == 2u) {
             char t[28], d[28];
-            snprintf(va, sizeof va, "HOTOVO, ulozeno"); ca = 0u;
+            snprintf(va, sizeof va, "HOTOVO, uloženo"); ca = 0u;
             ev_time_str(t, sizeof t, ps); wz_sd(d, sizeof d, sd);
             snprintf(vb, sizeof vb, "B-A %.12s, sd %.10s", t, d); cb = 0u;
         } else { snprintf(va, sizeof va, "%s", s_wz_why); ca = 2u; }
@@ -4942,27 +4942,27 @@ static void app_gpsdo_render_calwiz(void)
         const int z = fpga_freq_ti_zero_eval(&zm, &zsd, &zn);
         if (s_wz_run == 1u) {
             if (rc == -2)      { s_wz_run = 3u; snprintf(s_wz_why, sizeof s_wz_why, "jen protokol v3 (FW 0x05xx)"); }
-            else if (rc == -1) { s_wz_run = 3u; snprintf(s_wz_why, sizeof s_wz_why, "FPGA FW bez parovani"); }
+            else if (rc == -1) { s_wz_run = 3u; snprintf(s_wz_why, sizeof s_wz_why, "FPGA FW bez párování"); }
             else if (rc == 0)  { s_wz_run = 3u; snprintf(s_wz_why, sizeof s_wz_why, "SET_CONFIG do FPGA selhal"); }
             else if (rc != 127 && settled && zn >= WZ_NULL_N && z == 1) { fpga_freq_ti_offset_set(zm, 1); s_wz_run = 2u; }
-            else if (rc != 127 && settled && zn >= WZ_NULL_N && z < 0)  { s_wz_run = 3u; snprintf(s_wz_why, sizeof s_wz_why, "sd > 1 ns: ruzne signaly A a B"); }
-            else if ((uint32_t)(now - s_wz_t0) > WZ_TMO_MS)  { s_wz_run = 3u; snprintf(s_wz_why, sizeof s_wz_why, "zadny par A->B: signal na A, B?"); }
+            else if (rc != 127 && settled && zn >= WZ_NULL_N && z < 0)  { s_wz_run = 3u; snprintf(s_wz_why, sizeof s_wz_why, "sd > 1 ns: různé signály A a B"); }
+            else if ((uint32_t)(now - s_wz_t0) > WZ_TMO_MS)  { s_wz_run = 3u; snprintf(s_wz_why, sizeof s_wz_why, "žádný par A->B: signál na A, B?"); }
         }
-        if (s_wz_run == 0u)      { snprintf(va, sizeof va, "ceka na START (stejny signal A+B)"); }
-        else if (s_wz_run == 1u) { snprintf(va, sizeof va, "bezi: startu %lu / %u", (unsigned long)zn, (unsigned)WZ_NULL_N); ca = 1u; }
+        if (s_wz_run == 0u)      { snprintf(va, sizeof va, "čeká na START (stejný signál A+B)"); }
+        else if (s_wz_run == 1u) { snprintf(va, sizeof va, "běží: startu %lu / %u", (unsigned long)zn, (unsigned)WZ_NULL_N); ca = 1u; }
         else if (s_wz_run == 2u) {
             double off = 0.0; char t[28], d[28];
             (void)fpga_freq_ti_offset(&off);
-            snprintf(va, sizeof va, "HOTOVO, ulozeno"); ca = 0u;
+            snprintf(va, sizeof va, "HOTOVO, uloženo"); ca = 0u;
             ev_time_str(t, sizeof t, off); wz_sd(d, sizeof d, zsd);
             snprintf(vb, sizeof vb, "nula %.12s, sd %.10s", t, d); cb = 0u;
         } else { snprintf(va, sizeof va, "%s", s_wz_why); ca = 2u; }
     } else {                                              /* shrnuti */
         double ps = 0.0, sd = 0.0, off = 0.0; uint32_t n = 0u; char t[28];
         ak_tdc_state(va, sizeof va, &ca);
-        la = "TDC kalibrace:"; lb = "zpozdeni B-A:"; lc = "nula intervalu A-B:";
+        la = "TDC kalibrace:"; lb = "zpoždění B-A:"; lc = "nula intervalu A-B:";
         if (fpga_freq_pw_skew(&ps, &sd, &n)) { ev_time_str(t, sizeof t, ps); snprintf(vb, sizeof vb, "%s (%lu vz.)", t, (unsigned long)n); cb = 0u; }
-        else snprintf(vb, sizeof vb, "nezmereno");
+        else snprintf(vb, sizeof vb, "nezměřeno");
         if (fpga_freq_ti_offset(&off)) { ev_time_str(t, sizeof t, off); snprintf(vc, sizeof vc, "%s", t); cc = 0u; }
         else snprintf(vc, sizeof vc, "nenastavena");
     }
@@ -4978,7 +4978,7 @@ static void app_gpsdo_render_calwiz(void)
         if (first || dchg(c_c, sizeof c_c, key)) { kv_row_live(334, lc, vc, wz_col(cc), first); drew = 1; }
     }
     wz_btn(WZ_START_RECT, (s_wz_step < 3u) ? ((s_wz_run == 0u) ? "START" : "OPAKOVAT") : "", c_s, first, &drew);
-    wz_btn(WZ_NEXT_RECT,  (s_wz_step < 3u) ? ((s_wz_run == 2u) ? "DALSI >" : "PRESKOCIT >") : "", c_n, first, &drew);
+    wz_btn(WZ_NEXT_RECT,  (s_wz_step < 3u) ? ((s_wz_run == 2u) ? "DALŠÍ >" : "PŘESKOČIT >") : "", c_n, first, &drew);
     wz_btn(WZ_PREV_RECT,  (s_wz_step > 0u) ? "< PREDCH." : "", c_p, first, &drew);
     if (drew) present_now();
 }
@@ -5052,7 +5052,7 @@ static void app_gpsdo_render_adret(void)
             s_dm_nom = (nn > 0.0) ? nn : screen_main_freq_hz();
         }
         window_chrome("ADRET: FÁZE NORMÁLU", WIN_TITLE_Y);
-        ui_card_t cg = {.rect = AD_CARD_G, .header_label = "Faze f - f0 (integrovana z 1 s vzorku)"};
+        ui_card_t cg = {.rect = AD_CARD_G, .header_label = "Fáze f - f0 (integrovaná z 1 s vzorků)"};
         ui_card_render_chrome(&cg);
         ui_card_t cn = {.rect = AD_CARD_N};
         ui_card_render_chrome(&cn);
@@ -5075,7 +5075,7 @@ static void app_gpsdo_render_adret(void)
     prim_fill_rect((prim_rect_t){24, 88, 740, 160}, UI_COLOR_BG_CARD, PRIM_BLEND_REPLACE);   /* plocha + popisky (karta zustava) */
     if (!ok) {
         prim_draw_text((prim_point_t){(int16_t)(AD_PLOT.x + AD_PLOT.w / 2), (int16_t)(AD_PLOT.y + AD_PLOT.h / 2)},
-                       "Cekam na data (>= 4 vzorky)...", &ui_font_sans_18, UI_COLOR_INK_4, PRIM_ALIGN_CENTER);
+                       "Čekám na data (>= 4 vzorky)...", &ui_font_sans_18, UI_COLOR_INK_4, PRIM_ALIGN_CENTER);
     } else {
         double lo = a.x_min_ns, hi = a.x_max_ns;
         double span = hi - lo;
@@ -5116,7 +5116,7 @@ static void app_gpsdo_render_adret(void)
     if (first || dchg(c_df, sizeof c_df, b)) { kv_row_live(298, "Df/f vs f0:", b, UI_COLOR_ACC, first); }
     if (ok) { ad_fmt_time(t1, sizeof t1, a.x_end_ns); snprintf(b, sizeof b, "%s za %lu s", t1, (unsigned long)a.n); }
     else snprintf(b, sizeof b, "--");
-    if (first || dchg(c_ph, sizeof c_ph, b)) { kv_row_live(330, "Posuv faze:", b, UI_COLOR_INK, first); }
+    if (first || dchg(c_ph, sizeof c_ph, b)) { kv_row_live(330, "Posuv fáze:", b, UI_COLOR_INK, first); }
     if (ok) { ad_fmt_time(t1, sizeof t1, a.mean * 86400.0 * 1e9); snprintf(b, sizeof b, "%s / 24 h", t1); }
     else snprintf(b, sizeof b, "--");
     if (first || dchg(c_pr, sizeof c_pr, b)) { kv_row_live(362, "Rozchod:", b, UI_COLOR_INK_2, first); }
@@ -5188,20 +5188,20 @@ static void app_gpsdo_render_reference(void)
     if (first) {
         view_set(14);
         window_chrome("REFERENCE  Si5356", WIN_TITLE_Y);
-        ui_card_t c = {.rect = DG_CARD_FULL_B, .header_label = "Referencni hodiny FPGA"};
+        ui_card_t c = {.rect = DG_CARD_FULL_B, .header_label = "Referenční hodiny FPGA"};
         ui_card_render_chrome(&c);
         prim_draw_text((prim_point_t){DG_LLBL, 112}, "Vstup:",  &ui_font_sans_18, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
         prim_draw_text((prim_point_t){(int16_t)(DG_LLBL+150), 112}, "10 MHz -> VCO 2,2 GHz (N=220) /22"   /* U06: /17,6 zbylo z pokusu 125 MHz (FW 0x0421/22) */, &ui_font_mono_18, UI_COLOR_INK_2, PRIM_ALIGN_LEFT);
-        prim_draw_text((prim_point_t){DG_LLBL, 148}, "Vystup:", &ui_font_sans_18, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
-        prim_draw_text((prim_point_t){(int16_t)(DG_LLBL+150), 148}, "CLK0/1 = 100 MHz (bez fazi)", &ui_font_mono_18, UI_COLOR_INK_2, PRIM_ALIGN_LEFT);
-        prim_draw_text((prim_point_t){DG_LLBL, 184}, "Pouziti:",&ui_font_sans_18, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
+        prim_draw_text((prim_point_t){DG_LLBL, 148}, "Výstup:", &ui_font_sans_18, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
+        prim_draw_text((prim_point_t){(int16_t)(DG_LLBL+150), 148}, "CLK0/1 = 100 MHz (bez fázi)", &ui_font_mono_18, UI_COLOR_INK_2, PRIM_ALIGN_LEFT);
+        prim_draw_text((prim_point_t){DG_LLBL, 184}, "Použití:",&ui_font_sans_18, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
         prim_draw_text((prim_point_t){(int16_t)(DG_LLBL+150), 184}, "hodiny FPGA (carry-chain TDC)", &ui_font_mono_18, UI_COLOR_INK_2, PRIM_ALIGN_LEFT);
         prim_draw_text((prim_point_t){DG_LLBL, 240}, "Stav (reg 218):", &ui_font_sans_18, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
         /* 🔴 Sticky radek: registr 218 je ZIVY, takze kratky vypadek reference
          * mezi dvema ctenimi (2x/s) by zmizel beze stopy — a mereni porizena
          * mezitim jsou pritom neplatna. Reg 247 ho podrzi. */
-        prim_draw_text((prim_point_t){DG_LLBL, 276}, "Od vynulovani (247):", &ui_font_sans_18, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
-        prim_draw_text((prim_point_t){DG_LLBL, 330}, "Presnost = ppm vstupnich 10 MHz (Si5356).", &ui_font_sans_18, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
+        prim_draw_text((prim_point_t){DG_LLBL, 276}, "Od vynulování (247):", &ui_font_sans_18, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
+        prim_draw_text((prim_point_t){DG_LLBL, 330}, "Přesnost = ppm vstupních 10 MHz (Si5356).", &ui_font_sans_18, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
         ui_button_t cb = {.rect = REF_CLR_RECT, .variant = UI_BUTTON_NORMAL, .label = "VYNULOVAT"};
         ui_button_render(&cb);
         c_lock[0] = c_stk[0] = '\0';
@@ -5303,8 +5303,8 @@ static int gen_draw_vals(int i, int force)
     char val[24], sx[24];
     gen_fmt_hz(val, sizeof val, g_si_gen[i].freq_hz, g_si_gen[i].mhz);
     if (!on) strncat(val, "  VYP", sizeof val - strlen(val) - 1);
-    const char *stx = pend ? "zapisuji..." :
-                      st == SI5356_GEN_OK ? "zapsano do cipu" :
+    const char *stx = pend ? "zapisují..." :
+                      st == SI5356_GEN_OK ? "zapsáno do čipu" :
                       st == SI5356_GEN_ERR_I2C ? "CHYBA I2C!" : "MIMO ROZSAH!";
     prim_color_t sc = pend ? UI_COLOR_INK_3 : st == SI5356_GEN_OK ? UI_COLOR_OK : UI_COLOR_BAD;
     snprintf(sx, sizeof sx, "%s", stx);
@@ -5338,7 +5338,7 @@ static void app_gpsdo_render_generator(void)
         gen_draw_btns(i);
         (void)gen_draw_vals(i, 1);
     }
-    prim_draw_text((prim_point_t){30, 447}, "CLK0/1 = 100 MHz reference FPGA (pevne)",
+    prim_draw_text((prim_point_t){30, 447}, "CLK0/1 = 100 MHz reference FPGA (pevně)",
                    &ui_font_sans_16, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
     present_now();
 }
@@ -5418,7 +5418,7 @@ static void gpscfg_draw_btns(void)
 {
     prim_fill_rect((prim_rect_t){392, (int16_t)(GPSCFG_ROW1_Y - 2), 386, 68}, UI_COLOR_BG_CARD, PRIM_BLEND_REPLACE);
     prim_fill_rect((prim_rect_t){392, (int16_t)(GPSCFG_ROW2_Y - 2), 386, 68}, UI_COLOR_BG_CARD, PRIM_BLEND_REPLACE);
-    const char *pn = "VLASTNI";
+    const char *pn = "VLASTNÍ";
     for (unsigned i = 0; i < GPSCFG_PRESET_N; i++) if (GPSCFG_PRESETS[i].vf == gpscfg_vf()) pn = GPSCFG_PRESETS[i].name;
     ui_button_t b[6] = {
         {.rect = GPSCFG_L_MINUS,  .variant = UI_BUTTON_NORMAL, .label = "-"},
@@ -5441,7 +5441,7 @@ static int gpscfg_draw_vals(int force)
     snprintf(v, sizeof v, "%u", (unsigned)gpscfg_vf());   /* BEZ znaku %: mono_25 je subset (nema '%'), jednotka je v popisku radku */
     int16_t ns = gps_cable_delay_ns();
     snprintf(d, sizeof d, "%d ns", (int)ns);
-    snprintf(s, sizeof s, "%s", dm ? "posilano do prijimace" : "bez kompenzace (0 ns)");
+    snprintf(s, sizeof s, "%s", dm ? "posíláno do přijímače" : "bez kompenzace (0 ns)");
     if (force) { c_l[0] = c_v[0] = c_d[0] = c_s[0] = '\0'; }
     int drew = 0;
     if (dchg(c_l, sizeof c_l, l)) { dtext_tall(250, (int16_t)(GPSCFG_ROW1_Y + 42), 130, l, UI_COLOR_ACC, &ui_font_mono_25); drew = 1; }
@@ -5456,17 +5456,17 @@ static void app_gpsdo_render_gpscfg(void)
     window_prep();
     view_set(53);
     window_chrome("NASTAVENÍ GPS", WIN_TITLE_Y);
-    ui_card_t c = {.rect = GPSCFG_CARD, .header_label = "Antenni koax (zpozdeni pulzu 1PPS)"};
+    ui_card_t c = {.rect = GPSCFG_CARD, .header_label = "Anténní koax (zpoždění pulzu 1PPS)"};
     ui_card_render_chrome(&c);
     ui_card_t n = {.rect = GPSCFG_NOTE};
     ui_card_render_chrome(&n);
-    dlabel(30, (int16_t)(GPSCFG_ROW1_Y + 40), "Delka kabelu");
+    dlabel(30, (int16_t)(GPSCFG_ROW1_Y + 40), "Délka kabelu");
     dlabel(30, (int16_t)(GPSCFG_ROW2_Y + 40), "Rychl. faktor [%]");
-    dlabel(30, 278, "Zpozdeni");
+    dlabel(30, 278, "Zpoždění");
     static const char *const NOTE[3] = {
-        "Zpozdeni = delka / (c * faktor), c = 0,2998 m/ns. Posila se do prijimace (UBX-CFG-TP5",
-        "antCableDelay): modul posune pulz 1PPS dopredu, aby odpovidal antene, ne konci kabelu.",
-        "Smycka GPSDO je relativni: zpozdeni meni polohu pulzu proti UTC, ne jeji stabilitu.",
+        "Zpoždění = délka / (c * faktor), c = 0,2998 m/ns. Posílá se do přijímače (UBX-CFG-TP5",
+        "antCableDelay): modul posune pulz 1PPS dopředu, aby odpovídal anténě, ne konci kabelu.",
+        "Smyčka GPSDO je relativní: zpoždění mění polohu pulzu proti UTC, ne její stabilitu.",
     };
     for (int i = 0; i < 3; i++)
         prim_draw_text((prim_point_t){30, (int16_t)(GPSCFG_NOTE.y + 28 + 26 * i)}, NOTE[i],
@@ -5600,7 +5600,7 @@ static float pm_hold_mult(void)
  * Po editaci WARN "Zmeneno...", po ULOZIT OK/BAD vysledek zapisu. */
 static void kalib_status_redraw(const char *msg, prim_color_t col)
 {
-    if (!msg || !msg[0]) { msg = "Zmena se projevi ihned; ULOZIT zapise do W25Q (prezije reset)."; col = UI_COLOR_INK_4; }
+    if (!msg || !msg[0]) { msg = "Změna se projeví ihned; ULOŽIT zapíše do W25Q (přežije reset)."; col = UI_COLOR_INK_4; }
     dtext(DG_LLBL, 402, 550, msg, col, &ui_font_sans_16);   /* 550 px: konci pred tlacitky -/+ 5. radku (x 588) */
 }
 
@@ -5615,7 +5615,7 @@ static void kalib_step(int i, int dir)
     prim_set_target(&s_fb);
     prim_reset_clip();
     kalib_row_redraw(i);
-    kalib_status_redraw("Zmeneno (neulozeno): ULOZIT pro trvaly zapis.", UI_COLOR_WARN);
+    kalib_status_redraw("Změněno (neuloženo): ULOŽIT pro trvalý zápis.", UI_COLOR_WARN);
     present_now();
 }
 
@@ -5624,16 +5624,16 @@ static void app_gpsdo_render_kalib(void)
     window_prep();
     view_set(15);
     window_chrome("KALIBRACE", WIN_TITLE_Y);
-    ui_button_t save = {.rect = KALIB_SAVE_RECT, .variant = UI_BUTTON_ACTIVE, .label = "ULOZIT"};
+    ui_button_t save = {.rect = KALIB_SAVE_RECT, .variant = UI_BUTTON_ACTIVE, .label = "ULOŽIT"};
     ui_button_render(&save);
     ui_button_t acb = {.rect = KALIB_AUTOCAL_RECT, .variant = UI_BUTTON_NORMAL, .label = "AUTO-CAL"};
     ui_button_render(&acb);
-    ui_button_t wzb = {.rect = KALIB_WIZ_RECT, .variant = UI_BUTTON_NORMAL, .label = "PRUVODCE >"};
+    ui_button_t wzb = {.rect = KALIB_WIZ_RECT, .variant = UI_BUTTON_NORMAL, .label = "PRŮVODCE >"};
     ui_button_render(&wzb);
     /* Karta 348 px (bylo 320) — 4 radky s 60px tlacitky (roztec66, radek1..4
      * konci 308+30=338) + 2 readonly radky (346/374) + status (402) uz presahly
      * puvodnich 320; 348 je konci presne pred paticnkou (62+348=410, footer 417). */
-    ui_card_t c = {.rect = {DG_LX, 62, 764, 348}, .header_label = "Kalibracni konstanty"};
+    ui_card_t c = {.rect = {DG_LX, 62, 764, 348}, .header_label = "Kalibrační konstanty"};
     ui_card_render_chrome(&c);
 
     for (int i = 0; i < KALIB_ROW_N; i++) {
@@ -5775,7 +5775,7 @@ static void ocxo_gauge_draw(void)
     char vb[24];
     int mvv = (int)(mv + 0.5f);
     if (vc->valid) snprintf(vb, sizeof vb, "%d,%03d V", mvv / 1000, mvv % 1000);
-    else           snprintf(vb, sizeof vb, "-- (stale)");
+    else           snprintf(vb, sizeof vb, "-- (stále)");
     prim_draw_text((prim_point_t){OCXO_G_CX, OCXO_G_CY + 30}, vb, &ui_font_mono_25,
                    vc->valid ? UI_COLOR_ACC : UI_COLOR_INK_4, PRIM_ALIGN_CENTER);
 }
@@ -5863,12 +5863,12 @@ static void app_gpsdo_render_holdover(void)
         window_chrome("HOLDOVER", WIN_TITLE_Y);
         ui_card_t c = {.rect = DG_CARD_FULL_TALL, .header_label = "Stav disciplinace GPSDO"};
         ui_card_render_chrome(&c);
-        prim_draw_text((prim_point_t){DG_LLBL, 122}, "Rezim:", &ui_font_sans_18, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
+        prim_draw_text((prim_point_t){DG_LLBL, 122}, "Režim:", &ui_font_sans_18, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
         /* ⚠️ baseline 344 -> 352 (HW pruchod 2026-08-15): sans_18 ma ascent 18,
          * takze text zacinal na 326 a lezel UVNITR drift-kuzele (CONE_Y 286..338).
          * Kuzel zaroven posunut na 282..328 -> text 334..357, karta konci 362. */
         prim_draw_text((prim_point_t){DG_LLBL, 384},
-                       "FLL=ladeni  LOCK=PLL na 1PPS  HOLDOVER=bez 1PPS, drzi DAC  WARMUP=nabeh OCXO",
+                       "FLL=ladění  LOCK=PLL na 1PPS  HOLDOVER=bez 1PPS, drží DAC  WARMUP=náběh OCXO",
                        &ui_font_sans_16, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
         c_st[0] = c_gps[0] = c_tp[0] = c_ocxo[0] = c_since[0] = '\0';
     }
@@ -5891,7 +5891,7 @@ static void app_gpsdo_render_holdover(void)
         prim_draw_text((prim_point_t){(int16_t)(DG_LLBL + 120), 124}, sl, &ui_font_mono_25, sc, PRIM_ALIGN_LEFT);
     }
     char b[48];
-    snprintf(b, sizeof b, "%s", g.valid ? (g.fix_mode == 3 ? "3D fix" : "2D fix") : (g.fixes > 0 ? "ztracen" : "zadny"));
+    snprintf(b, sizeof b, "%s", g.valid ? (g.fix_mode == 3 ? "3D fix" : "2D fix") : (g.fixes > 0 ? "ztracen" : "žádný"));
     { prim_color_t vc = g.valid ? UI_COLOR_OK : UI_COLOR_INK_2; int chg = dchg(c_gps, sizeof c_gps, b);
       if (first) kv_row(160, "GPS lock:", b, vc); else if (chg) kv_row_narrow(160, b, vc); }
     snprintf(b, sizeof b, "%s", g.fix_quality ? "1PPS (FPGA)" : "10 Hz bez fixu");
@@ -5915,7 +5915,7 @@ static void app_gpsdo_render_holdover(void)
       if (first) kv_row(232, "OCXO tepl.:", b, oc); else if (chg) kv_row_narrow(232, b, oc); }
     screen_main_fmt_dur(b, (int)sizeof b, (int32_t)st_s);   /* U05: doba ve stavu smycky (s / min / h / d) */
     int since_chg = dchg(c_since, sizeof c_since, b);
-    if (first) kv_row(268, "V rezimu:", b, UI_COLOR_INK_2); else if (since_chg) kv_row_narrow(268, b, UI_COLOR_INK_2);
+    if (first) kv_row(268, "V režimu:", b, UI_COLOR_INK_2); else if (since_chg) kv_row_narrow(268, b, UI_COLOR_INK_2);
     if ((g_fx_enabled & FX_HOLD_CONE) && (first || since_chg))   /* drift-prediction kuzel (efekt) */
         holdover_cone_draw(st, st_s);
     if (g_fx_enabled & FX_OCXO_GAUGE) {          /* analogovy budik OCXO Vc (efekt) */
@@ -6008,10 +6008,10 @@ static void app_gpsdo_render_survey(void)
     if (first) {
         view_set(32);
         window_chrome("SELF-SURVEY", WIN_TITLE_Y);
-        ui_card_t c = {.rect = DG_CARD_FULL_B, .header_label = "Prumerovani polohy"};
+        ui_card_t c = {.rect = DG_CARD_FULL_B, .header_label = "Průměrování polohy"};
         ui_card_render_chrome(&c);
         prim_draw_text((prim_point_t){DG_LLBL, 344},
-                       "Rozptyl = sigma jednotlivych fixu (s N neklesa). TMODE2 = best-effort (timing RX).",
+                       "Rozptyl = sigma jednotlivých fixu (s N neklesá). TMODE2 = best-effort (timing RX).",
                        &ui_font_sans_18, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
         c_st[0] = c_n[0] = c_sp[0] = c_pos[0] = '\0';
         /* Neni-li zivy survey a mame ulozeny vysledek (syscfg), zobraz ho (HOTOVO). */
@@ -6025,12 +6025,12 @@ static void app_gpsdo_render_survey(void)
                       .label = s_survey.active ? "STOP" : "SPUSTIT"};   /* label=AKCE (F-0141) */
     if (first) ui_button_render(&tg);
     char b[44];
-    snprintf(b, sizeof b, "%s", s_survey.active ? "BEZI" : (s_survey.n ? "HOTOVO" : "necinny"));
+    snprintf(b, sizeof b, "%s", s_survey.active ? "BĚŽÍ" : (s_survey.n ? "HOTOVO" : "nečinný"));
     if (first || dchg(c_st, sizeof c_st, b))
         kv_row_live(116, "Stav:", b, s_survey.active ? UI_COLOR_OK : (s_survey.n ? UI_COLOR_ACC : UI_COLOR_INK_3), first);
     snprintf(b, sizeof b, "%lu  (%lu s)", (unsigned long)s_survey.n,
              (unsigned long)(s_survey.active ? (g_uptime_s - s_survey.t_start_s) : 0u));
-    if (first || dchg(c_n, sizeof c_n, b)) kv_row_live(152, "Vzorku:", b, UI_COLOR_INK_2, first);
+    if (first || dchg(c_n, sizeof c_n, b)) kv_row_live(152, "Vzorků:", b, UI_COLOR_INK_2, first);
     if (s_survey.n >= 2) { int mm = (int)(s_survey.spread_m * 1000.0f + 0.5f);
                            snprintf(b, sizeof b, "%d.%03d m", mm / 1000, mm % 1000); }
     else                 snprintf(b, sizeof b, "--");
@@ -6074,7 +6074,7 @@ static void setups_render_dynamic(void)
     prim_draw_text((prim_point_t){160, 162}, sn, &ui_font_mono_52, UI_COLOR_INK, PRIM_ALIGN_CENTER);
     /* Stav slotu. */
     prim_fill_rect((prim_rect_t){300, 120, 470, 34}, UI_COLOR_BG_CARD, PRIM_BLEND_REPLACE);
-    prim_draw_text((prim_point_t){300, 150}, used ? "obsazen" : "prazdny", &ui_font_mono_25,
+    prim_draw_text((prim_point_t){300, 150}, used ? "obsazen" : "prázdný", &ui_font_mono_25,
                    used ? UI_COLOR_OK : UI_COLOR_INK_4, PRIM_ALIGN_LEFT);
     /* Prehled vsech slotu (1..N; obsazene cislem, prazdne teckou). */
     char ov[40]; int p = 0;
@@ -6090,11 +6090,11 @@ static void setups_render_dynamic(void)
     if (s_setup_msg) {
         const char *m; prim_color_t col;
         switch (s_setup_msg) {
-        case 1:  m = "Ulozeno.";                col = UI_COLOR_OK;    break;
-        case 2:  m = "Nacteno (aplikovano).";   col = UI_COLOR_OK;    break;
-        case 3:  m = "Smazano.";                col = UI_COLOR_INK_2; break;
-        case 5:  m = "Slot je prazdny.";        col = UI_COLOR_WARN;  break;
-        default: m = "Chyba zapisu do flash!";  col = UI_COLOR_BAD;   break;
+        case 1:  m = "Uloženo.";                col = UI_COLOR_OK;    break;
+        case 2:  m = "Načteno (aplikováno).";   col = UI_COLOR_OK;    break;
+        case 3:  m = "Smazáno.";                col = UI_COLOR_INK_2; break;
+        case 5:  m = "Slot je prázdný.";        col = UI_COLOR_WARN;  break;
+        default: m = "Chyba zápisu do flash!";  col = UI_COLOR_BAD;   break;
         }
         prim_draw_text((prim_point_t){40, 300}, m, &ui_font_sans_18, col, PRIM_ALIGN_LEFT);
     }
@@ -6116,8 +6116,8 @@ static void setups_render_dynamic(void)
     if (s_setup_erase_stage)
         prim_draw_text((prim_point_t){DG_LLBL, 386},
                        (s_setup_erase_stage == 2)
-                           ? "!!! DALSI STISK NEVRATNE SMAZE TENTO SLOT !!!"
-                           : "Smaze cely slot. Potvrd 2x (jinak se po 6 s zrusi).",
+                           ? "!!! DALŠÍ STISK NEVRATNÉ SMAŽE TENTO SLOT !!!"
+                           : "Smaže celý slot. Potvrd 2x (jinak se po 6 s zruší).",
                        &ui_font_sans_18, UI_COLOR_BAD, PRIM_ALIGN_LEFT);
 }
 
@@ -6128,18 +6128,18 @@ static void app_gpsdo_render_setups(void)
         view_set(33);
         window_chrome("SESTAVY", WIN_TITLE_Y);
         s_setup_erase_stage = 0;           /* pri vstupu do okna vzdy neaktivni */
-        ui_card_t c = {.rect = DG_CARD_FULL_B, .header_label = "Ulozene profily nastaveni (slot 1-8)"};
+        ui_card_t c = {.rect = DG_CARD_FULL_B, .header_label = "Uložené profily nastavení (slot 1-8)"};
         ui_card_render_chrome(&c);
         ui_button_t sm = {.rect = SET_SLOT_MINUS, .variant = UI_BUTTON_NORMAL, .label = "-"};
         ui_button_t sp = {.rect = SET_SLOT_PLUS,  .variant = UI_BUTTON_NORMAL, .label = "+"};
         ui_button_render(&sm); ui_button_render(&sp);
         prim_draw_text((prim_point_t){40, 236}, "Slot:", &ui_font_sans_18, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
-        ui_button_t bsv = {.rect = SETUP_SAVE_RECT,  .variant = UI_BUTTON_NORMAL, .label = "ULOZIT"};
-        ui_button_t bld = {.rect = SETUP_LOAD_RECT,  .variant = UI_BUTTON_NORMAL, .label = "NACIST"};
+        ui_button_t bsv = {.rect = SETUP_SAVE_RECT,  .variant = UI_BUTTON_NORMAL, .label = "ULOŽIT"};
+        ui_button_t bld = {.rect = SETUP_LOAD_RECT,  .variant = UI_BUTTON_NORMAL, .label = "NAČÍST"};
         ui_button_render(&bsv); ui_button_render(&bld);
         /* SETUP_ERASE_RECT kresli setups_render_dynamic() (2x potvrzeni, F-0141). */
         prim_draw_text((prim_point_t){40, 344},
-                       "Profil = jas/tema/jazyk/zvuk/zona/efekty/Math+limity. Ulozeno ve W25Q.",
+                       "Profil = jas/téma/jazyk/zvuk/zóna/efekty/Math+limity. Uloženo ve W25Q.",
                        &ui_font_sans_18, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
     }
     setups_render_dynamic();
@@ -6203,7 +6203,7 @@ static void app_gpsdo_render_datalog(void)
         view_set(17);
         window_chrome("DATALOG", WIN_TITLE_Y);
         ui_card_t c = {.rect = DG_CARD_FULL_B,
-                       .header_label = "Zaznam: f, teploty, Vc, DAC, GPS (32 B, kruhovy log)"};   /* U12 */
+                       .header_label = "Záznam: f, teploty, Vc, DAC, GPS (32 B, kruhový log)"};   /* U12 */
         ui_card_render_chrome(&c);
         c_stav[0] = c_rec[0] = c_seq[0] = c_err[0] = '\0';
         c_erase = 0xFF;
@@ -6271,8 +6271,8 @@ static void app_gpsdo_render_datalog(void)
         if (s_dl_erase_stage)
             prim_draw_text((prim_point_t){DG_LLBL, 386},
                            (s_dl_erase_stage == 2)
-                               ? "!!! DALSI STISK SMAZE CELY LOG (nevratne) !!!"
-                               : "Smaze VSECHNY zaznamy. Potvrd 2x (jinak se po 6 s zrusi).",
+                               ? "!!! DALŠÍ STISK SMAŽE CELÝ LOG (nevratné) !!!"
+                               : "Smaže VŠECHNY záznamy. Potvrd 2x (jinak se po 6 s zruší).",
                            &ui_font_sans_18, UI_COLOR_BAD, PRIM_ALIGN_LEFT);
     }
 
@@ -6282,9 +6282,9 @@ static void app_gpsdo_render_datalog(void)
      * prodleva. Bez teto hlasky vypada tlacitko mrtve — a prave to byl puvodni
      * symptom, kvuli kteremu se ta prace z UiTasku stehovala pryc. */
     if (g_qspi_req_busy || g_datalog_store_req != 0xFFu || g_datalog_period_req)
-        snprintf(b, sizeof b, "PRACUJI... (cekej)");
-    else if (g_datalog_erase_busy) snprintf(b, sizeof b, "MAZU LOG... (cekej)");
-    else snprintf(b, sizeof b, "%s (%s)", st.ready ? (st.enabled ? "BEZI" : "ZASTAVEN") : "NEDOSTUPNE",
+        snprintf(b, sizeof b, "PRACUJÍ... (čekej)");
+    else if (g_datalog_erase_busy) snprintf(b, sizeof b, "MAŽU LOG... (čekej)");
+    else snprintf(b, sizeof b, "%s (%s)", st.ready ? (st.enabled ? "BĚŽÍ" : "ZASTAVEN") : "NEDOSTUPNÉ",
                   st.backend);
     if (first || dchg(c_stav, sizeof c_stav, b))
         kv_row_live(116, "Stav:", b,
@@ -6294,9 +6294,9 @@ static void app_gpsdo_render_datalog(void)
 
     /* Zaznamy + kolik dni to pri 10 s/zaznam vydrzi nez se zacne prepisovat. */
     snprintf(b, sizeof b, "%lu / %lu%s", (unsigned long)st.records,
-             (unsigned long)st.capacity_rec, st.wrapped ? " (prepis)" : "");
+             (unsigned long)st.capacity_rec, st.wrapped ? " (přepis)" : "");
     if (first || dchg(c_rec, sizeof c_rec, b)) {
-        kv_row_live(152, "Zaznamu:", b, UI_COLOR_INK_2, first);
+        kv_row_live(152, "Záznamů:", b, UI_COLOR_INK_2, first);
         /* Zaplnenost kruhoveho logu. 🔴 Po pretoceni je log TRVALE 100 % plny a
          * cislo „zaznamu" uz neroste — bez prouzku to vypada, ze se zastavil.
          * Amber prave po wrapu: od te chvile se nejstarsi data prepisuji. */
@@ -6311,18 +6311,18 @@ static void app_gpsdo_render_datalog(void)
         unsigned long dni = (unsigned long)((uint64_t)st.capacity_rec * datalog_period_s() / 86400u);
         /* U24 (revize UI 2026-11-26): log zabira jen ~1/3 regionu DATA (W25Q_DATALOG_SIZE), drive se ukazoval
          * cely region (63 MB), jako by log zaplnil celou flash. */
-        snprintf(b, sizeof b, "%lu dni (%lu z %lu MB)", dni,
+        snprintf(b, sizeof b, "%lu dní (%lu z %lu MB)", dni,
                  (unsigned long)(((uint64_t)st.capacity_rec * 32u) / (1024u * 1024u)),
                  (unsigned long)(W25Q_DATA_SIZE / (1024u * 1024u)));
         kv_row(188, "Kapacita:", b, UI_COLOR_INK_2);
     }
 
     snprintf(b, sizeof b, "%lu", (unsigned long)st.last_seq);
-    if (first || dchg(c_seq, sizeof c_seq, b)) kv_row_live(224, "Posledni seq:", b, UI_COLOR_INK_2, first);
+    if (first || dchg(c_seq, sizeof c_seq, b)) kv_row_live(224, "Poslední seq:", b, UI_COLOR_INK_2, first);
 
     snprintf(b, sizeof b, "%lu", (unsigned long)st.write_errors);
     if (first || dchg(c_err, sizeof c_err, b))
-        kv_row_live(260, "Chyb zapisu:", b, st.write_errors ? UI_COLOR_WARN : UI_COLOR_INK_2, first);
+        kv_row_live(260, "Chyb zápisu:", b, st.write_errors ? UI_COLOR_WARN : UI_COLOR_INK_2, first);
 
     /* U12 (revize UI 2026-11-26): radek "f + teploty + Vc + GPS lock; SD karta pripravena" na baseline 344 lezel
      * v radku ovladacu (292..354) a tlacitko "-" ho prekryvalo. Obsah zaznamu je ted v hlavicce karty, zminka
@@ -6398,21 +6398,21 @@ static void app_gpsdo_render_wizard(void)
         view_set(40);
         window_chrome("PRŮVODCE KALIBRACÍ", WIN_TITLE_Y);
         ui_card_t c = {.rect = {DG_LX, 62, 764, 300},
-                       .header_label = "Kalibrace delice podle multimetru"};
+                       .header_label = "Kalibrace děliče podle multimetru"};
         ui_card_render_chrome(&c);
-        prim_draw_text((prim_point_t){260, 136}, "1. zmer vetev multimetrem",
+        prim_draw_text((prim_point_t){260, 136}, "1. zmer větev multimetrem",
                        &ui_font_sans_18, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
-        prim_draw_text((prim_point_t){ 32, 204}, "Pristroj mereni:", &ui_font_sans_18, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
+        prim_draw_text((prim_point_t){ 32, 204}, "Přístroj měření:", &ui_font_sans_18, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
         prim_draw_text((prim_point_t){ 32, 272}, "2. navol, co ukazuje multimetr:", &ui_font_sans_18, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
-        prim_draw_text((prim_point_t){ 32, 340}, "Novy gain:", &ui_font_sans_18, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
+        prim_draw_text((prim_point_t){ 32, 340}, "Nový gain:", &ui_font_sans_18, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
         ui_button_t mb = {.rect = WIZ_MINUS, .variant = UI_BUTTON_NORMAL, .label = "-"};
         ui_button_t pb = {.rect = WIZ_PLUS,  .variant = UI_BUTTON_NORMAL, .label = "+"};
-        ui_button_t ab = {.rect = WIZ_APPLY_RECT, .variant = UI_BUTTON_NORMAL, .label = "POUZIT"};
-        ui_button_t sb = {.rect = WIZ_SAVE_RECT,  .variant = UI_BUTTON_NORMAL, .label = "ULOZIT"};
+        ui_button_t ab = {.rect = WIZ_APPLY_RECT, .variant = UI_BUTTON_NORMAL, .label = "POUŽÍT"};
+        ui_button_t sb = {.rect = WIZ_SAVE_RECT,  .variant = UI_BUTTON_NORMAL, .label = "ULOŽIT"};
         ui_button_render(&mb); ui_button_render(&pb);
         ui_button_render(&ab); ui_button_render(&sb);
         prim_draw_text((prim_point_t){DG_LLBL, 388},
-                       "POUZIT zmeni gain hned (zkontroluj radek Pristroj); ULOZIT ho zapise do W25Q.",
+                       "POUŽÍT změní gain hned (zkontroluj řádek Přístroj); ULOŽIT ho zapíše do W25Q.",
                        &ui_font_sans_18, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
         wiz_reset_target();
         c_meas[0] = c_tgt[0] = c_gain[0] = '\0'; c_br = -1;
@@ -6453,7 +6453,7 @@ static void app_gpsdo_render_wizard(void)
                     fmt_fixed(gn, sizeof gn, g, 3);
                     fmt_fixed(go, sizeof go, *WIZ_BR[s_wiz_br].gain, 3);
                     snprintf(gainb, sizeof gainb, "%s  (ted %s)", gn, go); }
-    else if (m < 100.0f) snprintf(gainb, sizeof gainb, "-- (nic se nemeri)");
+    else if (m < 100.0f) snprintf(gainb, sizeof gainb, "-- (nic se neměří)");
     else                 snprintf(gainb, sizeof gainb, "-- (mimo rozsah)");
     if (first || dchg(c_gain, sizeof c_gain, gainb)) {
         prim_fill_rect((prim_rect_t){300, 318, 420, 30}, UI_COLOR_BG_CARD, PRIM_BLEND_REPLACE);
@@ -6549,7 +6549,7 @@ static void ana_recompute(void)
 /* "smernice jednotka (r=0.87)" nebo priznani, ze to neni prukazne. */
 static void ana_fit_text(const mp_fit_t *f, int ok, const char *unit, char *b, size_t n)
 {
-    if (!ok) { snprintf(b, n, "-- (malo dat)"); return; }
+    if (!ok) { snprintf(b, n, "-- (málo dat)"); return; }
     char sb[16], rb[16];
     fmt_fixed(sb, sizeof sb, (float)f->b, 3);
     fmt_fixed(rb, sizeof rb, (float)f->r, 2);
@@ -6563,7 +6563,7 @@ static void ana_fit_text(const mp_fit_t *f, int ok, const char *unit, char *b, s
      * pomalu, takze test pocita s efektivnim poctem bodu z autokorelace reziduí
      * (`mp_fit_t.rho`); bez toho hlasil falesny drift v 63–91 % pripadu. */
     snprintf(b, n, "%s %s  (r=%s%s)", sb, unit, rb,
-             mp_fit_significant(f) ? "" : ", neprukazne");
+             mp_fit_significant(f) ? "" : ", neprůkazné");
 }
 
 /* ── Podil slozky na celkove nejistote (okno ANALYZA) ───────────────────────
@@ -6600,12 +6600,12 @@ static void app_gpsdo_render_analyza(void)
         view_set(41);
         window_chrome("ANALÝZA", WIN_TITLE_Y);
         ui_card_t c = {.rect = DG_CARD_FULL_C,
-                       .header_label = "Rozpocet nejistoty / drift / tempco"};
+                       .header_label = "Rozpočet nejistoty / drift / tempco"};
         ui_card_render_chrome(&c);
-        ui_button_t bc = {.rect = ANA_MEAS_BTN, .variant = UI_BUTTON_NORMAL, .label = "< CITAC"};
+        ui_button_t bc = {.rect = ANA_MEAS_BTN, .variant = UI_BUTTON_NORMAL, .label = "< ČÍTAČ"};
         ui_button_render(&bc);
         c_u[0]=c_res[0]=c_sta[0]=c_ref[0]=c_dig[0]=c_dr[0]=c_tc[0]=c_span[0]=c_pn[0]='\0';
-        prim_draw_text((prim_point_t){768, 104}, "podil", &ui_font_sans_14,
+        prim_draw_text((prim_point_t){768, 104}, "podíl", &ui_font_sans_14,
                        UI_COLOR_INK_4, PRIM_ALIGN_RIGHT);
         ana_recompute();     /* blokujici QSPI — jen pri vstupu, ne v tiku */
     }
@@ -6646,7 +6646,7 @@ static void app_gpsdo_render_analyza(void)
         char rel[20]; fmt_sci_ppb(bd.u_tot_rel * 2.0, rel, sizeof rel);
         snprintf(b, sizeof b, "+-%s Hz  (%s, k=2)", v, rel);
     } else {
-        snprintf(b, sizeof b, "-- (bez mereni)");
+        snprintf(b, sizeof b, "-- (bez měření)");
     }
     if (first || dchg(c_u, sizeof c_u, b)) { kv_row_live(114, "Nejistota U:", b, UI_COLOR_ACC, first); drew = 1; }
 
@@ -6661,10 +6661,10 @@ static void app_gpsdo_render_analyza(void)
         fmt_sci_ppb(bd.u_res_rel, rb, sizeof rb);
         snprintf(b, sizeof b, "%s  (hradlo %s s)", rb, gb);
     } else {
-        snprintf(b, sizeof b, "-- (bez mereni)");
+        snprintf(b, sizeof b, "-- (bez měření)");
     }
     if (first || dchg(c_res, sizeof c_res, b)) {
-        kv_row_live(146, "  rozliseni:", b, UI_COLOR_INK_2, first);
+        kv_row_live(146, "  rozlišení:", b, UI_COLOR_INK_2, first);
         ana_share_bar(146, bd.u_res_rel, bd.u_tot_rel, UI_COLOR_ACC, bd.valid);
         drew = 1;
     }
@@ -6675,7 +6675,7 @@ static void app_gpsdo_render_analyza(void)
         drew = 1;
     }
     { char rq[32]; fmt_sci_ppb(bd.u_ref_rel, rq, sizeof rq);
-      snprintf(b, sizeof b, "%s  (%s, %s)", rq, gpsdo_state_name(gref.state), ref_meas ? "zmereno" : "odhad"); }
+      snprintf(b, sizeof b, "%s  (%s, %s)", rq, gpsdo_state_name(gref.state), ref_meas ? "změřeno" : "odhad"); }
     if (first || dchg(c_ref, sizeof c_ref, b)) {
         kv_row_live(210, "  reference:", b, UI_COLOR_INK_2, first);
         ana_share_bar(210, bd.u_ref_rel, bd.u_tot_rel, UI_COLOR_WARN, bd.valid);
@@ -6693,9 +6693,9 @@ static void app_gpsdo_render_analyza(void)
         char gs[16]; fmt_fixed(gs, sizeof gs, (float)gate, 3);
         snprintf(b, sizeof b, "%d  (hradlo %s s)", bd.digits, gs);
     } else {
-        snprintf(b, sizeof b, "-- (bez mereni)");
+        snprintf(b, sizeof b, "-- (bez měření)");
     }
-    if (first || dchg(c_dig, sizeof c_dig, b)) { kv_row_live(242, "Platnych cifer:", b, UI_COLOR_OK, first); drew = 1; }
+    if (first || dchg(c_dig, sizeof c_dig, b)) { kv_row_live(242, "Platných cifer:", b, UI_COLOR_OK, first); drew = 1; }
 
     /* Drift + tempco (z datalogu, prepocitane pri vstupu). */
     ana_fit_text(&s_ana_drift, s_ana_drift_ok, "mV/h", b, sizeof b);
@@ -6704,8 +6704,8 @@ static void app_gpsdo_render_analyza(void)
     if (first || dchg(c_tc, sizeof c_tc, b)) { kv_row_live(322, "Tempco Vc:", b, UI_COLOR_INK, first); drew = 1; }
 
     if (s_ana_span_s) { char d[16]; screen_main_fmt_dur(d, sizeof d, (int32_t)s_ana_span_s);
-                        snprintf(b, sizeof b, "%s zpetne z datalogu", d); }
-    else              snprintf(b, sizeof b, "-- (datalog zatim prazdny)");
+                        snprintf(b, sizeof b, "%s zpětně z datalogu", d); }
+    else              snprintf(b, sizeof b, "-- (datalog zatím prázdný)");
     if (first || dchg(c_span, sizeof c_span, b)) { kv_row_live(356, "Okno prokladu:", b, UI_COLOR_INK_3, first); drew = 1; }
 
     /* #45: nizko-offsetovy fazovy sum L(f) z FFT ringu frakcnich fluktuaci
@@ -6720,9 +6720,9 @@ static void app_gpsdo_render_analyza(void)
           fmt_fixed(lb, sizeof lb, (float)lf, 0);
           fmt_fixed(fb, sizeof fb, (float)ff, 2);
           snprintf(b, sizeof b, "%s dBc/Hz @ %s Hz", lb, fb);
-      } else snprintf(b, sizeof b, "-- (potrebuje ~64 s dat)");
+      } else snprintf(b, sizeof b, "-- (potřebuje ~64 s dat)");
     }
-    if (first || dchg(c_pn, sizeof c_pn, b)) { kv_row_live(390, "L(f) sum:", b, UI_COLOR_INK, first); drew = 1; }
+    if (first || dchg(c_pn, sizeof c_pn, b)) { kv_row_live(390, "L(f) šum:", b, UI_COLOR_INK, first); drew = 1; }
 
     if (drew) present_now();
 }
@@ -6744,7 +6744,7 @@ static const struct { int32_t secs; const char *name; } GPSQ_PRESETS[] = {
     {   3600, "1 h"   },
     {  21600, "6 h"   },
     {  86400, "1 den" },
-    { 604800, "7 dni" },
+    { 604800, "7 dní" },
 };
 #define GPSQ_PRESET_N ((int)(sizeof(GPSQ_PRESETS)/sizeof(GPSQ_PRESETS[0])))
 static int s_gpsq_idx = 1;   /* default 6 h */
@@ -6819,8 +6819,8 @@ static void app_gpsdo_render_gpsq(void)
     if (first) {
         view_set(38);
         window_chrome("KVALITA GPS", WIN_TITLE_Y);
-        ui_card_t cs = {.rect = {18,  58, 764, 160}, .header_label = "Pocet druzic (z datalogu)"};
-        ui_card_t ch = {.rect = {18, 226, 764, 160}, .header_label = "HDOP (nizsi = lepsi)"};
+        ui_card_t cs = {.rect = {18,  58, 764, 160}, .header_label = "Počet družic (z datalogu)"};
+        ui_card_t ch = {.rect = {18, 226, 764, 160}, .header_label = "HDOP (nižší = lepší)"};
         ui_card_render_chrome(&cs);
         ui_card_render_chrome(&ch);
         ui_button_t mb = {.rect = GPSQ_MINUS, .variant = UI_BUTTON_NORMAL, .label = "-"};
@@ -6881,10 +6881,10 @@ static void app_gpsdo_render_gpsq(void)
          * GCC pocita worst-case delky vsech %s -> delsi formulace uz hlasila
          * -Wformat-truncation. Tahle varianta ma worst case ~81 B. */
         snprintf(info, sizeof info,
-                 "okno %s  |  3D fix %d %%  |  druzic %s (min %d)  |  HDOP %s (max %s)",
+                 "okno %s  |  3D fix %d %%  |  družic %s (min %d)  |  HDOP %s (max %s)",
                  dur, sum.fix3d_pct, sa, (int)(sum.sat_min + 0.5f), ha, hx);
     } else {
-        snprintf(info, sizeof info, "V datalogu zatim neni dost zaznamu pro toto okno.");
+        snprintf(info, sizeof info, "V datalogu zatím není dost záznamů pro toto okno.");
     }
     prim_draw_text((prim_point_t){DG_LLBL, 410}, info, &ui_font_sans_14,
                    UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
@@ -6986,7 +6986,7 @@ static void thr_label(int row, char *b, size_t n)
     const sensor_stat_t *s = (row == 0) ? &g_sensors[SENS_VBAT] : &g_sensors[SENS_T49];
     char cur[16];
     if (row == 3 || !s->samples) { snprintf(b, n, "%s", BASE[row]); return; }
-    if (row == 0 && vbat_missing(s)) { snprintf(b, n, "%s  (baterie chybi)", BASE[row]); return; }   /* STATUS #386 */
+    if (row == 0 && vbat_missing(s)) { snprintf(b, n, "%s  (baterie chybí)", BASE[row]); return; }   /* STATUS #386 */
     if (row == 0) fmt_fixed(cur, sizeof cur, s->last / 1000.0f, 2);
     else          fmt_fixed(cur, sizeof cur, s->last, 1);
     snprintf(b, n, "%s  (ted %s%s)", BASE[row], cur, (row == 0) ? " V" : " C");
@@ -7011,12 +7011,12 @@ static void app_gpsdo_render_prahy(void)
         view_set(39);
         window_chrome("PRÁHY", WIN_TITLE_Y);
         ui_card_t c = {.rect = {DG_LX, 62, 764, 300},
-                       .header_label = "Meze hlidanych velicin (alarm + SYS pilulka)"};
+                       .header_label = "Meze hlídaných veličin (alarm + SYS pilulka)"};
         ui_card_render_chrome(&c);
         for (int i = 0; i < THR_ROWS; i++) { c_val[i][0] = '\0'; c_lbl[i][0] = '\0';
                                              c_en[i] = 0xFF; c_bad[i] = 0xFF; }
         prim_draw_text((prim_point_t){DG_LLBL, 388},
-                       "sigma@1s z mereni FPGA (bez signalu se nepocita); vychozi vypnuto.",   /* U09 */
+                       "sigma@1s z měření FPGA (bez signálu se nepočítá); výchozí vypnuto.",   /* U09 */
                        &ui_font_sans_18, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
     }
 
@@ -7078,7 +7078,7 @@ static void app_gpsdo_render_alarms(void)
     if (first) {
         view_set(18);
         window_chrome("ALARMY", WIN_TITLE_Y);
-        ui_card_t c = {.rect = DG_CARD_FULL_B, .header_label = "Zvukove alarmy (beeper): co je hlidano"};   /* U23: bez U+2014 */
+        ui_card_t c = {.rect = DG_CARD_FULL_B, .header_label = "Zvukové alarmy (beeper): co je hlídáno"};   /* U23: bez U+2014 */
         ui_card_render_chrome(&c);
         ui_button_t rb = {.rect = ALARM_RESET_RECT, .variant = UI_BUTTON_NORMAL,
                           .label = "RESET ALARMU"};
@@ -7086,15 +7086,15 @@ static void app_gpsdo_render_alarms(void)
         ui_button_t tb = {.rect = ALARM_THR_RECT, .variant = UI_BUTTON_NORMAL,
                           .label = "PRÁHY >"};
         ui_button_render(&tb);
-        kv_row(116, "FPGA SIGNAL_LOST:", "hlidano (3x pip)", UI_COLOR_INK_2);
-        kv_row(152, "Ztrata GPS locku:", "hlidano (2x pip)", UI_COLOR_INK_2);
-        kv_row(188, "Frekv. limit:",     "hlidano (4x pip)", UI_COLOR_INK_2);   /* #44 hotovo: PASS->FAIL = 4x pip */
-        prim_draw_text((prim_point_t){DG_LLBL, 260}, "Udalosti od startu:", &ui_font_sans_18, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
+        kv_row(116, "FPGA SIGNAL_LOST:", "hlídáno (3x pip)", UI_COLOR_INK_2);
+        kv_row(152, "Ztráta GPS locku:", "hlídáno (2x pip)", UI_COLOR_INK_2);
+        kv_row(188, "Frekv. limit:",     "hlídáno (4x pip)", UI_COLOR_INK_2);   /* #44 hotovo: PASS->FAIL = 4x pip */
+        prim_draw_text((prim_point_t){DG_LLBL, 260}, "Události od startu:", &ui_font_sans_18, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
         /* Ovladac zvuku (2026-08-13 presunut z Nastaveni — patri k tomu, co umlcuje).
          * Mute plati globalne, tedy i na testovaci pipnuti a boot melodii. */
         /* U11: poznamka uvnitr karty (karta konci 362, sans_16 baseline 352); drive sans_18 na 340 lezel na ramecku. */
         prim_draw_text((prim_point_t){DG_LLBL, 352},
-                       "Mute plati globalne: alarmy, testovaci pipnuti i startovni melodie.",
+                       "Mute platí globálně: alarmy, testovací pípnutí i startovní melodie.",
                        &ui_font_sans_16, UI_COLOR_INK_4, PRIM_ALIGN_LEFT);
         settings_upd_mute();
         c_mute[0] = c_f[0] = c_g[0] = '\0';
@@ -7189,15 +7189,15 @@ static void app_gpsdo_render_anim(void)
 
         /* Bargraf (plny render vcetne stopy) — dal se aktualizuje jen incrementalne. */
         ui_bargraph_t bg = {.rect = ANIM_BAR_RECT, .value_pct = 0,
-                            .color = UI_COLOR_ACC, .label = "RF uroven (ease-out)",
+                            .color = UI_COLOR_ACC, .label = "RF úroveň (ease-out)",
                             .value_text = "0 %"};
         ui_bargraph_render(&bg);
 
-        dlabel(DG_LLBL, 250, "Cil (skace):");
-        dlabel(DG_LLBL, 286, "Aktualni (eased):");
+        dlabel(DG_LLBL, 250, "Cil (skáče):");
+        dlabel(DG_LLBL, 286, "Aktuální (eased):");
         prim_draw_text((prim_point_t){DG_LLBL, 344},
-                       demo ? "Bez RF signalu -> demo sekvence urovni. Cil skoci, bar plynule dojede."
-                            : "Cil = realny RF (AD8307). Bar plynule sleduje merenou uroven.",
+                       demo ? "Bez RF signálu -> demo sekvence úrovni. Cil skočí, bar plynule dojede."
+                            : "Cil = reálný RF (AD8307). Bar plynule sleduje měřenou úroveň.",
                        &ui_font_sans_18, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
         (void)tgt;
     }
@@ -7222,9 +7222,9 @@ static const prim_rect_t AD_TILE[6] = {
     { 18, 296, AD_TILE_W, AD_TILE_H}, {407, 296, AD_TILE_W, AD_TILE_H},
 };
 static const char *const AD_HDR[6] = {
-    "1. Ease-out bar",       "2. Pulsujici LED",
-    "3. Flash tlacitka",     "4. Eased cislo",
-    "5. Zvyrazneni cislice", "6. Prolinani (fade)",
+    "1. Ease-out bar",       "2. Pulsující LED",
+    "3. Flash tlačítka",     "4. Eased číslo",
+    "5. Zvýraznění číslice", "6. Prolínání (fade)",
 };
 
 /* Vnitrni obsahovy obdelnik dlazdice (pod hlavickou karty). */
@@ -7380,7 +7380,7 @@ static void meas_spread_bar(double cur, const mp_stats_t *st)
     prim_stroke_rect_rounded(tr, 3, 1, UI_COLOR_LINE);
     if (st->n < 2 || st->max <= st->min) {      /* jeden vzorek -> neni co ukazovat */
         prim_draw_text((prim_point_t){(int16_t)(tr.x + 10), (int16_t)(MEAS_ROW0 - 2)},
-                       "sbiram vzorky", &ui_font_sans_14, UI_COLOR_INK_4, PRIM_ALIGN_LEFT);
+                       "sbírám vzorky", &ui_font_sans_14, UI_COLOR_INK_4, PRIM_ALIGN_LEFT);
         return;
     }
     double span = st->max - st->min;
@@ -7473,7 +7473,7 @@ static void app_gpsdo_render_meas(void)
         ui_button_render(&bu);
         ui_button_t br = {.rect = MEAS_RST_BTN, .variant = UI_BUTTON_NORMAL, .label = "RST STAT."};
         ui_button_render(&br);
-        ui_button_t bc = {.rect = MEAS_CNT_BTN, .variant = UI_BUTTON_NORMAL, .label = "ANALYZA >"};
+        ui_button_t bc = {.rect = MEAS_CNT_BTN, .variant = UI_BUTTON_NORMAL, .label = "ANALÝZA >"};
         ui_button_render(&bc);
         c_pri[0]=c_nom[0]=c_dev[0]=c_off[0]=c_tf[0]=c_n[0]=c_mean[0]=c_sd[0]=c_pp[0]=c_spread[0]='\0';
     }
@@ -7553,8 +7553,8 @@ static void app_gpsdo_render_meas(void)
     { char nb[32];
       if (per) meas_fmt_time(nb, sizeof nb, nom_t, 4);
       else     fmt_hz(nom, nb, sizeof nb);
-      snprintf(b, sizeof b, "%s  (%s)", nb, nom_sig ? "auto: signal" : MEAS_NOM[s_meas_nom_idx].lab); }
-    if (first || dchg(c_nom, sizeof c_nom, b)) { kv_row_live(MEAS_ROW(1), "Nominal:", b, UI_COLOR_INK_2, first); drew = 1; }
+      snprintf(b, sizeof b, "%s  (%s)", nb, nom_sig ? "auto: signál" : MEAS_NOM[s_meas_nom_idx].lab); }
+    if (first || dchg(c_nom, sizeof c_nom, b)) { kv_row_live(MEAS_ROW(1), "Nominál:", b, UI_COLOR_INK_2, first); drew = 1; }
 
     /* Odchylka ve zvolene jednotce. V rezimu PERIODA se pocita Z PERIOD
      * (T vs T_nom), ne z kmitoctu: relativni odchylka periody ma OPACNE
@@ -7591,11 +7591,11 @@ static void app_gpsdo_render_meas(void)
     /* Statistika N vzorku (Welford; akumuluje tick_stats_sample 1/s jen RUN, RESET nuluje).
      * `sst` je podle rezimu Hz nebo sekundovy akumulator — viz `s_meas_pstats`. */
     snprintf(b, sizeof b, "%lu", (unsigned long)sst->n);
-    if (first || dchg(c_n, sizeof c_n, b)) { kv_row_live(MEAS_ROW(5), "Vzorku (N):", b, UI_COLOR_INK_2, first); drew = 1; }
+    if (first || dchg(c_n, sizeof c_n, b)) { kv_row_live(MEAS_ROW(5), "Vzorků (N):", b, UI_COLOR_INK_2, first); drew = 1; }
 
     if (per) meas_fmt_time(b, sizeof b, sst->mean, 4);
     else     fmt_hz(sst->mean, b, sizeof b);
-    if (first || dchg(c_mean, sizeof c_mean, b)) { kv_row_live(MEAS_ROW(6), "Prumer:", b, UI_COLOR_INK, first); drew = 1; }
+    if (first || dchg(c_mean, sizeof c_mean, b)) { kv_row_live(MEAS_ROW(6), "Průměr:", b, UI_COLOR_INK, first); drew = 1; }
 
     if (per) meas_fmt_time(b, sizeof b, mp_stats_sd(sst), 4);
     else {
@@ -7645,17 +7645,17 @@ static void app_gpsdo_render_counter(void)
     if (first) {
         view_set(19);
         window_chrome("ČÍTAČ  detail měření", WIN_TITLE_Y);
-        ui_card_t c = {.rect = DG_CARD_FULL_C, .header_label = "FPGA reciproke mereni (SPI2)"};
+        ui_card_t c = {.rect = DG_CARD_FULL_C, .header_label = "FPGA reciproké měření (SPI2)"};
         ui_card_render_chrome(&c);
         /* U14 (revize UI 2026-11-26): radky o 12 px niz (prvni 104 -> 116) -- 104 se dotykal nadpisu karty (baseline 87). */
         dlabel(DG_LLBL, 116, "SPI link");
-        dlabel(DG_LLBL, 150, "f kanal A");
-        dlabel(DG_LLBL, 184, "f kanal B");
+        dlabel(DG_LLBL, 150, "f kanál A");
+        dlabel(DG_LLBL, 184, "f kanál B");
         dlabel(DG_LLBL, 218, "Hrany");      /* edge_count = pocet period v okne */
         dlabel(DG_LLBL, 252, "Gate");
         dlabel(DG_LLBL, 286, "SEQ");
         dlabel(DG_LLBL, 320, "Chyby");
-        ui_button_t bmeas = {.rect = CNT_MEAS_BTN, .variant = UI_BUTTON_NORMAL, .label = "MERENI >"};
+        ui_button_t bmeas = {.rect = CNT_MEAS_BTN, .variant = UI_BUTTON_NORMAL, .label = "MĚŘENÍ >"};
         ui_button_render(&bmeas);   /* -> sesterske okno MERENI (#67, bez nav_push) */
         c_link[0] = c_f4[0] = c_f16[0] = c_edge[0] = c_gate[0] = c_seq[0] = c_err[0] = '\0';
     }
@@ -7717,7 +7717,7 @@ static void app_gpsdo_render_counter(void)
         if (m.error_flags & FPGA_ERR_OVERFLOW)    strncat(b, "OVF ",  sizeof b - strlen(b) - 1);
         if (m.error_flags & FPGA_ERR_MEAS)        strncat(b, "E-A ",  sizeof b - strlen(b) - 1);   /* F-0261: kanal A, ne /4 */
         if (m.status2     & FPGA_ST2_DIV16_ERR)   strncat(b, "E-B",   sizeof b - strlen(b) - 1);   /* kanal B, ne /16 */
-        if (b[0] == '\0') snprintf(b, sizeof b, "zadne");
+        if (b[0] == '\0') snprintf(b, sizeof b, "žádné");
     }
     if (first || dchg(c_err, sizeof c_err, b)) {
         int ok = seen && strcmp(b, "zadne") == 0;
@@ -7746,7 +7746,7 @@ static void app_gpsdo_render_selftest(void)
     window_chrome("SELFTEST", WIN_TITLE_Y);
     ui_button_t run = {.rect = ST_RUN_RECT, .variant = UI_BUTTON_ACTIVE, .label = "SPUSTIT"};
     ui_button_render(&run);
-    ui_card_t c = {.rect = DG_CARD_FULL_TALL, .header_label = "Pure-logic unit testy (bezi i pri bootu)"};
+    ui_card_t c = {.rect = DG_CARD_FULL_TALL, .header_label = "Pure-logic unit testy (běží i při bootu)"};
     ui_card_render_chrome(&c);
     /* Poradi MUSI sedet s run_selftests / g_selftest_detail (freertos_shared.h).
      * ⚠️ ST_N se ODVOZUJE ze SELFTEST_N, uz NENI vlastni cislo: drive tu bylo
@@ -7756,21 +7756,21 @@ static void app_gpsdo_render_selftest(void)
     #define ST_N SELFTEST_N
     static const char *NAMES[ST_N] = {
         "CRC16 (SPI protokol)",     /* crc16("123456789") == 0x29B1 */
-        "FPGA ramec + regrese",     /* fpga_freq_select_selftest: ramec 0x0426, xm/ym, regrese (F-0261: drive „Hystereze /4 <-> /16") */
+        "FPGA rámec + regrese",     /* fpga_freq_select_selftest: ramec 0x0426, xm/ym, regrese (F-0261: drive „Hystereze /4 <-> /16") */
         "GPS parser (NMEA)",
         "Format + histogram",       /* fmt_frac + hist_h vektory (screen_main) */
-        "Maidenhead lokator",
-        "Kalendar + DST (zona)",    /* rtc_apply_tz prehoupnuti + EU CET/CEST hranice */
-        "Datalog zaznam + CRC",     /* pack/unpack 32B zaznamu + kalendar->unix */
+        "Maidenhead lokátor",
+        "Kalendář + DST (zóna)",    /* rtc_apply_tz prehoupnuti + EU CET/CEST hranice */
+        "Datalog záznam + CRC",     /* pack/unpack 32B zaznamu + kalendar->unix */
         "Math + limity",            /* meas_math: Mx+B, NULL, pass/fail (#43/#44) */
         "Sestava (sanitizace)",     /* setup: clamp jas/dim/zona/M (#54) */
         "Auto-cal (verdikt)",       /* autocal: PASS/WARN/FAIL pasma (#68) */
-        "Prezentace mereni",        /* meas_present: perioda/nominal/jednotky/stat/TFOM (#67) */
+        "Prezentace měření",        /* meas_present: perioda/nominal/jednotky/stat/TFOM (#67) */
         "SCPI parser",              /* scpi_selftest: case/kratka-dlouha forma/hierarchie (#25) */
         "IPC seqlock + ring",       /* ipc_selftest: seqlock parita + cmd/resp ring (#19/#20) */
         "Vzory benchmarku",         /* membench_selftest: generatory vzoru + pocitani chybnych bitu */
-        "Fazovy sum (FFT)",         /* pn_selftest: FFT korektnost + PSD normalizace + L(f) prevod (#45) */
-        "Datova cache (index)",     /* sdram_log_selftest: indexovani ringu pred i po pretoceni */
+        "Fázový sum (FFT)",         /* pn_selftest: FFT korektnost + PSD normalizace + L(f) prevod (#45) */
+        "Datová cache (index)",     /* sdram_log_selftest: indexovani ringu pred i po pretoceni */
     };
     _Static_assert(sizeof(NAMES) / sizeof(NAMES[0]) == SELFTEST_N,
                    "okno Selftest nema popisek pro kazdy test z run_selftests");
@@ -7803,7 +7803,7 @@ static void app_gpsdo_render_selftest(void)
         if (r == 1) pass++;
     }
     char b[24];
-    if (g_selftest_res == 0) snprintf(b, sizeof b, "nespusten");
+    if (g_selftest_res == 0) snprintf(b, sizeof b, "nespuštěn");
     else                     snprintf(b, sizeof b, "%d/%d %s", pass, ST_N, pass == ST_N ? "PASS" : "FAIL");
     /* Souhrn na y=320 (ne 312): pravy sloupec ma nove 8 radku (15 testu) a konci
      * na y=294 -> 312 by se prekryvalo (jen 18 px < roztec 26). 320 = 294 + 26. */
@@ -7816,7 +7816,7 @@ static void app_gpsdo_render_selftest(void)
      * se nespusti" (HW pruchod 2026-08-15). Cislo behu + uptime se meni vzdy. */
     if (s_selftest_runs) {
         char rb[40];
-        snprintf(rb, sizeof rb, "beh #%u v %lu s", (unsigned)s_selftest_runs,
+        snprintf(rb, sizeof rb, "běh #%u v %lu s", (unsigned)s_selftest_runs,
                  (unsigned long)s_selftest_last_s);
         prim_draw_text((prim_point_t){(int16_t)ST_COL_B, 320}, rb, &ui_font_mono_18,
                        UI_COLOR_ACC, PRIM_ALIGN_LEFT);
@@ -7828,7 +7828,7 @@ static void app_gpsdo_render_selftest(void)
     #undef ST_RES_DX
     #undef ST_SPLIT
     prim_draw_text((prim_point_t){DG_LLBL, 356},
-                   "Destruktivni HW testy zvlast: UART qspitest / storetest.",
+                   "Destruktivní HW testy zvlášť: UART qspitest / storetest.",
                    &ui_font_sans_16, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
     present_now();
 }
@@ -7886,7 +7886,7 @@ static void cas_upd_mode(void)
     prim_fill_rect(TZ_AUTO_RECT, UI_COLOR_BG_CARD, PRIM_BLEND_REPLACE);
     ui_button_t ab = {.rect = TZ_AUTO_RECT,
                       .variant = g_tz_auto ? UI_BUTTON_ACTIVE : UI_BUTTON_NORMAL,
-                      .label = g_tz_auto ? "AUTO CET/CEST" : "RUCNI POSUN"};
+                      .label = g_tz_auto ? "AUTO CET/CEST" : "RUČNÍ POSUN"};
     ui_button_render(&ab);
     char b[12];
     cas_zone_value(b, sizeof b);
@@ -7938,7 +7938,7 @@ static void net_fmt(char *b, size_t n, uint32_t a)
 /* Prekresli radek hodnoty + popisky tlacitek (volano pri kazde zmene). */
 static void net_upd_values(void)
 {
-    static const char *const FLD[3] = { "IP", "MASKA", "BRANA" };
+    static const char *const FLD[3] = { "IP", "MASKA", "BRÁNA" };
     char b[24];
     ui_button_t db = {.rect = NET_DHCP_RECT,
                       .variant = g_net_dhcp ? UI_BUTTON_STOP : UI_BUTTON_RUN,   /* barva=AKCE, viz RUN/STOP */
@@ -7981,7 +7981,7 @@ static void app_gpsdo_render_display(void)
     settings_upd_jas();
 
     ui_card_t c2 = {.rect = {DG_LX, 194, DG_COLW, 110},
-                    .header_label = "Auto-dim (hodiny po necinnosti)"};
+                    .header_label = "Auto-dim (hodiny po nečinnosti)"};
     ui_card_render_chrome(&c2);
     ui_button_t dmin  = {.rect = DIM_MINUS, .variant = UI_BUTTON_NORMAL, .label = "-"};
     ui_button_t dplus = {.rect = DIM_PLUS,  .variant = UI_BUTTON_NORMAL, .label = "+"};
@@ -7998,7 +7998,7 @@ static void app_gpsdo_render_display(void)
      * stejne y jako Auto-dim vlevo. Patri sem ze stejneho duvodu jako Vzhled:
      * je to vlastnost displeje, ne mereni. */
     ui_card_t c5 = {.rect = {DG_RX, 194, DG_COLW, 110},
-                    .header_label = "Rozlozeni hlavni obrazovky"};
+                    .header_label = "Rozložení hlavní obrazovky"};
     ui_card_render_chrome(&c5);
     settings_upd_layout();
 
@@ -8006,16 +8006,16 @@ static void app_gpsdo_render_display(void)
      * Poznamka byla do te doby pres celou sirku; zkracene radky sans_16 maji
      * zmerene 323 a 268 px pri dostupnych 348 (376 - 2x14). Header label karty
      * ma baseline rect.y+25 (=339), text az od 368; karta konci 410, footer 417. */
-    ui_card_t c6 = {.rect = {DG_LX, 314, DG_COLW, 96}, .header_label = "Allan: bodu na dekadu"};
+    ui_card_t c6 = {.rect = {DG_LX, 314, DG_COLW, 96}, .header_label = "Allan: bodů na dekadu"};
     ui_card_render_chrome(&c6);
     settings_upd_allan();
     ui_card_t c4 = {.rect = {DG_RX, 314, DG_COLW, 96}, .header_label = "Pozn."};
     ui_card_render_chrome(&c4);
     prim_draw_text((prim_point_t){(int16_t)(DG_RX + 14), 368},
-                   "Auto-dim ztlumi podsviceni, ukaze hodiny.",
+                   "Auto-dim ztlumí podsvícení, ukáže hodiny.",
                    &ui_font_sans_16, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
     prim_draw_text((prim_point_t){(int16_t)(DG_RX + 14), 394},
-                   "Prvni dotek jen probudi (bez akce).",
+                   "První dotek jen probudí (bez akce).",
                    &ui_font_sans_16, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
     present_now();
 }
@@ -8049,7 +8049,7 @@ static void app_gpsdo_render_sd(void)
         view_set(37);
         window_chrome("SD KARTA", WIN_TITLE_Y);
         ui_card_t c = {.rect = DG_CARD_FULL_B,
-                       .header_label = "Exportni medium (autoritativni log zustava ve W25Q)"};
+                       .header_label = "Exportní medium (autoritativní log zůstává ve W25Q)"};
         ui_card_render_chrome(&c);
         c_karta[0] = c_stav[0] = c_kap[0] = c_fs[0] = c_msg[0] = c_spd[0] = '\0';
         c_mount_lbl = 0xFF;
@@ -8068,7 +8068,7 @@ static void app_gpsdo_render_sd(void)
     if (first || want_unmount != c_mount_lbl) {
         c_mount_lbl = want_unmount;
         ui_button_t mb = {.rect = SD_MOUNT_RECT, .variant = UI_BUTTON_NORMAL,
-                          .label = want_unmount ? "ODPOJIT" : "PRIPOJIT"};
+                          .label = want_unmount ? "ODPOJIT" : "PŘIPOJIT"};
         prim_fill_rect(SD_MOUNT_RECT, UI_COLOR_BG_0, PRIM_BLEND_REPLACE);  /* zmena labelu */
         ui_button_render(&mb);
     }
@@ -8097,12 +8097,12 @@ static void app_gpsdo_render_sd(void)
         if (s_sd_fmt_stage)
             prim_draw_text((prim_point_t){DG_LLBL, 386},
                            (s_sd_fmt_stage == 2)
-                               ? "!!! DALSI STISK SMAZE VSECHNA DATA NA KARTE !!!"
-                               : "FORMAT smaze VSE na karte. Potvrd 2x (jinak se po 6 s zrusi).",
+                               ? "!!! DALŠÍ STISK SMAŽE VŠECHNA DATA NA KARTĚ !!!"
+                               : "FORMAT smaže VŠE na kartě. Potvrd 2x (jinak se po 6 s zruší).",
                            &ui_font_sans_18, UI_COLOR_BAD, PRIM_ALIGN_LEFT);
     }
 
-    snprintf(b, sizeof b, "%s", si->present ? "VLOZENA" : "chybi ve slotu");
+    snprintf(b, sizeof b, "%s", si->present ? "VLOŽENÁ" : "chybí ve slotu");
     if (first || dchg(c_karta, sizeof c_karta, b))
         kv_row_live(116, "Karta:", b, si->present ? UI_COLOR_OK : UI_COLOR_INK_3, first);
 
@@ -8113,7 +8113,7 @@ static void app_gpsdo_render_sd(void)
         snprintf(b, sizeof b, "exportuji %lu / %lu",
                  (unsigned long)si->prog_done, (unsigned long)si->prog_total);
     else
-        snprintf(b, sizeof b, "%s%s", sd_export_state_str(), si->busy ? "  (pracuji...)" : "");
+        snprintf(b, sizeof b, "%s%s", sd_export_state_str(), si->busy ? "  (pracují...)" : "");
     if (first || dchg(c_stav, sizeof c_stav, b))
         kv_row_live(152, "Stav:", b,
                     (si->state == SD_EXP_ERROR)   ? UI_COLOR_BAD :
@@ -8127,14 +8127,14 @@ static void app_gpsdo_render_sd(void)
                                (unsigned long)si->free_mb, (unsigned long)si->total_mb);
     else              snprintf(b, sizeof b, "--");
     if (first || dchg(c_kap, sizeof c_kap, b))
-        kv_row_live(224, "Misto:", b, UI_COLOR_INK_2, first);
+        kv_row_live(224, "Místo:", b, UI_COLOR_INK_2, first);
 
     snprintf(b, sizeof b, "%s", si->msg[0] ? si->msg : "--");
     if (first || dchg(c_msg, sizeof c_msg, b))
-        kv_row_live(260, "Posledni akce:", b, UI_COLOR_INK_2, first);
+        kv_row_live(260, "Poslední akce:", b, UI_COLOR_INK_2, first);
 
     /* Rychlost z posledniho TESTu (KB/s -> MB/s se 2 desetin, bez float). */
-    if (si->test_w_kbs) snprintf(b, sizeof b, "zapis %lu.%02lu / cteni %lu.%02lu MB/s",
+    if (si->test_w_kbs) snprintf(b, sizeof b, "zápis %lu.%02lu / čtení %lu.%02lu MB/s",
                                  (unsigned long)(si->test_w_kbs / 1024u),
                                  (unsigned long)((si->test_w_kbs % 1024u) * 100u / 1024u),
                                  (unsigned long)(si->test_r_kbs / 1024u),
@@ -8146,10 +8146,10 @@ static void app_gpsdo_render_sd(void)
     if (first) {
         /* U21 (revize UI 2026-11-26): sans_16 na 328/350 -- druhy radek sans_18 na 358 lezel na spodnim ramecku karty (362). */
         prim_draw_text((prim_point_t){DG_LLBL, 328},
-                       "TEST overi integritu + zmeri rychlost zapisu/cteni.",
+                       "TEST overi integritu + změří rychlost zápisu/čtení.",
                        &ui_font_sans_16, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
         prim_draw_text((prim_point_t){DG_LLBL, 350},
-                       "EXPORT zapise datalog z W25Q do GPSDOnnn.CSV. Pred vyjmutim ODPOJIT.",
+                       "EXPORT zapíše datalog z W25Q do GPSDOnnn.CSV. Před vyjmutím ODPOJIT.",
                        &ui_font_sans_16, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
     }
     present_now();
@@ -8255,7 +8255,7 @@ static void memb_upd_values(int first)
 
         /* Barva verdiktu: chyba = cervena, preskoceno = amber, jinak zelena. */
         prim_color_t col = UI_COLOR_INK_3;
-        const char *res = "cekam";
+        const char *res = "čekám";
         if (r->skipped)          { col = UI_COLOR_WARN; res = ms; }
         /* `unstable` (jen interni FLASH) je taky vada, jen se nemeri v bitech —
          * driv ji nesl sentinel `bit_errors = 1` (audit F-0120). Bez teto vetve by
@@ -8272,7 +8272,7 @@ static void memb_upd_values(int first)
      * `r[]`. Precizni delka to ohranici — stejny duvod jako strncpy u g_rtc_text. */
     if (m->running)        snprintf(b, sizeof b, "%.27s  (%lu %%)", m->phase, (unsigned long)m->prog_pct);
     else if (m->done_once) snprintf(b, sizeof b, "%.27s", m->phase);
-    else                   snprintf(b, sizeof b, "Stiskni BENCHMARK (bezi ~5 s).");
+    else                   snprintf(b, sizeof b, "Stiskni BENCHMARK (běží ~5 s).");
     if (first || dchg(c_stat, sizeof c_stat, b))
         /* dtext_tall, ne dtext: mono_18 ma ascent 18, ale `dtext_a` cisti/orezava
          * jen od baseline-16 -> horni 2 px glyfu by se orizly (viz dtext_tall). */
@@ -8290,21 +8290,21 @@ static void app_gpsdo_render_membench(void)
         /* FULL_A (58..404), ne FULL_B — tabulka 7 radku + zahlavi + stavovy radek
          * se do 300 px vysky nevejde, viz rozpocet u MEMB_ROW0. */
         ui_card_t c = {.rect = DG_CARD_FULL_A,
-                       .header_label = "Rychlost zapisu/cteni + hledani chybnych bitu"};
+                       .header_label = "Rychlost zápisu/čtení + hledání chybných bitů"};
         ui_card_render_chrome(&c);
         /* Zahlavi sloupcu — MUSI byt pod hlavickou karty (baseline 83), jinak se
          * prekryji (viz komentar u MEMB_ROW0). */
-        dlabel(MEMB_X_NAME, MEMB_HDR_Y, "pamet");
+        dlabel(MEMB_X_NAME, MEMB_HDR_Y, "paměť");
         /* „testovano", ne „velikost" — hodnota je testovany blok / kapacita cipu;
          * jako „velikost" to cetl uzivatel jako kapacitu (SDRAM 512 kB misto 32 MB). */
-        dlabel(MEMB_X_SIZE, MEMB_HDR_Y, "testovano");
-        dlabel(MEMB_X_WR,   MEMB_HDR_Y, "zapis");
-        dlabel(MEMB_X_RD,   MEMB_HDR_Y, "cteni");
-        dlabel(MEMB_X_RES,  MEMB_HDR_Y, "vysledek");
+        dlabel(MEMB_X_SIZE, MEMB_HDR_Y, "testováno");
+        dlabel(MEMB_X_WR,   MEMB_HDR_Y, "zápis");
+        dlabel(MEMB_X_RD,   MEMB_HDR_Y, "čtení");
+        dlabel(MEMB_X_RES,  MEMB_HDR_Y, "výsledek");
         ui_button_t rb = {.rect = MEMB_RUN_RECT, .variant = UI_BUTTON_RUN, .label = "SPUSTIT"};
         ui_button_render(&rb);
         prim_draw_text((prim_point_t){DG_LLBL, 384},
-                       "Testuje jen VYHRAZENE oblasti; data pristroje se nemeni. Interni FLASH se jen cte.",
+                       "Testuje jen VYHRAZENÉ oblasti; data přístroje se nemění. Interní FLASH se jen čte.",
                        &ui_font_sans_16, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
     }
     memb_upd_values(first);
@@ -8316,14 +8316,14 @@ static void acc_upd_values(void)
 {
     ui_button_t tb = {.rect = ACC_TOGGLE_RECT,
                       .variant = g_web_ctrl_en ? UI_BUTTON_STOP : UI_BUTTON_RUN,   /* barva=AKCE, viz RUN/STOP */
-                      .label = g_web_ctrl_en ? "ZAKAZAT" : "POVOLIT"};   /* label=AKCE (F-0141) */
+                      .label = g_web_ctrl_en ? "ZAKÁZAT" : "POVOLIT"};   /* label=AKCE (F-0141) */
     /* Varianta se meni -> vycisti podklad, jinak by v rozich zustali "duchove"
      * (viz CLAUDE.md, past u cas_upd_mode). */
     prim_fill_rect(ACC_TOGGLE_RECT, UI_COLOR_BG_CARD, PRIM_BLEND_REPLACE);
     ui_button_render(&tb);
     /* U22 (revize UI 2026-11-26): STAV ovladani jako text u popisku "Ovladani" -- tlacitko nese AKCI (F-0141),
      * takze bez tohoto radku nebylo poznat, jestli je zapis povolen. Box 196 px (do x 426), tlacitka od x 430. */
-    dtext_tall(230, 120, 196, (g_web_ctrl_en == 2u) ? "bez hesla" : g_web_ctrl_en ? "s heslem" : "zakazano",
+    dtext_tall(230, 120, 196, (g_web_ctrl_en == 2u) ? "bez hesla" : g_web_ctrl_en ? "s heslem" : "zakázáno",
                (g_web_ctrl_en == 2u) ? UI_COLOR_WARN : g_web_ctrl_en ? UI_COLOR_OK : UI_COLOR_INK_3, &ui_font_mono_22);
     /* dtext_tall (ne dtext) -> mono_20/25 maji ascent > 16, napevny box v dtext_a
      * by orizl horni cast pismen (viz komentar u dtext_tall). Baseline uzivatele
@@ -8335,7 +8335,7 @@ static void acc_upd_values(void)
     dtext_tall(230, 204, 196, (const char *)g_web_user, UI_COLOR_INK, &ui_font_mono_22);
     /* g_web_ctrl_en == 2: zapis povolen BEZ hesla (volba uzivatele, viz F-0315). */
     const char *pw = (g_web_ctrl_en == 2u) ? "BEZ HESLA"
-                   : (g_web_pass[0] ? (const char *)g_web_pass : "(zatim zadne)");
+                   : (g_web_pass[0] ? (const char *)g_web_pass : "(zatím žádné)");
     /* F-0331: box 196 px (do x=426, tlacitko zacina na 430) -- "(zatim zadne)" = 13 znaku x 15 px; pri 190 orizl ')' */
     dtext_tall(230, 250, 196, pw,
               (g_web_ctrl_en == 2u || !g_web_pass[0]) ? UI_COLOR_WARN : UI_COLOR_ACC, &ui_font_mono_25);
@@ -8343,7 +8343,7 @@ static void acc_upd_values(void)
      * proto neutralni barva misto cervene "destruktivni" akce. */
     ui_button_t pb = {.rect = ACC_NOPASS_RECT,
                       .variant = !g_web_ctrl_en ? UI_BUTTON_NORMAL : (g_web_ctrl_en == 2u) ? UI_BUTTON_RUN : UI_BUTTON_STOP,
-                      .label = (g_web_ctrl_en == 2u) ? "POZADOVAT HESLO" : "BEZ HESLA"};   /* label=AKCE */
+                      .label = (g_web_ctrl_en == 2u) ? "POŽADOVAT HESLO" : "BEZ HESLA"};   /* label=AKCE */
     prim_fill_rect(ACC_NOPASS_RECT, UI_COLOR_BG_CARD, PRIM_BLEND_REPLACE);
     ui_button_render(&pb);
 }
@@ -8395,24 +8395,24 @@ static void app_gpsdo_render_access(void)
         view_set(42);
         window_chrome("PŘÍSTUP  vzdálené ovládání", WIN_TITLE_Y);
         ui_card_t c = {.rect = {18, 58, 764, 330},
-                       .header_label = "Prihlaseni pro SCPI/TCP a web"};
+                       .header_label = "Přihlášení pro SCPI/TCP a web"};
         ui_card_render_chrome(&c);
-        dlabel(40, 120, "Ovladani");
-        dlabel(40, 204, "Uzivatel");   /* baseline 204, ne 200 -> viz dtext_tall vyse */
+        dlabel(40, 120, "Ovládání");
+        dlabel(40, 204, "Uživatel");   /* baseline 204, ne 200 -> viz dtext_tall vyse */
         dlabel(40, 250, "Heslo");
         /* F-0334 (v0.45.31): napoveda jen VLEVO od tlacitek (x < 430, ACC_NEWPASS_RECT y 300-364). Driv 3 radky po 50-56
          * znacich sahaly za x 430 a tlacitko NOVE HESLO prekryvalo 2. a 3. radek (od c802108). 4 radky po <= 36 znacich
          * (sans_16 ~9 px/znak -> do x ~370), rozestup 22 px, posledni baseline 366 < spodek karty 388. */
         static const char *const ACC_HINT[4] = {
-            "Heslo generuje pristroj - opis ho do",
-            "prohlizece. Cteni je vzdy povolene;",
-            "prepinac ridi jen ZAPIS (RUN/STOP,",
-            "brana, kanal) - muze zkazit mereni.",
+            "Heslo generuje přístroj - opis ho do",
+            "prohlížeče. Čtení je vždy povolené;",
+            "přepínač řídí jen ZÁPIS (RUN/STOP,",
+            "brána, kanál) - může zkazit měření.",
         };
         for (int i = 0; i < 4; i++)
             prim_draw_text((prim_point_t){40, (int16_t)(300 + 22 * i)}, ACC_HINT[i],
                            &ui_font_sans_16, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
-        ui_button_t nb = {.rect = ACC_NEWPASS_RECT, .variant = UI_BUTTON_NORMAL, .label = "NOVE HESLO"};
+        ui_button_t nb = {.rect = ACC_NEWPASS_RECT, .variant = UI_BUTTON_NORMAL, .label = "NOVÉ HESLO"};
         ui_button_render(&nb);
         acc_upd_values();
     }
@@ -8429,18 +8429,18 @@ static void app_gpsdo_render_net(void)
         window_chrome("SÍŤ  Ethernet", WIN_TITLE_Y);
 
         ui_card_t c1 = {.rect = {18, 58, 764, 182},
-                        .header_label = "Stav linky (zivy, z lwIP na CM4)"};
+                        .header_label = "Stav linky (živý, z lwIP na CM4)"};
         ui_card_render_chrome(&c1);
         dlabel(40, 112, "Link");
         dlabel(40, 148, "IP adresa");
         dlabel(40, 184, "PHY");
         prim_draw_text((prim_point_t){40, 220},
-                       "IP prideluje DHCP server. Podrobnosti: UART `status`.",
+                       "IP přiděluje DHCP server. Podrobnosti: UART `status`.",
                        &ui_font_sans_16, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
         c_net_link[0] = c_net_ip[0] = c_net_phy[0] = '\0';
 
         ui_card_t c2 = {.rect = {18, 248, 764, 158},
-                        .header_label = "Konfigurace (dnes se jen uklada - jede vzdy DHCP)"};
+                        .header_label = "Konfigurace (dnes se jen ukládá - jede vždy DHCP)"};
         ui_card_render_chrome(&c2);
         ui_button_t mb = {.rect = NET_MINUS_RECT, .variant = UI_BUTTON_NORMAL, .label = "-"};
         ui_button_t pb = {.rect = NET_PLUS_RECT,  .variant = UI_BUTTON_NORMAL, .label = "+"};
@@ -8460,7 +8460,7 @@ static void app_gpsdo_render_net(void)
     uint8_t sp = 0, dx = 0; uint32_t ip = 0;
     int up = g_cm4_alive ? ipc_cm4_net(&sp, &dx, &ip) : 0;
 
-    if (g_cm4_absent)            snprintf(b, sizeof b, "CM4 nenabehla");
+    if (g_cm4_absent)            snprintf(b, sizeof b, "CM4 nenaběhla");
     else if (!g_cm4_eth_ok)      snprintf(b, sizeof b, "ETH init selhal (REF_CLK?)");
     else if (up)                 snprintf(b, sizeof b, "UP  %u Mbit %s", (unsigned)sp, dx ? "full" : "half");
     else                         snprintf(b, sizeof b, "DOWN  (kabel?)");
@@ -8469,7 +8469,7 @@ static void app_gpsdo_render_net(void)
 
     /* Bez linky nema smysl ukazovat starou adresu; s linkou a bez IP se jeste ceka na DHCP. */
     if (!up)        snprintf(b, sizeof b, "--");
-    else if (!ip)   snprintf(b, sizeof b, "ceka na DHCP...");
+    else if (!ip)   snprintf(b, sizeof b, "čeká na DHCP...");
     else            snprintf(b, sizeof b, "%u.%u.%u.%u", (unsigned)(ip & 0xFFu),
                              (unsigned)((ip >> 8) & 0xFFu), (unsigned)((ip >> 16) & 0xFFu),
                              (unsigned)((ip >> 24) & 0xFFu));
@@ -8478,7 +8478,7 @@ static void app_gpsdo_render_net(void)
 
     if (g_cm4_phy_id == 0x0007C131UL) snprintf(b, sizeof b, "LAN8742A");
     else if (g_cm4_phy_id)            snprintf(b, sizeof b, "ID 0x%08lX", (unsigned long)g_cm4_phy_id);
-    else                              snprintf(b, sizeof b, "neprecteno");
+    else                              snprintf(b, sizeof b, "nepřečteno");
     if (first || dchg(c_net_phy, sizeof c_net_phy, b))
         { dtext(230, 184, 540, b, g_cm4_phy_id ? UI_COLOR_INK_2 : UI_COLOR_INK_3, &ui_font_mono_18); drew = 1; }
 
@@ -8491,12 +8491,12 @@ static void app_gpsdo_render_cas(void)
     static char c_utc[26], c_loc[34], c_sync[8];
     if (first) {
         view_set(22);
-        window_chrome("ČAS  zobrazovací zóna", WIN_TITLE_Y);
+        window_chrome("ČAS  zobrazovačí zóna", WIN_TITLE_Y);
         ui_card_t c = {.rect = DG_CARD_FULL_C,
-                       .header_label = "Casova zona (RTC bezi v UTC z GPS)"};
+                       .header_label = "Časová zóna (RTC běží v UTC z GPS)"};
         ui_card_render_chrome(&c);
         dlabel(DG_LLBL, 122, "UTC");
-        dlabel(DG_LLBL, 156, "Lokalni");
+        dlabel(DG_LLBL, 156, "Lokální");
         dlabel(DG_LLBL, 190, "GPS sync");
         ui_button_t mb = {.rect = TZ_MINUS, .variant = UI_BUTTON_NORMAL, .label = "-"};
         ui_button_t pb = {.rect = TZ_PLUS, .variant = UI_BUTTON_NORMAL, .label = "+"};
@@ -8504,7 +8504,7 @@ static void app_gpsdo_render_cas(void)
         ui_button_render(&pb);
         cas_upd_mode();
         prim_draw_text((prim_point_t){DG_LLBL, 392},
-                       "AUTO = EU letni cas (CET/CEST). -/+ prepne na rucni posun.",
+                       "AUTO = EU letní čas (CET/CEST). -/+ přepne na ruční posun.",
                        &ui_font_sans_18, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
         c_utc[0] = c_loc[0] = c_sync[0] = '\0';
     }
@@ -8785,8 +8785,8 @@ static void app_gpsdo_render_commdiag(void)
     static uint32_t c_key = 0xFFFFFFFFu;
     if (first) {
         view_set(21);
-        window_chrome("KOMUNIKACE  blokové schéma", WIN_TITLE_Y);
-        ui_card_t c = {.rect = {DG_LX, 62, 764, 320}, .header_label = "Zive spoje (barva = stav)"};
+        window_chrome("KOMUNIKACE  blokové schémá", WIN_TITLE_Y);
+        ui_card_t c = {.rect = {DG_LX, 62, 764, 320}, .header_label = "Živé spoje (barva = stav)"};
         ui_card_render_chrome(&c);
         c_key = 0xFFFFFFFFu;   /* vynuti prvni redraw */
     }
@@ -8867,7 +8867,7 @@ static void wf_legend(void)
     prim_fill_rect((prim_rect_t){WF_X, (int16_t)(WF_Y + WF_H + 6), WF_W, 22}, UI_COLOR_BG_0, PRIM_BLEND_REPLACE);
     char sc[24], tx[128];
     if (s_wf_sc > 0.0f) screen_main_fmt_frac(sc, sizeof sc, s_wf_sc, 0); else snprintf(sc, sizeof sc, "--");
-    snprintf(tx, sizeof tx, "1 sloupec = 1 s (%d min) | modra = pod prumerem, cervena = nad | rozsah ±%s%s",
+    snprintf(tx, sizeof tx, "1 sloupec = 1 s (%d min) | modrá = pod průměrem, červená = nad | rozsah ±%s%s",
              WF_W / 60, sc, (screen_main_gate_actual_s() > 0.0) ? "" : " | SIMULACE");
     prim_draw_text((prim_point_t){WF_X, (int16_t)(WF_Y + WF_H + 20)}, tx,
                    &ui_font_sans_14, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
@@ -8885,7 +8885,7 @@ static void wf_repaint(void)
         wf_cursor(n);
     } else {
         prim_draw_text((prim_point_t){(int16_t)(WF_X + WF_W / 2), (int16_t)(WF_Y + WF_H / 2)},
-                       "Ceka na vzorky statistiky...", &ui_font_sans_18, UI_COLOR_INK_4, PRIM_ALIGN_CENTER);
+                       "Čeká na vzorky statistiky...", &ui_font_sans_18, UI_COLOR_INK_4, PRIM_ALIGN_CENTER);
     }
     s_wf_drawn = n;
     wf_legend();
@@ -8939,10 +8939,10 @@ static void waterfall_tick(void)
 static const struct { prim_rect_t rect; uint16_t bit; const char *label; } FX_ITEMS[6] = {
     { {40, 100, 356, 64}, FX_WATERFALL,  "Spektrogram" },
     { {404,100, 356, 64}, FX_ALLAN_CONF, "Allan pas" },
-    { {40, 172, 356, 64}, FX_HOLD_CONE,  "Holdover kuzel" },
-    { {404,172, 356, 64}, FX_OCXO_GAUGE, "OCXO budik" },
+    { {40, 172, 356, 64}, FX_HOLD_CONE,  "Holdover kužel" },
+    { {404,172, 356, 64}, FX_OCXO_GAUGE, "OCXO budík" },
     { {40, 244, 356, 64}, FX_SPARK_FILL, "Trend vypln" },
-    { {404,244, 356, 64}, FX_SYS_XFADE,  "SYS prolinani" },
+    { {404,244, 356, 64}, FX_SYS_XFADE,  "SYS prolínání" },
 };
 static void fx_btn_render(int i)
 {
@@ -8957,7 +8957,7 @@ static void app_gpsdo_render_efekty(void)
     window_prep();
     view_set(27);
     window_chrome("EFEKTY", WIN_TITLE_Y);
-    prim_draw_text((prim_point_t){40, 84}, "Zeleny = zapnuto, cerveny = vypnuto (persist pres power-cycle).",
+    prim_draw_text((prim_point_t){40, 84}, "Zelený = zapnuto, červený = vypnuto (persist přes power-cycle).",
                    &ui_font_sans_14, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
     for (int i = 0; i < 6; i++) fx_btn_render(i);
     present_now();
@@ -8998,9 +8998,9 @@ static void app_gpsdo_render_ribbon(void)
     if (first) {
         view_set(28);
         window_chrome("STATUS RIBBON", WIN_TITLE_Y);
-        prim_draw_text((prim_point_t){40, 96}, "Ukazka trvale stavove listy: LED vsech podsystemu na jeden pohled.",
+        prim_draw_text((prim_point_t){40, 96}, "Ukázka trvale stavové listy: LED všech podsystému na jeden pohled.",
                        &ui_font_sans_18, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
-        prim_draw_text((prim_point_t){40, 302}, "Zamysleno jako pruh na KAZDE obrazovce (zde demo). Zelena=OK, amber=degradace, cervena=chyba.",
+        prim_draw_text((prim_point_t){40, 302}, "Zamýšleno jako pruh na KAŽDÉ obrazovce (zde demo). Zelená=OK, amber=degradace, červená=chyba.",
                        &ui_font_sans_14, UI_COLOR_INK_4, PRIM_ALIGN_LEFT);
     }
     if (first || key != s_key) {
@@ -9144,10 +9144,10 @@ void app_gpsdo_touch_dead(int dead)
         prim_rect_t r = {0, 410, UI_DIM_SCREEN_W, (int16_t)(UI_DIM_SCREEN_H - 410)};
         prim_fill_rect(r, UI_COLOR_BAD, PRIM_BLEND_REPLACE);
         prim_draw_text((prim_point_t){UI_DIM_SCREEN_W / 2, 442},
-                       "DOTYK NEDOSTUPNY  (I2C4 neodpovida)",
+                       "DOTYK NEDOSTUPNÝ  (I2C4 neodpovídá)",
                        &ui_font_mono_22, UI_COLOR_BG_0, PRIM_ALIGN_CENTER);
         prim_draw_text((prim_point_t){UI_DIM_SCREEN_W / 2, 468},
-                       "pomuze jen odpojeni napajeni desky i panelu",
+                       "pomůže jen odpojení napájení desky i panelu",
                        &ui_font_sans_18, UI_COLOR_BG_0, PRIM_ALIGN_CENTER);
         s_banner = 1;
         present_now();
@@ -9210,14 +9210,14 @@ static const meas_func_t FUNC_ITEMS[FUNC_N] = {
     { "Perioda A",           SM_FX_PER,   0, NULL },
     { "Frekvence B",         SM_FX_FREQ,  1, NULL },
     { "Perioda B",           SM_FX_PER,   1, NULL },
-    { "Casovy interval A-B", SM_FX_TI,   -1, NULL },
-    { "Faze A-B",            SM_FX_PHASE,-1, NULL },
-    { "Pomer A/B",           SM_FX_RATIO,-1, NULL },
+    { "Časový interval A-B", SM_FX_TI,   -1, NULL },
+    { "Fáze A-B",            SM_FX_PHASE,-1, NULL },
+    { "Poměr A/B",           SM_FX_RATIO,-1, NULL },
     { "Totalizace A",        SM_FX_TOTAL,-1, NULL },
-    { "Sirka pulzu A",       SM_FX_PW,   -1, NULL },
-    { "Sirka pulzu B",      -1, 0, "FPGA invertuje jen pin A na vstup B" },
-    { "Strida A",            SM_FX_DUTY, -1, NULL },
-    { "Strida B",           -1, 0, "FPGA invertuje jen pin A na vstup B" },
+    { "Šířka pulzu A",       SM_FX_PW,   -1, NULL },
+    { "Šířka pulzu B",      -1, 0, "FPGA invertuje jen pin A na vstup B" },
+    { "Střída A",            SM_FX_DUTY, -1, NULL },
+    { "Střída B",           -1, 0, "FPGA invertuje jen pin A na vstup B" },
 };
 /* 2 sloupce x 6 radku, 56 px. ⚠️ 56 px je POD dotykovym minimem 60 px (7 mm) —
  * jenze 12 polozek jinak nejde zobrazit bez rolovani, a rolovani jsme zamitli
@@ -9250,7 +9250,7 @@ static void func_item_draw(int i, int focused)
                        b, &ui_font_sans_14, UI_COLOR_INK_5, PRIM_ALIGN_LEFT);
     } else if (cur) {
         prim_draw_text((prim_point_t){(int16_t)(r.x + r.w - 16), (int16_t)(r.y + 24)},
-                       "AKTIVNI", &ui_font_sans_14, UI_COLOR_ACC, PRIM_ALIGN_RIGHT);
+                       "AKTIVNÍ", &ui_font_sans_14, UI_COLOR_ACC, PRIM_ALIGN_RIGHT);
     }
 }
 
@@ -9262,7 +9262,7 @@ void app_gpsdo_render_func(void)
     int show = encoder_seen();
     for (int i = 0; i < FUNC_N; i++) func_item_draw(i, show && i == s_focus);
     prim_draw_text((prim_point_t){18, 462},
-                   "Sede polozky cekaji na hardware nebo protokol; viz duvod u kazde.",
+                   "Šedé položky čekají na hardware nebo protokol; viz důvod u každé.",
                    &ui_font_sans_14, UI_COLOR_INK_4, PRIM_ALIGN_LEFT);
     present_now();
 }
@@ -9324,7 +9324,7 @@ static const help_topic_t HELP_ITEMS[HELP_N] = {
   { "Offset A↔B", {
       "Rozdíl zpoždění kanálů. Kalibruje se přes vnitřní",
       "relé, které pustí do obou vstupů společný signál.",
-      "Za studena naměřený offset po zahřátí NEPLATÍ -",
+      "Za studená naměřený offset po zahřátí NEPLATÍ -",
       "proto je průvodce zamčený, dokud se teplota",
       "neustálí pod 0,1 °C/min." } },
   { "Podlaha přístroje", {
@@ -9364,7 +9364,7 @@ void app_gpsdo_render_help(void)
         int show = encoder_seen();
         for (int i = 0; i < HELP_N; i++) help_item_draw(i, show && i == s_focus);
         prim_draw_text((prim_point_t){18, 462},
-                       "Vyber téma. Zpět dlouhým stiskem encoderu nebo tlačítkem ZPĚT.",
+                       "Výběr témá. Zpět dlouhým stiskem encoderu nebo tlačítkem ZPĚT.",
                        &ui_font_sans_14, UI_COLOR_INK_4, PRIM_ALIGN_LEFT);
     } else {
         const help_topic_t *t = &HELP_ITEMS[s_help_topic];
@@ -9437,14 +9437,14 @@ static int warn_rail_bad(void)
 /* Nejvyssi aktivni varovani (nizsi `prio` = zavaznejsi). Vraci 0 = zadne. */
 static uint8_t warn_eval(const char **txt, int *count)
 {
-    static const char *T_RAIL = "NAPAJENI MIMO ROZSAH  - odecet neplatny";
-    static const char *T_REF  = "ZTRATA REFERENCE  - mereni neplatne";
-    static const char *T_ST   = "SELFTEST FAIL  - viz Nastroje > Selftest";
-    static const char *T_SIG  = "BEZ SIGNALU  - odecet je sum";
-    static const char *T_OVL  = "PRETIZENI VSTUPU  - zvys utlum";
-    static const char *T_OCXO = "OCXO MIMO TEPLOTNI PASMO";
-    static const char *T_WARM = "TEPLOTA NEUSTALENA  - OCXO se zahriva, presnost snizena";
-    static const char *T_BAT  = "ZALOZNI BATERIE SLABA  - hrozi ztrata casu a nastaveni";
+    static const char *T_RAIL = "NAPÁJENÍ MIMO ROZSAH  - odečet neplatný";
+    static const char *T_REF  = "ZTRÁTA REFERENCE  - měření neplatné";
+    static const char *T_ST   = "SELFTEST FAIL  - viz Nástroje > Selftest";
+    static const char *T_SIG  = "BEZ SIGNÁLU  - odečet je sum";
+    static const char *T_OVL  = "PŘETÍŽENÍ VSTUPU  - zvyš útlum";
+    static const char *T_OCXO = "OCXO MIMO TEPLOTNÍ PÁSMO";
+    static const char *T_WARM = "TEPLOTA NEUSTÁLENÁ  - OCXO se zahřívá, přesnost snížena";
+    static const char *T_BAT  = "ZÁLOŽNÍ BATERIE SLABÁ  - hrozi ztráta času a nastavení";
 
     /* ⚠️ Kapacita MUSI pokryt kazde `if` nize. Do 2026-09-06 tu bylo `w[8]` pri
      * osmi podminkach, tedy PRESNE na doraz — devate `if` by tise pretekalo
@@ -9483,7 +9483,7 @@ static uint8_t warn_eval(const char **txt, int *count)
 static void warn_draw(uint8_t prio, const char *txt, int count)
 {
     char b[80];
-    if (count > 1) snprintf(b, sizeof b, "%s   (+%d dalsi)", txt, count - 1);
+    if (count > 1) snprintf(b, sizeof b, "%s   (+%d další)", txt, count - 1);
     else           snprintf(b, sizeof b, "%s", txt);
 
     /* 🔴 ZADNY clear pozadim. Pruh lezi PRES grafiku (horni okraj mrizky), takze
@@ -10435,8 +10435,8 @@ int app_gpsdo_handle_encoder(const encoder_ev_t *evp)
              * nestalo, coz pusobi jako vadny encoder. Zadani UI §5 tu chce
              * AUTO-TRIGGER, ale prah a hystereze potrebuji vstupni modul
              * (STATUS #78), takze to aspon REKNEME. */
-            main_toast("AUTO-TRIGGER zatim nejde",
-                       "prah a hystereze vyzaduji vstupni modul");
+            main_toast("AUTO-TRIGGER zatím nejde",
+                       "práh a hystereze vyžadují vstupní modul");
             if (drew) { s_dirty = 1; s_enc_draws++; }
             return 1;
         }
@@ -11393,13 +11393,13 @@ bool app_gpsdo_handle_touch(int16_t x, int16_t y)
                 prim_set_target(&s_fb);
                 prim_reset_clip();
                 bg_restore((prim_rect_t){DG_LLBL, 366, 620, 28});   /* U12 */
-                prim_draw_text((prim_point_t){DG_LLBL, 388}, "Ukladam do W25Q...",
+                prim_draw_text((prim_point_t){DG_LLBL, 388}, "Ukládám do W25Q...",
                                &ui_font_sans_18, UI_COLOR_WARN, PRIM_ALIGN_LEFT);
                 present_now();
                 bool ok = calib_save();
                 bg_restore((prim_rect_t){DG_LLBL, 366, 620, 28});   /* U12 */
                 prim_draw_text((prim_point_t){DG_LLBL, 388},
-                               ok ? "Ulozeno do W25Q." : "ULOZENI SELHALO: viz konzole.",
+                               ok ? "Uloženo do W25Q." : "ULOŽENÍ SELHALO: viz konzole.",
                                &ui_font_sans_18, ok ? UI_COLOR_OK : UI_COLOR_BAD, PRIM_ALIGN_LEFT);
                 present_now();
                 return true;
@@ -11433,7 +11433,7 @@ bool app_gpsdo_handle_touch(int16_t x, int16_t y)
                  * vykreslit "Ukladam..." a FLIPNOUT, teprve pak zapisovat. */
                 prim_set_target(&s_fb);
                 prim_reset_clip();
-                kalib_status_redraw("Ukladam do W25Q...", UI_COLOR_WARN);
+                kalib_status_redraw("Ukládám do W25Q...", UI_COLOR_WARN);
                 /* ⚠️ item 6 (spinner): calib_save() nize je JEDNO blokujici
                  * volani (w25q_store_write = erase+payload+hlavicka, viz
                  * w25q_store.c) bez zadneho yield bodu, ktery by šel odsud
@@ -11443,7 +11443,7 @@ bool app_gpsdo_handle_touch(int16_t x, int16_t y)
                  * power-safety kriticky serazeneho) w25q_store. Misto
                  * predstirane animace je tu aspon staticka ikona (otoceni
                  * se meni mezi jednotlivymi stisky ULOZIT, ne behem jednoho). */
-                int16_t tw = prim_text_width("Ukladam do W25Q...", &ui_font_sans_16);
+                int16_t tw = prim_text_width("Ukládám do W25Q...", &ui_font_sans_16);
                 s_kalib_spin_frame++;
                 int16_t ang = (int16_t)((s_kalib_spin_frame * 47u) % 360u);
                 prim_draw_arc((prim_point_t){(int16_t)(DG_LLBL + tw + 20), 396}, 8, 3,
@@ -11454,7 +11454,7 @@ bool app_gpsdo_handle_touch(int16_t x, int16_t y)
                  * (fill_rect) -> mark_dirty sedi a copy-forward pres 3 buffery
                  * je v poradku i pro tenhle druhy, castecny redraw (smaze i
                  * spinner ikonu, ktera lezi uvnitr stejneho clear boxu). */
-                kalib_status_redraw(ok ? "Ulozeno do W25Q." : "Chyba zapisu do flash!",
+                kalib_status_redraw(ok ? "Uloženo do W25Q." : "Chyba zápisu do flash!",
                                     ok ? UI_COLOR_OK : UI_COLOR_BAD);
                 present_now();
                 return true;

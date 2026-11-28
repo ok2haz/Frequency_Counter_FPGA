@@ -163,7 +163,7 @@ const prim_pixel_t *screen_main_bg(void) { return bg_cache; }
  * Persistence: syscfg `gen_valid` bity 4:2 (screen_main_restore_fx). */
 static int8_t s_fx = SM_FX_FREQ;
 static const char *const FX_NAME[SM_FX_N] = {
-    "FREKVENCE", "PERIODA", "INTERVAL A-B", "FAZE A-B", "POMER A/B", "TOTALIZACE A", "SIRKA PULZU A", "STRIDA A" };
+    "FREKVENCE", "PERIODA", "INTERVAL A-B", "FÁZE A-B", "POMĚR A/B", "TOTALIZACE A", "ŠÍŘKA PULZU A", "STŘÍDA A" };
 
 static uint8_t fx_pair_of(int fx)
 {
@@ -1258,9 +1258,9 @@ static void fx_eval(fx_val_t *o)
         const int rc = fpga_freq_ev_pair_rc();
         const uint8_t pr = fpga_freq_proto();
         if (pr != 3u && pr != 0u) { snprintf(o->info, sizeof o->info, "jen protokol v3 (FPGA FW 0x05xx)"); return; }
-        if (rc == 127) { snprintf(o->info, sizeof o->info, "ceka na nastaveni FPGA"); return; }
+        if (rc == 127) { snprintf(o->info, sizeof o->info, "čeká na nastavení FPGA"); return; }
         if (rc == -2)  { snprintf(o->info, sizeof o->info, "jen protokol v3 (FPGA FW 0x05xx)"); return; }
-        if (rc == -1)  { snprintf(o->info, sizeof o->info, "FPGA FW bez parovani (CAPS bit20)"); return; }
+        if (rc == -1)  { snprintf(o->info, sizeof o->info, "FPGA FW bez párování (CAPS bit20)"); return; }
         if (rc == 0)   { snprintf(o->info, sizeof o->info, "SET_CONFIG do FPGA selhal"); return; }
         /* prumer pres intervaly jednoho hradla: parovani dava ~1 interval na segment 25 ms (40/s), kruh drzi 64 */
         uint32_t nl = (uint32_t)(gate * 40.0 + 0.5);
@@ -1269,11 +1269,11 @@ static void fx_eval(fx_val_t *o)
         double mean = 0.0, sd = 0.0; uint32_t n = 0u, tot = 0u;
         static uint32_t s_tot = 0u, s_tot_ms = 0u;
         if (!fpga_freq_ab_stat(nl, &mean, &sd, &n, &tot)) {
-            snprintf(o->info, sizeof o->info, (s_fx == SM_FX_PW || s_fx == SM_FX_DUTY) ? "zadny pulz na A" : "zadny par A->B (signal A i B?)");
+            snprintf(o->info, sizeof o->info, (s_fx == SM_FX_PW || s_fx == SM_FX_DUTY) ? "žádný pulz na A" : "žádný par A->B (signál A i B?)");
             return;
         }
         if (tot != s_tot) { s_tot = tot; s_tot_ms = now; }
-        else if ((uint32_t)(now - s_tot_ms) > 2000u) { snprintf(o->info, sizeof o->info, "zadny novy interval > 2 s"); return; }
+        else if ((uint32_t)(now - s_tot_ms) > 2000u) { snprintf(o->info, sizeof o->info, "žádný nový interval > 2 s"); return; }
         /* v0.45.23: odecet zpozdeni kanalu. Sirka pulzu / strida: ulozene zpozdeni B-A z kalibrace (stejne cesty); interval
          * a faze A-B: nula nastavena pri spolecnem signalu na obou vstupech (oba kanaly jdou pres predelicku, kalibrace
          * B = pin A tu neplati). Bez kalibrace se hodnota nekoriguje a popisek to rika. */
@@ -1291,7 +1291,7 @@ static void fx_eval(fx_val_t *o)
                      corr_ok ? (is_pw ? "  kal" : "  nula") : (is_pw ? "  BEZ KAL" : ""));
         } else {
             const double fa = live ? fx_ch_hz(&m, 0) : 0.0;
-            if (!(fa > 0.0)) { snprintf(o->info, sizeof o->info, "chybi kmitocet A"); return; }
+            if (!(fa > 0.0)) { snprintf(o->info, sizeof o->info, "chybí kmitočet A"); return; }
             if (s_fx == SM_FX_PHASE) {
                 double ph = fmod(t * fa * 360.0, 360.0);
                 if (ph < 0.0) ph += 360.0;
@@ -1307,7 +1307,7 @@ static void fx_eval(fx_val_t *o)
     case SM_FX_RATIO: {
         const double fa = live ? fx_ch_hz(&m, 0) : 0.0, fb = live ? fx_ch_hz(&m, 1) : 0.0;
         if (!(fa > 0.0) || !(fb > 0.0)) {
-            snprintf(o->info, sizeof o->info, !(fa > 0.0) ? "chybi signal A" : "chybi signal B");
+            snprintf(o->info, sizeof o->info, !(fa > 0.0) ? "chybí signál A" : "chybí signál B");
             return;
         }
         const double tdc = screen_main_tdc_ps();
@@ -1319,10 +1319,10 @@ static void fx_eval(fx_val_t *o)
     }
     case SM_FX_TOTAL: {
         uint64_t n = 0u; uint32_t rs = 0u;
-        if (!fpga_freq_v3_total(&n, &rs)) { snprintf(o->info, sizeof o->info, "ceka na hrany A (protokol v3)"); return; }
+        if (!fpga_freq_v3_total(&n, &rs)) { snprintf(o->info, sizeof o->info, "čeká na hrany A (protokol v3)"); return; }
         o->v = (double)n; o->exact = 1u;
-        if (rs) snprintf(o->info, sizeof o->info, "hran od vyberu, preruseni %lu", (unsigned long)rs);
-        else    snprintf(o->info, sizeof o->info, "hran od vyberu funkce");
+        if (rs) snprintf(o->info, sizeof o->info, "hran od výběru, přerušení %lu", (unsigned long)rs);
+        else    snprintf(o->info, sizeof o->info, "hran od výběru funkce");
         o->ok = 1u;
         return;
     }
@@ -3142,7 +3142,7 @@ static int noise_desc(char *name, size_t nn, char *slope, size_t ns)
     float mu = 0.0f, mum = 0.0f;
     if (n < 3 || !nz_slope(t, ad, n, &mu)) return 0;
     int hm = nz_slope(t, md, n, &mum);
-    static const char *const NM[5] = {"RW FM / drift", "blikavy FM", "bily FM", "blikavy PM", "bily PM"};
+    static const char *const NM[5] = {"RW FM / drift", "blikavý FM", "bílý FM", "blikavý PM", "bílý PM"};
     int al = nz_alpha(mu, mum, hm);
     snprintf(name, nn, "%s", NM[al + 2]);
     int c = (int)(mu * 100.0f + (mu >= 0.0f ? 0.5f : -0.5f));
@@ -3469,10 +3469,10 @@ static void allan_plot(prim_rect_t area, int big)
             int c = (int)(t0m * 100.0f + 0.5f), pc = (int)(t0s * 100.0f + 0.5f);
             char wb[64];
             if (t0s > 0.05f)
-                snprintf(wb, sizeof wb, "! τ0 %d,%02d s kolisa %d %% - osa τ neni presna",
+                snprintf(wb, sizeof wb, "! τ0 %d,%02d s kolisa %d %% - osa τ není přesná",
                          c / 100, c % 100, pc);
             else
-                snprintf(wb, sizeof wb, "τ0 = %d,%02d s (osa τ prepoctena)", c / 100, c % 100);
+                snprintf(wb, sizeof wb, "τ0 = %d,%02d s (osa τ přepočtená)", c / 100, c % 100);
             prim_draw_text((prim_point_t){(int16_t)(in.x + 4), (int16_t)(in.y + 14)}, wb,
                            &ui_font_sans_14, (t0s > 0.05f) ? UI_COLOR_WARN : UI_COLOR_INK_3,
                            PRIM_ALIGN_LEFT);
@@ -3480,7 +3480,7 @@ static void allan_plot(prim_rect_t area, int big)
     }
     if (show_floor && big)                           /* legenda jen ve velkem okne */
         prim_draw_text((prim_point_t){(int16_t)(in.x + in.w - 4), (int16_t)(in.y + 14)},
-                       "- - podlaha citace (TDC)", &ui_font_sans_14, UI_COLOR_INK_3,
+                       "- - podlaha čítače (TDC)", &ui_font_sans_14, UI_COLOR_INK_3,
                        PRIM_ALIGN_RIGHT);
 }
 
@@ -4688,7 +4688,7 @@ void screen_main_render_histogram(prim_rect_t rect)
                    &ui_font_mono_14, UI_COLOR_WARN, PRIM_ALIGN_RIGHT);
     char tb[24]; fmt_frac(tb, sizeof tb, (float)(slope * 3600.0), 1);       /* sklon za hodinu */
     char tr[96];
-    snprintf(tr, sizeof tr, "mimo %d/%d  trend %s/h%s", out_lo, out_hi, tb, s_hist_detrend ? " odecten" : "");
+    snprintf(tr, sizeof tr, "mimo %d/%d  trend %s/h%s", out_lo, out_hi, tb, s_hist_detrend ? " odečten" : "");
     prim_draw_text((prim_point_t){(int16_t)(rect.x + rect.w), (int16_t)(rect.y + 54)}, tr,
                    &ui_font_mono_14, UI_COLOR_INK_3, PRIM_ALIGN_RIGHT);
     #undef HIST_BINS
@@ -4859,7 +4859,7 @@ void screen_main_render_trend_big(prim_rect_t rect)
     fmt_dur(dr, sizeof dr, res);
     fmt_dur(dc, sizeof dc, (int32_t)n * res);
     if ((int32_t)n * res < s_trend_secs - res)      /* jeste se sbira -> ukaz oboji */
-        snprintf(ov, sizeof ov, "okno %s · zatim %s · krok %s", dw, dc, dr);
+        snprintf(ov, sizeof ov, "okno %s · zatím %s · krok %s", dw, dc, dr);
     else
         snprintf(ov, sizeof ov, "okno %s · krok %s · N=%d", dw, dr, n);
     prim_draw_text((prim_point_t){(int16_t)(rect.x + rect.w - 6), (int16_t)(in.y - 6)}, ov,
