@@ -42,13 +42,69 @@
   GPA4 **RST_C16** (aktivní L, 0 = dělič v klidu), GPA5 **DIV_C0** (S0), GPA6 **DIV_C1** (S1), GPA7 **OE_OUT**;
   GPB0 **PG_5V3** (H = v pořádku), GPB1 **PG_3V3** (H), GPB2 **PG_A** (L = v pořádku), GPB3 **PG_B** (L) — vstupy, jedno čtení GPIOB a maska 0x0F, v pořádku = 0b0011;
   GPB4 **RST_D16**, GPB5 **DIV_D0**, GPB6 **DIV_D1**, GPB7 **LED_STAT** (výstup, 1 = D607 svítí; doporučení: blikání 1 Hz = v pořádku, trvale = porucha napájení nebo I2C, zhasnuto = firmware neběží). Dělení SY89874U (S2 = 1 trvale): S1 S0 = 11 ÷16 (výchozí), 10 ÷8, 01 ÷4, 00 ÷2; vnitřní pull-up 25 kΩ drží ÷16, dokud jsou piny vstupy.
-  **Pozor při inicializaci:** DIV piny (GPA5, GPA6, GPB5, GPB6) nastavit jako výstupy až po zápisu OLAT = 1 (jinak by chvíli platilo 00 = ÷2); ostatní nepoužité piny na výstupu 0. Volba: výstup dělení ≤ 200 MHz na pin FPGA, tedy ÷2 do 400 MHz, ÷4 do 800 MHz, ÷8 do 1,6 GHz, ÷16 do 3,2 GHz; číst hodnotu a násobit zvoleným dělením.
+  **Pozor při inicializaci:** DIV piny (GPA5, GPA6, GPB5, GPB6) nastavit jako výstupy až po zápisu OLAT = 1 (jinak by chvíli platilo 00 = ÷2); ostatní nepoužité piny na výstupu 0. Volba (od 29. 11., viz „Prahy dělení pro 300 MHz“ níže): výstup dělení ≤ 270 MHz (mez 300 MHz × 0,9), tedy ÷2 do 540 MHz, ÷4 do 1,08 GHz, ÷8 do 2,16 GHz, ÷16 nad; číst hodnotu a násobit zvoleným dělením.
   Budiče U609: I1/O1 REL_FLT_A → K105, I2/O2 REL_FLT_B → K205, I3/O3 C_SEL → **K107_D**, I4/O4 D_SEL → K207_D.
 - **MCP4728:** A TH_A, B TH_B, C **TH_CD** (jeden výstup pro oba vstupy, prahový zesilovač je v každém kanálu vlastní), D REF 1,024 V.
   Společný práh C a D: nelze nastavit různý; klid obou = +0,5 V (kód 4048).
 - **ADS1115:** AIN0 DET_A, AIN1 DET_B, AIN2 DET_C, **AIN3 DET_D**. Hlídání +5V3 na AIN3 zrušeno (PG zdrojů se od v11 čtou zvlášť přes U603, viz níže).
 - **Přepsané dřívější body:** „C na pinu A a B nikdy současně“ platí jen pro kanál, do kterého se vstup napojuje (C jen do A, D jen do B);
   C a D mohou běžet současně. „K207 / U609 IN3 = C_SEL“ z v10 je nyní IN4 = D_SEL → K207, IN3 = C_SEL → K107.
+
+## Prahy dělení pro 300 MHz (29. 11. 2026)
+
+Předpoklad: pin FPGA měří do 400 MHz (uživatel, změřit). **Úzké místo je LMK00804B: max. výstupní kmitočet 350 MHz, střída zaručená do 300 MHz `[D]`.** Pracovní mez výstupu do FPGA je proto **300 MHz** (A, B přímo i C, D po dělení).
+
+| Dělení C/D | Mez 300 MHz | Přepnout nahoru (na vyšší N) nad | Přepnout dolů (na nižší N) pod |
+|---|---|---|---|
+| ÷2 | do 600 MHz | 540 MHz | – |
+| ÷4 | do 1,2 GHz | 1,08 GHz | 420 MHz |
+| ÷8 | do 2,4 GHz | 2,16 GHz | 840 MHz |
+| ÷16 | do 4,8 GHz (LMH7322 končí na ≈ 2 GHz) | – | 1,68 GHz |
+
+Nahoru se přepíná nad 90 % meze (f / N > 270 MHz), dolů až pod 70 % meze nižšího N (f / N_nižší < 210 MHz), aby rozsah na hraně nekmital.
+
+Postup:
+1. Po resetu a při ztrátě signálu vždy **÷16** (125 MHz při 2 GHz, bezpečné).
+2. Změřit hrubý kmitočet, spočítat nejmenší N s f / N ≤ 270 MHz.
+3. Zapsat DIV_x1 DIV_x0, krátce RST_x16 = 0 a zpět 1, počkat jedno hradlo.
+4. Změřit znovu: f (= N × údaj) se musí shodovat s hrubou hodnotou na 1 %. Jinak (vypadávání hran nad mezí) vrátit o stupeň vyšší N a označit stav.
+5. Rozlišení reciprokého čítače na N nezávisí; menší N jen přidá časových značek při regresi.
+
+**Vstupy A, B (bez děliče):** uvádět **do 300 MHz** (dříve 200 MHz); 300–350 MHz jen jako „mimo zaručenou střídu LMK00804B“, nad 350 MHz signál přesměrovat na C/D. Pro 400 MHz by bylo nutné obejít LMK00804B (diferenciální výstup do FPGA) nebo dát A/B ÷2 přes SY89874U, viz `TODO.md`.
+
+## Osciloskopická sonda na vstupech A, B (29. 11. 2026)
+
+Na desce zůstává jen útlum ×1 / ÷10 (K104); vyšší napětí přes **pasivní sondu 1:1 / 10:1 / 100:1** na vstupu 1 MΩ.
+
+- Nastavení na kanál: `sonda = 1 | 10 | 100` (SCPI `INPut[n]:PROBe 1|10|100`, uložit do EEPROM spolu s nastavením kanálu, výchozí 1).
+- Celkový faktor = sonda × útlum modulu (1 nebo 10): práh, úrovně z AD8307 (přepočet dB → V), Vmax / Vmin ze sweepu, hystereze a nejistoty zobrazovat **na hrotu sondy**.
+  Rozsah prahu na hrotu: sonda 10:1 → ±5,12 V (×1) / ±51,2 V (÷10); sonda 100:1 → ±51,2 V / ±512 V.
+- Sonda je jen pro 1 MΩ: v režimu 50 Ω nastavení sondy ignorovat a upozornit (sonda 10:1 do 50 Ω dělí ≈ 1:200 a je přetížená).
+- Ochrana: mez vstupu modulu ±50 V DC platí za sondou; přepočtená mez na hrotu (sonda × 50 V) se zobrazí jako informace, skutečný limit určuje sonda (typicky 300–600 V).
+- Automatický práh a hystereze (níže) pracují s napětím na vstupu modulu; přepočet na hrot jen pro zobrazení.
+- Kompenzace sondy: obdélník (např. K_CAL nebo vnější 1 kHz), uživatel ladí trimr sondy; firmware může zobrazit průběh ze sweepu prahu jako pomůcku.
+
+## Automatický práh a hystereze (29. 11. 2026, podle Pendulum CNT-90)
+
+Bez změny HW: používá prahový sweep (kap. 7), detektory (kap. 8) a samokalibraci hystereze. SCPI `INPut[n]:LEVel:AUTO ON|OFF|ONCE`
+a `INPut[n]:HYSTeresis:AUTO ON|OFF`; na displeji u prahu a hystereze značka „AUTO“.
+
+- **Automatický práh (50 %):** sweepem prahu najít Vmax a Vmin, při nichž FPGA ještě počítá hrany; práh = (Vmax + Vmin) / 2,
+  pro náběh a doběh 10 % a 90 % rozkmitu. Odhad amplitudy z detektoru (AD8307 A/B, AD8317 C/D) zúží výchozí interval hledání;
+  stejnosměrnou složku dá jen sweep. Jen opakující se signál, A/B 1 Hz až 200 MHz. Znovu spustit, když FPGA přestane počítat
+  (žádná hrana po dobu 2 hradel) nebo se úroveň z detektoru změní o víc než 3 dB. Když rozkmit přesáhne rozsah prahu
+  (×1: ±0,512 V), nejdřív ÷10 podle pravidel ochrany (kap. 4), pak sweep znovu. C a D mají společný TH_CD: automatický
+  práh nastavit podle vybraného vstupu, druhý vstup dostane stejný práh (při dvou různých signálech hlásit konflikt).
+- **Automatická hystereze (měření kmitočtu):** cíl ≈ 1/3 rozkmitu (jako CNT-90), zvolit největší stupeň ≤ Vpp/3
+  (A/B: 0 / 3,5 / 16 / 21 / 55 mV, skutečné hodnoty ze samokalibrace v EEPROM). Hystereze 0 jen při strmosti
+  π·f·Vpp ≥ 50 V/µs a vypnutém filtru 97 kHz, jinak nejméně 3,5 mV, se zapnutým filtrem nejméně 16 mV (`ANALYZA_KANALY_2026-11-29.md` kap. 3).
+  Při nestabilním počtu (rozptyl po sobě jdoucích hodnot nad očekávaný šum) o stupeň výš.
+- **Automatická hystereze (interval, šířka impulzu, náběh):** nejmenší nenulový stupeň (3,5 mV) a **kompenzace hystereze**:
+  komparátor překlápí na prahu ± H/2, proto pro náběžnou hranu nastavit DAC na požadovaný práh − H/2, pro sestupnou + H/2
+  (H = změřená hystereze stupně). Když měření používá obě hrany téhož kanálu (šířka impulzu), kompenzovat nelze jedním DAC:
+  ponechat 3,5 mV a do nejistoty uvést ±H/2. Cíl: chyba spouštěcí úrovně ≈ 2 mV místo 15–20 mV bez kompenzace.
+- **C/D:** dnes hystereze 0 / 3,5 mV (S4). Varianta ADCMP582 (`ANALYZA_KANALY_2026-11-29.md`): 4 mV pevně / 20 mV, nikdy 0;
+  výsledek neplatný při π·f·Vpp < 50 V/µs.
 
 ## Funkční revize schématu v10 (28. 11. 2026)
 

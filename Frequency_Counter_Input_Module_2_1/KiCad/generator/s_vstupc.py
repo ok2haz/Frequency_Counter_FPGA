@@ -34,19 +34,27 @@ def build(ch):
     y0 = 58.42
     d.T(15.24, 15.24, d.fmt('Vstup {ch}: SMA 50 Ohm, klamp, detektor AD8317, komparator, /16 (SY89874U) -> K{k}07 (kanal {host})'), 1.8, True)
 
-    # ---------------- vstup: SMA, 59R, klamp, odbocka detektoru
-    d.S('Connector:Conn_Coaxial', 'J{n}01', 'SMA %s 50R' % ch, 20.32, y0, mirror=True, nets={1: 'C_IN', 2: 'GND'}, rp=(-1.3, -4.6, None), vp=(-1.3, -2.3, None))
-    d.P('GND', 20.32, y0 + 5.08)
-    d.W((25.4, y0), (116.84, y0))
+    # ---------------- vstup: SMA, omezovac MADL-011021 (1. stupen), 59R, klamp BAT15 (2. stupen), odbocka detektoru
+    # SMA a omezovac nad radkem signalu (y1), vystup omezovace svisle dolu do uzlu C_IN v x = 40,64
+    y1 = 45.72
+    d.S('Connector:Conn_Coaxial', 'J{n}01', 'SMA %s 50R' % ch, 20.32, y1, mirror=True, nets={1: 'C_SMA', 2: 'GND'}, rp=(-1.3, -4.6, None), vp=(-1.3, -2.3, None))
+    d.P('GND', 20.32, y1 + 5.08)
+    d.S('vstup:MADL-011021', 'D{n}03', 'MADL-011021', 38.1, y1, nets={2: 'C_SMA', 5: 'C_IN', 7: 'GND', 1: 'GND', 3: 'GND', 4: 'GND', 6: 'GND'},
+        note='omezovac 1. stupen: +33 dBm CW, propusti <= +18 dBm', rp=(0, -6.9, None), vp=(0, -4.6, None))
+    d.P('GND', 38.1, y1 + 5.08)
+    d.W((50.8, y1), (50.8, y0))
+    d.W((30.48, y0), (116.84, y0))
     d.S(R, 'R{n}01', '59R', 30.48, 62.23, fp=R0603, nets={1: 'C_IN', 2: 'GND'}, note='0,5 %; s odbockou uzel 50 Ohm', rp=LEFT[0], vp=LEFT[1])
     d.P('GND', 30.48, 66.04)
     # D{n}01 rot 270: A nahore (C_IN), K dole (GND), COM vlevo; D{n}02 rot 90: K nahore (C_IN), A dole (GND), COM vpravo
-    d.S('Diode:BAT54S', 'D{n}01', 'BAT15-04W', 43.18, 66.04, rot=270, fp='Package_TO_SOT_SMD:SOT-323_SC-70', nets={1: 'C_IN', 2: 'GND'},
-        note='[?] vyvody BAT15-04W overit (kresleno jako BAT54S)', rp=RIGHT[0], vp=RIGHT[1])
-    d.N(38.1, 66.04); d.P('GND', 43.18, 73.66)
-    d.S('Diode:BAT54S', 'D{n}02', 'BAT15-04W', 60.96, 66.04, rot=90, fp='Package_TO_SOT_SMD:SOT-323_SC-70', nets={2: 'C_IN', 1: 'GND'},
-        note='[?] vyvody BAT15-04W overit', rp=(6.5, -0.9, 'left'), vp=(6.5, 1.6, 'left'))
-    d.N(66.04, 66.04); d.P('GND', 60.96, 73.66)
+    # BAT15-04W (Infineon DS v1.0): 1 = A (D1), 2 = K (D2), 3 = K1/A2 - shodne s BAT54S
+    d.S('Diode:BAT54S', 'D{n}01', 'BAT15-04W', 58.42, 66.04, rot=270, fp='Package_TO_SOT_SMD:SOT-323_SC-70', nets={1: 'C_IN', 2: 'GND'},
+        note='2. stupen omezeni, vyvody jako BAT54S (DS)', rp=RIGHT[0], vp=RIGHT[1])
+    d.N(53.34, 66.04); d.P('GND', 58.42, 73.66)
+    d.S('Diode:BAT54S', 'D{n}02', 'BAT15-04W', 71.12, 66.04, rot=90, fp='Package_TO_SOT_SMD:SOT-323_SC-70', nets={2: 'C_IN', 1: 'GND'},
+        note='2. stupen omezeni', rp=(6.5, -0.9, 'left'), vp=(6.5, 1.6, 'left'))
+    d.N(76.2, 66.04); d.P('GND', 71.12, 73.66)
+    d.T(22.86, 33.02, 'Ochrana: MADL-011021 (+33 dBm CW, 10 MHz-6 GHz) -> klamp 2x BAT15-04W (+-1,3..1,6 V)', 1.0)
     d.T(33.02, 83.82, 'Klamp: 2x 2 diody v serii, +-1,0..1,3 V', 1.0)
     d.S(R, 'R{n}31', '267R', 81.28, 62.23, fp=R0603, nets={1: 'C_IN', 2: 'C_TAP'}, rp=RIGHT[0], vp=RIGHT[1])
     d.S(R, 'R{n}32', '49R9', 81.28, 69.85, fp=R0603, nets={1: 'C_TAP', 2: 'GND'}, rp=LEFT[0], vp=LEFT[1]); d.P('GND', 81.28, 73.66)

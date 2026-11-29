@@ -137,6 +137,16 @@ def sym_sy89874():
                    '/RESET aktivni L, S2 S1 S0 = 111: /16, S2 = 0: /1; S0-S2 a /RESET vnitrni pull-up 25k',
                    'Package_DFN_QFN:QFN-16-1EP_3x3mm_P0.5mm_EP1.7x1.7mm', 'datasheets/sy89874u.pdf', props=(8.4, 16.5, 8.4, -16.5))
 
+def sym_madl011021():
+    # MACOM MADL-011021-14150T Rev. V2: omezovac PIN + Schottky antiparalelne mezi vedenim RFIN (2) - RFOUT (5) a GND (7 = ploska);
+    # 1, 3, 4, 6 N/C - MACOM doporucuje spojit se zemi (zde skryte vyvody na pozici GND)
+    P = [('2', 'RFIN', -12.7, 0, 0, 'passive', 0), ('5', 'RFOUT', 12.7, 0, 180, 'passive', 0),
+         ('7', 'GND', 0, -5.08, 90, 'power_in', 0),
+         ('1', 'NC', 0, -5.08, 90, 'passive', 1), ('3', 'NC', 0, -5.08, 90, 'passive', 1),
+         ('4', 'NC', 0, -5.08, 90, 'passive', 1), ('6', 'NC', 0, -5.08, 90, 'passive', 1)]
+    return sym_box('MADL-011021', 20.32, 5.08, P, 'Omezovac PIN-Schottky 10 MHz - 6 GHz, +33 dBm CW, flat leakage +18 dBm, TDFN-6 1,5 x 1,2 mm (MACOM MADL-011021-14150T Rev. V2)',
+                   'vstup:TDFN-6-1EP_1.5x1.2mm_P0.4mm_EP0.47x0.85mm', 'datasheets/MADL-011021-14150T.pdf', props=(11.0, 3.6, 11.0, -3.6))
+
 def sym_ep33():
     P = [('2', 'CLK', -10.16, 2.54, 0, 'input', 0), ('3', '~{CLK}', -10.16, -2.54, 0, 'input', 0),
          ('7', 'Q', 10.16, 2.54, 180, 'output', 0), ('6', '~{Q}', 10.16, -2.54, 180, 'output', 0),
@@ -182,7 +192,7 @@ def sym_relay_ok2haz():
     return open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'g6k_ok2haz.sym'), encoding='utf-8').read().strip()
 
 CUSTOM = {'OPA277': sym_opa277, 'OPA2277': sym_opa2277, 'G6K-2F-Y': sym_relay_ok2haz, 'TMUX6112': sym_tmux, 'LMH7322': sym_lmh7322, 'LMK00804B': sym_lmk, 'SY89874U': sym_sy89874,
-          'AD8307': sym_ad8307, 'AD8317': sym_ad8317, 'TLV759P': sym_tlv759}
+          'AD8307': sym_ad8307, 'AD8317': sym_ad8317, 'TLV759P': sym_tlv759, 'MADL-011021': sym_madl011021}
 _cache = {}
 def body_of(libid):
     if libid in _cache:

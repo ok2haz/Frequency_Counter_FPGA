@@ -10,7 +10,7 @@ set PYTHONUTF8=1
 python build.py ../FPGA_Counter_Input_Module_2_1 110
 ```
 
-Skript zapíše listy, knihovnu `vstup.kicad_sym` a `sym-lib-table`, odsune kolidující
+Skript zapíše listy, knihovnu `vstup.kicad_sym`, vlastní pouzdra z `fp/` do `vstup.pretty` (od 29. 11.: TDFN-6 1,5 × 1,2 mm pro MADL-011021) a tabulky `sym-lib-table`, `fp-lib-table`, odsune kolidující
 pole symbolů a zkontroluje kresbu (štábní kulturu), spustí ERC, exportuje netlist
 a porovná ho s očekávaným zapojením. Druhý argument (DPI) navíc vyrobí PNG stránek
 do `out/`. Výsledek musí být:

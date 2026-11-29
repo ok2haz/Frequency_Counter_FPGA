@@ -44,15 +44,15 @@ Značky: `[D]` přečteno v PDF datasheetu (u nových obvodů 26. 11. 2026, u p�
 BNC A ─K106 CAL─K101 AC/DC─┬─K102 50Ω─K104 ÷10─síť α─BUF802+OPA140─┐
                            └ (2× 100 Ω 1 W)                         ├─ U103a LMH7322 (A) ─┬─ K107 NC (komparátor A)
                                                práh TH_A ───────────┘                       │
-SMA C ─50 Ω─klamp───────────────────────────── U103b LMH7322 (C) ─ U303 SY89874U ÷16 ─ K107 NO (do komparátoru A)
+SMA C ─omezovač─50 Ω─klamp─────────────────── U103b LMH7322 (C) ─ U303 SY89874U ÷16 ─ K107 NO (do komparátoru A)
                                                práh TH_C (TH_CD_DAC)
-SMA D ─50 Ω─klamp───────────────────────────── U203b LMH7322 (D) ─ U403 SY89874U ÷16 ─ K207 NO (do komparátoru B)
+SMA D ─omezovač─50 Ω─klamp─────────────────── U203b LMH7322 (D) ─ U403 SY89874U ÷16 ─ K207 NO (do komparátoru B)
 BNC B ─(stejně jako A)─────────────────────── U203a LMH7322 (B) ─ K207 NC (komparátor B)
 K107 ─ zakončení Y ─ U108 LMK00804B ─ SMA J102 (pin A FPGA)    K207 ─ zakončení Y ─ U208 LMK00804B ─ SMA J202 (pin B FPGA)
 ```
 
 Výběr zdroje pinu A: relé K107 = komparátor A nebo C÷16; pinu B: K207 = komparátor B nebo D÷16. Hrana ↑/↓ se volí ve FPGA (XOR), ne v modulu. Současně tedy A+B, C+B, A+D, C+D.
-Vstup C a D **dělí SY89874U (od 29. 11. místo SY89871U, stejné plošky), výchozí ÷16** (rozhodnutí 26. 11.; od 28. 11. přepínatelné ÷2/÷4/÷8/÷16 linkami DIV_x0, DIV_x1 z U603 GPA5–6 a GPB5–6): jen kmitočet, bez jednorázových dějů. Děje a interval jen A, B v ÷1 (do 200 MHz).
+Vstup C a D **dělí SY89874U (od 29. 11. místo SY89871U, stejné plošky), výchozí ÷16** (rozhodnutí 26. 11.; od 28. 11. přepínatelné ÷2/÷4/÷8/÷16 linkami DIV_x0, DIV_x1 z U603 GPA5–6 a GPB5–6): jen kmitočet, bez jednorázových dějů. Děje a interval jen A, B v ÷1. **Od 29. 11. (předpoklad pinu FPGA 400 MHz): pracovní mez výstupu do FPGA 300 MHz, protože LMK00804B má max. 350 MHz a střídu zaručenou do 300 MHz `[D]`.** Dělení C/D: ÷2 do 540 MHz, ÷4 do 1,08 GHz, ÷8 do 2,16 GHz, ÷16 nad (prahy s hysterezí v `FIRMWARE.md`); A, B přímo do 300 MHz.
 
 **Konektory na desce a na panelu:** na DPS jsou vstupy A, B (J101, J201) SMA stejně jako C, D; na předním panelu jsou BNC a spojuje je koaxiální kabel 50 Ω (pigtail SMA–BNC). Jde jen o řešení desky; zapojení, rozsahy a BOM se tím nemění (v schématu a BOM je J101, J201 SMA; panelové BNC a kabel jsou v BOM jako samostatná položka).
 
@@ -86,6 +86,7 @@ přepnutí ≤ 3 ms, kontakt 100 mΩ, 60 V DC / 1 A. **Klidová poloha (bez prou
 | Rα2, Rα1 | 800 kΩ 0,1 % 1206, 200 kΩ 0,1 % | síť α = 0,2 a zakončení 1 MΩ |
 | U101, U102 a síť | BUF802RGT + OPA140 | kompozitní smyčka podle obr. 8-1 DS BUF802 `[D]`, hodnoty beze změny z v5 (list 3 v5): C301 330 pF, R301 33 Ω, R302 10 MΩ, R304 35,7 kΩ, Rβ 80,6 k / 20,5 k + RV 1 k, CF 56 pF, R303 2 k, C302 100 pF, klamp CLH/CLL ±1,2 V |
 | R701, R702 | 332 Ω, 49,9 Ω (−18,0 dB) | odbočka k detektoru z výstupu bufferu (list 7) |
+| **J104 (J204)** | U.FL, **DNP** (29. 11. 2026) | měřicí bod výstupu bufferu na odbočce R701/R702 (−18 dB vůči výstupu bufferu): ladění CT106 obdélníkem, tvar signálu do 300 MHz. Osadit jen na prototypu; osciloskop 1 MΩ nemění nic, vstup 50 Ω sníží odbočku na ≈ −24 dB a AD8307 pak ukazuje o ≈ 6 dB méně |
 | R108 | 49,9 Ω 0603, trvale v sérii | výstup bufferu → IN+ LMH7322; s ~2 pF vstupu pól ~1,6 GHz `[O]`, tlumí zákmity; Ib 2,6 µA × 50 Ω = 0,13 mV |
 | **K105, C108** | G6K-2F-Y 5 V; 33 nF C0G 50 V 0805 | **filtr pro nízké kmitočty**: sepnuto = C108 z uzlu IN+ k GND → RC 49,9 Ω × 33 nF, **f−3dB ≈ 97 kHz** `[O]`; klid = filtr vypnut. Relé místo analogového spínače: Ron spínače 120–400 Ω by s C k zemi omezil útlum filtru na HF na ~−2 dB, kontakt relé 0,1 Ω `[D]` ne |
 
@@ -126,8 +127,9 @@ Abs. max. rozdíl vstupů ±13 V `[D]` (u ADCMP582 byl problém ±2 V — odpad�
 | Součástka | Hodnota | Poznámka |
 |---|---|---|
 | J301 | SMA 50 Ω (přední panel) | jen 50 Ω, DC vazba |
+| **D303 (D403)** | **MADL-011021-14150T** (MACOM, PIN + Schottky antiparalelně, TDFN-6 1,5 × 1,2 mm, `datasheets/MADL-011021-14150T.pdf` `[D]`) | **1. stupeň omezení** (29. 11. 2026, podle Pendulum CNT-90): mezi SMA (RFIN 2) a uzlem C_IN (RFOUT 5), ploška 7 a N/C 1, 3, 4, 6 na GND (DS); 10 MHz – 6 GHz, **snese +33 dBm CW** (abs. max. při 85 °C, typ. +34 dBm), propustí ≤ +18 dBm (flat leakage), špička +20 dBm, P1dB +5 dBm, útlum 0,15 dB, RL 20 dB (750 MHz), zotavení 100 ns. Bez oddělovacích kondenzátorů (DS je má jen na zkušební desce), vstup zůstává DC vázaný. Pouzdro `vstup:TDFN-6-1EP_1.5x1.2mm_P0.4mm_EP0.47x0.85mm` (vlastní, podle výkresu DS) |
 | R301 | **59 Ω** 0,5 % 0603 | zakončení u pinu; s odbočkou 317 Ω paralelně vyjde uzel 50 Ω `[O]` |
-| D301, D302 | 2× BAT15-04W (dvě diody v sérii na každou stranu k GND) | klamp ≈ ±1,0–1,3 V; max. ≈ +15 dBm `[O]` (výpočet v5, BAT15 110 mA `[D]`) |
+| D301, D302 | 2× BAT15-04W (dvě diody v sérii na každou stranu k GND; vývody 1 = A, 2 = K, 3 = společný bod, shodně s BAT54S, DS Infineon v1.0 `[D]`) | **2. stupeň omezení**: klamp ≈ ±1,0–1,3 V (±1,6 V při 100 mA); sám snese ≈ +15 až +20 dBm (I_F 110 mA, P_tot 100 mW `[D]`), za MADL-011021 dostane nejvýš +18 až +20 dBm (≈ 72 mA špička) `[O]`. Drží uzel komparátoru v ±1,6 V (pro ADCMP582 nutné, rozdíl vstupů ±2 V). R301 zůstává 0603 (≈ 14 mW). Úroveň z AD8317 se nad ≈ +5 dBm zkresluje omezením (firmware hlásí přebuzení) |
 | R331, R332 (R431, R432) | **267 Ω, 49,9 Ω** | odbočka −16,05 dB k detektoru AD8317 u pinu: uzel −39…+11 dBm (clamp) → detektor −55…−5 dBm; DS: ±1 dB −54…−4 dBm při 5,8 GHz, nominálně −50…0 dBm, abs. max. +12 dBm `[D]`; s 953 Ω (−26 dB) by spodních 10 dB leželo pod pásmem |
 | U103 část B | LMH7322 | IN+ = uzel C, IN− = TH_C |
 | U303 (C) / U403 (D) | **SY89874UMG** (od 29. 11. místo SY89871UMG: dostupný, 10 místo 19,5 USD; ÷2/÷4/÷8/÷16 podle S1 S0 z `DIV_x1` `DIV_x0` ← U603 GPA5/6 (C) a GPB5/6 (D), S2 (vývod 5) nezapojen = 1 vnitřním pull-upem = dělení, výchozí ÷16 vnitřními pull-upy 25 kΩ, QFN-16 3×3, `datasheets/sy89874u.pdf` `[D]`) | vstup IN/~IN přímo z LMH7322 (vnitřní zakončení 100 Ω k VT; VT přes R344 49,9 Ω k zemi a C344 10 nF k +3V3_ECL, DS obr. 7-3); vstup 0,1 V až VCC + 0,3 V, rozkmit ≥ 0,1 V `[D]`; výstup Q0/~Q0 → K107/K207 NO; Q1 nezapojen; VCC 2,375–3,63 V ← +3V3_ECL (50 / 75 mA `[D]`), 100 nF + 10 nF; ~RESET ← RST_C16 (**aktivní L**: 0 drží dělič v klidu, 1 = běh), vnitřní pull-up 25 kΩ, práh VCC/2; vstup do 3,2 GHz při dělení, výstup do 2,5 GHz, tpd 480–790 ps, jitter < 1 ps ef. `[D]`. Plošky shodné se SY89871U (liší se jen vývody 5, 6 = S2, NC proti QA, ~QA; oba volné), lze osadit i SY89871U |

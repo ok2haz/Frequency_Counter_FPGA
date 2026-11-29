@@ -158,6 +158,10 @@ def build(ch):
     d.W((233.68, 113.03), (233.68, 118.11)); d.W((233.68, 115.57), (236.22, 115.57))
     d.S(C, 'C7{d}1', '100n', 240.03, 115.57, rot=90, fp=C0603, nets={1: 'TAP', 2: 'DIN'}, rp=ABOVE[0], vp=ABOVE[1])
     d.W((243.84, 115.57), (248.92, 115.57))
+    # mereci bod vystupu bufferu (prototyp): U.FL na odbocce -18 dB, DNP; osciloskop 1 MOhm, nebo 50 Ohm (pak odbocka ~ -24 dB a AD8307 ukazuje mene)
+    d.S('Connector:Conn_Coaxial', 'J{n}04', 'U.FL BUF', 220.98, 113.03, mirror=True, nets={1: 'TAP', 2: 'GND'}, dnp=True,
+        note='mereni vystupu bufferu (-18 dB), osadit jen na prototypu', rp=(-1.3, -4.6, None), vp=(-1.3, -2.3, None))
+    d.W((226.06, 113.03), (233.68, 113.03)); d.P('GND', 220.98, 118.11)
     d.S('vstup:AD8307', 'U70{u}', 'AD8307ARZ', 259.08, 118.11, fp='Package_SO:SOIC-8_3.9x4.9mm_P1.27mm',
         nets={8: 'DIN', 1: 'DM', 6: '+5V3', 7: '+5V3', 2: 'GND', 4: 'DET_{ch}'}, rp=(9.0, 14.0, 'left'), vp=(9.0, 16.5, 'left'))
     d.W((248.92, 120.65), (243.84, 120.65), (243.84, 121.92))

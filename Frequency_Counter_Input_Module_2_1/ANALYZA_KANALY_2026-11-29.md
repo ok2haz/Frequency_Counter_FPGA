@@ -1,5 +1,7 @@
 # Rozbor kanálů A, B, C, D: nejlepší parametry s ohledem na cenu (29. 11. 2026)
 
+> **Konečné rozhodnutí 29. 11. večer (uživatel): C a D zůstávají s LMH7322** (strop ≈ 2 GHz, citlivost do stovek MHz ≈ −38 dBm, bez dalších nákladů). ADCMP582 níže je jen zvážená varianta. Zváženy také TI TLV3801 (≈ 3 GHz, ofset ±0,5 mV, 0,09 W, 2,9–5,2 USD, ale napájení jen 5,25 V celkem → ±2,5 V, vstup ≥ VEE + 1,5 V, rozdíl ±1,5 V, pevná hystereze 2 mV; modul ≈ 316 / 216 USD) a ADI HMC674LP3E (9,3 GHz, 85 ps, 32–48 USD, nejistá dostupnost, +3,3 V / −3 V; modul ≈ 395 / 275 USD). Jako nejvhodnější alternativa pro budoucí verzi vyšel ADI ADCMP567 (dvojitý, ≈ 2,5 GHz, 250 ps, ±5 V, min. strmost 5 V/µs, rozdíl vstupů ±5 V, ≈ 5–13 USD za C i D; ověřit VEE min. −4,96 V a sklad). Ochrana vstupů (MADL-011021 + BAT15, +33 dBm) platí i s LMH7322.
+
 Podklad: datasheety v `datasheets/` (LMH7322, ADCMP580/581/582 Rev. B, SY89874U DS20006108B, HMC433 v04.0410, NB7V52M Rev. 5, LMK00804B, AD8317), schéma v11 a ceny z vyhledávání u distributorů 29. 11. 2026. Značky: `[D]` datasheet, `[O]` výpočet nebo odhad, `[?]` ověřit na prototypu.
 
 ## 1. Zadání a rozhodnutí uživatele
@@ -15,7 +17,7 @@ Podklad: datasheety v `datasheets/` (LMH7322, ADCMP580/581/582 Rev. B, SY89874U 
 | Práh C/D | **±0,25 V hardwarem** (zesilovač prahu ÷4) |
 | Hystereze C/D | pevná ≈ 4 mV + jeden přepínaný stupeň ≈ 20 mV přes stávající spínač S4 (linky HYS_C, HYS_D) |
 | Práh C a D | jeden společný výstup DAC (TH_CD_DAC) jako dnes |
-| Max. vstup C/D | +15 dBm jako dnes |
+| Max. vstup C/D | +15 dBm jako dnes; **doplněno 29. 11.: omezovač MADL-011021 před klampem → +33 dBm** (ve schématu) |
 | Rozpočet | do ≈ 350 / 260 USD |
 | Vypínání větví C/D | ne |
 
@@ -72,7 +74,7 @@ Linky beze změny: HYS_C (U602 GPB3), HYS_D (U602 GPB7), DIV_x, RST_x16, C_SEL, 
 
 ## 6. Rozsah úrovně, ve kterém C/D měří (sinus)
 
-Spodní mez je větší z: (a) hystereze 4 mV + 2× chyba prahu po kalibraci + šum ≈ 8 mV š-š (−38 dBm), (b) strmost π·f·Vpp ≥ 50 V/µs `[D]`. Horní mez +15 dBm je mez ochrany (klamp BAT15). Kanál počítá i se signálem, který klamp omezí.
+Spodní mez je větší z: (a) hystereze 4 mV + 2× chyba prahu po kalibraci + šum ≈ 8 mV š-š (−38 dBm), (b) strmost π·f·Vpp ≥ 50 V/µs `[D]`. Horní mez +15 dBm byla mez ochrany samotného klampu BAT15; **od 29. 11. s omezovačem MADL-011021 snese vstup +33 dBm** a kanál počítá i omezený signál (horní mez v tabulce tedy platí pro nezkreslený rozsah, ne pro poškození).
 
 | Kmitočet | Dnes LMH7322 | ADCMP582 |
 |---|---|---|

@@ -45,7 +45,12 @@ def write_lib_tables(clib):
             return []
     sym = ['  (lib (name "%s")(type "KiCad")(uri "${KIPRJMOD}/%s.kicad_sym")(options "")(descr "Vstupni modul - vlastni symboly"))' % (clib, clib)]
     sym += std('sym-lib-table')
-    fp = std('fp-lib-table')
+    fp = ['  (lib (name "%s")(type "KiCad")(uri "${KIPRJMOD}/%s.pretty")(options "")(descr "Vstupni modul - vlastni pouzdra (zdroj generator/fp)"))' % (clib, clib)]
+    fp += std('fp-lib-table')
+    pretty = os.path.join(OUT, clib + '.pretty')
+    os.makedirs(pretty, exist_ok=True)
+    for f in sorted(glob.glob(os.path.join(HERE, 'fp', '*.kicad_mod'))):
+        open(os.path.join(pretty, os.path.basename(f)), 'w', encoding='utf-8', newline=chr(10)).write(open(f, encoding='utf-8').read())
     for d, pre in ((JNJ + '/kicad/library', 'JNJ'), (JNJ + '/!Kicad_lib_work/Library', 'JNJ_work')):
         for f in sorted(glob.glob(d + '/*.lib')):
             n = os.path.splitext(os.path.basename(f))[0]
