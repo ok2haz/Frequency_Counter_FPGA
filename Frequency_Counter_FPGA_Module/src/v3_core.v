@@ -210,16 +210,20 @@ module seg_chan3 #(
     // xcnt[9:0] je tedy o 256 mensi nez skutecny pocet hran. snap v tomto taktu dal cdd = +-256 a falesny ccd_bad ve dvou
     // zaznamech (f / (256 x 100 MHz) na segment). xc10 = dolnich 10 b skutecneho poctu i v taktu prenosu.
     wire [9:0] xc10 = {xhi[1:0] + {1'b0, xcy}, xlo};
+    // 2026-11-29: snap jen zachyti xc10 a ccnt, rozdil o takt pozdeji (raw4 xcy -> cdd_9 +0,038 ns ve 4 z 8 sestaveni);
+    // ccd_bad tim plati od E+4 (cte se v okne zapisu E+7 .. E+15)
+    reg [9:0]  xs = 10'd0, cs = 10'd0;
+    reg        sn2 = 1'b0;
     always @(posedge clk) begin
         cp1 <= sig_pin; cp2 <= cp1; cp3 <= cp2;
         ce  <= cp2 & ~cp3 & cnt_en;
-        sn1 <= snap;
+        sn1 <= snap; sn2 <= sn1;
         if (snap) begin
-            cdd   <= ccnt - (xc10 - xprev);
-            xprev <= xc10;
-            ccnt  <= {9'd0, ce};
+            xs   <= xc10; cs <= ccnt;
+            ccnt <= {9'd0, ce};
         end else if (ce) ccnt <= ccnt + 10'd1;
-        if (sn1) ccd_bad <= ~((cdd == 10'd0) | (cdd == 10'd1) | (cdd == 10'h3FF));
+        if (sn1) begin cdd <= cs - (xs - xprev); xprev <= xs; end
+        if (sn2) ccd_bad <= ~((cdd == 10'd0) | (cdd == 10'd1) | (cdd == 10'h3FF));
     end
 
     // 2026-10-25 (plocha, kruh v 16 SDPB): x0 / t0 se nuluji v clear (tf / tf_b s clear nikdy nesplyne: take v taktech
@@ -367,7 +371,7 @@ module v3_ring #(
     // Slovo w zaznamu kanalu c lezi v bloku SDPB (c, w) na adrese dvojice (wrec / 2) -> cely zaznam obou kanalu se zapise
     // bez vyberu slova (drive jednickovy kod oh* ve ctvrtinach, wl_x / wh_x, wd, wa: ~420 LUT a ~220 FF; cesty ohA, k ->
     // wa_x, DSP -> wa_a). Takt vzorku zustava jako ve stupni 1 drivejsiho zapisovace (slovo k v E+7+k, E = takt seg_tick):
-    // vystupy seg_chan3 jsou od E+4 do clear stale (N, X0, T0, SX, ST, P, ccd_bad od E+3, seg_idx do E+25), zive se meni
+    // vystupy seg_chan3 jsou od E+4 do clear stale (N, X0, T0, SX, ST, P, ccd_bad od E+4, seg_idx do E+25), zive se meni
     // jen FLAGS bit0 (inv = hold, f_err) -> slova A a slova 1..7 B se zapisi v E+7 (wsA), slovo 0 B (FLAGS) v E+15 (wsB0,
     // drive k = 8). Konec zapisu (clear) zustava v E+26 (citac kc) -> freeze / clear / nfc / seg_idx / rec_tgl beze zmeny.
     // Cteni: blok (zaznam & 1, bajt / 4) cte 8b portem adresu {dvojice, bajt % 4} (UG285: zapis 32 b a cteni 8 b teze
