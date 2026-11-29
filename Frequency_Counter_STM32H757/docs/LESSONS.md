@@ -6887,5 +6887,7 @@ bitstream 0x0420 (ab_test/) + Si5356 CLK0/1 zpet na 100 MHz (REGMAP z HEAD). Ved
   a `clear` přichází ~25 taktů po něm. raw3: 8/8 kladných, medián +0,405, min +0,056 ns.
 - **Pravidlo:** když vstup porovnání je stabilní dlouho před strobem, který výsledek čte, patří porovnání do registru hned
   u zdroje; doklad stability (kdy se vstup mění vs. kdy se čte) zapiš do komentáře.
+- **Pokračování:** stejný vzor dál: čítač 16 b → 8+8 b s registrovaným přenosem (`pin_cnt3`), kopie registru s velkým
+  fan-outem (`tvd_f`), rozdíl kontroly počítání hran o takt po `snap` → raw5 8/8 ≥ +0,305 ns (z min +0,056).
 - **Detekce:** `python tools/pnr_seeds.py run <var> 8` + `report` (sloupec „hlavní zdroje“), simulace topv3* + holdinv.
 - **Stav:** aktivní; ✅ simulace + P&R 8/8, ✅ SRAM na desce 2026-11-29 (`fpga v3 test` PASS, koherence OK, 1PPS 0 odmítnuto)
