@@ -290,6 +290,9 @@ class Doc:
     def S(self, libid, ref, val, x, y, rot=0, unit=1, mirror=False, fp='', nets=None, note='', dnp=False, rp=None, vp=None, hv=None,
           stubs=False):
         fields = {'Pozn.': note} if note else {}
+        small = libid in self.SMALL                 # 2026-11-29: kondenzatory jako C_Small (vyvody +-2,54 misto +-3,81)
+        if small:
+            libid = self.SMALL[libid]
         y = y + self.dy
         x = self.xf2(self.xf(x), y)
         fp = fp or lib_fp(libid)          # funkcni revize 2026-11-28: vlastni symboly nesly pouzdro jen v knihovne
@@ -298,7 +301,21 @@ class Doc:
         self.parts.append(p)
         if libid.endswith('G6K-2F-Y'):
             self._relay_stubs(p, stubs)
+        if small:
+            self._small_stubs(p)
         return p
+
+    # maly symbol kondenzatoru: vodice v listech konci v puvodnich polohach vyvodu Device:C (0, +-3,81)
+    SMALL = {'Device:C': 'Device:C_Small', 'Device:C_Trim': 'Device:C_Trim_Small'}
+
+    def _small_stubs(self, p):
+        for num, (X, Y, typ, nm) in p.pins.items():
+            if not p.nets.get(num):
+                continue
+            ox, oy = p.tf(0, 3.81 if num == '1' else -3.81)
+            ox, oy, X, Y = snap(ox), snap(oy), snap(X), snap(Y)
+            if (ox, oy) != (X, Y):
+                self.wires.append(((ox, oy), (X, Y)))
 
     # puvodni polohy vyvodu rele (symbol z prvni verze); vodice v listech konci tam
     RELAY_OLD = {1: {'1': (0, 7.62), '8': (0, -7.62)},

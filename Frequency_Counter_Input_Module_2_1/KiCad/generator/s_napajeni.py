@@ -133,7 +133,7 @@ def build():
         d.W((34.29, yy), (62.23, yy)); d.P(net, 62.23, yy); d.H(net, 57.15, yy, 270, 'passive')
         for i, (ref, v, fp) in enumerate(caps):
             xx = 41.91 + i * 10.16
-            d.S(C, ref, v, xx, yy + 3.81, fp=fp, nets={1: net, 2: 'GND'}); d.P('GND', xx, yy + 7.62)
+            d.S(C, ref, v, xx, yy + 3.81, fp=fp, nets={1: net, 2: 'GND'}, rp=LEFT[0] if i else None, vp=LEFT[1] if i else None); d.P('GND', xx, yy + 7.62)
     d.S(C, 'C873', '22u', 22.86, Y3 + 3.81, fp=C1206, nets={1: '+3V3', 2: 'GND'}); d.P('GND', 22.86, Y3 + 7.62)
     X6 = 101.6
     d.S('Regulator_Linear:TLV75525PDRV', 'U806', 'TLV75525PDRV', X6, Y3 + 2.54, fp='Package_SON:WSON-6-1EP_2x2mm_P0.65mm_EP1x1.6mm',
