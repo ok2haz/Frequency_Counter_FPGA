@@ -275,7 +275,14 @@ module seg_chan3 #(
     // P se na zacatku tohoto segmentu zmenilo (segment je stejne neplatny: hold 2 hranice v top_v3)
     reg [2:0] p_seg = 3'd0;
     reg       p_chg = 1'b0;
-    always @(posedge clk) if (clear) begin p_chg <= (presc != p_seg); p_seg <= presc; end
+    // 2026-11-29 (casovani, raw2: pr_b_s -> p_chg): porovnani i prevzeti z hodnoty o takt starsi (p_d / p_ne registr).
+    // presc se meni jen v seg_tick (~25 taktu pred clear), p_seg jen v clear -> p_ne je v clear vzdy aktualni a konzistentni s p_d.
+    reg [2:0] p_d = 3'd0;
+    reg       p_ne = 1'b0;
+    always @(posedge clk) begin
+        p_d <= presc; p_ne <= (presc != p_seg);
+        if (clear) begin p_chg <= p_ne; p_seg <= p_d; end
+    end
     assign o_presc = p_seg;
     assign o_flags = {3'd0, ccd_bad & ~inv, (o_ovl != 4'd0), (o_bub != 8'd0), p_chg, inv | f_err};
 endmodule

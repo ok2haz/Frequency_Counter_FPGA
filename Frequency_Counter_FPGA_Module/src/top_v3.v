@@ -341,12 +341,14 @@ module top_v3 (
     reg        as3 = 1'b0;
     reg  [1:0] achg = 2'd0;
     // FW 0x0503: po zmene predelicky 2 hranice segmentu neplatne (prepnuti vystupu muze dat hranu navic, meritko X)
-    reg  [2:0] pra_d = 3'd0, prb_d = 3'd0;
+    // 2026-11-29 (casovani, raw2: pr_a -> hx_a): pa_ch = (pr_a v minulem taktu != pr_a) jako registr. pr_a se meni
+    // jen v seg_tick (z pa2), takze pa_ch <= seg_tick & (pa2 != pr_a) je v kazdem taktu shodne s drivejsim pra_d != pr_a.
+    reg        pa_ch = 1'b0, pb_ch = 1'b0;
     reg  [1:0] pchg_a = 2'd0, pchg_b = 2'd0;
     always @(posedge clk_p0_100m) begin
-        pra_d <= pr_a; prb_d <= pr_b;
-        if (pra_d != pr_a) pchg_a <= 2'd2; else if (seg_tick && pchg_a != 2'd0) pchg_a <= pchg_a - 2'd1;
-        if (prb_d != pr_b) pchg_b <= 2'd2; else if (seg_tick && pchg_b != 2'd0) pchg_b <= pchg_b - 2'd1;
+        pa_ch <= seg_tick & (pa2 != pr_a); pb_ch <= seg_tick & (pb2 != pr_b);
+        if (pa_ch) pchg_a <= 2'd2; else if (seg_tick && pchg_a != 2'd0) pchg_a <= pchg_a - 2'd1;
+        if (pb_ch) pchg_b <= 2'd2; else if (seg_tick && pchg_b != 2'd0) pchg_b <= pchg_b - 2'd1;
     end
     always @(posedge clk_p0_100m) begin
         bs3 <= bs2[1:0];
@@ -361,8 +363,8 @@ module top_v3 (
     // v kazdem taktu a hold_x_s je LUT3 (cesta P&R u_tdca/cal_valid, busy_ra -> hold_a_s vede pres cely cip)
     reg  hx_a = 1'b1, hx_b = 1'b1;
     wire bd_nx  = ok_s[1] & (boot_done | boot_tc);
-    wire pca_nz = (pra_d != pr_a) | ((pchg_a != 2'd0) & ~(seg_tick & (pchg_a == 2'd1)));
-    wire pcb_nz = (prb_d != pr_b) | ((pchg_b != 2'd0) & ~(seg_tick & (pchg_b == 2'd1)));
+    wire pca_nz = pa_ch | ((pchg_a != 2'd0) & ~(seg_tick & (pchg_a == 2'd1)));
+    wire pcb_nz = pb_ch | ((pchg_b != 2'd0) & ~(seg_tick & (pchg_b == 2'd1)));
     wire bch_nz = (bs3 != bs2[1:0]) | ((bchg   != 2'd0) & ~(seg_tick & (bchg   == 2'd1)));
     wire ach_nz = (as3 != bs2[2])   | ((achg   != 2'd0) & ~(seg_tick & (achg   == 2'd1)));
     always @(posedge clk_p0_100m) begin
