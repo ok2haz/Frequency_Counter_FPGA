@@ -87,21 +87,31 @@ module seg_chan3 #(
     wire       pop  = tvd & fnz;
     always @(posedge clk) begin
         tq1 <= trig_ack; tq2 <= tq1; tq3 <= tq2;
+        // fh/fs se zapisuji i pri hold (CE bez hold, pnr_seeds tim2@2 hold_b_s -> u_sb/fh -0,224 ns): hold nuluje fn a fnz,
+        // takze se hlava cte (pop = tvd & fnz) az po novem vlozeni, ktere ji prepise
+        case ({push, pop})
+            2'b10: begin
+                if (fn == 2'd0) fh <= xcnt;
+                else if (fn == 2'd1) fs <= xcnt;
+            end
+            2'b01: fh <= fs;
+            2'b11: begin
+                if (fn == 2'd1) fh <= xcnt;
+                else begin fh <= fs; fs <= xcnt; end
+            end
+            default: ;
+        endcase
         if (hold) begin
             fn <= 2'd0; fnz <= 1'b0;
         end else begin
             case ({push, pop})
                 2'b10: begin
                     fnz <= 1'b1;                   // fn je po vlozeni 1 nebo 2 (2 zustava i pri preteceni)
-                    if (fn == 2'd0) begin fh <= xcnt; fn <= 2'd1; end
-                    else if (fn == 2'd1) begin fs <= xcnt; fn <= 2'd2; end
+                    if (fn == 2'd0) fn <= 2'd1;
+                    else if (fn == 2'd1) fn <= 2'd2;
                     else f_err <= 1'b1;
                 end
-                2'b01: begin fh <= fs; fn <= fn - 2'd1; fnz <= fn[1]; end   // pop jen pri fn 1 nebo 2
-                2'b11: begin
-                    if (fn == 2'd1) fh <= xcnt;
-                    else begin fh <= fs; fs <= xcnt; end
-                end
+                2'b01: begin fn <= fn - 2'd1; fnz <= fn[1]; end   // pop jen pri fn 1 nebo 2
                 default: ;
             endcase
             if (tvd && fn == 2'd0) f_err <= 1'b1;
@@ -1116,18 +1126,24 @@ module raw_cap3l (
     assign dack = {ch, 3'd0, dacc ^ {1'b0, dacc[3:1]}};
     wire        tv = ch ? tv_b : tv_a;
     wire [47:0] ts = ch ? ts_b : ts_a;
+    // edg = rs[2]^rs[1] a st0 = edg && md2 == 0 predpocitane o takt drive (rs[1]^rs[0], md1) -- stejna hodnota ve stejnem
+    // taktu, kratsi cesta tvr_a -> CE n/run (pnr_seeds tim2@3 -0,774 ns); nl = (n == 511) predpocitane pri inkrementu
+    reg edg = 1'b0, st0 = 1'b0, nl = 1'b0;
     always @(posedge clk) begin
         rs   <= {rs[1:0], req_tgl};
         chs0 <= req_ch; chs1 <= chs0;
         md1  <= req_mode; md2 <= md1;
-        if (rs[2] ^ rs[1]) begin
-            if (md2 == 2'd0) begin run <= 1'b1; ch <= chs1; n <= 10'd0; dacc <= dacc + 4'd1; dgap <= 1'b0; end
+        edg  <= rs[1] ^ rs[0];
+        st0  <= (rs[1] ^ rs[0]) && (md1 == 2'd0);
+        if (edg) begin
+            if (st0) begin run <= 1'b1; ch <= chs1; n <= 10'd0; nl <= 1'b0; dacc <= dacc + 4'd1; dgap <= 1'b0; end
         end else if (run && tv) begin
             n <= n + 10'd1;
-            if (n == 10'd511) run <= 1'b0;
+            nl <= (n == 10'd510);
+            if (nl) run <= 1'b0;
         end else if (run && (ch ? gap_b : gap_a)) dgap <= 1'b1;
     end
-    wire m_w0 = !(rs[2] ^ rs[1]) && run && tv;
+    wire m_w0 = !edg && run && tv;
     always @(posedge clk) if (m_w0) mem[n[8:0]] <= ts;
     always @(posedge rclk) rq <= mem[rk];
 endmodule
