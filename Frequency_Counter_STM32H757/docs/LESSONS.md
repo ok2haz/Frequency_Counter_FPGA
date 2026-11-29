@@ -6875,3 +6875,17 @@ bitstream 0x0420 (ab_test/) + Si5356 CLK0/1 zpet na 100 MHz (REGMAP z HEAD). Ved
   `grep` na pevné adresy té paměti ve zdrojích obou jader (diagnostiky!). Adresu volné části odvozuj z linkeru.
 - **Detekce:** `nm` (`s_inl`/`sbuf` na 0x3000xxxx), `python tools/mem_report.py`, `membench` (SRAM1 oblast = zbytek za sekcí), `ram write/read`.
 - **Stav:** aktivní; ✅ HW po flashi (SW reset) 2026-11-28 (`membench` SRAM1 48 kB 0 chyb, `ram write/read`, `sd test`), ⬜ po power-cyklu
+
+## L-0322 — Porovnání, které se uplatní až s pozdějším strobem, registruj dřív (FPGA v3, `5e0c525`)
+- **Datum:** 2026-11-29
+- **Oblast:** `v3_core.v` (`seg_chan3`: `p_chg`/`p_seg`), `top_v3.v` (`pchg_a/b`, `pca_nz`/`pcb_nz`)
+- **Symptom:** v řadě 8 sestavení P&R se střídaly ojedinělé porušené cesty `pr_b_s → u_sb/p_chg/D`, `pr_a → hx_a/D`
+  (raw2: 6/8 kladných, min −0,278 ns); každý seed jinou cestu, proto jednou opravou cesty „neopravitelné“.
+- **Příčina:** 3bitové porovnání `presc != p_seg` a `pa2 != pr_a` se počítalo v témž taktu, kdy ho četl strob (`clear`,
+  `seg_tick`) z jiné domény rozmístění — dlouhá kombinační cesta přes celý čip.
+- **Oprava:** porovnání do registru o takt dřív (`p_ne`, `pa_ch`); exaktní, protože předdělička se mění jen na `seg_tick`
+  a `clear` přichází ~25 taktů po něm. raw3: 8/8 kladných, medián +0,405, min +0,056 ns.
+- **Pravidlo:** když vstup porovnání je stabilní dlouho před strobem, který výsledek čte, patří porovnání do registru hned
+  u zdroje; doklad stability (kdy se vstup mění vs. kdy se čte) zapiš do komentáře.
+- **Detekce:** `python tools/pnr_seeds.py run <var> 8` + `report` (sloupec „hlavní zdroje“), simulace topv3* + holdinv.
+- **Stav:** aktivní; ✅ simulace + P&R 8/8, ✅ SRAM na desce 2026-11-29 (`fpga v3 test` PASS, koherence OK, 1PPS 0 odmítnuto)
