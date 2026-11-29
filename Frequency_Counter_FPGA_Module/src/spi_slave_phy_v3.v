@@ -90,19 +90,26 @@ module spi_slave_phy_v3 #(
     reg [5:0] cs_run = 6'd0;                   // po sobe jdouci takty, kdy se cs_r lisi od cs_f
     reg [2:0] half_s = 3'b000;
     reg [7:0] gl_w12 = 8'd0, gl_w34 = 8'd0, gl_w58 = 8'd0, gl_w9p = 8'd0, gl_idle = 8'd0;   // saturujici citace zahozenych pulzu
+    // Trida zahozeneho pulzu se registruje a citac se zvysi az v dalsim taktu (casovani: cs_r -> CE citace byla nejdelsi cesta PHY).
+    reg [4:0] gl_ev = 5'd0;                    // {idle, w9p, w58, w34, w12}
     always @(posedge clk) begin
         cs_r   <= {cs_r[0], cs_pin};
         cs_p   <= cs_f;
         half_s <= {half_s[1:0], tx_half};
+        gl_ev  <= 5'd0;
+        if (gl_ev[4] && gl_idle != 8'hFF) gl_idle <= gl_idle + 8'd1;
+        if (gl_ev[3] && gl_w9p  != 8'hFF) gl_w9p  <= gl_w9p  + 8'd1;
+        if (gl_ev[2] && gl_w58  != 8'hFF) gl_w58  <= gl_w58  + 8'd1;
+        if (gl_ev[1] && gl_w34  != 8'hFF) gl_w34  <= gl_w34  + 8'd1;
+        if (gl_ev[0] && gl_w12  != 8'hFF) gl_w12  <= gl_w12  + 8'd1;
         if (cs_r[1] == cs_f_q) begin
             cs_run <= 6'd0;
             if (cs_run != 6'd0) begin                                  // pulz skoncil drive, nez byl prijat
-                if (cs_f_q) begin
-                    if (gl_idle != 8'hFF) gl_idle <= gl_idle + 8'd1;
-                end else if (cs_run <= 6'd2) begin if (gl_w12 != 8'hFF) gl_w12 <= gl_w12 + 8'd1; end
-                else if (cs_run <= 6'd4)     begin if (gl_w34 != 8'hFF) gl_w34 <= gl_w34 + 8'd1; end
-                else if (cs_run <= 6'd8)     begin if (gl_w58 != 8'hFF) gl_w58 <= gl_w58 + 8'd1; end
-                else                         begin if (gl_w9p != 8'hFF) gl_w9p <= gl_w9p + 8'd1; end
+                if (cs_f_q)                  gl_ev <= 5'b10000;
+                else if (cs_run <= 6'd2)     gl_ev <= 5'b00001;
+                else if (cs_run <= 6'd4)     gl_ev <= 5'b00010;
+                else if (cs_run <= 6'd8)     gl_ev <= 5'b00100;
+                else                         gl_ev <= 5'b01000;
             end
         end else if (cs_run >= CS_FILT - 1) begin                       // zmena stabilni dost dlouho: prijmout
             cs_f_q <= cs_r[1];
