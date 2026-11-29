@@ -82,14 +82,17 @@ module seg_chan3 #(
     // FW 0x0506: ts_valid o takt zpozdene (registr tvd odlehci fan-out ts_valid z tdc_chan; ts_ps se drzi >= 5 taktu, FIFO
     // snese do T+12 -> pop v T+11)
     reg        tvd = 1'b0;
-    always @(posedge clk) tvd <= ts_valid;
+    // 2026-11-29: kopie tvd jen pro vyber fh/fs (80 FF; raw3@2 tvd -> fh_3 +0,106 ns)
+    (* syn_preserve = 1 *) reg tvd_f = 1'b0;
+    always @(posedge clk) begin tvd <= ts_valid; tvd_f <= ts_valid; end
     wire       push = tq3;
     wire       pop  = tvd & fnz;
+    wire       pop_f = tvd_f & fnz;
     always @(posedge clk) begin
         tq1 <= trig_ack; tq2 <= tq1; tq3 <= tq2;
         // fh/fs se zapisuji i pri hold (CE bez hold, pnr_seeds tim2@2 hold_b_s -> u_sb/fh -0,224 ns): hold nuluje fn a fnz,
         // takze se hlava cte (pop = tvd & fnz) az po novem vlozeni, ktere ji prepise
-        case ({push, pop})
+        case ({push, pop_f})
             2'b10: begin
                 if (fn == 2'd0) fh <= xcnt;
                 else if (fn == 2'd1) fs <= xcnt;
@@ -562,15 +565,24 @@ module pin_cnt3 (
     assign sig_out = (sel == 3'd7) ? 1'b0 :
                      (sel == 3'd0) ? pin : (sel == 3'd1) ? c[0] : (sel == 3'd2) ? c[1] : (sel == 3'd3) ? c[2] : c[3];
     reg [2:0]  s  = 3'b000;
-    reg [15:0] pc = 16'd0;
-    reg        pcf = 1'b0;                       // pc == 0xFFFF (o takt zpozdene; hrany /16 jsou nejmene 2 takty od sebe)
+    // 2026-11-29: citac 8+8 b s registrovanym prenosem (raw3@7 pc_0 -> pc_13 +0,056 ns, vzor xlo/xhi v seg_chan3).
+    // Hrany /16 jsou nejmene 2 takty od sebe, takze prenos (o takt pozdeji) dobehne pred dalsi hranou; pri wend se
+    // rozpracovany prenos pricte do probe (8b scitacka). pcf: {phi,plo} == 0xFFFF nastane jen bez cekajiciho prenosu.
+    reg [7:0]  plo = 8'd0, phi = 8'd0;
+    reg        pcy = 1'b0;
+    reg        pcf = 1'b0;                       // pc == 0xFFFF (o takt zpozdene)
     initial probe = 16'd0;
+    wire       pe = s[1] & ~s[2];
     always @(posedge clk) begin
         s <= {s[1:0], c[3]};
-        pcf <= (pc == 16'hFFFF);
+        pcf <= ({phi, plo} == 16'hFFFF);
         if (wend) begin
-            probe <= pc; pc <= {15'd0, s[1] & ~s[2]};
-        end else if (s[1] & ~s[2] && !pcf) pc <= pc + 16'd1;
+            probe <= {phi + {7'd0, pcy}, plo}; plo <= {7'd0, pe}; phi <= 8'd0; pcy <= 1'b0;
+        end else begin
+            pcy <= pe & !pcf & (plo == 8'hFF);
+            if (pe && !pcf) plo <= plo + 8'd1;
+            if (pcy) phi <= phi + 8'd1;
+        end
     end
 endmodule
 

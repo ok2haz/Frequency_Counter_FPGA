@@ -42,6 +42,7 @@ V = {
     'tim': [],                                            # jen jine jmeno (druha rada sestaveni stejneho src/)
     'raw2': [],                                           # raw1 + registrovana trida zahozeneho pulzu CS (u_phy/gl_*)
     'raw3': [],                                           # raw2 + registrovane porovnani predelicky (p_chg, pa_ch/pb_ch)
+    'raw4': [],                                           # raw3 + pin_cnt3 citac 8+8 b, kopie tvd pro fh/fs
     'raw1': [],                                           # rada po registrovani edg/st0 (u_raw) a oddeleni zapisu fh/fs (seg_chan3)
     'bw1': [],                                          # rada po predvypoctu dm1/dz v ides_pps (cesta u_ipps/bw)
     'aHB': [('app_v3.v', APP_HB, "    always @* hb = {bb[7:2], 2'b0} ^ {6'd0, bb[1:0]} ^ MAGIC ^ flags_b ^ st_clk;"),
