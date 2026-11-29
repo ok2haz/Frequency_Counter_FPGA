@@ -81,7 +81,7 @@ Měřeno nástrojem `kbtools.checks_schstyle` (pravidla STY, báze `KiCAD_AI_che
 - [x] Jména vývodů listů = jména sítí (OE_OUT, HYS_A1, DET_A, CMP_A ...); napájení u součástky symbol, u zdroje symbol + hier. návěští; globální návěští ve tvaru vlajky v listech jednou použitých.
 - [x] `POSUDEK_LT5537.md` (rozsah měření 61 dB na bufferu, ÷10: −30,7…+30,7 dBm, ×1: −49,9…+11,5 dBm; kalibrace po kmitočtu).
 - [x] `BOM_CENA_2026-11-28.md`: 323 USD (autorizovaní) / 239 USD (nejlevnější nalezené) bez DPS a osazení; SY89871UMG (2 ks) je dostupnostní riziko (dřív MC100EP33DTG ×4).
-- [ ] **Objednat SY89871UMG (2 ks) jako první** (nahradil MC100EP33DTG), ověřit BAT15-04W (Farnell JP „ukončeno“), LT5537 (zásoba ~55 ks).
+- [ ] ~~Objednat SY89871UMG (2 ks) jako první~~ (od 29. 11. SY89874UMG, skladem), ověřit BAT15-04W (Farnell JP „ukončeno“), LT5537 (zásoba ~55 ks).
 - [ ] Firmware: nová mapa expanderů, `TH_CD_DAC` společný, AIN3 = DET_D (viz `FIRMWARE.md` „Změny v11“).
 - [ ] +3V57_CO nese dva komparátory (≈ 0,26 A): změřit oteplení TLV75901P.
 - [x] A, B: detektor AD8307ARZ místo LT5537 (28. 11.); [ ] ověřit v PDF zbytek (OFS bez kondenzátoru, 2,9 kHz horní mez) a změřit linearitu 10–350 MHz, kalibrační tabulka po kmitočtech (`POSUDEK_LT5537.md` bod 3).
@@ -130,3 +130,10 @@ Měřeno nástrojem `kbtools.checks_schstyle` (pravidla STY, báze `KiCAD_AI_che
 - [x] LED na zdroje (D601–D606) a stavová LED D607 (U603 GPB7), testovací body TP601–TP629 (28. 11. večer).
 - [x] ESD U608 USBLC6-4SC6 na linkách J601, TVS D801 SMAJ24A na VBUS; pull-down sítě relé zrušeny (vnitřní pull-down TBD62083A), RN601/RN602 jen pro TMUX6112 (28. 11. noc).
 - [x] J601 pin 8 = EXP_INT (INTB U603, přerušení při změně PG), R606 10k, R626 1k, ESD U610 (28. 11. noc). [ ] Firmware: IOCON.ODR, GPINTENB, EXTI PH14.
+
+## Optimalizace 29. 11. 2026
+
+- [x] DNP: U806 TLV75525 s C861, C862 (VDDO 2,5 V až s Tang Primer 20K) a měřicí výstupy J103, J203 s R176, R276; ERC 0, netlist 0 rozdílů, styl 0 varování; BOM 315 / 229 USD.
+- [x] Náhrada SY89871U: **SY89874UMG** (29. 11., uživatel; Microchip, ÷1/2/4/8/16, vstup do 3,2 GHz v režimu dělení, QFN-16 3×3, vývody shodné kromě 5/6 = S2/NC proti QA/~QA, které jsou u nás volné); ERC 0, netlist 0 rozdílů; BOM −19 USD; strop C/D pak určuje LMH7322 (3,9 Gb/s ≈ 1,95 GHz při překmitu 50 mV `[D]`).
+- [x] Rozhodnuto (29. 11., `ANALYZA_KANALY_2026-11-29.md`): C a D = ADCMP582 → SY89874U, strop 3,2 GHz, práh ±0,256 V hardwarem, hystereze 4 mV pevně + 20 mV přes S4, A/B beze změny; [ ] **zapracovat do schématu** (uživatel: později). Podklad: ADCMP582 (DS Rev. B v `datasheets/`: toggle 12,5 Gb/s, BW 8 GHz, RJ 0,2 ps, Vos ±10 mV max, IB 15–30 µA, vstup −2…+3 V, **rozdíl vstupů abs. max. ±2 V** (klamp BAT15 ±1,3 V + práh ±0,512 V = 1,8 V), **min. strmost vstupu 50 V/µs** (jinak kmitá), hystereze odporem HYS–VEE až ±70 mV, ≈ 0,3 W, LFCSP-16 3×3, 18–30 USD). Jen C/D: +36…+59 USD, celá výměna LMH7322 za 4× ADCMP582: +54…+97 USD. Předděličky: HMC433 (÷4, 0,2–8 GHz sinus, −12…+12 dBm, 3 V / 53 mA), NB7V52M je D klopný obvod 10 GHz (÷2 zapojením /Q → D), ne ÷4.
+- [ ] **Verze se silnějším FPGA: pulsní RF (radar, bursty 1–10 µs) na C/D** (29. 11., uživatel: zatím vynechat). Kmitočet uvnitř burstu: FPGA zaznamená čas každé hrany za děličkou a podle mezer rozdělí hrany na bursty (1 µs při 1 GHz a ÷8 = 125 hran, ≈ 20 ppm na burst při TDC 20 ps). Šířka a perioda pulsu potřebují signál obálky z detektoru do FPGA (dnes není volný pin), špičkový výkon pulsu potřebuje špičkový detektor (peak-hold) na DET_C/DET_D s nulováním. Hystereze C/D nesmí být nulová (mezi pulsy kmitání na šumu).

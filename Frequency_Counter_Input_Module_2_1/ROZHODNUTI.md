@@ -59,6 +59,7 @@ Nejnovější nahoře. „Uživatel“ = rozhodl OK2HAZ, „návrh“ = rozhodnu
 | K_CAL se vrací linkou **RST** svého kanálu | návrh | jedna společná linka KCAL stačí, expandér má 16 z 16 linek |
 | Bez oddělovače **TCA9517** | návrh | I2C2 je jen pro modul, krátký kabel, pull-upy na modulu |
 | SY89871U **ano (28. 11. 2026, uživatel)** | uživatel + ověření PDF `datasheets/sy89871u.pdf` | dělení ÷16 jedním obvodem místo 2× MC100EP33 na kanál C a D (4 EP33 → 2 SY89871U), fMAX > 2,5 GHz, LVPECL; VT 49,9 Ω + 10 nF, /RESET aktivní L (polarita RST_C16/D16 obrácena). Dřívější zamítnutí (v6) platilo, dokud PDF nebylo k dispozici; NB6L239 je ukončený |
+| **SY89874U místo SY89871U (29. 11. 2026, uživatel)** | uživatel + ověření PDF `datasheets/sy89874u.pdf` (DS20006108B) | SY89871U měl jediný nalezený zdroj (17 týdnů, 19,5 USD); SY89874UMG je skladem (Mouser ≈ 4 960, DigiKey ≈ 2 650 ks, ≈ 10 USD), vstup do 3,2 GHz při dělení. Plošky a zapojení shodné: liší se jen vývody 5, 6 (S2, NC proti QA, ~QA), u nás volné, S2 = 1 vnitřním pull-upem → ÷2/4/8/16 jako dřív. Zamítnuty: NB6L239 (ukončen), 2× SY100EP33V (pevné ÷16, 4 čipy), 8S73034I (bez ÷16) |
 
 ## 23. 11. 2026 (verze 4)
 

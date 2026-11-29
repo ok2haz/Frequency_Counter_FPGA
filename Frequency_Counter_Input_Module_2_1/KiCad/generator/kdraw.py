@@ -120,19 +120,22 @@ def sym_lmk():
     return sym_box('LMK00804B', 20.32, 25.4, P, 'LVPECL -> LVCMOS 1:4, TSSOP-16 (TI SNAS642A); OE, CLK_EN, CLK_SEL pull-up 51k',
                    'Package_SO:TSSOP-16_4.4x5mm_P0.65mm', 'https://www.ti.com/lit/ds/symlink/lmk00804b.pdf', props=(11.0, 14.0, 11.0, -14.0))
 
-def sym_sy89871():
-    # vyvody podle Micrel SY89871U (M9999-010512-F, 1. 10. 2013), QFN-16 3x3; QB1 a QA se nepouzivaji
+def sym_sy89874():
+    # vyvody podle Microchip SY89874U (DS20006108B, 2018), QFN-16 3x3; Q1 se nepouziva. Stejne plosky jako SY89871U:
+    # lisi se jen vyvod 5 (S2, u SY89871U vystup QA) a 6 (NC, u SY89871U ~QA) - oba nechat nezapojene (S2 = 1 vnitrnim 25k = deleni)
     P = [('12', 'IN', -10.16, 2.54, 0, 'input', 0), ('9', '~{IN}', -10.16, -2.54, 0, 'input', 0),
          ('14', 'VCC', -2.54, 17.78, 270, 'power_in', 0), ('7', 'VCC', -2.54, 17.78, 270, 'passive', 1),
+         ('5', 'S2', -5.08, 17.78, 270, 'input', 0),
          ('15', 'S1', 2.54, 17.78, 270, 'input', 0), ('16', 'S0', 5.08, 17.78, 270, 'input', 0),
-         ('1', 'QB0', 10.16, 2.54, 180, 'output', 0), ('2', '~{QB0}', 10.16, -2.54, 180, 'output', 0),
-         ('3', 'QB1', 10.16, 7.62, 180, 'output', 0), ('4', '~{QB1}', 10.16, 5.08, 180, 'output', 0),
-         ('5', 'QA', 10.16, -5.08, 180, 'output', 0), ('6', '~{QA}', 10.16, -7.62, 180, 'output', 0),
+         ('1', 'Q0', 10.16, 2.54, 180, 'output', 0), ('2', '~{Q0}', 10.16, -2.54, 180, 'output', 0),
+         ('3', 'Q1', 10.16, 7.62, 180, 'output', 0), ('4', '~{Q1}', 10.16, 5.08, 180, 'output', 0),
+         ('6', 'NC', 10.16, -7.62, 180, 'no_connect', 1),
          ('11', 'VT', -5.08, -17.78, 90, 'passive', 0), ('10', 'VREF-AC', -2.54, -17.78, 90, 'output', 0),
          ('13', 'GND', 2.54, -17.78, 90, 'power_in', 0), ('17', 'EP', 2.54, -17.78, 90, 'passive', 1),
          ('8', '~{RESET}', 5.08, -17.78, 90, 'input', 0)]
-    return sym_box('SY89871U', 15.24, 30.48, P, 'Delicka 2/4/8/16 s LVPECL vystupem, vnitrni zakonceni 100 Ohm, QFN-16 3x3 (Micrel/Microchip SY89871U); /RESET aktivni L, S1 S0 = 11: /16',
-                   'Package_DFN_QFN:QFN-16-1EP_3x3mm_P0.5mm_EP1.7x1.7mm', 'datasheets/sy89871u.pdf', props=(8.4, 16.5, 8.4, -16.5))
+    return sym_box('SY89874U', 15.24, 30.48, P, 'Delicka 1/2/4/8/16 s LVPECL vystupem 1:2, vstup do 3,2 GHz, vnitrni zakonceni 100 Ohm, QFN-16 3x3 (Microchip SY89874U); '
+                   '/RESET aktivni L, S2 S1 S0 = 111: /16, S2 = 0: /1; S0-S2 a /RESET vnitrni pull-up 25k',
+                   'Package_DFN_QFN:QFN-16-1EP_3x3mm_P0.5mm_EP1.7x1.7mm', 'datasheets/sy89874u.pdf', props=(8.4, 16.5, 8.4, -16.5))
 
 def sym_ep33():
     P = [('2', 'CLK', -10.16, 2.54, 0, 'input', 0), ('3', '~{CLK}', -10.16, -2.54, 0, 'input', 0),
@@ -178,7 +181,7 @@ def sym_relay_ok2haz():
     P = spolecny (dole), S = spinaci (vlevo nahore), O = rozpinaci (vpravo nahore)."""
     return open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'g6k_ok2haz.sym'), encoding='utf-8').read().strip()
 
-CUSTOM = {'OPA277': sym_opa277, 'OPA2277': sym_opa2277, 'G6K-2F-Y': sym_relay_ok2haz, 'TMUX6112': sym_tmux, 'LMH7322': sym_lmh7322, 'LMK00804B': sym_lmk, 'SY89871U': sym_sy89871,
+CUSTOM = {'OPA277': sym_opa277, 'OPA2277': sym_opa2277, 'G6K-2F-Y': sym_relay_ok2haz, 'TMUX6112': sym_tmux, 'LMH7322': sym_lmh7322, 'LMK00804B': sym_lmk, 'SY89874U': sym_sy89874,
           'AD8307': sym_ad8307, 'AD8317': sym_ad8317, 'TLV759P': sym_tlv759}
 _cache = {}
 def body_of(libid):

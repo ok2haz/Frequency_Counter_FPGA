@@ -30,9 +30,9 @@ def yterm(d, xc, xg, rp, rn, rg, vg, p, n, yn, note=''):
 
 def build(ch):
     d = Doc('vstup_%s.kicad_sch' % ch.lower(), 'Vstup %s (/16) do kanalu %s' % (ch, CTX[ch]['host']),
-            comment='Vstup %s: SMA 50 Ohm, jen kmitocet (/16 SY89871U do kanalu %s pres K%s07)' % (ch, CTX[ch]['host'], CTX[ch]['k']), ctx=CTX[ch])
+            comment='Vstup %s: SMA 50 Ohm, jen kmitocet (/16 SY89874U do kanalu %s pres K%s07)' % (ch, CTX[ch]['host'], CTX[ch]['k']), ctx=CTX[ch])
     y0 = 58.42
-    d.T(15.24, 15.24, d.fmt('Vstup {ch}: SMA 50 Ohm, klamp, detektor AD8317, komparator, /16 (SY89871U) -> K{k}07 (kanal {host})'), 1.8, True)
+    d.T(15.24, 15.24, d.fmt('Vstup {ch}: SMA 50 Ohm, klamp, detektor AD8317, komparator, /16 (SY89874U) -> K{k}07 (kanal {host})'), 1.8, True)
 
     # ---------------- vstup: SMA, 59R, klamp, odbocka detektoru
     d.S('Connector:Conn_Coaxial', 'J{n}01', 'SMA %s 50R' % ch, 20.32, y0, mirror=True, nets={1: 'C_IN', 2: 'GND'}, rp=(-1.3, -4.6, None), vp=(-1.3, -2.3, None))
@@ -89,10 +89,10 @@ def build(ch):
     d.W((139.7, 76.2), (144.78, 76.2)); d.H('{ch}_H4', 144.78, 76.2, 0, 'passive')
     d.T(124.46, 96.52, d.fmt('Hystereze: RHYS - S4 (list komparatoru) - R{k}23 - RHREF'), 1.0)
 
-    # ---------------- /16 (SY89871U): vnitrni zakonceni 100 Ohm, VT pres 49,9 Ohm k zemi a 10 nF k VCC (DS obr. 3c, 3,3 V)
+    # ---------------- /16 (SY89874U, plosky shodne se SY89871U): vnitrni zakonceni 100 Ohm, VT pres 49,9 Ohm k zemi a 10 nF k VCC (DS obr. 7-3, 3,3 V)
     d.W((139.7, 59.69), (144.78, 59.69), (144.78, 55.88), (167.64, 55.88))
     d.W((139.7, 62.23), (144.78, 62.23), (144.78, 60.96), (167.64, 60.96))
-    d.S('vstup:SY89871U', 'U{n}03', 'SY89871UMG', 177.8, y0, nets={12: 'C_QP', 9: 'C_QN', 14: '+3V3_ECL', 7: '+3V3_ECL', 15: 'DIV_{ch}1', 16: 'DIV_{ch}0',
+    d.S('vstup:SY89874U', 'U{n}03', 'SY89874UMG', 177.8, y0, nets={12: 'C_QP', 9: 'C_QN', 14: '+3V3_ECL', 7: '+3V3_ECL', 15: 'DIV_{ch}1', 16: 'DIV_{ch}0',
         1: '{ch}16_P', 2: '{ch}16_N', 11: 'C_VT', 13: 'GND', 17: 'GND', 8: 'RST_{ch}16'}, rp=(14.0, 9.0, 'left'), vp=(14.0, 11.5, 'left'))
     d.W((175.26, 40.64), (175.26, 38.1)); d.P('+3V3_ECL', 175.26, 38.1)
     d.W((180.34, 40.64), (180.34, 19.05), (196.85, 19.05)); d.H('DIV_{ch}1', 196.85, 19.05, 0)
@@ -106,7 +106,7 @@ def build(ch):
     d.S(R, 'R{n}45', '4k7', 190.5, 80.01, fp=R0603, nets={1: 'RST_{ch}16', 2: 'GND'}, note='pull-down proti vnitrnim 25k: /RESET = 0,52 V', rp=RIGHT[0], vp=RIGHT[1]); d.P('GND', 190.5, 83.82)
     d.W((187.96, 55.88), (210.82, 55.88)); d.H('{ch}16_P', 210.82, 55.88, 0, 'output')
     d.W((187.96, 60.96), (210.82, 60.96)); d.H('{ch}16_N', 210.82, 60.96, 0, 'output')
-    d.T(205.74, 83.82, 'C/16 jednim obvodem SY89871U (QFN-16);', 1.0)
+    d.T(205.74, 83.82, d.fmt('{ch}/16 jednim obvodem SY89874U (QFN-16, S2 volny = 1);'), 1.0)
     d.T(205.74, 86.36, d.fmt('{ch}/16 -> K{k}07 NO (list komparatoru {host});'), 1.0)
     d.T(205.74, 88.9, d.fmt('RST_{ch}16 = 0 drzi delicku v klidu (/RESET)'), 1.0)
     d.T(205.74, 91.44, d.fmt('DIV_{ch}1 DIV_{ch}0 = S1 S0: 11 /16 (vychozi), 10 /8, 01 /4, 00 /2'), 1.0)

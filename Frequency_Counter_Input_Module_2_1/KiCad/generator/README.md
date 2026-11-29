@@ -59,7 +59,7 @@ a otevři znovu, protože uložení by přepsalo nové soubory starým obsahem z
 |---|---|---|
 | kořen (A3) | `FPGA_Counter_Input_Module_2_1.kicad_sch` | bloky propojené dráty mezi piny listů, napájecí symboly u vývodů Napájení |
 | Vstup A, Vstup B | `vstup_a.kicad_sch`, `vstup_b.kicad_sch` | BNC, relé, AC/DC, 50 Ω, ÷10, BUF802 + OPA140, filtr 97 kHz, detektor AD8307, globální CLH/CLL/CAL |
-| Vstup C, Vstup D | `vstup_c.kicad_sch`, `vstup_d.kicad_sch` | SMA 50 Ω, klamp, AD8317, komparátor (druhá polovina U103 resp. U203), ÷16 (SY89871U), prahový zesilovač; C → A, D → B |
+| Vstup C, Vstup D | `vstup_c.kicad_sch`, `vstup_d.kicad_sch` | SMA 50 Ω, klamp, AD8317, komparátor (druhá polovina U103 resp. U203), ÷16 (SY89874U, od 29. 11.; plošky shodné se SY89871U), prahový zesilovač; C → A, D → B |
 | Komparátor A, B | `komparator_a.kicad_sch`, `komparator_b.kicad_sch` | LMH7322, práh (OPA277), hystereze (TMUX6112 S1–S4), relé K107 / K207, LMK00804B |
 | Kalibrace | `kalibrace.kicad_sch` | J105, π 6 dB, dělič 3× 16R5, globální CAL_A, CAL_B |
 | Řízení (A3) | `rizeni.kicad_sch` | J601, I2C2, MCP23017 ×2, budiče relé, MCP4728, ADS1115, TMP117, 24LC256 |

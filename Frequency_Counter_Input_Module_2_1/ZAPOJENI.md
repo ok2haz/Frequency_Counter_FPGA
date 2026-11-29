@@ -44,15 +44,15 @@ Značky: `[D]` přečteno v PDF datasheetu (u nových obvodů 26. 11. 2026, u p�
 BNC A ─K106 CAL─K101 AC/DC─┬─K102 50Ω─K104 ÷10─síť α─BUF802+OPA140─┐
                            └ (2× 100 Ω 1 W)                         ├─ U103a LMH7322 (A) ─┬─ K107 NC (komparátor A)
                                                práh TH_A ───────────┘                       │
-SMA C ─50 Ω─klamp───────────────────────────── U103b LMH7322 (C) ─ U303 SY89871U ÷16 ─ K107 NO (do komparátoru A)
+SMA C ─50 Ω─klamp───────────────────────────── U103b LMH7322 (C) ─ U303 SY89874U ÷16 ─ K107 NO (do komparátoru A)
                                                práh TH_C (TH_CD_DAC)
-SMA D ─50 Ω─klamp───────────────────────────── U203b LMH7322 (D) ─ U403 SY89871U ÷16 ─ K207 NO (do komparátoru B)
+SMA D ─50 Ω─klamp───────────────────────────── U203b LMH7322 (D) ─ U403 SY89874U ÷16 ─ K207 NO (do komparátoru B)
 BNC B ─(stejně jako A)─────────────────────── U203a LMH7322 (B) ─ K207 NC (komparátor B)
 K107 ─ zakončení Y ─ U108 LMK00804B ─ SMA J102 (pin A FPGA)    K207 ─ zakončení Y ─ U208 LMK00804B ─ SMA J202 (pin B FPGA)
 ```
 
 Výběr zdroje pinu A: relé K107 = komparátor A nebo C÷16; pinu B: K207 = komparátor B nebo D÷16. Hrana ↑/↓ se volí ve FPGA (XOR), ne v modulu. Současně tedy A+B, C+B, A+D, C+D.
-Vstup C a D **dělí SY89871U, výchozí ÷16** (rozhodnutí 26. 11.; od 28. 11. přepínatelné ÷2/÷4/÷8/÷16 linkami DIV_x0, DIV_x1 z U603 GPA5–6 a GPB5–6): jen kmitočet, bez jednorázových dějů. Děje a interval jen A, B v ÷1 (do 200 MHz).
+Vstup C a D **dělí SY89874U (od 29. 11. místo SY89871U, stejné plošky), výchozí ÷16** (rozhodnutí 26. 11.; od 28. 11. přepínatelné ÷2/÷4/÷8/÷16 linkami DIV_x0, DIV_x1 z U603 GPA5–6 a GPB5–6): jen kmitočet, bez jednorázových dějů. Děje a interval jen A, B v ÷1 (do 200 MHz).
 
 **Konektory na desce a na panelu:** na DPS jsou vstupy A, B (J101, J201) SMA stejně jako C, D; na předním panelu jsou BNC a spojuje je koaxiální kabel 50 Ω (pigtail SMA–BNC). Jde jen o řešení desky; zapojení, rozsahy a BOM se tím nemění (v schématu a BOM je J101, J201 SMA; panelové BNC a kabel jsou v BOM jako samostatná položka).
 
@@ -130,7 +130,7 @@ Abs. max. rozdíl vstupů ±13 V `[D]` (u ADCMP582 byl problém ±2 V — odpad�
 | D301, D302 | 2× BAT15-04W (dvě diody v sérii na každou stranu k GND) | klamp ≈ ±1,0–1,3 V; max. ≈ +15 dBm `[O]` (výpočet v5, BAT15 110 mA `[D]`) |
 | R331, R332 (R431, R432) | **267 Ω, 49,9 Ω** | odbočka −16,05 dB k detektoru AD8317 u pinu: uzel −39…+11 dBm (clamp) → detektor −55…−5 dBm; DS: ±1 dB −54…−4 dBm při 5,8 GHz, nominálně −50…0 dBm, abs. max. +12 dBm `[D]`; s 953 Ω (−26 dB) by spodních 10 dB leželo pod pásmem |
 | U103 část B | LMH7322 | IN+ = uzel C, IN− = TH_C |
-| U303 (C) / U403 (D) | **SY89871UMG** (÷2/÷4/÷8/÷16 podle S1 S0 z `DIV_x1` `DIV_x0` ← U603 GPA5/6 (C) a GPB5/6 (D), výchozí ÷16 vnitřním pull-upem 25 kΩ, QFN-16 3×3, `datasheets/sy89871u.pdf` `[D]`) | vstup IN/~IN přímo z LMH7322 (vnitřní zakončení 100 Ω k VT; VT přes R344 49,9 Ω k zemi a C344 10 nF k +3V3_ECL, DS obr. 3c pro 3,3 V); výstup QB0/~QB0 → K107/K207 NO; QB1, QA nezapojeny; VCC 2,375–3,63 V ← +3V3_ECL (≤ 75 mA), 100 nF + 10 nF; ~RESET ← RST_C16 (**aktivní L**: 0 drží dělič v klidu, 1 = běh), vnitřní pull-up 25 kΩ; fMAX > 2,5 GHz, tpd < 670 ps |
+| U303 (C) / U403 (D) | **SY89874UMG** (od 29. 11. místo SY89871UMG: dostupný, 10 místo 19,5 USD; ÷2/÷4/÷8/÷16 podle S1 S0 z `DIV_x1` `DIV_x0` ← U603 GPA5/6 (C) a GPB5/6 (D), S2 (vývod 5) nezapojen = 1 vnitřním pull-upem = dělení, výchozí ÷16 vnitřními pull-upy 25 kΩ, QFN-16 3×3, `datasheets/sy89874u.pdf` `[D]`) | vstup IN/~IN přímo z LMH7322 (vnitřní zakončení 100 Ω k VT; VT přes R344 49,9 Ω k zemi a C344 10 nF k +3V3_ECL, DS obr. 7-3); vstup 0,1 V až VCC + 0,3 V, rozkmit ≥ 0,1 V `[D]`; výstup Q0/~Q0 → K107/K207 NO; Q1 nezapojen; VCC 2,375–3,63 V ← +3V3_ECL (50 / 75 mA `[D]`), 100 nF + 10 nF; ~RESET ← RST_C16 (**aktivní L**: 0 drží dělič v klidu, 1 = běh), vnitřní pull-up 25 kΩ, práh VCC/2; vstup do 3,2 GHz při dělení, výstup do 2,5 GHz, tpd 480–790 ps, jitter < 1 ps ef. `[D]`. Plošky shodné se SY89871U (liší se jen vývody 5, 6 = S2, NC proti QA, ~QA; oba volné), lze osadit i SY89871U |
 
 Nevyužitý vstup C: firmware nastaví TH_C = +0,5 V → výstup stojí, žádné GHz přepínání u ostatních kanálů.
 
@@ -170,8 +170,8 @@ RESET̅ obou expandérů společně z J601.7.
 | U602 GPB0–3 | HYS_A1, HYS_A2, HYS_A3, HYS_C | U611 SEL1–4 |
 | U602 GPB4–6 | HYS_B1, HYS_B2, HYS_B3 | U612 SEL1–3 |
 | U603 GPA0–3 | REL_FLT_A, REL_FLT_B, C_SEL, D_SEL | **U609 TBD62083AFNG** IN1–IN4 ve stejném pořadí (pořadí pinů pro DPS, 28. 11.) → K105, K205, K107, K207; COMMON na +5V3, IN5–8 na GND. 2N7002 zamítnut: VGS(th) až 2,5 V `[D]` |
-| U603 GPA4 | RST_C16 | U303 ~RESET (aktivní L); pull-down **R345 4,7 kΩ** u děliče (vnitřní pull-up SY89871U 25 kΩ, práh VCC/2: se 100 kΩ by bylo 2,64 V = běh, se 4,7 kΩ 0,52 V = klid); stejně RST_D16 s R445 |
-| U603 GPA5, GPA6 | DIV_C0, DIV_C1 | U303 S0, S1: 11 = ÷16 (výchozí), 10 = ÷8, 01 = ÷4, 00 = ÷2 (DS Truth Table); pin SY89871U má pull-up 25 kΩ, po resetu ÷16 |
+| U603 GPA4 | RST_C16 | U303 ~RESET (aktivní L); pull-down **R345 4,7 kΩ** u děliče (vnitřní pull-up SY89874U i SY89871U 25 kΩ, práh VCC/2: se 100 kΩ by bylo 2,64 V = běh, se 4,7 kΩ 0,52 V = klid); stejně RST_D16 s R445 |
+| U603 GPA5, GPA6 | DIV_C0, DIV_C1 | U303 S0, S1: 11 = ÷16 (výchozí), 10 = ÷8, 01 = ÷4, 00 = ÷2 (DS Truth Table, S2 = 1); piny SY89874U mají pull-up 25 kΩ, po resetu ÷16 |
 | U603 GPA7 | OE_OUT | LMK00804B U108, U208 (GPA7 je jen výstup) |
 | U603 GPB0–3 | PG_5V3, PG_3V3, PG_A, PG_B | vstupy, jeden nibble GPIOB; PG_5V3, PG_3V3 aktivní H, PG_A, PG_B aktivní L |
 | U603 GPB4–6 | RST_D16, DIV_D0, DIV_D1 | kanál D zrcadlově ke C (RST bit 4, DIV0 bit 5, DIV1 bit 6) |
@@ -227,7 +227,7 @@ Ss složku a pomalý průběh A, B měří prahový sweep
 | VBUS | 12–24 V | J601 19, 20 (deska STM) | vstup modulu; za F801 a FB801 interní síť VBUS_F |
 | +5V3 | 5,31 V (5,15–5,48) | U801 | relé, TMUX6112 VDD, LM27762 ×2, TLV759P |
 | +3V3 | 3,31 V | U802 | větve +3V3_ECL, +3V3_D, +2V5; EN U805 |
-| +3V3_ECL | 3,31 V | FB811 z +3V3 | VCCO U103, SY89871U, LMK00804B, zakončení Y |
+| +3V3_ECL | 3,31 V | FB811 z +3V3 | VCCO U103, U203 (A, B), SY89874U, LMK00804B, zakončení Y |
 | +3V3_D | 3,31 V | FB812 z +3V3 | logika I2C2, DAC, ADC, TMP117, EEPROM, detektory |
 | +3V57_CO | 3,57 V | U805 | VCCO komparátoru C (U203 část B) |
 | +2V5 | 2,5 V | U806 | volitelné VDDO LMK00804B |
@@ -252,4 +252,5 @@ Tlumivky L801, L802 ≥ 30 mm od komparátorů; π filtry před komparátory a B
 - **Testovací body TP601–TP629 (TestPoint_Pad_D1.5mm, list Řízení):** VBUS, +5V3, +3V3, +3V3_ECL, +3V3_D, +3V57_CO, +2V5, ±5V_A, ±5V_B, 3× GND; SDA2, SCL2, DET_A–D, TH_A–D, VREF1024, PG_5V3, PG_3V3, PG_A, PG_B.
 - **Pull-down sítě (podle doplněných DS):** vstupy TBD62083A mají vnitřní pull-down (DS ekvivalentní obvod; IIN(OFF) ≤ 1 µA při 0 V), sítě pro relé a U609 (dřívější RN601, RN602, RN605) **zrušeny**. TMUX6112 má na SELx jen 6 MΩ (DS SCDS383F), proti svodu vstupu MCP23017 (±1 µA) málo, takže sítě pro HYS zůstávají a jsou přečíslované na **RN601 (HYS_A1–A3, HYS_C), RN602 (HYS_B1–B3, HYS_D)**.
 - **ESD a přepětí:** U608 USBLC6-4SC6 (SOT-23-6, ≈ 3,5 pF na linku) na SDA2, SCL2, EXP_RST_J, ALERT_J u J601, napájecí pin na +3V3_D. D801 SMAJ24A (TVS 600 W) na VBUS za pojistkou F801: VRWM 24 V, Vc 38,9 V při plném Ipp (LMR33630 VIN max. 38 V, DS); při trvalém přepětí přepálí F801.
+- **DNP (29. 11. 2026):** U806 TLV75525 s C861, C862 se neosazuje, dokud se VDDO 2,5 V nepoužije (R175/R275 jsou DNP, U806 by běžel naprázdno). Pouzdra zůstávají. Stejně měřicí výstupy J103, J203 s R176, R276: výstup Q3 LMK00804B zůstane bez zátěže (DS kap. 10.6.2: nepoužitý výstup může zůstat volný, bez spoje; spoj k plošce R176 držet krátký) `[D]`.
 - **Blokování ověřeno v doplněných DS:** LMK00804B 3× 100 nF (VDD C171, VDDO C172, C173 — DS: tolik 0,1 µF, kolik je napájecích pinů), BUF802 oddělené kondenzátory pro VS± a VSO± (DS kap. 8.4), TMUX6112 0,1 µF na VDD a VSS, LMH7322 bez zvláštního požadavku.

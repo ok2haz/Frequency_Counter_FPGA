@@ -152,13 +152,13 @@ def build():
     d.S(C, 'C873', '22u', 22.86, Y3 + 3.81, fp=C1206, nets={1: '+3V3', 2: 'GND'}); d.P('GND', 22.86, Y3 + 7.62)
     X6 = 101.6
     d.S('Regulator_Linear:TLV75525PDRV', 'U806', 'TLV75525PDRV', X6, Y3 + 2.54, fp='Package_SON:WSON-6-1EP_2x2mm_P0.65mm_EP1x1.6mm',
-        nets={6: '+3V3', 4: '+3V3', 1: '+2V5', 3: 'GND', 7: 'GND', 2: '', 5: ''}, note='jen s R175/R275',
+        nets={6: '+3V3', 4: '+3V3', 1: '+2V5', 3: 'GND', 7: 'GND', 2: '', 5: ''}, note='DNP, osadit s R175/R275', dnp=True,
         rp=(-7.62, -6.35, 'left'), vp=(-1.27, -6.35, 'left'))
     d.W((X6 - 7.62, Y3), (X6 - 20.32, Y3)); d.P('+3V3', X6 - 20.32, Y3)
     d.W((X6 - 7.62, Y3 + 2.54), (X6 - 10.16, Y3 + 2.54), (X6 - 10.16, Y3))
-    d.S(C, 'C861', '1u', X6 - 15.24, Y3 + 3.81, fp=C0603, nets={1: '+3V3', 2: 'GND'}, rp=LEFT[0], vp=LEFT[1]); d.P('GND', X6 - 15.24, Y3 + 7.62)
+    d.S(C, 'C861', '1u', X6 - 15.24, Y3 + 3.81, fp=C0603, nets={1: '+3V3', 2: 'GND'}, dnp=True, rp=LEFT[0], vp=LEFT[1]); d.P('GND', X6 - 15.24, Y3 + 7.62)
     d.P('GND', X6, Y3 + 10.16)
     d.W((X6 + 7.62, Y3), (X6 + 20.32, Y3)); d.P('+2V5', X6 + 20.32, Y3); d.H('+2V5', X6 + 12.7, Y3, 90, 'passive')
-    d.S(C, 'C862', '1u', X6 + 15.24, Y3 + 3.81, fp=C0603, nets={1: '+2V5', 2: 'GND'}); d.P('GND', X6 + 15.24, Y3 + 7.62)
-    d.T(X6 - 22.86, Y3 + 20.32, '+2V5 = VDDO LMK00804B jen pri osazeni R175 / R275', 1.0)
+    d.S(C, 'C862', '1u', X6 + 15.24, Y3 + 3.81, fp=C0603, nets={1: '+2V5', 2: 'GND'}, dnp=True); d.P('GND', X6 + 15.24, Y3 + 7.62)
+    d.T(X6 - 22.86, Y3 + 20.32, '+2V5 = VDDO LMK00804B jen pri osazeni R175 / R275; U806, C861, C862 DNP do te doby', 1.0)
     return d

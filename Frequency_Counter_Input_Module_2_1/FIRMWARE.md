@@ -12,7 +12,7 @@
 - **Filtr 97 kHz**: s filtrem povolit jen kmitočet/periodu (zpoždění RC), interval a korekci zpoždění zakázat.
 - **Slabý signál**: podle detektoru varovat, že přesnost jednorázového času je omezena jitterem.
 - **K_CAL**: vždy s 50 Ω a ×1; generátor Si5356 CLK_2 po dobu K_CAL obsadit a pak vrátit nastavení uživatele.
-- **Nevybraný vstup C**: TH_C = +0,5 V, RST_C16 = 0 (aktivní L u SY89871U; bez přepínání na GHz vedle kanálu A); TH_C = +0,5 V i v EEPROM MCP4728.
+- **Nevybraný vstup C**: TH_C = +0,5 V, RST_C16 = 0 (aktivní L u SY89874U; bez přepínání na GHz vedle kanálu A); TH_C = +0,5 V i v EEPROM MCP4728.
 - **Detektor A, B**: v 50 Ω zobrazit dBm, v 1 MΩ V š-š; vždy zohlednit ÷10. ADS1115: AIN0 det. A, AIN1 det. B, AIN2 det. C, AIN3 +5V3.
 
 ## Změny v10 (27. 11. 2026)
@@ -41,7 +41,7 @@
 - **U603 0x21 (pořadí pinů pro DPS, 28. 11. večer):** GPA0 **REL_FLT_A**, GPA1 **REL_FLT_B**, GPA2 **C_SEL** (K107, 1 = vstup C do A), GPA3 **D_SEL** (K207, 1 = vstup D do B) = U609 IN1–IN4;
   GPA4 **RST_C16** (aktivní L, 0 = dělič v klidu), GPA5 **DIV_C0** (S0), GPA6 **DIV_C1** (S1), GPA7 **OE_OUT**;
   GPB0 **PG_5V3** (H = v pořádku), GPB1 **PG_3V3** (H), GPB2 **PG_A** (L = v pořádku), GPB3 **PG_B** (L) — vstupy, jedno čtení GPIOB a maska 0x0F, v pořádku = 0b0011;
-  GPB4 **RST_D16**, GPB5 **DIV_D0**, GPB6 **DIV_D1**, GPB7 **LED_STAT** (výstup, 1 = D607 svítí; doporučení: blikání 1 Hz = v pořádku, trvale = porucha napájení nebo I2C, zhasnuto = firmware neběží). Dělení SY89871U: S1 S0 = 11 ÷16 (výchozí), 10 ÷8, 01 ÷4, 00 ÷2; vnitřní pull-up 25 kΩ drží ÷16, dokud jsou piny vstupy.
+  GPB4 **RST_D16**, GPB5 **DIV_D0**, GPB6 **DIV_D1**, GPB7 **LED_STAT** (výstup, 1 = D607 svítí; doporučení: blikání 1 Hz = v pořádku, trvale = porucha napájení nebo I2C, zhasnuto = firmware neběží). Dělení SY89874U (S2 = 1 trvale): S1 S0 = 11 ÷16 (výchozí), 10 ÷8, 01 ÷4, 00 ÷2; vnitřní pull-up 25 kΩ drží ÷16, dokud jsou piny vstupy.
   **Pozor při inicializaci:** DIV piny (GPA5, GPA6, GPB5, GPB6) nastavit jako výstupy až po zápisu OLAT = 1 (jinak by chvíli platilo 00 = ÷2); ostatní nepoužité piny na výstupu 0. Volba: výstup dělení ≤ 200 MHz na pin FPGA, tedy ÷2 do 400 MHz, ÷4 do 800 MHz, ÷8 do 1,6 GHz, ÷16 do 3,2 GHz; číst hodnotu a násobit zvoleným dělením.
   Budiče U609: I1/O1 REL_FLT_A → K105, I2/O2 REL_FLT_B → K205, I3/O3 C_SEL → **K107_D**, I4/O4 D_SEL → K207_D.
 - **MCP4728:** A TH_A, B TH_B, C **TH_CD** (jeden výstup pro oba vstupy, prahový zesilovač je v každém kanálu vlastní), D REF 1,024 V.
