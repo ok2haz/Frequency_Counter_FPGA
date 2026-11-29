@@ -8,7 +8,7 @@
 from kdraw import Doc
 import s_vstup, s_komp, s_vstupc, s_rizeni, s_napajeni, s_kcal
 
-RAILS = ['+5V3', '+3V3', '+3V3_ECL', '+3V3_D', '+3V57_CO', '+2V5', '+5V_A', '-5V_A', '+5V_B', '-5V_B']
+RAILS = ['+5V3', '+3V3', '+3V3_ECL', '+3V3_D', '+2V5', '+5V_A', '-5V_A', '+5V_B', '-5V_B']
 
 
 def shapes(doc):

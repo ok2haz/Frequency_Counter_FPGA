@@ -230,7 +230,7 @@ class Sheet:
         o.append('(embedded_fonts no))')
         return '\n'.join(o)
 
-POWER = {'GND', 'VBUS', '+5V3', '+3V3', '+3V3_ECL', '+3V3_D', '+3V57_CO', '+5V_A', '-5V_A', '+5V_B', '-5V_B', '+2V5'}
+POWER = {'GND', 'VBUS', '+5V3', '+3V3', '+3V3_ECL', '+3V3_D', '+5V_A', '-5V_A', '+5V_B', '-5V_B', '+2V5'}
 
 # ---------------------------------------------------------------- jednoduche rozmisteni
 class Layout:

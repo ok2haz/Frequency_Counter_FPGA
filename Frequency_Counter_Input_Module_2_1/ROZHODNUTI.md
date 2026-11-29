@@ -154,3 +154,20 @@ Report: artefakt „Vstupní modul v9“ (parametry, blokové schéma, audit, ce
 - **Kalibrace K_CAL** je samostatný list; `CAL_A`, `CAL_B` jsou globální návěští (jeden zdroj, dva listy).
 - **Jména vývodů listů = jména sítí:** `OE` → `OE_OUT`, `HYS1` → `HYS_A1` (`HYS_B1`), `DET` → `DET_A`, `CMP` → `CMP_A` / `CMP_B`, `K_CAL` … `K_FLT` → `K106_D` … `K105_D`, `K_SEL` → `K107_D` / `K207_D`, `VREF` → `VREF1024`.
 - **Nový výstup HYS_D** na U602 GPB7 (dosud volný); HYS_C = S4 komparátoru A, HYS_D = S4 komparátoru B. Pull-down síť RN606 (6. pack) pro REL_FLT_A/B a OE_OUT.
+
+## Audit 29. 11. 2026 (`AUDIT_2026-11-29.md`)
+
+| Bod | Rozhodnutí | Důvod |
+|---|---|---|
+| 1 | **BAV199** (D181, D281) z BIN k ±5V_X, osazené; R181 zůstává 33 Ω | BUF802 HBM ±1 kV; 100 Ω by s 4,4 pF dal pól 360 MHz |
+| 2 | FB801, FB811 **BLM31KN601SN1L** (1206, 2,9 A), FB812 **BLM18KG601SN1D** (0603, 1,3 A) | proudová rezerva perel |
+| 3 | VBUS **jen 12 V** (do 15 V), TVS **SMAJ18A** | Vc 29,2 V < C801 35 V < LMR33630 38 V; deska STM má 12 V |
+| 5 | Sériové **22R1** za SY89874U (R346/347, R446/447) | VIH na LMK00804B 2,03 V místo 2,415 V; AC vazba nejde (Y zakončení bez předpětí) |
+| 6 | Beze změny, FW drží práh ×1 uprostřed signálu | rozdíl vstupů 1,67 V ≪ abs. max. |
+| 7 | Zesilovače prahu **100 k / 49,9 k / 33 nF** | zátěž VREF1024 25 kΩ, přeslech ≈ 0,02 mV |
+| 8 | **+3V57_CO zrušeno**, VCCO C/D z +3V3_ECL | −6 dílů, ≈ −0,6 W |
+| 9 | DET_A/B: R641/R642, C703/C713 zrušeny, C641/C642 10 nF | odezva 0,6 ms, menší chyba zisku |
+| 10 | Pull-upy PG zůstávají | uživatel |
+| 11 | AD8307 z **+3V3_D** | výstup < 3,6 V (ADS1115), oddělení od relé |
+| 12 | WP 24LC256: R615 pull-up + **JP601**; nastavení ve flash desky STM | ochrana kalibrace |
+| E96 | 909k / 113k (÷9,947, kalibrace), 806k, Rβ 20k0 | všechny hodnoty v E24/E96 |

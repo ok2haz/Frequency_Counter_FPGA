@@ -30,7 +30,7 @@
 > - K_CAL J105 ← J6 „CLK_OUT_2“ desky FPGA = **Si5356 CLK_4** (pin 14), 33 Ω (R18).
 > - +5V3 (do 28. 11. 2026 +5V4): cíl 5,31 V, R801/R802 100 k / 23,2 k 1 %; nejhůř 5,15–5,48 V při VFB 0,985–1,015 V `[D]` (LM27762 VIN max. 5,5 V `[D]`). Nahrazuje R04 (5,40 V s 0,1 %, ve schématu nebylo provedeno).
 > - C101 1 µF X7R 100 V ∥ 1 nF C0G (AC v 50 Ω od 3,2 kHz) (R08).
-> - Výstupy detektorů do ADS1115 přes 10 kΩ + 100 nF; AIN3 = DET_D (v11, dělič +5V3 zrušen).
+> - Výstupy detektorů do ADS1115: AD8307 (A, B) přímo, filtr = vnitřních 12,5 kΩ + C641/C642 10 nF (1,3 kHz, od 29. 11.); AD8317 (C, D) přes 10 kΩ + 100 nF; AIN3 = DET_D.
 > - Děliče SEL a RESET 1,5 kΩ / 3,9 kΩ místo 820 Ω / 2,2 kΩ (R07).
 > - U každého spínače hystereze footprint pro pevný odpor (R06). TMP117 mezi U103 a U203 (R15).
 
@@ -81,9 +81,9 @@ přepnutí ≤ 3 ms, kontakt 100 mΩ, 60 V DC / 1 A. **Klidová poloha (bez prou
 | K101, C101 | G6K-2F-Y; 100 nF X7R ∥ 1 nF C0G, 100 V | klid: kontakt přemosťuje C101 (DC); sepnuto: AC |
 | K102, R101, R102 | G6K-2F-Y; 2× 100 Ω 1 % 2512 (1 W) paralelně k GND | sepnuto: zakončení 50 Ω (2 W, vstup max. 0,5 W ≈ +27 dBm) `[O]` |
 | K104 | G6K-2F-Y, oba kontakty | klid: ÷10 v cestě; sepnuto: ×1 |
-| R106, C106 + CT106 | 900 kΩ 0,1 % 1206; 2,2 pF + trimr 1–5 pF | horní člen ÷10 (beze změny z v5) |
-| R107, C107 | 111 kΩ 0,1 %; 33 pF C0G | dolní člen ÷10 |
-| Rα2, Rα1 | 800 kΩ 0,1 % 1206, 200 kΩ 0,1 % | síť α = 0,2 a zakončení 1 MΩ |
+| R106, C106 + CT106 | **909 kΩ** 0,1 % 1206 (E96, 29. 11.); 2,2 pF + trimr 1–5 pF | horní člen ÷10 |
+| R107, C107 | **113 kΩ** 0,1 % (E96); 33 pF C0G | dolní člen ÷10: 113 k ∥ 1006 k = 101,6 k → dělení **9,947** (kalibrační konstanta v EEPROM), vstupní odpor 1,011 MΩ `[O]` |
+| Rα2, Rα1 | **806 kΩ** 0,1 % 1206 (E96), 200 kΩ 0,1 % | síť α = 0,1988 a zakončení 1,006 MΩ; Rβ **20,0 kΩ** (E96) + RV 1 k → α/β = 0,962–1,000 pokryje G 0,96–0,99 `[O]` |
 | U101, U102 a síť | BUF802RGT + OPA140 | kompozitní smyčka podle obr. 8-1 DS BUF802 `[D]`, hodnoty beze změny z v5 (list 3 v5): C301 330 pF, R301 33 Ω, R302 10 MΩ, R304 35,7 kΩ, Rβ 80,6 k / 20,5 k + RV 1 k, CF 56 pF, R303 2 k, C302 100 pF, klamp CLH/CLL ±1,2 V |
 | R701, R702 | 332 Ω, 49,9 Ω (−18,0 dB) | odbočka k detektoru z výstupu bufferu (list 7) |
 | **J104 (J204)** | U.FL, **DNP** (29. 11. 2026) | měřicí bod výstupu bufferu na odbočce R701/R702 (−18 dB vůči výstupu bufferu): ladění CT106 obdélníkem, tvar signálu do 300 MHz. Osadit jen na prototypu; osciloskop 1 MΩ nemění nic, vstup 50 Ω sníží odbočku na ≈ −24 dB a AD8307 pak ukazuje o ≈ 6 dB méně |
@@ -107,7 +107,7 @@ QA 23, Q̅A 24 / QB 20, Q̅B 19; DAP = VEE (spojit na VEE plochou, ne jen přes 
 |---|---|---|
 | VCCI | +5V_A (U103), +5V_B (U203) | VCCI − VEE = 10 V ≤ 12 V; vstupní rozsah VEE − 0,2 … VCCI − 1,5 = −5,2 … +3,5 V |
 | VEE | -5V_A (U103), -5V_B (U203) | DAP a oba VEE pinem na plochu VEE |
-| VCCO | **+3V57_CO** (TLV759P, list 8) | VOH = VCCO − 1,1 V = 2,47 V, VOL = VCCO − 1,5 V = 2,07 V; EP11/EP57 chtějí horní stranu 2,0–3,3 V a rozkmit ≥ 150 mV `[D]` → rezerva 0,47 V |
+| VCCO | **+3V3_ECL** u všech polovin (od 29. 11.; +3V57_CO a U805 zrušeny) | VOH = VCCO − 1,1 V ≈ 2,2 V, VOL ≈ 1,8 V; A/B: VIH LMK00804B ≤ VDD − 0,85 V = 2,46 V, rezerva 0,25 V; C/D: vstup SY89874U od 0,1 V `[D]` |
 | LE / LE̅ | LE přes 10 kΩ na VEE, LE̅ přes 10 kΩ na VCCO | trvale průchozí (str. 15 DS) |
 | IN+ (A, B) | výstup bufferu BUF802 | |
 | IN+ (C) | uzel vstupu C (list 4) | |
@@ -138,7 +138,7 @@ Nevyužitý vstup C: firmware nastaví TH_C = +0,5 V → výstup stojí, žádn�
 
 ## List 5: práh a hystereze
 
-**Práh** (beze změny z v5, pro A, B, C, D): V_TH = (V_DAC − V_REF) / 2, **OPA2277UA** (od 28. 11. dvojitý: U113 A = kanál A, U113 B = vstup C; U213 A = B, U213 B = D; vývody DS SBOS079C obr. 5-3 `[D]`), R 20 k / 10 k ∥ 150 nF, výstup přes 100 Ω, C 100 nF + 100 pF.
+**Práh** (beze změny z v5, pro A, B, C, D): V_TH = (V_DAC − V_REF) / 2, **OPA2277UA** (od 28. 11. dvojitý: U113 A = kanál A, U113 B = vstup C; U213 A = B, U213 B = D; vývody DS SBOS079C obr. 5-3 `[D]`), R **100 k / 49,9 k ∥ 33 nF** (od 29. 11.: zátěž VREF1024 4× 100 k = 25 kΩ místo 5 kΩ, přeslech prahů ≈ 0,02 mV; Ib OPA2277 1 nA × 50 k = 50 µV), výstup přes 100 Ω, C 100 nF + 100 pF.
 MCP4728 (U605): **A TH_A, B TH_B, C TH_C, D REF 1,024 V**. AD8317 nemá VTADJ z DAC (RTADJ pevný odpor 18 kΩ, list 7). Od v11 sdílí C a D jeden výstup DAC (TH_CD_DAC, každý kanál má vlastní zesilovač prahu).
 Rozsah ±0,512 V (×1), krok 0,25 mV `[D v5]`.
 
@@ -162,7 +162,7 @@ VDD − VSS = 5,42 + 5,0 = 10,4 V (s ±5 V by bylo 9,98 V < 10 V min).
 
 **J601** (20 pin ↔ J4 „Board 2“ desky STM), stav 28. 11.: zapojeno jen GND 1, 2, 10; VBUS 19, 20; I2C2 14 (SDA), 15 (SCL); RESET̅ expandérů 7; ALERT/RDY ADS1115 11; **INT U603 (INTB, EXP_INT) 8** (od 28. 11., pull-up R606 10 kΩ, sériově R626 1 kΩ, ESD U610 USBLC6-2SC6). RESET̅ a ALERT mají seriový **1 kΩ (R624, R625)** jako ochranu vstupů STM proti proudu pull-upů +3V3_D při vypnuté STM; I2C bez odporu. **Ostatní piny (3–6, 9, 12, 13, 16–18) jsou nepřipojené**: PG zdrojů (PG_5V3, PG_3V3 aktivní H; PG_A, PG_B aktivní L, otevřený kolektor, pull-upy 10 kΩ R604, R607–R609 na +3V3_D) se čtou v expanderu U603 (GPB4, GPB5, GPB6, GPA3), LDAC̅ MCP4728 je na GND (výstupy se mění hned po zápisu). Pin 9 se nepřipojuje (rev. 2.0 GND, rev. 2.1 PI8).
 
-**I2C2:** U601 ADS1115 0x48, U602 MCP23017 0x20, **U603 MCP23017 0x21** (A0 na +3V3_D), U605 MCP4728 0x60, U606 TMP117 0x49, U607 24LC256 0x50.
+**I2C2:** U601 ADS1115 0x48, U602 MCP23017 0x20, **U603 MCP23017 0x21** (A0 na +3V3_D), U605 MCP4728 0x60, U606 TMP117 0x49, U607 24LC256 0x50. **Výstup SY89874U (C/D):** sériové R346/R347 (R446/R447) 22,1 Ω před K107/K207 NO: s Y zakončením u LMK00804B VIH max. 2,03 V (VICM = VIH ≤ VDD − 0,85 V = 2,46 V `[D]`), rezerva 0,43 V místo 45 mV, VID ≈ 0,55 V `[O]`. **WP U607 (29. 11.):** R615 10 kΩ na +3V3_D = zápis zakázán (celé pole, DS 24LC256); pájecí propojka JP601 (WP → GND) zkratovat jen při zápisu kalibrace.
 RESET̅ obou expandérů společně z J601.7.
 
 | Expandér | Linky | Kam |
@@ -195,7 +195,7 @@ Vývody SOIC-8: 1 INM, 2 COM, 3 OFS, 4 OUT, 5 INT, 6 ENB, 7 VPS, 8 INP (symbol `
 - **Vstup:** C1 = C2 = 100 nF (INP přes C1 z odbočky, INM přes C2 na GND), horní propust 1/(π · 1,1 kΩ · 100 nF) = 2,9 kHz, podobně jako dřív u LT5537.
   Pod ní úroveň jen prahovým sweepem.
 - Odbočka z výstupu bufferu: R701 332 Ω, R702 49,9 Ω k GND (útlum −18,0 dB se zátěží 1,1 kΩ; změna 28. 11. z 953 Ω: rezerva dole 10,9 dB místo 2,5 dB, zátěž bufferu ≈ 380 Ω, pól s 1,4 pF ≈ 340 MHz).
-- Výstup: C703 10 nF k GND (spolu s 12,5 kΩ pól 1,3 kHz) → ADS1115 AIN0 (A), AIN1 (B), PGA ±4,096 V; rozsah 0,25–1,72 V, ADS1115 vstup ≤ VDD + 0,3 V ✓.
+- Výstup: přímo na ADS1115 AIN0 (A), AIN1 (B), u ADC C641/C642 10 nF (s 12,5 kΩ pól 1,3 kHz; C703/C713 a R641/R642 zrušeny 29. 11.), PGA ±4,096 V; rozsah 0,25–1,93 V. **Napájení AD8307 z +3V3_D** (od 29. 11.): výstup fyzicky < 3,6 V = abs. max. vstupu ADS1115, napájení detektoru oddělené od cívek relé.
   Zatížení ADS1115 (≈ 6 MΩ) dá chybu 0,2 %.
 - **Rozsah na výstupu bufferu:** −56,0 až +11,3 dBm (67,3 dB); na konektoru ×1 −55,8 až +11,5 dBm, ÷10 −36,6 až +30,7 dBm. Shora omezuje clamp, zdola 0,25 V (−74 dBm na pinu).
   Komparátor (3,5 mV hystereze) překlápí od −45 dBm na bufferu, detektor to tedy pokrývá s rezervou 10,9 dB. Nahoře je na pinu detektoru −6,7 dBm, daleko pod +16 dBm.
@@ -210,14 +210,14 @@ Ss složku a pomalý průběh A, B měří prahový sweep
 
 | Obvod | Výstup | Pozn. |
 |---|---|---|
-| F801, FB801, C801 | VBUS_F | beze změny |
-| U801 LMR33630 | +5V3 (5,31 V) | ~0,55 A `[O]`: LM27762 ×2, relé ≤ 0,17 A, detektory, TLV759P, TMUX |
+| F801, **FB801 BLM31KN601SN1L** (1206, 2,9 A, 38 mΩ), C801 | VBUS_F | **D801 SMAJ18A** (VRWM 18 V, Vc 29,2 V < C801 35 V < LMR33630 38 V `[D]`); VBUS 12 V (do 15 V) |
+| U801 LMR33630 | +5V3 (5,31 V) | ~0,5 A `[O]`: LM27762 ×2, relé ≤ 0,17 A, TMUX (AD8307 a U805 od 29. 11. ne) |
 | U802 LMR33630 | +3V3 (3,31 V) | ≈ 0,5 A `[O]` (v11 přepočet): ECL větev ≤ 0,3 A (2× SY89871U až 2 × 75 mA `[D]`, 2× LMK00804B ≈ 2 × 40 mA `[O]`, LMH7322 A, B VCCO 2 × 16 mA `[D]`, zakončení LVPECL ≈ 26 mA na pár), +3V3_D ≈ 0,1 A, TLV75901P EN, U806; rezerva 3 A (LMR33630) |
 | U803, U804 LM27762 | +5V_A / -5V_A, +5V_B / -5V_B (±4,99 V) | A napájí U103 obě poloviny (komparátor A a vstup C), B napájí U203 obě poloviny (komparátor B a vstup D) |
-| **U805 TLV75901PDRVR** | **+3V57_CO** (VCCO komparátorů vstupů C a D) | IN 6 ← +5V3, OUT 1, FB 2, GND 3, **EN 4 ← +3V3** (VCCO naběhne až po napájení ECL: vstupy EP11/EP33/EP57 nesmí dostat napětí nad svým VCC, abs. max. VI ≤ VCC `[D]`; EN VIH ≥ 1,0 V `[D]`), DNC 5; VFB 0,55 V, R1 54,9 kΩ / R2 10,0 kΩ → 3,57 V (±1 % `[D]`); CIN, COUT 1 µF; zátěž ~0,13 A, ztráta 0,24 W (80 °C/W → +20 °C) |
+| ~~U805 TLV75901PDRVR~~ | ~~+3V57_CO~~ | zrušeno 29. 11. (audit bod 8): VCCO C/D z +3V3_ECL, ušetří ≈ 0,6 W ze VBUS |
 | ~~FB803 + 10 µF~~ | ~~+5V4_DET~~ | odpadá ve v10: detektory AD8317 ×2 napájí +3V3_D, AD8307 ×2 napájí +5V3 |
-| FB811 + π 22 µF | +3V3_ECL | ECL, LMK00804B, zakončení Y, převody SEL |
-| FB812 + π 10 µF | +3V3_D | expandéry, DAC, ADC, TMP117, EEPROM, pull-upy I2C2, detektory AD8317 ×2 |
+| FB811 **BLM31KN601SN1L** + π 22 µF | +3V3_ECL | ECL, VCCO všech komparátorů, LMK00804B, zakončení Y (≈ 0,5 A) |
+| FB812 **BLM18KG601SN1D** (0603, 1,3 A) + π 10 µF | +3V3_D | expandéry, DAC, ADC, TMP117, EEPROM, pull-upy I2C2, detektory AD8317 ×2 a AD8307 ×2 |
 | U806 TLV75525 | +2V5 | VDDO LMK00804B jen při osazení R175 / R275 (výstup 2,5 V do 200 MHz) |
 | ~~TPS7A30, nábojová pumpa, −6V_HYS~~ | odpadá | hystereze LMH7322 odporem, ne proudem |
 
@@ -226,12 +226,11 @@ Ss složku a pomalý průběh A, B měří prahový sweep
 
 | Síť | Napětí | Zdroj | Účel |
 |---|---|---|---|
-| VBUS | 12–24 V | J601 19, 20 (deska STM) | vstup modulu; za F801 a FB801 interní síť VBUS_F |
-| +5V3 | 5,31 V (5,15–5,48) | U801 | relé, TMUX6112 VDD, LM27762 ×2, TLV759P |
-| +3V3 | 3,31 V | U802 | větve +3V3_ECL, +3V3_D, +2V5; EN U805 |
-| +3V3_ECL | 3,31 V | FB811 z +3V3 | VCCO U103, U203 (A, B), SY89874U, LMK00804B, zakončení Y |
-| +3V3_D | 3,31 V | FB812 z +3V3 | logika I2C2, DAC, ADC, TMP117, EEPROM, detektory |
-| +3V57_CO | 3,57 V | U805 | VCCO komparátoru C (U203 část B) |
+| VBUS | 12 V (do 15 V) | J601 19, 20 (deska STM) | vstup modulu; za F801 a FB801 interní síť VBUS_F |
+| +5V3 | 5,31 V (5,15–5,48) | U801 | relé, TMUX6112 VDD, LM27762 ×2 |
+| +3V3 | 3,31 V | U802 | větve +3V3_ECL, +3V3_D, +2V5 |
+| +3V3_ECL | 3,31 V | FB811 z +3V3 | VCCO U103, U203 (A, B, C, D), SY89874U, LMK00804B, zakončení Y |
+| +3V3_D | 3,31 V | FB812 z +3V3 | logika I2C2, DAC, ADC, TMP117, EEPROM, detektory AD8307, AD8317 |
 | +2V5 | 2,5 V | U806 | volitelné VDDO LMK00804B |
 | +5V_A / -5V_A | ±4,99 V | U803 | kanál A a vstup C: BUF802, OPA140, OPA2277 U113 (A + C), LMH7322 U103, TMUX U611 VSS |
 | +5V_B / -5V_B | ±4,99 V | U804 | kanál B a vstup D: totéž pro U2xx (OPA2277 U213 = B + D), U203, U612 VSS |
@@ -251,8 +250,8 @@ Tlumivky L801, L802 ≥ 30 mm od komparátorů; π filtry před komparátory a B
 - **Blokování (revize 28. 11.):** AD8317 U703, U704 doplněn **100 pF C0G (C335, C435)** k 100 nF na VPOS (DS AD8317 rev. D: „100 pF a 0,1 µF musí být u pinu“). Ostatní obvody proti DS v pořádku: SY89871U 100 nF + 10 nF, AD8307 100 nF + 1 nF, ADS1115, MCP23017, MCP4728, TMP117, 24LC256 100 nF, LM27762 a LMR33630 podle typického zapojení, TLV759/TLV755 1 µF. Proti PDF neověřeno: LMK00804B, BUF802, LMH7322, TMUX6112 (PDF nejsou v `datasheets/`).
 - **VDDO 2,5 V (U806, R175/R275) zůstává:** důvod je v `ROZHODNUTI.md` (cesta do FPGA): dnešní Tang Nano 9K má banku 3,3 V, výhledová Tang Primer 20K může mít vstupní banku 2,5 V, kam by 3,3 V výstup LMK00804B nesměl.
 - **Indikace (list Řízení):** LED 0603 zelená ~0,9 mA na +5V3 (D601, R630 3k3), +3V3 (D602, R631 1k5), +5V_A, −5V_A, +5V_B, −5V_B (D603–D606, R632–R635 3k3; u záporných větví LED z GND přes R do −5 V). **D607 stav modulu** z U603 GPB7 (`LED_STAT`, R636 1k5; GPB7 je u MCP23017 jen výstup, takže sedí). Odběr celkem ≈ 6 mA.
-- **Testovací body TP601–TP629 (TestPoint_Pad_D1.5mm, list Řízení):** VBUS, +5V3, +3V3, +3V3_ECL, +3V3_D, +3V57_CO, +2V5, ±5V_A, ±5V_B, 3× GND; SDA2, SCL2, DET_A–D, TH_A–D, VREF1024, PG_5V3, PG_3V3, PG_A, PG_B.
+- **Testovací body TP601–TP629 (TestPoint_Pad_D1.5mm, list Řízení):** VBUS, +5V3, +3V3, +3V3_ECL, +3V3_D, +2V5, ±5V_A, ±5V_B, 3× GND; SDA2, SCL2, DET_A–D, TH_A–D, VREF1024, PG_5V3, PG_3V3, PG_A, PG_B.
 - **Pull-down sítě (podle doplněných DS):** vstupy TBD62083A mají vnitřní pull-down (DS ekvivalentní obvod; IIN(OFF) ≤ 1 µA při 0 V), sítě pro relé a U609 (dřívější RN601, RN602, RN605) **zrušeny**. TMUX6112 má na SELx jen 6 MΩ (DS SCDS383F), proti svodu vstupu MCP23017 (±1 µA) málo, takže sítě pro HYS zůstávají a jsou přečíslované na **RN601 (HYS_A1–A3, HYS_C), RN602 (HYS_B1–B3, HYS_D)**.
-- **ESD a přepětí:** U608 USBLC6-4SC6 (SOT-23-6, ≈ 3,5 pF na linku) na SDA2, SCL2, EXP_RST_J, ALERT_J u J601, napájecí pin na +3V3_D. D801 SMAJ24A (TVS 600 W) na VBUS za pojistkou F801: VRWM 24 V, Vc 38,9 V při plném Ipp (LMR33630 VIN max. 38 V, DS); při trvalém přepětí přepálí F801.
+- **ESD a přepětí:** U608 USBLC6-4SC6 (SOT-23-6, ≈ 3,5 pF na linku) na SDA2, SCL2, EXP_RST_J, ALERT_J u J601, napájecí pin na +3V3_D. D801 **SMAJ18A** (TVS 600 W) na VBUS za pojistkou F801: VRWM 18 V, Vc 29,2 V při plném Ipp, pod C801 35 V i LMR33630 VIN max. 38 V `[D]`; VBUS jen 12 V (do 15 V), deska STM měří 11,98 V. Vstupy A/B: **D181/D281 BAV199** z uzlu BIN (IN BUF802, za R181) k ±5V_X, svod pA, ≈ 1,5 pF (audit 29. 11. bod 1); na DPS těsně u pinu 2 BUF802.
 - **DNP (29. 11. 2026):** U806 TLV75525 s C861, C862 se neosazuje, dokud se VDDO 2,5 V nepoužije (R175/R275 jsou DNP, U806 by běžel naprázdno). Pouzdra zůstávají. Stejně měřicí výstupy J103, J203 s R176, R276: výstup Q3 LMK00804B zůstane bez zátěže (DS kap. 10.6.2: nepoužitý výstup může zůstat volný, bez spoje; spoj k plošce R176 držet krátký) `[D]`.
 - **Blokování ověřeno v doplněných DS:** LMK00804B 3× 100 nF (VDD C171, VDDO C172, C173 — DS: tolik 0,1 µF, kolik je napájecích pinů), BUF802 oddělené kondenzátory pro VS± a VSO± (DS kap. 8.4), TMUX6112 0,1 µF na VDD a VSS, LMH7322 bez zvláštního požadavku.

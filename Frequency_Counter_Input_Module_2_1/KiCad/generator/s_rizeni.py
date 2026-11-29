@@ -171,9 +171,13 @@ def build():
     d.T(182.88, 124.46, 'U601 ADC ADS1115 I2C 0x48 (ADDR = GND): AIN0..3 detektory A, B, C, D', 1.27, True)
     XA, YA = 279.4, 147.32
     d.S('Analog_ADC:ADS1115IDGS', 'U601', 'ADS1115IDGS', XA, YA, fp='Package_SO:TSSOP-10_3x3mm_P0.5mm',
-        nets={1: 'GND', 2: 'ALERT', 3: 'GND', 4: 'AIN0', 5: 'AIN1', 6: 'AIN2', 7: 'AIN3', 8: '+3V3_D', 9: 'SDA2', 10: 'SCL2'})
+        nets={1: 'GND', 2: 'ALERT', 3: 'GND', 4: 'DET_A', 5: 'DET_B', 6: 'AIN2', 7: 'AIN3', 8: '+3V3_D', 9: 'SDA2', 10: 'SCL2'})
     for i in range(4):
-        d.W((XA - 10.16, YA - 2.54 + 2.54 * i), (XA - 12.7, YA - 2.54 + 2.54 * i)); d.G('AIN%d' % i, XA - 12.7, YA - 2.54 + 2.54 * i, 180)
+        d.W((XA - 10.16, YA - 2.54 + 2.54 * i), (XA - 12.7, YA - 2.54 + 2.54 * i))
+        if i < 2:
+            d.L(('DET_A', 'DET_B')[i], XA - 12.7, YA - 2.54 + 2.54 * i, 180)
+        else:
+            d.G('AIN%d' % i, XA - 12.7, YA - 2.54 + 2.54 * i, 180)
     d.W((XA + 10.16, YA - 5.08), (XA + 12.7, YA - 5.08)); d.G('ALERT', XA + 12.7, YA - 5.08, 0)
     d.W((XA + 10.16, YA), (XA + 12.7, YA)); d.G('SCL2', XA + 12.7, YA, 0)
     d.W((XA + 10.16, YA + 2.54), (XA + 12.7, YA + 2.54)); d.G('SDA2', XA + 12.7, YA + 2.54, 0)
@@ -185,6 +189,10 @@ def build():
     for i, (h, rr, cc) in enumerate((('DET_A', 'R641', 'C641'), ('DET_B', 'R642', 'C642'), ('DET_C', 'R643', 'C643'), ('DET_D', 'R644', 'C644'))):
         yy = 128.27 + i * 11.43
         d.H(h, 182.88, yy, 180, 'input'); d.W((182.88, yy), (186.69, yy))
+        if i < 2:   # AD8307: vystup 12,5 kOhm s C64x 10n = jediny pol 1,3 kHz (audit 2026-11-29 bod 9)
+            d.W((186.69, yy), (205.74, yy)); d.L(h, 205.74, yy, 0)
+            d.S(C, cc, '10n', 198.12, yy + 3.81, fp=C0603, nets={1: h, 2: 'GND'}, note='s 12,5 kOhm vystupu AD8307 pol 1,3 kHz'); d.P('GND', 198.12, yy + 7.62)
+            continue
         d.S(R, rr, '10k', 190.5, yy, rot=90, fp=R0603, nets={1: h, 2: 'AIN%d' % i}, rp=ABOVE[0], vp=ABOVE[1])
         d.W((194.31, yy), (205.74, yy)); d.G('AIN%d' % i, 205.74, yy, 0)
         d.S(C, cc, '100n', 198.12, yy + 3.81, fp=C0603, nets={1: 'AIN%d' % i, 2: 'GND'}); d.P('GND', 198.12, yy + 7.62)
@@ -205,13 +213,20 @@ def build():
     d.W((XT, YT + 10.16), (XT, YT + 12.7)); d.P('GND', XT, YT + 12.7)
     XE, YE = 45.72, 177.8
     d.S('Memory_EEPROM:24LC256', 'U607', '24LC256-I/SN', XE, YE, fp='Package_SO:SOIC-8_3.9x4.9mm_P1.27mm',
-        nets={1: 'GND', 2: 'GND', 3: 'GND', 4: 'GND', 5: 'SDA2', 6: 'SCL2', 7: 'GND', 8: '+3V3_D'}, rp=(2.54, -9.0, 'left'), vp=(2.54, 10.5, 'left'))
+        nets={1: 'GND', 2: 'GND', 3: 'GND', 4: 'GND', 5: 'SDA2', 6: 'SCL2', 7: 'EE_WP', 8: '+3V3_D'}, rp=(2.54, -9.0, 'left'), vp=(2.54, 10.5, 'left'))
     for k in range(3):
         d.W((XE - 10.16, YE - 2.54 + 2.54 * k), (XE - 12.7, YE - 2.54 + 2.54 * k))
     d.W((XE - 12.7, YE - 2.54), (XE - 12.7, YE + 5.08)); d.P('GND', XE - 12.7, YE + 5.08)
     d.W((XE + 10.16, YE - 2.54), (XE + 15.24, YE - 2.54)); d.G('SDA2', XE + 15.24, YE - 2.54, 0)
     d.W((XE + 10.16, YE), (XE + 15.24, YE)); d.G('SCL2', XE + 15.24, YE, 0)
-    d.W((XE + 10.16, YE + 2.54), (XE + 12.7, YE + 2.54), (XE + 12.7, YE + 5.08)); d.P('GND', XE + 12.7, YE + 5.08)
+    # WP: pull-up = zapis zakazany; JP601 zkratovat jen pri kalibraci (WP = GND -> zapis povolen, DS 24LC256)
+    d.W((XE + 10.16, YE + 2.54), (XE + 24.13, YE + 2.54))
+    d.S('Jumper:SolderJumper_2_Open', 'JP601', 'WP kalib.', XE + 20.32, YE + 7.62, rot=270, fp='Jumper:SolderJumper-2_P1.3mm_Open_RoundedPad1.0x1.5mm',
+        nets={1: 'EE_WP', 2: 'GND'}, note='zkratovat jen pri zapisu kalibrace', rp=(2.0, -0.9, 'left'), vp=(2.0, 1.6, 'left'))
+    d.P('GND', XE + 20.32, YE + 12.7)
+    d.S(R, 'R615', '10k', XE + 27.94, YE + 2.54, rot=90, fp=R0603, nets={1: 'EE_WP', 2: '+3V3_D'}, rp=(0, 3.0, None), vp=(0, 5.3, None))
+    d.W((XE + 31.75, YE + 2.54), (XE + 34.29, YE + 2.54)); d.P('+3V3_D', XE + 34.29, YE + 2.54, 270)
+    d.T(XE + 24.13, YE + 11.43, 'WP = 1: zapis zakazan; JP601 jen pro kalibraci', 1.0)
     d.W((XE, YE - 7.62), (XE, YE - 10.16)); d.P('+3V3_D', XE, YE - 10.16)
     d.W((XE, YE - 10.16), (XE - 20.32, YE - 10.16))
     d.S(C, 'C608', '100n', XE - 20.32, YE - 6.35, fp=C0603, nets={1: '+3V3_D', 2: 'GND'}, rp=LEFT[0], vp=LEFT[1]); d.P('GND', XE - 20.32, YE - 2.54)
@@ -284,7 +299,7 @@ def build():
                 d.G(net, x, y + 2.54, 270)
             else:
                 d.H(net, x, y + 2.54, 270, kind)
-    for i, net in enumerate(('VBUS', '+5V3', '+3V3', '+3V3_ECL', '+3V3_D', '+3V57_CO', '+2V5', '+5V_A', '+5V_B')):
+    for i, net in enumerate(('VBUS', '+5V3', '+3V3', '+3V3_ECL', '+3V3_D', '+2V5', '+5V_A', '+5V_B')):
         tp(net, 292.1 + i * 10.16, 180.34, 'pos')
     for i, net in enumerate(('-5V_A', '-5V_B', 'GND', 'GND', 'GND')):
         tp(net, 292.1 + i * 10.16, 200.66, 'neg')

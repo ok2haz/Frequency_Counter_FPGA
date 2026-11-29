@@ -71,7 +71,7 @@ def build(ch):
     xl, xr = 127.0, 152.4
     d.T(119.38, 25.4, '/10 (klid), x1 (sepnuto)', 1.27)
     d.W((xl, 40.64), (xl, y0)); d.W((xl + 2.54, y0), (xl + 2.54, 76.2)); d.W((xr, y0), (xr, 88.9))
-    d.S(R, 'R{n}06', '900k 0.1%', 139.7, y0, rot=90, fp=R1206, nets={1: 'DC', 2: 'DIV'}, rp=BELOW[0], vp=BELOW[1])
+    d.S(R, 'R{n}06', '909k 0.1%', 139.7, y0, rot=90, fp=R1206, nets={1: 'DC', 2: 'DIV'}, rp=BELOW[0], vp=BELOW[1])
     d.S(C, 'C{n}06', '2p2 C0G', 139.7, 63.5, rot=90, fp=C0603, nets={1: 'DC', 2: 'DIV'}, rp=BELOW[0], vp=BELOW[1])
     d.S('Device:C_Trim', 'CT{n}06', '1-5p', 139.7, 76.2, rot=90, nets={1: 'DC', 2: 'DIV'}, note='kompenzace /10', rp=BELOW[0], vp=BELOW[1])
     d.W((xl, y0), (135.89, y0)); d.W((143.51, y0), (xr, y0))
@@ -81,13 +81,13 @@ def build(ch):
     d.W((134.62, 45.72), (xr - 2.54, 45.72), (xr - 2.54, y0))
     d.S(RL, 'K{n}04', 'G6K-2F-Y', 149.86, 88.9, rot=90, unit=3, nets={6: 'DIV', 7: 'BOT', 5: ''}, rp=(-1.3, 7.0, 'left'), vp=(0, 0, None))
     d.W((144.78, 83.82), (116.84, 83.82))
-    d.S(R, 'R{n}07', '111k 0.1%', 134.62, 91.44, fp=R0603, nets={1: 'BOT', 2: 'GND'}, rp=LEFT[0], vp=LEFT[1]); d.P('GND', 134.62, 95.25)
+    d.S(R, 'R{n}07', '113k 0.1%', 134.62, 91.44, fp=R0603, nets={1: 'BOT', 2: 'GND'}, rp=LEFT[0], vp=LEFT[1]); d.P('GND', 134.62, 95.25)
     d.S(C, 'C{n}07', '33p C0G', 116.84, 91.44, fp=C0603, nets={1: 'BOT', 2: 'GND'}, rp=LEFT[0], vp=LEFT[1]); d.P('GND', 116.84, 95.25)
     d.W((134.62, 83.82), (134.62, 87.63)); d.W((116.84, 83.82), (116.84, 87.63))
 
     # ---------------- alfa: R{n}91 / R{n}92 z uzlu DIV do + OPA140
     d.W((xr, y0), (168.91, y0))
-    d.S(R, 'R{n}91', '800k 0.1%', 157.48, 69.85, fp=R1206, nets={1: 'DIV', 2: 'ALPHA'}, rp=RIGHT[0], vp=RIGHT[1])
+    d.S(R, 'R{n}91', '806k 0.1%', 157.48, 69.85, fp=R1206, nets={1: 'DIV', 2: 'ALPHA'}, rp=RIGHT[0], vp=RIGHT[1])
     d.S(R, 'R{n}92', '200k 0.1%', 157.48, 85.09, fp=R0603, nets={1: 'ALPHA', 2: 'GND'}, rp=RIGHT[0], vp=RIGHT[1]); d.P('GND', 157.48, 88.9)
     d.W((157.48, y0), (157.48, 66.04)); d.W((157.48, 73.66), (157.48, 81.28))
     d.W((157.48, 78.74), (172.72, 78.74))
@@ -133,14 +133,14 @@ def build(ch):
     d.W((170.18, 101.6), (173.99, 101.6)); d.W((170.18, 111.76), (173.99, 111.76))
     d.W((181.61, 101.6), (228.6, 101.6)); d.W((181.61, 111.76), (186.69, 111.76), (186.69, 101.6))
     d.W((170.18, 111.76), (170.18, 118.11))
-    d.S(R, 'R{n}86', '20k3', 170.18, 121.92, fp=R0603, nets={1: 'BETA', 2: 'RV'}, note='0,1 %, E192: alfa/beta pokryje G 0,96-0,99', rp=RIGHT[0], vp=RIGHT[1])
+    d.S(R, 'R{n}86', '20k 0.1%', 170.18, 121.92, fp=R0603, nets={1: 'BETA', 2: 'RV'}, note='0,1 %, E96: alfa/beta pokryje G 0,962-1,000', rp=RIGHT[0], vp=RIGHT[1])
     d.W((170.18, 125.73), (170.18, 129.54))
     d.S('Device:R_Potentiometer_Trim', 'RV{n}81', '1k', 170.18, 133.35, nets={1: 'RV', 2: 'GND', 3: 'GND'}, note='doladeni zisku NF',
         rp=LEFT[0], vp=LEFT[1])
     d.W((173.99, 133.35), (173.99, 137.16), (170.18, 137.16)); d.P('GND', 170.18, 137.16)
     d.T(15.24, 147.32, 'Kompozitni smycka BUF802 + OPA140 (obr. 8-1 DS BUF802):', 1.27, True)
-    d.T(15.24, 151.13, 'alfa / beta = G (zisk hlavni cesty, DS 7.4.2, G = 0,96-0,99); alfa = 200k / 1M = 0,2;', 1.27)
-    d.T(15.24, 154.94, 'beta = (20k3 + RV) / (80k6 + 20k3 + RV) = 0,201-0,209 -> alfa / beta = 0,957-0,994', 1.27)
+    d.T(15.24, 151.13, 'alfa / beta = G (zisk hlavni cesty, DS 7.4.2, G = 0,96-0,99); alfa = 200k / 1006k = 0,1988;', 1.27)
+    d.T(15.24, 154.94, 'beta = (20k + RV) / (80k6 + 20k + RV) = 0,1988-0,2067 -> alfa / beta = 0,962-1,000', 1.27)
 
     # ---------------- vystup BUF802: odbocka NF (x 228,6), detektor (x 233,68), R{n}08 + filtr 97 kHz -> CMP
     d.W((226.06, y0), (240.03, y0)); d.W((228.6, y0), (228.6, 101.6))
@@ -151,7 +151,7 @@ def build(ch):
     d.S(C, 'C{n}08', '33n C0G 50V', 261.62, 71.12, fp=C0805, nets={1: 'FLT', 2: 'GND'}, rp=RIGHT[0], vp=RIGHT[1]); d.P('GND', 261.62, 74.93)
     d.T(246.38, 86.36, 'Filtr 97 kHz (49R9 x 33n)', 1.27)
 
-    # ---------------- detektor urovne AD8307 (DS rev. B, obr. 12; 5,3 V, bez OFS a INT)
+    # ---------------- detektor urovne AD8307 (DS rev. B, obr. 12; z +3V3_D od 29. 11.: vystup < 3,6 V = abs. max. ADS1115; bez OFS a INT)
     d.W((233.68, y0), (233.68, 105.41))
     d.S(R, 'R7{d}1', '332R', 233.68, 109.22, fp=R0603, nets={1: 'BUF', 2: 'TAP'}, rp=LEFT[0], vp=LEFT[1])
     d.S(R, 'R7{d}2', '49R9', 233.68, 121.92, fp=R0603, nets={1: 'TAP', 2: 'GND'}, rp=LEFT[0], vp=LEFT[1]); d.P('GND', 233.68, 125.73)
@@ -163,20 +163,18 @@ def build(ch):
         note='mereni vystupu bufferu (-18 dB), osadit jen na prototypu', rp=(-1.3, -4.6, None), vp=(-1.3, -2.3, None))
     d.W((226.06, 113.03), (233.68, 113.03)); d.P('GND', 220.98, 118.11)
     d.S('vstup:AD8307', 'U70{u}', 'AD8307ARZ', 259.08, 118.11, fp='Package_SO:SOIC-8_3.9x4.9mm_P1.27mm',
-        nets={8: 'DIN', 1: 'DM', 6: '+5V3', 7: '+5V3', 2: 'GND', 4: 'DET_{ch}'}, rp=(9.0, 14.0, 'left'), vp=(9.0, 16.5, 'left'))
+        nets={8: 'DIN', 1: 'DM', 6: '+3V3_D', 7: '+3V3_D', 2: 'GND', 4: 'DET_{ch}'}, rp=(9.0, 14.0, 'left'), vp=(9.0, 16.5, 'left'))
     d.W((248.92, 120.65), (243.84, 120.65), (243.84, 121.92))
     d.S(C, 'C7{d}2', '100n', 243.84, 125.73, fp=C0603, nets={1: 'DM', 2: 'GND'}, rp=RIGHT[0], vp=RIGHT[1]); d.P('GND', 243.84, 129.54)
-    d.W((256.54, 105.41), (256.54, 99.06), (261.62, 99.06)); d.W((261.62, 105.41), (261.62, 99.06)); d.P('+5V3', 261.62, 99.06)
+    d.W((256.54, 105.41), (256.54, 99.06), (261.62, 99.06)); d.W((261.62, 105.41), (261.62, 99.06)); d.P('+3V3_D', 261.62, 99.06)
     d.W((261.62, 99.06), (281.94, 99.06))
-    d.S(C, 'C7{d}4', '100n', 274.32, 102.87, fp=C0603, nets={1: '+5V3', 2: 'GND'}, rp=(0, -7.1, None), vp=(0, -4.6, None)); d.P('GND', 274.32, 106.68)
-    d.S(C, 'C7{d}5', '1n', 281.94, 102.87, fp=C0603, nets={1: '+5V3', 2: 'GND'}, note='C0G; DS AD8307: VPS 0,1 uF', rp=(0, -7.1, None), vp=(0, -4.6, None)); d.P('GND', 281.94, 106.68)
+    d.S(C, 'C7{d}4', '100n', 274.32, 102.87, fp=C0603, nets={1: '+3V3_D', 2: 'GND'}, rp=(0, -7.1, None), vp=(0, -4.6, None)); d.P('GND', 274.32, 106.68)
+    d.S(C, 'C7{d}5', '1n', 281.94, 102.87, fp=C0603, nets={1: '+3V3_D', 2: 'GND'}, note='C0G; DS AD8307: VPS 0,1 uF', rp=(0, -7.1, None), vp=(0, -4.6, None)); d.P('GND', 281.94, 106.68)
     d.P('GND', 256.54, 130.81); d.N(261.62, 130.81); d.N(269.24, 120.65)
     d.W((269.24, 115.57), (276.86, 115.57)); d.H('DET_{ch}', 276.86, 115.57, 0, 'output')
-    d.W((274.32, 115.57), (274.32, 119.38))
-    d.S(C, 'C7{d}3', '10n', 274.32, 123.19, fp=C0603, nets={1: 'DET_{ch}', 2: 'GND'}, note='vystup 12,5 kOhm; s ADS1115 pol ~0,8 kHz', rp=RIGHT[0], vp=RIGHT[1]); d.P('GND', 274.32, 127.0)
     d.T(231.14, 144.78, 'Detektor AD8307 (DS rev. B, obr. 12, od 2,9 kHz)', 1.0)
     d.T(231.14, 147.32, '25 mV/dB; odbocka 332R / 49R9 z vystupu bufferu (-18 dB)', 1.0)
-    d.T(231.14, 149.86, 'DET -> ADS1115 na listu Rizeni', 1.0)
+    d.T(231.14, 149.86, 'DET -> ADS1115 (Rizeni), C64x 10n: pol 1,3 kHz', 1.0)
 
     # ---------------- clampy BUF802 (CLH +1,16 V, CLL -1,16 V) [navrh]
     d.T(193.04, 105.41, 'Clamp BUF802 +-1,16 V [navrh]', 1.27)
@@ -190,6 +188,15 @@ def build(ch):
     d.S(C, 'C{n}89', '1u', 215.9, 148.59, fp=C0603, nets={1: 'CLL_{ch}', 2: 'GND'}, rp=RIGHT[0], vp=RIGHT[1]); d.P('GND', 215.9, 152.4)
     d.S(R, 'R{n}89', '3k3', 191.77, 144.78, rot=90, fp=R0603, nets={1: '-5V_{ch}', 2: 'CLL_{ch}'}, note='[navrh] CLL -1,16 V', rp=ABOVE[0], vp=ABOVE[1])
     d.W((187.96, 144.78), (187.96, 147.32)); d.P('-5V_{ch}', 187.96, 147.32, 180)
+
+    # ---------------- ochrana vstupu BUF802 (audit 2026-11-29 bod 1): BAV199 z BIN k +-5V_X, za R181 (omezi proud)
+    # BAV199 = BAV99 pinout (1 anoda, 2 katoda, 3 spolecny); svod pA, ~1,5 pF; na DPS tesne u pinu IN BUF802
+    d.T(147.32, 157.48, d.fmt('Ochrana IN BUF802: BAV199 k +-5V_X (na DPS u pinu 2 U{n}01)'), 1.0)
+    d.S('Diode:BAV99', 'D{n}81', 'BAV199', 162.56, 170.18, rot=90, fp='Package_TO_SOT_SMD:SOT-23',
+        nets={2: '+5V_{ch}', 1: '-5V_{ch}', 3: 'BIN'}, note='nizkosvodova (pA), ESD a skok 50 V', rp=(-2.5, -0.9, 'right'), vp=(-2.5, 1.6, 'right'))
+    d.P('+5V_{ch}', 162.56, 162.56); d.P('-5V_{ch}', 162.56, 177.8, 180)
+    d.W((167.64, 170.18), (172.72, 170.18)); d.L('BIN', 172.72, 170.18, 0)
+    d.L('BIN', 196.85, y0, 0)
 
     # ---------------- blokovani +-5 V (dvojice +5V_X / GND / -5V_X)
     d.T(104.14, 106.68, 'Blokovani BUF802 (VS, VSO), OPA140', 1.27)

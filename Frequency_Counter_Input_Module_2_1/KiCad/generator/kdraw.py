@@ -13,7 +13,7 @@ def F(v):
 def snap(v):
     return round(round(v / 1.27) * 1.27, 3)
 
-POWER = {'GND', 'VBUS', '+5V3', '+3V3', '+3V3_ECL', '+3V3_D', '+3V57_CO', '+5V_A', '-5V_A', '+5V_B', '-5V_B', '+2V5'}
+POWER = {'GND', 'VBUS', '+5V3', '+3V3', '+3V3_ECL', '+3V3_D', '+5V_A', '-5V_A', '+5V_B', '-5V_B', '+2V5'}
 
 # ------------------------------------------------------------------ vlastni symboly (vyvody overene v PDF)
 def _pin(num, name, x, y, ang, typ='passive', length=2.54, hide=False):

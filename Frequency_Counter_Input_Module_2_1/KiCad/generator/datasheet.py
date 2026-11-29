@@ -71,7 +71,7 @@ def block_svg():
     # rizeni a napajeni (dole)
     y = 590
     o.append(lbl(10, y - 28, 'Řízení (I2C2 z desky STM32, FPC 20 pin): MCP23017 ×2, MCP4728 (prahy), ADS1115 (detektory), TMP117, 24LC256, TBD62083 ×2 (relé), TMUX6112 ×2 (hystereze)', 11.5))
-    o.append(lbl(10, y - 8, 'Napájení: VBUS 12–24 V → LMR33630 ×2 (+5V3, +3V3) → LM27762 ×2 (±5 V kanál A / B), TLV75901 (+3V57_CO), větve +3V3_ECL a +3V3_D', 11.5))
+    o.append(lbl(10, y - 8, 'Napájení: VBUS 12 V → LMR33630 ×2 (+5V3, +3V3) → LM27762 ×2 (±5 V kanál A / B), větve +3V3_ECL a +3V3_D', 11.5))
     o.append(lbl(10, y + 16, 'K_CAL: Si5356 z desky FPGA (J105) přes relé K106 / K206 na vstupy A a B', 11.5))
     o.append('</svg>')
     return '\n'.join(o)
@@ -123,7 +123,7 @@ def html(png):
              '<li><b>Ochrana vstupů C, D</b> do +33 dBm (omezovač PIN + Schottky a klamp); A, B 50 Ω do +27 dBm, 1 MΩ ±50 V</li>'
              '<li><b>Výstupy do FPGA</b> LVCMOS 3,3 V (LMK00804B) přes SMA; jitter komparátoru 0,57 ps ef. [D]</li>'
              '<li><b>Řízení</b> po I2C (400 kHz) z desky STM32, 12 relé s bezpečným klidovým stavem (DC, 1 MΩ, ÷10)</li>'
-             '<li><b>Napájení</b> VBUS 12–24 V, ≈ 3,6 W typicky [O]; cena součástek 304 USD (autorizovaní) / 209 USD (nejlevnější)</li></ul>')
+             '<li><b>Napájení</b> VBUS 12 V (do 15 V), ≈ 3,2 W typicky [O]; cena součástek 304 USD (autorizovaní) / 209 USD (nejlevnější)</li></ul>')
     h.append('<h2>Blokové schéma</h2><img src="%s" width="515"/>' % os.path.basename(png))
     h.append('<!--PAGE-->')
     h.append('<h2>Vstupy A a B</h2>' + tbl(['Parametr', 'Hodnota', 'Poznámka'], [
@@ -131,7 +131,7 @@ def html(png):
         ['Kmitočet', 'DC–200 MHz', 'strop pinu FPGA (pracovní předpoklad); vstupní obvody jdou výš'],
         ['Impedance', '1 MΩ ∥ ≈ 8 pF / 50 Ω', 'PSV ≈ 1,5–1,6 při 200 MHz [O]; 50 Ω = 2× 100 Ω 1 W'],
         ['Vazba', 'DC / AC', 'AC: 0,16 Hz (1 MΩ), 3,2 kHz (50 Ω)'],
-        ['Útlum', '×1 / ÷10', 'kompenzovaný dělič 900 k / 111 k, trimr'],
+        ['Útlum', '×1 / ÷10', 'kompenzovaný dělič 909 k / 113 k (÷9,947, kalibrace), trimr'],
         ['Filtr', 'dolní propust ≈ 97 kHz', 'relé K105 / K205, RC 49,9 Ω × 33 nF'],
         ['Citlivost (sinus)', '≈ 8 mV š-š ≈ −38 dBm; s filtrem 3–4 mV š-š', 'hystereze 3,5 mV [O]; šum LMH7322 datasheet neudává'],
         ['Nezkreslený rozkmit', '×1 do +11,5 dBm (0,84 V ef.); ÷10 do +30,7 dBm', 'klamp bufferu ±1,16 V'],
@@ -156,7 +156,7 @@ def html(png):
     h.append('<!--PAGE-->')
     h.append('<h2>Rozhraní J601 (FPC 20 pin, 1 mm, k J4 desky STM32)</h2>' + tbl(['Pin', 'Signál', 'Směr', 'Popis'], [
         ['1, 2, 10', 'GND', '', ''],
-        ['19, 20', 'VBUS', 'vstup', '12–24 V, pojistka 1 A, TVS SMAJ24A'],
+        ['19, 20', 'VBUS', 'vstup', '12 V (do 15 V), pojistka 1 A, TVS SMAJ18A'],
         ['14 / 15', 'SDA2 / SCL2', 'I2C', 'pull-up 2,2 kΩ na modulu, ESD USBLC6-4SC6'],
         ['7', 'EXP_RST̅', 'vstup', 'reset obou MCP23017, sériově 1 kΩ'],
         ['8', 'EXP_INT', 'výstup', 'přerušení U603 (změna PG), otevřený kolektor, 1 kΩ'],
@@ -172,10 +172,9 @@ def html(png):
         ['0x60', 'MCP4728', 'prahy A, B, C+D, reference 1,024 V'],
     ], ['14%', '26%', '60%']))
     h.append('<h2>Napájení</h2>' + tbl(['Větev', 'Napětí', 'Zdroj', 'Napájí'], [
-        ['+5V3', '5,31 V', 'LMR33630', 'relé, LM27762, TMUX6112, AD8307, TLV75901'],
+        ['+5V3', '5,31 V', 'LMR33630', 'relé, LM27762, TMUX6112'],
         ['+3V3', '3,31 V', 'LMR33630', '+3V3_ECL (komparátory, děličky, LMK00804B), +3V3_D (logika, AD8317)'],
         ['±5V_A / ±5V_B', '±4,99 V', 'LM27762 ×2', 'kanál A + C / kanál B + D (oddělené)'],
-        ['+3V57_CO', '3,57 V', 'TLV75901', 'VCCO komparátorů C, D'],
         ['Příkon', '≈ 3,6 W typ., ≈ 5,3 W max. [O]', 'ze VBUS', '0,105 W na sepnuté relé'],
     ], ['20%', '22%', '18%', '40%']))
     h.append('<h2>Konstrukce a součástky</h2><ul>'

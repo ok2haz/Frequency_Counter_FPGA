@@ -72,4 +72,4 @@ jednorázový interval ne (přístroj varuje podle detektoru).
 |---|---|
 | I2C2 | 0x20, 0x21 (MCP23017), 0x48, 0x49, 0x50, 0x60 |
 | Relé | 10× G6K-2F-Y 5 V monostabilní, 0,105 W na sepnuté `[D]`; přepnutí ≤ 3 ms |
-| Napájení | VBUS 12–24 V; ~6,2 W `[O]` (≈ 0,52 A při 12 V) — víc než v5, ověřit kontakty J601 |
+| Napájení | VBUS 12 V (do 15 V; TVS SMAJ18A); ~5,6 W max `[O]` po zrušení +3V57_CO (dříve 6,2 W) (≈ 0,52 A při 12 V) — víc než v5, ověřit kontakty J601 |

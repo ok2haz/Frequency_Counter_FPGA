@@ -83,7 +83,8 @@ Měřeno nástrojem `kbtools.checks_schstyle` (pravidla STY, báze `KiCAD_AI_che
 - [x] `BOM_CENA_2026-11-28.md`: 323 USD (autorizovaní) / 239 USD (nejlevnější nalezené) bez DPS a osazení; SY89871UMG (2 ks) je dostupnostní riziko (dřív MC100EP33DTG ×4).
 - [ ] ~~Objednat SY89871UMG (2 ks) jako první~~ (od 29. 11. SY89874UMG, skladem), ověřit BAT15-04W (Farnell JP „ukončeno“), LT5537 (zásoba ~55 ks).
 - [ ] Firmware: nová mapa expanderů, `TH_CD_DAC` společný, AIN3 = DET_D (viz `FIRMWARE.md` „Změny v11“).
-- [ ] +3V57_CO nese dva komparátory (≈ 0,26 A): změřit oteplení TLV75901P.
+- [x] ~~+3V57_CO: změřit oteplení TLV75901P~~ — U805 zrušen (audit 29. 11. bod 8).
+- [ ] Prototyp: zkouška ESD pistolí na SMA A/B s BAV199 (×1 i ÷10); VIH na vstupu LMK00804B při C/D za tepla (se 22R1); kalibrace ÷10 = 9,947.
 - [x] A, B: detektor AD8307ARZ místo LT5537 (28. 11.); [ ] ověřit v PDF zbytek (OFS bez kondenzátoru, 2,9 kHz horní mez) a změřit linearitu 10–350 MHz, kalibrační tabulka po kmitočtech (`POSUDEK_LT5537.md` bod 3).
 - [x] Projektové tabulky knihoven (`sym-lib-table`, `fp-lib-table`) obsahují všechny standardní knihovny KiCadu 10 a knihovny z `11_Kicad_lib_PLUS_AI` (generuje `build.py`).
 

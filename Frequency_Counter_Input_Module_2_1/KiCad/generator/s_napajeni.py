@@ -1,10 +1,11 @@
-# List "Napajeni": VBUS -> +5V3, +3V3 (LMR33630B), +-5V_A/B (LM27762), +3V57_CO (TLV759P), vetve +3V3, +2V5
+# List "Napajeni": VBUS -> +5V3, +3V3 (LMR33630B), +-5V_A/B (LM27762), vetve +3V3, +2V5 (+3V57_CO zrusena 29. 11.)
 from kdraw import Doc
 from s_common import R, C, R0402, R0603, C0402, C0603, LEFT, ABOVE, BELOW
 
 C0805, C1206 = 'Capacitor_SMD:C_0805_2012Metric', 'Capacitor_SMD:C_1206_3216Metric'
-FB_FP = 'Inductor_SMD:L_0805_2012Metric'
-HIER = ['PG_5V3', 'PG_3V3', 'PG_A', 'PG_B', '+5V3', '+3V3', '+3V3_ECL', '+3V3_D', '+3V57_CO', '+2V5', '+5V_A', '-5V_A', '+5V_B', '-5V_B']
+FB_HI = ('BLM31KN601SN1L', 'Inductor_SMD:L_1206_3216Metric')   # 600 R@100 MHz, 2,9 A, 38 mOhm (Murata)
+FB_LO = ('BLM18KG601SN1D', 'Inductor_SMD:L_0603_1608Metric')   # 600 R@100 MHz, 1,3 A, 0,15 Ohm (Murata)
+HIER = ['PG_5V3', 'PG_3V3', 'PG_A', 'PG_B', '+5V3', '+3V3', '+3V3_ECL', '+3V3_D', '+2V5', '+5V_A', '-5V_A', '+5V_B', '-5V_B']
 
 
 def buck(d, X, Y, u, out, rt, rb, rr, cc, lref, pg):
@@ -80,8 +81,8 @@ def inverter(d, X, Y, u, pp, mm, cc, rr, pg):
 
 
 def build():
-    d = Doc('napajeni.kicad_sch', 'Napajeni: VBUS -> +5V3, +3V3, +-5V, +3V57_CO, vetve +3V3',
-            comment='Prikon 5,0-6,2 W ze VBUS; +3V57_CO az po +3V3 (EN U805)')
+    d = Doc('napajeni.kicad_sch', 'Napajeni: VBUS 12 V -> +5V3, +3V3, +-5V, vetve +3V3',
+            comment='Prikon ~5,6 W ze VBUS (12 V, do 15 V)')
     d.T(15.24, 22.86, 'Napajeni modulu z VBUS (J601 19, 20)', 1.8, True)
     # ---------------- vstup VBUS a sbernice VBUS_F
     YR = 33.02
@@ -89,16 +90,16 @@ def build():
     d.P('VBUS', 15.24, YR); d.W((15.24, YR), (19.05, YR))
     d.S('Device:Fuse', 'F801', '1A', 22.86, YR, rot=90, fp='Fuse:Fuse_1206_3216Metric', nets={1: 'VBUS', 2: 'VBUS_FU'}, rp=ABOVE[0], vp=ABOVE[1])
     d.W((26.67, YR), (29.21, YR)); d.W((29.21, YR), (31.75, YR))
-    d.S('Diode:SMAJ24A', 'D801', 'SMAJ24A', 29.21, YR + 3.81, rot=270, fp='Diode_SMD:D_SMA', nets={1: 'VBUS_FU', 2: 'GND'}, note='TVS za pojistkou: VRWM 24 V, Vc 38,9 V (LMR33630 VIN max 38 V)', rp=LEFT[0], vp=LEFT[1]); d.P('GND', 29.21, YR + 7.62)
-    d.S('Device:FerriteBead_Small', 'FB801', '600R@100MHz', 34.29, YR, rot=90, fp=FB_FP, nets={1: 'VBUS_FU', 2: 'VBUS_F'}, rp=ABOVE[0], vp=ABOVE[1])
+    d.S('Diode:SMAJ18A', 'D801', 'SMAJ18A', 29.21, YR + 3.81, rot=270, fp='Diode_SMD:D_SMA', nets={1: 'VBUS_FU', 2: 'GND'}, note='TVS: VRWM 18 V, Vc 29,2 V < C801 35 V < LMR33630 38 V; VBUS 12 V (do 15 V)', rp=LEFT[0], vp=LEFT[1]); d.P('GND', 29.21, YR + 7.62)
+    d.S('Device:FerriteBead_Small', 'FB801', FB_HI[0], 34.29, YR, rot=90, fp=FB_HI[1], nets={1: 'VBUS_FU', 2: 'VBUS_F'}, rp=ABOVE[0], vp=ABOVE[1])
     d.W((36.83, YR), (X2 - 40.64, YR)); d.L('VBUS_F', 88.9, YR, 0)
     d.S(C, 'C801', '47u 35V', 41.91, YR + 3.81, fp=C1206, nets={1: 'VBUS_F', 2: 'GND'}, rp=LEFT[0], vp=LEFT[1]); d.P('GND', 41.91, YR + 7.62)
     d.S(C, 'C802', '100n 50V', 50.8, YR + 3.81, fp=C0603, nets={1: 'VBUS_F', 2: 'GND'}); d.P('GND', 50.8, YR + 7.62)
     d.S('power:PWR_FLAG', '#FLG01', 'PWR_FLAG', 154.94, YR, nets={1: 'VBUS_F'})
     d.T(124.46, YR - 5.08, 'VBUS_F (za pojistkou a perlou)', 1.0)
     # ---------------- menice
-    d.T(X1 - 40.64, 40.64, 'U801 -> +5V3 (5,31 V, ~0,6 A): LM27762, rele, TMUX, TLV759P', 1.27, True)
-    d.T(X2 - 40.64, 40.64, 'U802 -> +3V3 (3,31 V, ~0,4 A): ECL, LMK, logika', 1.27, True)
+    d.T(X1 - 40.64, 40.64, 'U801 -> +5V3 (5,31 V, ~0,5 A): LM27762, rele, TMUX', 1.27, True)
+    d.T(X2 - 40.64, 40.64, 'U802 -> +3V3 (3,31 V, ~0,7 A): ECL, VCCO C/D, LMK, logika', 1.27, True)
     d.W((X1 - 40.64, YR), (X1 - 40.64, Y1 - 5.08)); d.W((X2 - 40.64, YR), (X2 - 40.64, Y1 - 5.08))
     buck(d, X1, Y1, 'U801', '+5V3', '100k', '23k2', ('R801', 'R802'), '81', 'L801', 'PG_5V3')
     buck(d, X2, Y1, 'U802', '+3V3', '100k', '43k2', ('R803', 'R804'), '82', 'L802', 'PG_3V3')
@@ -112,22 +113,6 @@ def build():
     inverter(d, XA, Y2, 'U803', '+5V_A', '-5V_A', '83', ('R831', 'R832', 'R833', 'R834', 'R835'), 'PG_A')
     inverter(d, XB, Y2, 'U804', '+5V_B', '-5V_B', '84', ('R841', 'R842', 'R843', 'R844', 'R845'), 'PG_B')
     d.T(XA - 40.64, Y2 + 30.48, 'LM27762: V+ = 1,2 (R1 + R2) / R2 = +4,99 V; V- = -1,22 (R3 + R4) / R4 = -4,99 V (SNVSAF7C)', 1.0)
-    # ---------------- TLV759P
-    X5, Y5 = 243.84, Y2
-    d.T(X5 - 27.94, 93.98, 'U805 -> +3V57_CO (VCCO komp. C)', 1.27, True)
-    d.T(X5 - 27.94, 96.52, 'EN z +3V3: az po napajeni ECL', 1.0)
-    d.S('vstup:TLV759P', 'U805', 'TLV75901PDRVR', X5, Y5, fp='Package_SON:WSON-6-1EP_2x2mm_P0.65mm_EP1x1.6mm',
-        nets={6: '+5V3', 4: '+3V3', 1: '+3V57_CO', 2: 'U805_FB', 3: 'GND', 7: 'GND', 5: ''}, rp=(-7.62, -10.0, 'left'), vp=(1.27, -10.0, 'left'))
-    d.W((X5 - 10.16, Y5 - 2.54), (X5 - 27.94, Y5 - 2.54)); d.P('+5V3', X5 - 27.94, Y5 - 2.54)
-    d.S(C, 'C851', '1u', X5 - 22.86, Y5 + 1.27, fp=C0603, nets={1: '+5V3', 2: 'GND'}, rp=LEFT[0], vp=LEFT[1]); d.P('GND', X5 - 22.86, Y5 + 5.08)
-    d.W((X5 - 10.16, Y5 + 2.54), (X5 - 12.7, Y5 + 2.54)); d.P('+3V3', X5 - 12.7, Y5 + 2.54, 90)
-    d.P('GND', X5, Y5 + 7.62)
-    d.W((X5 + 10.16, Y5 - 2.54), (X5 + 12.7, Y5 - 2.54), (X5 + 12.7, Y5 - 7.62), (X5 + 35.56, Y5 - 7.62)); d.P('+3V57_CO', X5 + 35.56, Y5 - 7.62); d.H('+3V57_CO', X5 + 25.4, Y5 - 7.62, 90, 'passive')
-    d.S(R, 'R851', '54k9 1%', X5 + 17.78, Y5 - 3.81, fp=R0603, nets={1: '+3V57_CO', 2: 'U805_FB'})
-    d.W((X5 + 10.16, Y5 + 2.54), (X5 + 17.78, Y5 + 2.54)); d.W((X5 + 17.78, Y5 + 2.54), (X5 + 17.78, Y5))
-    d.S(R, 'R852', '10k', X5 + 17.78, Y5 + 6.35, fp=R0603, nets={1: 'U805_FB', 2: 'GND'}); d.P('GND', X5 + 17.78, Y5 + 10.16)
-    d.S(C, 'C852', '1u', X5 + 30.48, Y5 - 3.81, fp=C0603, nets={1: '+3V57_CO', 2: 'GND'}); d.P('GND', X5 + 30.48, Y5)
-    d.T(X5 - 27.94, Y5 + 15.24, 'Vout = 0,55 V (1 + R851 / R852) = 3,57 V', 1.0)
     # ---------------- PWR_FLAG (site bez vystupu regulatoru: konektor, perly, civky)
     d.T(210.82, 134.62, 'PWR_FLAG (ERC): site napajene pres konektor, perly a civky', 1.0)
     for i, net in enumerate(['VBUS', 'GND', '+5V3', '+3V3', '+3V3_ECL', '+3V3_D']):
@@ -141,10 +126,10 @@ def build():
     # ---------------- vetve +3V3 a +2V5
     Y3 = 157.48
     d.T(12.7, 149.86, 'Vetve +3V3: +3V3_ECL (ECL, LMK, zakonceni Y), +3V3_D (logika, detektory); U806 +2V5 (volba VDDO)', 1.27, True)
-    for (fb, net, caps, yy) in (('FB811', '+3V3_ECL', (('C871', '22u', C1206), ('C872', '100n', C0603)), Y3),
-                                 ('FB812', '+3V3_D', (('C874', '10u', C0805), ('C875', '100n', C0603)), Y3 + 17.78)):
+    for (fb, net, caps, yy, fbt) in (('FB811', '+3V3_ECL', (('C871', '22u', C1206), ('C872', '100n', C0603)), Y3, FB_HI),
+                                      ('FB812', '+3V3_D', (('C874', '10u', C0805), ('C875', '100n', C0603)), Y3 + 17.78, FB_LO)):
         d.P('+3V3', 17.78, yy); d.W((17.78, yy), (29.21, yy))
-        d.S('Device:FerriteBead_Small', fb, '600R@100MHz', 31.75, yy, rot=90, fp=FB_FP, nets={1: '+3V3', 2: net}, rp=ABOVE[0], vp=ABOVE[1])
+        d.S('Device:FerriteBead_Small', fb, fbt[0], 31.75, yy, rot=90, fp=fbt[1], nets={1: '+3V3', 2: net}, rp=ABOVE[0], vp=ABOVE[1])
         d.W((34.29, yy), (62.23, yy)); d.P(net, 62.23, yy); d.H(net, 57.15, yy, 270, 'passive')
         for i, (ref, v, fp) in enumerate(caps):
             xx = 41.91 + i * 10.16

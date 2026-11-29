@@ -7,7 +7,7 @@
 | U103, U203 | **LMH7322SQ/NOPB** | komparátor (U103 = A + C, U203 = B) | 700 ps, rozptyl 75 / 5 ps, 3,9 Gb/s, hystereze odporem RHYS–RHREF, VCCO samostatně | PDF TI SNOSAU8I |
 | U301, U302, U305 | **MC100EP11DTG** | rozbočovač 1 : 2 (C÷1, C÷16 do obou multiplexerů) | VIHCMR 2,0–3,3 V, VINPP ≥ 150 mV, > 3 GHz, 0,2 ps | PDF onsemi |
 | U107, U207 | MC100EP57DTG | MUX 4 : 1 (A↑/A↓/C÷1/C÷16, B↑/B↓/C÷1/C÷16) | VIHCMR 2,0–3,3 V při 3,3 V (tab. 8) | PDF onsemi (znovu 26. 11.) |
-| U805 | **TLV759PDRV** | LDO VCCO 3,57 V | VIN 1,5–6 V, VFB 0,55 V, ±1 %, 1 A, WSON-6 | PDF TI SBVS352A |
+| ~~U805~~ | ~~TLV759PDRV~~ (zrušen 29. 11.) | ~~LDO VCCO 3,57 V~~ | VIN 1,5–6 V, VFB 0,55 V, ±1 %, 1 A, WSON-6 | PDF TI SBVS352A |
 | K101–K106, K201–K206 | **Omron G6K-2F-Y 5 VDC** | relé monostabilní (CAL, AC, 50 Ω, ÷10, filtr) | 237 Ω, 21,1 mA, sepne ≤ 4,0 V, max. 7,5 V, 3 ms; VF parametry výrobce neudává | PDF Omron (1999); VF změřit |
 | U701, U702 | AD8307ARZ (od v11; dřív LT5537) | detektor A, B | DC–500 MHz 92 dB | AD8307 PDF v5; LT5537 PDF nedostupné (web ADI) |
 | U703 | ADL5513ACPZ | detektor C | 1 MHz – 4 GHz, 80 dB | PDF rev. 0 (v5) |

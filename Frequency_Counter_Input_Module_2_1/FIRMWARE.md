@@ -76,7 +76,7 @@ Postup:
 
 Na desce zůstává jen útlum ×1 / ÷10 (K104); vyšší napětí přes **pasivní sondu 1:1 / 10:1 / 100:1** na vstupu 1 MΩ.
 
-- Nastavení na kanál: `sonda = 1 | 10 | 100` (SCPI `INPut[n]:PROBe 1|10|100`, uložit do EEPROM spolu s nastavením kanálu, výchozí 1).
+- Nastavení na kanál: `sonda = 1 | 10 | 100` (SCPI `INPut[n]:PROBe 1|10|100`, uložit do flash desky STM spolu s nastavením kanálu, výchozí 1; 24LC256 modulu je chráněná WP a nese jen kalibraci).
 - Celkový faktor = sonda × útlum modulu (1 nebo 10): práh, úrovně z AD8307 (přepočet dB → V), Vmax / Vmin ze sweepu, hystereze a nejistoty zobrazovat **na hrotu sondy**.
   Rozsah prahu na hrotu: sonda 10:1 → ±5,12 V (×1) / ±51,2 V (÷10); sonda 100:1 → ±51,2 V / ±512 V.
 - Sonda je jen pro 1 MΩ: v režimu 50 Ω nastavení sondy ignorovat a upozornit (sonda 10:1 do 50 Ω dělí ≈ 1:200 a je přetížená).
@@ -139,6 +139,7 @@ Nic z toho zatím není v kódu. Dnešní stav: SCPI `INPut[n]:` vrací −241 (
   Bez modulu sběrnice plave: timeouty, obnova sběrnice (9 pulzů SCL), analogový filtr zapnutý, zvážit DNF 2–4
   (`POZADAVKY_FW_Z_HW_REVIZE_2026-11-15.md` bod 11).
 - **Adresy:** MCP23017 0x20, ADS1115 0x48, TMP117 0x49, 24LC256 0x50, MCP4728 0x60. Sběrnice je jen pro modul.
+- **24LC256 je chráněná proti zápisu** (WP = 1 přes R615, od 29. 11.). Zápis jen se zkratovanou JP601 při kalibraci; firmware po každém zápisu přečte stránku zpět a při neshodě ohlásí „EEPROM chráněna (JP601)“ (chování ACK při WP = 1 neověřeno `[?]`). Uživatelská nastavení (sonda, prahy) proto ukládat do flash desky STM, ne do 24LC256.
   MCP4728 nikdy General Call 0x06.
 - **Rozpočet I2C2 (28. 11. 2026, výpočet `[O]`; bajt = 9 hodin SCL, start/stop ≈ 1 hodina):**
 
