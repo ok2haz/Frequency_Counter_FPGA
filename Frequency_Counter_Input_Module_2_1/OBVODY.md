@@ -11,7 +11,7 @@
 | K101–K106, K201–K206 | **Omron G6K-2F-Y 5 VDC** | relé monostabilní (CAL, AC, 50 Ω, ÷10, filtr) | 237 Ω, 21,1 mA, sepne ≤ 4,0 V, max. 7,5 V, 3 ms; VF parametry výrobce neudává | PDF Omron (1999); VF změřit |
 | U701, U702 | AD8307ARZ (od v11; dřív LT5537) | detektor A, B | DC–500 MHz 92 dB | AD8307 PDF v5; LT5537 PDF nedostupné (web ADI) |
 | U703 | ADL5513ACPZ | detektor C | 1 MHz – 4 GHz, 80 dB | PDF rev. 0 (v5) |
-| U611, U612 | TMUX6112PW | přepínání odporů hystereze | VDD − VSS ≥ 10 V → +5V3 / −5 V | PDF v5 |
+| U611, U612 | TMUX6112PW | přepínání odporů hystereze | VDD − VSS ≥ 10 V → VDD 10 V (zenerka z VBUS) / VSS −4,72 V | PDF `datasheets/tmux6112.pdf` |
 | U602, U603 | MCP23017 ×2 | expandéry 0x20, 0x21 | | PDF v5 |
 | U609 | TBD62083AFNG (druhý) | relé filtru K105, K205 | vstup ≥ 2,5 V, Ron 2,0–3,25 Ω | PDF v5; 2N7002 zamítnut (VGS(th) až 2,5 V, onsemi) |
 | ~~ADCMP582, MC100EP11 (A), TPL7407L, TPS7A30, BAT54S, YAT-20A+~~ | — | odpadají | | |

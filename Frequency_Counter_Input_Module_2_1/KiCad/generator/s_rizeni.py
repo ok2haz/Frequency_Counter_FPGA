@@ -238,23 +238,7 @@ def build():
         d.P(net, x, 152.4); d.S(C, ref, '100n', x, 156.21, fp=C0603, nets={1: net, 2: 'GND'}, rp=RIGHT[0], vp=RIGHT[1]); d.P('GND', x, 160.02)
     d.T(147.32, 205.74, 'Mapa adres I2C2 (7 bit): 0x20 U602, 0x21 U603 (MCP23017), 0x48 U601 (ADS1115),', 1.0)
     d.T(147.32, 208.28, '0x49 U606 (TMP117), 0x50 U607 (24LC256), 0x60 U605 (MCP4728); bez kolize', 1.0)
-    # ---------------- ESD ochrana linek J601 (USBLC6-4SC6, 3,5 pF/linku; VBUS pin na +3V3_D)
-    XU, YU = 71.12, 91.44
-    d.T(76.2, 104.14, 'ESD linek J601', 1.0)
-    d.S('Power_Protection:USBLC6-4SC6', 'U608', 'USBLC6-4SC6', XU, YU, fp='Package_TO_SOT_SMD:SOT-23-6',
-        nets={1: 'SDA2', 3: 'SCL2', 4: 'EXP_RST_J', 6: 'ALERT_J', 5: '+3V3_D', 2: 'GND'}, rp=(4.0, -6.0, 'left'), vp=(4.0, 6.5, 'left'))
-    for dy, nm in ((-2.54, 'SDA2'), (0, 'SCL2'), (2.54, 'EXP_RST_J'), (5.08, 'ALERT_J')):
-        d.W((XU - 7.62, YU + dy), (XU - 10.16, YU + dy)); d.G(nm, XU - 10.16, YU + dy, 180)
-    d.W((XU, YU - 7.62), (XU, YU - 10.16)); d.P('+3V3_D', XU, YU - 10.16)
-    d.W((XU, YU + 10.16), (XU, YU + 12.7)); d.P('GND', XU, YU + 12.7)
-    # ---------------- ESD pro J601 pin 8 (INT U603): USBLC6-2SC6, I/O1 (1 = 6 uvnitr), I/O2 nevyuzity
-    XV, YV = 358.14, 203.2
-    d.T(340.36, 190.5, 'ESD J601 8 (EXP_INT)', 1.0)
-    d.S('Power_Protection:USBLC6-2P6', 'U610', 'USBLC6-2SC6', XV, YV, fp='Package_TO_SOT_SMD:SOT-23-6',
-        nets={1: 'EXP_INT_J', 5: '+3V3_D', 2: 'GND'}, rp=(6.5, -3.0, 'left'), vp=(6.5, 4.5, 'left'))
-    d.W((XV - 5.08, YV), (XV - 7.62, YV)); d.G('EXP_INT_J', XV - 7.62, YV, 180)
-    d.W((XV, YV - 5.08), (XV, YV - 7.62)); d.P('+3V3_D', XV, YV - 7.62)
-    d.W((XV, YV + 7.62), (XV, YV + 10.16)); d.P('GND', XV, YV + 10.16)
+    # ESD ochrana linek J601 zrusena 29. 11. (U608, U610): modul je s deskou STM spojen kabelem uvnitr pristroje
     # ---------------- indikace napajeni a stav modulu (LED 0603, ~0,9 mA; vodorovne: zdroj vlevo, zem / zaporna vetev vpravo)
     LED, TP = 'Device:LED', 'Connector:TestPoint'
     FLED, FTP = 'LED_SMD:LED_0603_1608Metric', 'TestPoint:TestPoint_Pad_D1.5mm'

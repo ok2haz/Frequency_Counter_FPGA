@@ -162,7 +162,7 @@ Report: artefakt „Vstupní modul v9“ (parametry, blokové schéma, audit, ce
 | 1 | **BAV199** (D181, D281) z BIN k ±5V_X, osazené; R181 zůstává 33 Ω | BUF802 HBM ±1 kV; 100 Ω by s 4,4 pF dal pól 360 MHz |
 | 2 | FB801, FB811 **BLM31KN601SN1L** (1206, 2,9 A), FB812 **BLM18KG601SN1D** (0603, 1,3 A) | proudová rezerva perel |
 | 3 | VBUS **jen 12 V** (do 15 V), TVS **SMAJ18A** | Vc 29,2 V < C801 35 V < LMR33630 38 V; deska STM má 12 V |
-| 5 | Sériové **22R1** za SY89874U (R346/347, R446/447) | VIH na LMK00804B 2,03 V místo 2,415 V; AC vazba nejde (Y zakončení bez předpětí) |
+| 5 | Sériové **22R1** za SY89874U, od 2. auditu za společným kontaktem K107/K207 (R148/149, R248/249) | VIH na LMK00804B 2,03 V místo 2,415 V; AC vazba nejde (Y zakončení bez předpětí) |
 | 6 | Beze změny, FW drží práh ×1 uprostřed signálu | rozdíl vstupů 1,67 V ≪ abs. max. |
 | 7 | Zesilovače prahu **100 k / 49,9 k / 33 nF** | zátěž VREF1024 25 kΩ, přeslech ≈ 0,02 mV |
 | 8 | **+3V57_CO zrušeno**, VCCO C/D z +3V3_ECL | −6 dílů, ≈ −0,6 W |
@@ -171,3 +171,17 @@ Report: artefakt „Vstupní modul v9“ (parametry, blokové schéma, audit, ce
 | 11 | AD8307 z **+3V3_D** | výstup < 3,6 V (ADS1115), oddělení od relé |
 | 12 | WP 24LC256: R615 pull-up + **JP601**; nastavení ve flash desky STM | ochrana kalibrace |
 | E96 | 909k / 113k (÷9,947, kalibrace), 806k, Rβ 20k0 | všechny hodnoty v E24/E96 |
+
+## Druhý audit 29. 11. 2026 večer
+
+| Bod | Rozhodnutí | Důvod |
+|---|---|---|
+| N1 | **−5V_A/B = −4,72 V** (R833/R843 287k), +4,99 V beze změny; **VDD TMUX6112 z VBUS** přes 4k7 + BZX84C10 | rozbor okna: rezerva pumpy LM27762 (≤ 4,72 V) proti rozkmitu BUF802 ke klampu (≥ 4,63 V); TMUX6112 VDD − VSS ≥ 10 V |
+| N2 | FW: při C_SEL / D_SEL parkovat komparátor A / B | přeslech přes kapacitu kontaktů K107/K207 |
+| N3 | Max. vstup C/D **+30 dBm** (abs. max. MADL +33 dBm); 1–10 MHz zkouška na prototypu | DS MADL jen 10 MHz–6 GHz |
+| N4 | zrušeno | EXP_INT_J už chrání U610 USBLC6-2SC6 (nález byl chybný) |
+| N5 | Vlastní symboly BAV199 (A1/K2/K1A2) a jednosměrné SMAJ18A (K/A) | čitelnost polarity |
+| N6 | 22R1 přesunuty za společný kontakt K107/K207 | rezerva VIH i pro A/B, počet dílů beze změny |
+| N7 | DS doplněny do `datasheets/`: MCP23017, 24LC256, TLV755P, AD8307, USBLC6-4, BLM31KN, BZX84C | ověření rozhraní |
+| ESD J601 | **U608 USBLC6-4SC6 a U610 USBLC6-2SC6 zrušeny** (uživatel 29. 11.) | J601 je propojen kabelem uvnitř přístroje; sériové 1 kΩ R624–R626 zůstávají |
+| N1 VDD TMUX | **zenerka BZX84C10 + 4k7 z VBUS** potvrzena (uživatel) | VBUS 12–15 V i impulz 29 V: Iz 0,4–3,9 mA, Pz ≤ 41 mW; VDD − VSS ≈ 14,7 V; ±5 V by bylo na mezi DS (10 V), s −4,72 V pod ní |

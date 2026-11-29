@@ -73,7 +73,7 @@ def inverter(d, X, Y, u, pp, mm, cc, rr, pg):
     d.S(C, 'C%s4' % cc, '2u2', X + 40.64, Y - 6.35, fp=C0603, nets={1: pp, 2: 'GND'}); d.P('GND', X + 40.64, Y - 2.54)
     # zaporna vetev
     d.W((X + 12.7, Y + 5.08), (X + 26.67, Y + 5.08))
-    d.S(R, rr[2], '309k', X + 25.4, Y + 8.89, fp=R0603, nets={1: t + 'FBN', 2: mm}, rp=LEFT[0], vp=LEFT[1])
+    d.S(R, rr[2], '287k', X + 25.4, Y + 8.89, fp=R0603, nets={1: t + 'FBN', 2: mm}, rp=LEFT[0], vp=LEFT[1])
     d.S(R, rr[3], '100k', X + 30.48, Y + 5.08, rot=90, fp=R0603, nets={1: t + 'FBN', 2: 'GND'}, rp=BELOW[0], vp=BELOW[1])
     d.P('GND', X + 34.29, Y + 5.08, 90)
     d.W((X + 12.7, Y + 10.16), (X + 15.24, Y + 10.16), (X + 15.24, Y + 12.7), (X + 45.72, Y + 12.7)); d.P(mm, X + 45.72, Y + 12.7, 180); d.H(mm, X + 30.48, Y + 12.7, 270, 'passive')
@@ -90,7 +90,7 @@ def build():
     d.P('VBUS', 15.24, YR); d.W((15.24, YR), (19.05, YR))
     d.S('Device:Fuse', 'F801', '1A', 22.86, YR, rot=90, fp='Fuse:Fuse_1206_3216Metric', nets={1: 'VBUS', 2: 'VBUS_FU'}, rp=ABOVE[0], vp=ABOVE[1])
     d.W((26.67, YR), (29.21, YR)); d.W((29.21, YR), (31.75, YR))
-    d.S('Diode:SMAJ18A', 'D801', 'SMAJ18A', 29.21, YR + 3.81, rot=270, fp='Diode_SMD:D_SMA', nets={1: 'VBUS_FU', 2: 'GND'}, note='TVS: VRWM 18 V, Vc 29,2 V < C801 35 V < LMR33630 38 V; VBUS 12 V (do 15 V)', rp=LEFT[0], vp=LEFT[1]); d.P('GND', 29.21, YR + 7.62)
+    d.S('vstup:SMAJ18A', 'D801', 'SMAJ18A', 29.21, YR + 3.81, rot=270, fp='Diode_SMD:D_SMA', nets={1: 'VBUS_FU', 2: 'GND'}, note='TVS: VRWM 18 V, Vc 29,2 V < C801 35 V < LMR33630 38 V; VBUS 12 V (do 15 V)', rp=LEFT[0], vp=LEFT[1]); d.P('GND', 29.21, YR + 7.62)
     d.S('Device:FerriteBead_Small', 'FB801', FB_HI[0], 34.29, YR, rot=90, fp=FB_HI[1], nets={1: 'VBUS_FU', 2: 'VBUS_F'}, rp=ABOVE[0], vp=ABOVE[1])
     d.W((36.83, YR), (X2 - 40.64, YR)); d.L('VBUS_F', 88.9, YR, 0)
     d.S(C, 'C801', '47u 35V', 41.91, YR + 3.81, fp=C1206, nets={1: 'VBUS_F', 2: 'GND'}, rp=LEFT[0], vp=LEFT[1]); d.P('GND', 41.91, YR + 7.62)
@@ -112,7 +112,7 @@ def build():
     d.T(XB - 40.64, 93.98, 'U804 -> +-5V_B: U203, U201, U202, U213 (B + D)', 1.27, True)
     inverter(d, XA, Y2, 'U803', '+5V_A', '-5V_A', '83', ('R831', 'R832', 'R833', 'R834', 'R835'), 'PG_A')
     inverter(d, XB, Y2, 'U804', '+5V_B', '-5V_B', '84', ('R841', 'R842', 'R843', 'R844', 'R845'), 'PG_B')
-    d.T(XA - 40.64, Y2 + 30.48, 'LM27762: V+ = 1,2 (R1 + R2) / R2 = +4,99 V; V- = -1,22 (R3 + R4) / R4 = -4,99 V (SNVSAF7C)', 1.0)
+    d.T(XA - 40.64, Y2 + 30.48, 'LM27762: V+ = 1,2 (R1 + R2) / R2 = +4,99 V; V- = -1,22 (R3 + R4) / R4 = -4,72 V (rezerva pumpy, audit N1)', 1.0)
     # ---------------- PWR_FLAG (site bez vystupu regulatoru: konektor, perly, civky)
     d.T(210.82, 134.62, 'PWR_FLAG (ERC): site napajene pres konektor, perly a civky', 1.0)
     for i, net in enumerate(['VBUS', 'GND', '+5V3', '+3V3', '+3V3_ECL', '+3V3_D']):

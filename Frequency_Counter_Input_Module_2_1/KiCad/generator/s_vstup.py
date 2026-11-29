@@ -192,7 +192,7 @@ def build(ch):
     # ---------------- ochrana vstupu BUF802 (audit 2026-11-29 bod 1): BAV199 z BIN k +-5V_X, za R181 (omezi proud)
     # BAV199 = BAV99 pinout (1 anoda, 2 katoda, 3 spolecny); svod pA, ~1,5 pF; na DPS tesne u pinu IN BUF802
     d.T(147.32, 157.48, d.fmt('Ochrana IN BUF802: BAV199 k +-5V_X (na DPS u pinu 2 U{n}01)'), 1.0)
-    d.S('Diode:BAV99', 'D{n}81', 'BAV199', 162.56, 170.18, rot=90, fp='Package_TO_SOT_SMD:SOT-23',
+    d.S('vstup:BAV199', 'D{n}81', 'BAV199', 162.56, 170.18, rot=90, fp='Package_TO_SOT_SMD:SOT-23',
         nets={2: '+5V_{ch}', 1: '-5V_{ch}', 3: 'BIN'}, note='nizkosvodova (pA), ESD a skok 50 V', rp=(-2.5, -0.9, 'right'), vp=(-2.5, 1.6, 'right'))
     d.P('+5V_{ch}', 162.56, 162.56); d.P('-5V_{ch}', 162.56, 177.8, 180)
     d.W((167.64, 170.18), (172.72, 170.18)); d.L('BIN', 172.72, 170.18, 0)

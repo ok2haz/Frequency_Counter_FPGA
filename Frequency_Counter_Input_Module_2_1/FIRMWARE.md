@@ -12,6 +12,7 @@
 - **Filtr 97 kHz**: s filtrem povolit jen kmitočet/periodu (zpoždění RC), interval a korekci zpoždění zakázat.
 - **Slabý signál**: podle detektoru varovat, že přesnost jednorázového času je omezena jitterem.
 - **K_CAL**: vždy s 50 Ω a ×1; generátor Si5356 CLK_2 po dobu K_CAL obsadit a pak vrátit nastavení uživatele.
+- **Vybraný vstup C (C_SEL = 1) / D (D_SEL = 1)** (audit 29. 11. N2): komparátor A / B zaparkovat — TH_A (TH_B) = +0,5 V a K106 (K206) na CAL bez signálu, aby A nekmital do rozpojeného kontaktu K107 a nepronikal přes jeho kapacitu do LMK00804B. Po návratu na A obnovit práh a K106.
 - **Nevybraný vstup C**: TH_C = +0,5 V, RST_C16 = 0 (aktivní L u SY89874U; bez přepínání na GHz vedle kanálu A); TH_C = +0,5 V i v EEPROM MCP4728.
 - **Detektor A, B**: v 50 Ω zobrazit dBm, v 1 MΩ V š-š; vždy zohlednit ÷10. ADS1115: AIN0 det. A, AIN1 det. B, AIN2 det. C, AIN3 +5V3.
 

@@ -85,6 +85,9 @@ Měřeno nástrojem `kbtools.checks_schstyle` (pravidla STY, báze `KiCAD_AI_che
 - [ ] Firmware: nová mapa expanderů, `TH_CD_DAC` společný, AIN3 = DET_D (viz `FIRMWARE.md` „Změny v11“).
 - [x] ~~+3V57_CO: změřit oteplení TLV75901P~~ — U805 zrušen (audit 29. 11. bod 8).
 - [ ] Prototyp: zkouška ESD pistolí na SMA A/B s BAV199 (×1 i ÷10); VIH na vstupu LMK00804B při C/D za tepla (se 22R1); kalibrace ÷10 = 9,947.
+- [ ] Prototyp: −5V_A/B (−4,72 V) při 85 °C a +5V3 na spodní mezi — zvlnění 2 MHz, PG_A/PG_B.
+- [ ] Prototyp: C/D při 1, 3, 10 MHz a +20 až +30 dBm (MADL-011021 je v DS jen od 10 MHz).
+- [ ] Prototyp: izolace kontaktů G6K-2F-Y na 100–350 MHz (přeslech A ↔ C přes K107).
 - [x] A, B: detektor AD8307ARZ místo LT5537 (28. 11.); [ ] ověřit v PDF zbytek (OFS bez kondenzátoru, 2,9 kHz horní mez) a změřit linearitu 10–350 MHz, kalibrační tabulka po kmitočtech (`POSUDEK_LT5537.md` bod 3).
 - [x] Projektové tabulky knihoven (`sym-lib-table`, `fp-lib-table`) obsahují všechny standardní knihovny KiCadu 10 a knihovny z `11_Kicad_lib_PLUS_AI` (generuje `build.py`).
 
@@ -95,7 +98,7 @@ Měřeno nástrojem `kbtools.checks_schstyle` (pravidla STY, báze `KiCAD_AI_che
       návěští VBUS_F; `FIRMWARE.md` (J601.9 = GND na desce rev. 2.0, nepoužité vývody expanderů, hlídání +5V3).
 - [ ] O1 pouzdra konektorů (BNC, SMA, U.FL, J601 z projektu STM) a trimrů CT106/206, RV181/281 — vybrat díly.
 - [ ] O2 AD8317: plošku pouzdra ověřit proti výkresu CP-8-23 v DS; vývody a rozsah ověřeny 28. 11.
-- [ ] O3 TMUX6112 VSS −4,99 V (DS ≤ −5 V): změřit RON/hysterezi na prototypu, záloha DG412.
+- [x] O3 TMUX6112 VSS: vyřešeno 29. 11. večer — VDD 10 V ze zenerky (VDD − VSS 14,7 V ≥ 10 V, DS).
 - [ ] O4 napěťové třídy kondenzátorů (pole Voltage), COUT 22 µF ≥ 16 V 1210.
 - [ ] O5 firmware: nepoužité vývody MCP23017 jako výstupy v 0.
 - [ ] O6 napájení přes I2C/GPIO od desky STM před náběhem +3V3_D — ověřit na prototypu.
@@ -129,8 +132,8 @@ Měřeno nástrojem `kbtools.checks_schstyle` (pravidla STY, báze `KiCAD_AI_che
 - [x] Celá deska převedena na 0603 (28. 11. večer): 268 R/C/L 0603, 60 řádků R/C v BOM. [ ] PCB: při aktualizaci `.kicad_pcb` počítat s většími pouzdry.
 - [x] U603 přeřazen pro DPS, OPA277 ×4 → OPA2277 ×2, AD8317 doplněn 100 pF C335/C435 (28. 11. večer). [x] Blokování LMK00804B, BUF802, LMH7322, TMUX6112 ověřeno v doplněných PDF.
 - [x] LED na zdroje (D601–D606) a stavová LED D607 (U603 GPB7), testovací body TP601–TP629 (28. 11. večer).
-- [x] ESD U608 USBLC6-4SC6 na linkách J601, TVS D801 SMAJ24A na VBUS; pull-down sítě relé zrušeny (vnitřní pull-down TBD62083A), RN601/RN602 jen pro TMUX6112 (28. 11. noc).
-- [x] J601 pin 8 = EXP_INT (INTB U603, přerušení při změně PG), R606 10k, R626 1k, ESD U610 (28. 11. noc). [ ] Firmware: IOCON.ODR, GPINTENB, EXTI PH14.
+- [x] ~~ESD U608 USBLC6-4SC6 na linkách J601~~ (zrušeno 29. 11., vnitřní kabel), TVS D801 SMAJ24A na VBUS; pull-down sítě relé zrušeny (vnitřní pull-down TBD62083A), RN601/RN602 jen pro TMUX6112 (28. 11. noc).
+- [x] J601 pin 8 = EXP_INT (INTB U603, přerušení při změně PG), R606 10k, R626 1k, ~~ESD U610~~ zrušeno 29. 11. (28. 11. noc). [ ] Firmware: IOCON.ODR, GPINTENB, EXTI PH14.
 
 ## Optimalizace 29. 11. 2026
 

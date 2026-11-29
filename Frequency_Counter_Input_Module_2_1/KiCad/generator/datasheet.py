@@ -120,7 +120,7 @@ def html(png):
              '<li><b>Citlivost</b> ≈ −38 dBm (8 mV š-š) [O]; práh ±0,512 V (×1) / ±5,12 V (÷10) po 0,25 mV; hystereze 0–55 mV v pěti stupních</li>'
              '<li><b>Měření úrovně:</b> AD8307 (A, B, 92 dB) a AD8317 (C, D, 1 MHz–10 GHz) přes ADS1115</li>'
              '<li><b>Osciloskopická sonda</b> 10:1 nebo 100:1 na vstupech A, B: firmware přepočítá práh a úrovně na hrot (práh až ±51 V se sondou 10:1)</li>'
-             '<li><b>Ochrana vstupů C, D</b> do +33 dBm (omezovač PIN + Schottky a klamp); A, B 50 Ω do +27 dBm, 1 MΩ ±50 V</li>'
+             '<li><b>Ochrana vstupů C, D</b> do +30 dBm (omezovač PIN + Schottky a klamp; abs. max. omezovače +33 dBm); A, B 50 Ω do +27 dBm, 1 MΩ ±50 V</li>'
              '<li><b>Výstupy do FPGA</b> LVCMOS 3,3 V (LMK00804B) přes SMA; jitter komparátoru 0,57 ps ef. [D]</li>'
              '<li><b>Řízení</b> po I2C (400 kHz) z desky STM32, 12 relé s bezpečným klidovým stavem (DC, 1 MΩ, ÷10)</li>'
              '<li><b>Napájení</b> VBUS 12 V (do 15 V), ≈ 3,2 W typicky [O]; cena součástek 304 USD (autorizovaní) / 209 USD (nejlevnější)</li></ul>')
@@ -148,7 +148,7 @@ def html(png):
         ['Kmitočet', 'DC až ≈ 2 GHz', 'LMH7322 3,9 Gb/s [D]; dělička SY89874U do 3,2 GHz [D]'],
         ['Dělení', '÷2 / ÷4 / ÷8 / ÷16 (po resetu ÷16)', 'firmware volí, aby výstup byl ≤ 200 MHz'],
         ['Citlivost', '≈ −38 dBm do stovek MHz [O], ≈ −16 dBm při 2 GHz', ''],
-        ['Max. vstup', '+33 dBm CW (2 W)', 'MADL-011021 (PIN + Schottky) + klamp 2× BAT15-04W [D]'],
+        ['Max. vstup', '+30 dBm CW (1 W)', 'MADL-011021 (abs. max. +33 dBm, DS 10 MHz–6 GHz; 1–10 MHz ověřit) + klamp 2× BAT15-04W'],
         ['Práh, hystereze', '±0,512 V (společný pro C a D), hystereze 0 / 3,5 mV', ''],
         ['Úroveň (AD8317)', '−39 … ≈ +5 dBm', 'nad +5 dBm omezuje ochrana (firmware hlásí přebuzení)'],
         ['Měření', 'jen kmitočet', 'pulsní RF (bursty) až s výkonnějším FPGA'],
@@ -157,7 +157,7 @@ def html(png):
     h.append('<h2>Rozhraní J601 (FPC 20 pin, 1 mm, k J4 desky STM32)</h2>' + tbl(['Pin', 'Signál', 'Směr', 'Popis'], [
         ['1, 2, 10', 'GND', '', ''],
         ['19, 20', 'VBUS', 'vstup', '12 V (do 15 V), pojistka 1 A, TVS SMAJ18A'],
-        ['14 / 15', 'SDA2 / SCL2', 'I2C', 'pull-up 2,2 kΩ na modulu, ESD USBLC6-4SC6'],
+        ['14 / 15', 'SDA2 / SCL2', 'I2C', 'pull-up 2,2 kΩ na modulu (vnitřní kabel, bez ESD pole)'],
         ['7', 'EXP_RST̅', 'vstup', 'reset obou MCP23017, sériově 1 kΩ'],
         ['8', 'EXP_INT', 'výstup', 'přerušení U603 (změna PG), otevřený kolektor, 1 kΩ'],
         ['11', 'ALERT / RDY', 'výstup', 'ADS1115 převod hotov, 1 kΩ'],
@@ -174,7 +174,7 @@ def html(png):
     h.append('<h2>Napájení</h2>' + tbl(['Větev', 'Napětí', 'Zdroj', 'Napájí'], [
         ['+5V3', '5,31 V', 'LMR33630', 'relé, LM27762, TMUX6112'],
         ['+3V3', '3,31 V', 'LMR33630', '+3V3_ECL (komparátory, děličky, LMK00804B), +3V3_D (logika, AD8317)'],
-        ['±5V_A / ±5V_B', '±4,99 V', 'LM27762 ×2', 'kanál A + C / kanál B + D (oddělené)'],
+        ['±5V_A / ±5V_B', '+4,99 / −4,72 V', 'LM27762 ×2', 'kanál A + C / kanál B + D (oddělené)'],
         ['Příkon', '≈ 3,6 W typ., ≈ 5,3 W max. [O]', 'ze VBUS', '0,105 W na sepnuté relé'],
     ], ['20%', '22%', '18%', '40%']))
     h.append('<h2>Konstrukce a součástky</h2><ul>'

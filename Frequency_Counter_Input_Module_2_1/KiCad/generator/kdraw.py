@@ -186,13 +186,34 @@ def sym_tlv759():
     return sym_box('TLV759P', 15.24, 10.16, P, 'LDO 1 A nastavitelny, VFB 0,55 V, WSON-6 DRV (TI SBVS352A)',
                    'Package_SON:WSON-6-1EP_2x2mm_P0.65mm_EP1x1.6mm', 'https://www.ti.com/lit/ds/symlink/tlv759p.pdf')
 
+def sym_bav199():
+    """Nexperia BAV199 (SOT-23): 1 = A1, 2 = K2, 3 = K1/A2 - dve diody v serii (DS Rev. 2020)."""
+    g = (poly([(-5.08, 0), (5.08, 0)]) +
+         poly([(-3.81, 1.27), (-1.27, 0), (-3.81, -1.27), (-3.81, 1.27)], 'outline') + poly([(-1.27, 1.27), (-1.27, -1.27)]) +
+         poly([(1.27, 1.27), (3.81, 0), (1.27, -1.27), (1.27, 1.27)], 'outline') + poly([(3.81, 1.27), (3.81, -1.27)]) +
+         poly([(0, 0), (0, -2.54)]) + circ(0, 0, 0.3, 'outline'))
+    pins = [_pin('1', 'A1', -7.62, 0, 0), _pin('2', 'K2', 7.62, 0, 180), _pin('3', 'K1A2', 0, -5.08, 90)]
+    return custom('BAV199', {1: (g, pins)}, (0, 3.2, 0, -7.0), pin_names=False, ref='D',
+                  desc='Dvojita nizkosvodova dioda v serii, SOT-23 (Nexperia BAV199): 1 A1, 2 K2, 3 K1/A2',
+                  fp='Package_TO_SOT_SMD:SOT-23', ds='datasheets/BAV199.pdf')
+
+def sym_smaj_uni():
+    """Jednosmerna TVS SMAJ..A (Littelfuse): 1 = katoda (prouzek), 2 = anoda; D_SMA pad 1 = katoda."""
+    g = (poly([(1.27, 1.27), (-1.27, 0), (1.27, -1.27), (1.27, 1.27)], 'outline') +
+         poly([(-1.778, 1.778), (-1.27, 1.27), (-1.27, -1.27), (-0.762, -1.778)]) + poly([(-2.54, 0), (2.54, 0)]))
+    pins = [_pin('1', 'K', -3.81, 0, 0, length=1.27), _pin('2', 'A', 3.81, 0, 180, length=1.27)]
+    return custom('SMAJ18A', {1: (g, pins)}, (0, 2.54, 0, -2.54), pin_names=False, ref='D',
+                  desc='TVS jednosmerna 600 W, VRWM 18 V, Vc 29,2 V, SMA (Littelfuse SMAJ18A): 1 K, 2 A',
+                  fp='Diode_SMD:D_SMA', ds='datasheets/SMAJ-Datasheet.pdf')
+
 def sym_relay_ok2haz():
     """Symbol rele z Counter_input_2.0 (jnj_haz:G6K-2F-Y): jednotka 1 civka 1(+)-8, jednotky 2 a 3 prepinac
     P = spolecny (dole), S = spinaci (vlevo nahore), O = rozpinaci (vpravo nahore)."""
     return open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'g6k_ok2haz.sym'), encoding='utf-8').read().strip()
 
 CUSTOM = {'OPA277': sym_opa277, 'OPA2277': sym_opa2277, 'G6K-2F-Y': sym_relay_ok2haz, 'TMUX6112': sym_tmux, 'LMH7322': sym_lmh7322, 'LMK00804B': sym_lmk, 'SY89874U': sym_sy89874,
-          'AD8307': sym_ad8307, 'AD8317': sym_ad8317, 'TLV759P': sym_tlv759, 'MADL-011021': sym_madl011021}
+          'AD8307': sym_ad8307, 'AD8317': sym_ad8317, 'TLV759P': sym_tlv759, 'MADL-011021': sym_madl011021,
+          'BAV199': sym_bav199, 'SMAJ18A': sym_smaj_uni}
 _cache = {}
 def body_of(libid):
     if libid in _cache:
