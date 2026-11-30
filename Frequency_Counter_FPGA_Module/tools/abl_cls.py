@@ -44,6 +44,7 @@ V = {
     'raw3': [],                                           # raw2 + registrovane porovnani predelicky (p_chg, pa_ch/pb_ch)
     'raw4': [],                                           # raw3 + pin_cnt3 citac 8+8 b, kopie tvd pro fh/fs
     'raw5': [],                                           # raw4 + kontrolni pocitani hran: rozdil cdd o takt po snap
+    'raw6': [],                                           # raw5 + prepnuti banky LUT o takt po seg_tick -- ZAMITNUTO (6/8, min -0,956), vraceno
     'raw1': [],                                           # rada po registrovani edg/st0 (u_raw) a oddeleni zapisu fh/fs (seg_chan3)
     'bw1': [],                                          # rada po predvypoctu dm1/dz v ides_pps (cesta u_ipps/bw)
     'aHB': [('app_v3.v', APP_HB, "    always @* hb = {bb[7:2], 2'b0} ^ {6'd0, bb[1:0]} ^ MAGIC ^ flags_b ^ st_clk;"),
@@ -61,6 +62,11 @@ V = {
     # 2026-10-30 (STATUS #347): domena aplikace / SPI z vnitrniho oscilatoru (~10,4 MHz, nesoudelny se 100 MHz), pin 42
     # (REF_10MHz) nepouzity -- zkouska, zda chyba casove znacky vazana na polohu v ramci 100 ns pochazi z domeny 10 MHz
     'appOsc': [('top_v3.v', "module top_v3 (", "`define APP_OSC\nmodule top_v3 ("),
+               ('timing_v3.sdc', "create_clock -name clk_ref_10m   -period 100.0 -waveform {0 50.0}  [get_ports {clk_ref_10m}]",
+                "create_clock -name clk_ref_10m   -period 96.0 -waveform {0 48.0}  [get_nets {osc_clk}]"),
+               ('pins.cst', '@@DEL@@clk_ref_10m', ''),
+               ('timing_v3.sdc', '@@DEL@@{rx_s_*}', '')],         # hlidac koherence vypnuty -> rx_s smazany syntezou (TA2003)
+    'appOsc5': [('top_v3.v', "module top_v3 (", "`define APP_OSC\nmodule top_v3 ("),
                ('timing_v3.sdc', "create_clock -name clk_ref_10m   -period 100.0 -waveform {0 50.0}  [get_ports {clk_ref_10m}]",
                 "create_clock -name clk_ref_10m   -period 96.0 -waveform {0 48.0}  [get_nets {osc_clk}]"),
                ('pins.cst', '@@DEL@@clk_ref_10m', ''),
