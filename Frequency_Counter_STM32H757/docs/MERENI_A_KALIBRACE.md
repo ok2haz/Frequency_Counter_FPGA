@@ -2257,3 +2257,33 @@ Srovnani behu: asymetrie zpozdeni (sestupne - nabezne) -255 ps (120R) / -280..-3
 B-A se mezi behy posouva o +-0,1 ns (po zapnuti -1,99, po 20 min -1,91 ns) -> (H + L) - P = +0,13 ns prumerne = dvakrat posun proti
 okamziku kalibrace; H - L (rozdil korekci) drzi na 0,03..0,12 ns. Hrana B (pin B, 150 MHz): SET_CONFIG 0x09 = 2 prijat (echo 2),
 kmitocet B ale nemeren -- nemereny kanal je vypnut (P 7), test B je tedy jen protokolovy.
+
+## 2026-12-01 — Krizova kontrola: externi GPSDO 10 MHz vs nas GPSDO (ADEV)
+
+Externi GPSDO 10 MHz na vstup A (pres budic), generator Si5356 11,6 MHz na B (koherentni kontrolni kanal).
+FPGA raw5@6 z flash, TDC z ring oscilatoru. Beh ~6,4 h (23034 s, brana 249 ms, 92140 zaznamu, 0 mezer),
+interni GPSDO cely cas LOCK, 1PPS 0 der, SPI 0 novych chyb, koherence 100/10 OK.
+
+**ADEV `allan log` (kanal A = externi GPSDO proti nasi zakladne = KOMBINACE obou GPSDO):**
+
+| tau [s] | ADEV | MDEV | HDEV |
+|---|---|---|---|
+| 0,1 | 7,5e-11 | 7,5e-11 | 4,9e-11 |
+| 1,1 | 1,18e-10 | 1,14e-10 | 4,9e-11 |
+| 9,1 | 4,47e-10 | 4,12e-10 | 3,2e-10 |
+| 19 | **5,83e-10** (vrchol) | 4,77e-10 | 5,6e-10 |
+| 99 | 2,92e-10 | 2,02e-10 | 3,1e-10 |
+| 499 | 7,1e-11 | 3,7e-11 | 7,4e-11 |
+| 999 | 3,86e-11 | 1,7e-11 | 4,0e-11 |
+
+**Interpretace:**
+- ADEV ROSTE z 0,1 s do vrcholu ~6e-10 u 19 s, pak KLESA k 4e-11 u 1000 s -- hrb u ~20 s je podpis
+  disciplinacni smycky s kratkou casovou konstantou, tedy EXTERNIHO GPSDO (nas loop ma tau 1000 s, jeho hrb
+  by byl az u 1000 s).
+- Nas interni GPSDO sam (1PPS/OCXO, `status` HDEV): 10 s = 1,27e-10, 100 s = 4,4e-11, 1000 s = 8e-12,
+  ADEV faze @1 s ~9e-12, nejistota reference 0,009 ppb. Kombinace je u 10-100 s ~3x vyssi -> prebytek jde
+  na ucet externiho GPSDO (ma okenni antenu, horsi vyhled). **Nas GPSDO je v oblasti 10-100 s TISSI nez externi.**
+- U 1000 s se oba sbihaji (~4e-11), dlouhodobe souhlasi na urovni ~1e-11 (vzajemna validace obou pres GPS).
+- **Citac NENI limitem:** na kratkych tau je videt skutecny sum oscilatoru (ADEV roste, ne 1/tau podlaha TDC).
+- Omezeni: kombinace je horni mez na kteroukoli jednotku; cisty rozklad sumu OCXO by chtel tri oscilatory
+  (three-cornered hat). S jednim externim GPSDO je to krizova kontrola a potvrzeni konzistence.
