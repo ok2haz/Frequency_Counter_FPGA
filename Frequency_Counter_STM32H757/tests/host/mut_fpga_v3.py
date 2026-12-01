@@ -189,7 +189,9 @@ M = [
     ('segc: bez Dirichletova jadra', 'const double D = (fabs(sh) < 1e-12) ? 1.0 : sin(n * hal) / (n * sh);', 'const double D = 1.0; (void)sh;'),
     ('segc: bez kroku faze mezi znackami', 'if (d > 8192.0) d -= 16384.0;', 'd = 0.0;'),
     ('emulator: bez chyby podle faze', 'st += ph_sum - (double)N * ph_e0;', '(void)ph_sum;'),
-    ('lin seg: faze bez teziste', 'double ph = fmod((double)(t_u & 0x3FFFu) + fmod(tc, 16384.0), 16384.0);', 'double ph = (double)(t_u & 0x3FFFu); (void)tc;'),
+    ('lin seg: faze bez teziste', 'double ph = fmod((double)(t_u & 0x3FFFu) + de * xc, 16384.0);', 'double ph = (double)(t_u & 0x3FFFu); (void)de;'),
+    ('lin seg: faze z casu teziste (v0.45.40)', 'double ph = fmod((double)(t_u & 0x3FFFu) + de * xc, 16384.0);', 'double ph = fmod((double)(t_u & 0x3FFFu) + fmod(tc, 16384.0), 16384.0); (void)de;'),
+    ('segc: krok faze z casoveho rozestupu (v0.45.39)', 'const double d = seg_step(m * pe);', 'const double d = seg_step(2.0 * ((double)r->st / n) / (n - 1.0));'),
     ('lin seg: index bez teziste', 'const double d = (double)(int64_t)(x_u - L->x0) + xc;', 'const double d = (double)(int64_t)(x_u - L->x0); (void)xc;'),
 ]
 # prekladac: CC (napr. "zig cc"), jinak cc; na Windows spustitelny soubor s .exe

@@ -79,6 +79,7 @@ static void run_ph(double f, double sig, const double pa[3], const double pb[3],
     memset(o, 0, sizeof *o);
     fpga_v3_emu_init(&E, f, f, sig, seed);
     for (int c = 0; c < 2; c++) for (int k = 0; k < 3; k++) { E.ph_a[c][k] = pa[k]; E.ph_b[c][k] = pb[k]; }
+    E.gap_frac = 0.013;   /* v0.45.41: cast znacek vynechana (maska CS) jako na desce */
     fpga_v3_grp_init(&G, 10u);
     uint32_t expect = 0, fr = 0;
     for (uint32_t s = 0; s < nseg; s += 6) {
@@ -1129,6 +1130,7 @@ int main(void)
             fpga_v3_lin_init(&LS[0], tu); fpga_v3_lin_init(&LS[1], tu);
             fpga_v3_emu_init(&E, f, f, 80.0, 4242u);                  /* sum jedne znacky 80 ps jako na desce */
             for (int c = 0; c < 2; c++) for (int k = 0; k < 3; k++) { E.ph_a[c][k] = pa[k]; E.ph_b[c][k] = pb[k]; }
+            E.gap_frac = 0.013;                                       /* v0.45.41: maska CS jako na desce */
             fpga_v3_grp_init(&G, 10u);
             uint32_t expect = 0, fr = 0;
             for (uint32_t s2 = 0; s2 < 4800u; s2 += 6) {             /* 2 min po 25 ms */

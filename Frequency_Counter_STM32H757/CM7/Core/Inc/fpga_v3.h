@@ -248,6 +248,9 @@ typedef struct {
     /* v0.45.39: chyba znacky podle faze taktu e(phi) = sum_k ph_a*cos + ph_b*sin (2 pi k phi / 10 ns) [ps], k = 1..3;
      * vychozi 0. Soucet pres znacky segmentu presne (geometricka rada), nezavisle na korekci fpga_v3_segc_corr. */
     double   ph_a[2][3], ph_b[2][3];
+    /* v0.45.41: podil znacek vynechanych v souvislem useku segmentu (od N/3; model masky znacek pri CS, F-0270), vychozi 0.
+     * Teziste segmentu pak NELEZI na hrane (SX/N neceloclselne) -- past v0.45.40 (faze teziste z casu mod takt). */
+    double   gap_frac;
     fpga_v3_rec_t ring[FPGA_V3_EMU_RING];
 } fpga_v3_emu_t;
 

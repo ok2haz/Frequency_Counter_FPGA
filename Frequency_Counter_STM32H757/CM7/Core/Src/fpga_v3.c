@@ -7,6 +7,15 @@
 
 #define V3_PI 3.14159265358979323846   /* M_PI neni v ISO C */
 
+/* v0.45.41: krok faze [jednotky, (-T/2, T/2]] odpovidajici casovemu kroku dt (periode nebo jejimu nasobku) */
+static double seg_step(double dt)
+{
+    double d = fmod(dt, 16384.0);
+    if (d < 0.0) d += 16384.0;
+    if (d > 8192.0) d -= 16384.0;
+    return d;
+}
+
 #define MASK40  ((1ull << 40) - 1u)
 #define MASK48  ((1ull << 48) - 1u)
 #define MASK56  ((1ull << 56) - 1u)
@@ -290,7 +299,13 @@ void fpga_v3_emu_segment(fpga_v3_emu_t *e)
                 const double dp = ((e->seg_idx & 1u) ? -e->par_ps[c] : e->par_ps[c]) * 1e-12 / unit_s;
                 /* v0.45.39: chyba znacky podle faze taktu (ph_a/ph_b). Faze znacky i = (t + i*p) mod T [jednotky]; zacatek
                  * segmentu je nasobek 16384 jednotek. Soucet pres i presne (Dirichletovo jadro), bez smycky po hranach. */
-                double ph_e0 = 0.0, ph_sum = 0.0;
+                double ph_e0 = 0.0, ph_sum = 0.0, ph_gap = 0.0;
+                /* v0.45.41: vynechany usek znacek [ga, ga + gn) (gap_frac); prvni znacka (T0) zustava */
+                uint32_t gn = 0u, ga = N / 3u;
+                if (e->gap_frac > 0.0 && N > 20u) {
+                    gn = (uint32_t)(e->gap_frac * (double)N + 0.5);
+                    if (ga + gn >= N) gn = 0u;
+                }
                 {
                     const double ut = fmod(t / unit_s, 16384.0), ud = fmod(p / unit_s, 16384.0);
                     for (int k = 1; k <= 3; k++) {
@@ -302,6 +317,11 @@ void fpga_v3_emu_segment(fpga_v3_emu_t *e)
                         const double mid = th0 + (double)(N - 1u) * hal;
                         ph_e0 += A * cos(th0) + B * sin(th0);
                         ph_sum += (double)N * D * (A * cos(mid) + B * sin(mid));
+                        if (gn) {                                /* soucet pres vynechany usek */
+                            const double Dg = (fabs(sh) < 1e-12) ? 1.0 : sin((double)gn * hal) / ((double)gn * sh);
+                            const double mg = th0 + 2.0 * hal * (double)ga + (double)(gn - 1u) * hal;
+                            ph_gap += (double)gn * Dg * (A * cos(mg) + B * sin(mg));
+                        }
                     }
                 }
                 const double m0 = t / unit_s + e0 + dp + ph_e0;
@@ -313,11 +333,16 @@ void fpga_v3_emu_segment(fpga_v3_emu_t *e)
                 if (N > 1u) st += grand(&e->rng) * sig_u * sqrt(nm1) - nm1 * e0
                                 + grand(&e->rng) * sqrt(nm1 / 12.0) - nm1 * q0;
                 else st = 0.0;
-                r.n  = (N > 0xFFFFFFu) ? 0xFFFFFFu : N;
+                uint64_t sxg = 0u;
+                if (gn) {   /* v0.45.41: vynechane znacky ubrat ze souctu (kazda prispela p*k + e(phi_k) - e0 - q0) */
+                    sxg = (uint64_t)gn * (uint64_t)ga + (uint64_t)gn * (uint64_t)(gn - 1u) / 2u;
+                    st -= (p / unit_s) * (double)sxg + ph_gap - (double)gn * (ph_e0 + e0 + q0);
+                }
+                r.n  = (N > 0xFFFFFFu) ? 0xFFFFFFu : N - gn;
                 if (N > 0xFFFFFFu) r.flags |= FPGA_V3_R_SAT;
                 r.x0 = e->x_next[c] & MASK40;
                 r.t0 = (seg_start + (uint64_t)t0r) & MASK48;
-                r.sx = ((uint64_t)N * (uint64_t)(N - 1u) / 2u) & MASK48;
+                r.sx = ((uint64_t)N * (uint64_t)(N - 1u) / 2u - sxg) & MASK48;
                 r.st = (st > 0.0) ? ((uint64_t)(st + 0.5) & MASK56) : 0u;
             }
             e->x_next[c] += N;
@@ -1054,7 +1079,10 @@ void fpga_v3_lin_add_seg(fpga_v3_lin_t *L, uint64_t x_u, uint64_t t_u, const fpg
     const double d = (double)(int64_t)(x_u - L->x0) + xc;
     const double rr = (double)(int64_t)(t_u - L->t0) + tc - d * L->tu;
     const double dg = d * 1e-9;
-    double ph = fmod((double)(t_u & 0x3FFFu) + fmod(tc, 16384.0), 16384.0);   /* namerena faze teziste */
+    /* v0.45.41: faze znacek = faze T0 + (index hrany) x krok faze na hranu (perioda ST/SX mod takt). Teziste NELEZI na hrane
+     * (cast znacek chybi -- maska pri CS), takze cas teziste mod takt (v0.45.40) fazi rozmazal: na desce tabulka 0,55x. */
+    const double de = (r->sx > 0u) ? seg_step(L->tu) : 0.0;
+    double ph = fmod((double)(t_u & 0x3FFFu) + de * xc, 16384.0);
     if (ph < 0.0) ph += 16384.0;
     uint32_t k = (uint32_t)(ph * (double)FPGA_V3_LIN_NB / 16384.0);
     if (k >= FPGA_V3_LIN_NB) k = FPGA_V3_LIN_NB - 1u;
@@ -1140,13 +1168,19 @@ double fpga_v3_segc_corr(const fpga_v3_segc_t *s, const fpga_v3_rec_t *r)
 {
     if (s == NULL || r->n == 0u) return 0.0;
     const double n = (double)r->n;
-    const double dt = (r->n >= 2u) ? 2.0 * ((double)r->st / n) / (n - 1.0) : 0.0;   /* rozestup znacek [jednotky] */
-    double d = fmod(dt, 16384.0);
-    if (d > 8192.0) d -= 16384.0;                        /* krok faze mezi znackami, (-T/2, T/2] */
     const double ph0 = (double)(r->t0 & 0x3FFFu);
+    /* v0.45.41: znacky lezi na hranach k (k = 0 .. ~2*SX/N), faze phi0 + k*de, de = (perioda na hranu ST/SX) mod takt. Cast
+     * znacek muze chybet (maska CS) -> rozestup v case 2*ST/(N(N-1)) (v0.45.39/40) NENI nasobek periody a krok faze z nej
+     * vychazel nahodny. Rozestup znacek m [hrany] = zaokrouhleny prumer; krok faze na znacku = m*de. */
+    const double xm = (r->n >= 2u) ? (double)r->sx / n : 0.0;
+    const double pe = (r->sx > 0u) ? (double)r->st / (double)r->sx : 0.0;   /* perioda na hranu [jednotky] */
+    const double de = seg_step(pe);
+    double m = (r->n >= 2u) ? floor(2.0 * xm / (n - 1.0) + 0.5) : 1.0;
+    if (m < 1.0) m = 1.0;
+    const double d = seg_step(m * pe);                   /* krok faze mezi znackami, (-T/2, T/2] */
     if (fabs(d) * (n - 1.0) < 16384.0 / (double)FPGA_V3_LIN_NB) {
         /* vsechny znacky v rozsahu < 1 dilu: tabulka ve fazi teziste (zachova skok na hranici periody) */
-        double mid = fmod(ph0 + 0.5 * d * (n - 1.0), 16384.0);
+        double mid = fmod(ph0 + de * xm, 16384.0);
         if (mid < 0.0) mid += 16384.0;
         return (double)fpga_v3_lin_corr(s->tab, (uint64_t)(mid + 0.5));
     }
