@@ -1,0 +1,72 @@
+# SW korekce fázově závislé chyby TDC na STM – rozbor a návrh (2026-12-01)
+
+Navazuje na STATUS #347 (bod 3 „pojistka = korekce součtů segmentů v STM z Fourierova modelu") a #369.
+Bitstream ve flash `raw5@6` (FW 0x050D, BUILD 2026-10-24 13:58:50), hlídač koherence 100/10 MHz zapnutý (bez APP_OSC).
+Měření: deník `docs/MERENI_A_KALIBRACE.md`, oddíl „2026-12-01 – SW korekce fáze“.
+
+## Požadavek
+
+Uživatel 2026-12-01: korekce musí fungovat **i na jiném HW** (jiný kus desky / čipu), a ne jen na této desce.
+
+## Co ukázala měření (generátor Si5356 10 000 000,041 Hz na A i B, pravda z registrů MultiSynthu)
+
+| | A | B |
+|---|---|---|
+| chyba okna surová (běh 1) | 78,6 ps | 62,3 ps |
+| po odečtení složky 10 ns (čerstvá tabulka) | 22,3 ps | 14,8 ps |
+| po odečtení obou složek (10 ns + 100 ns) | 11,8 ps | 6,5 ps |
+| tabulka z běhu 1 po `tdc cal` (běh 2) | 24,3 ps (čerstvá 11,6) | 44,2 ps (čerstvá 6,6) |
+| tabulka z běhu 1 po power-cyklu (běh 3) | 199 ps, surová 227 | 87 ps, surová 68 |
+| tabulka ze 2 min téhož běhu | 22,4 / po power-cyklu 20,9 ps | 15,5 / 21,8 ps |
+
+1. Většinu zisku dává **složka periodická v taktu 10 ns**. Její fázi STM zná z jemné části časové značky (T0 mod 16384).
+   Složka vázaná na 100 ns (poloha vůči 10 MHz) skoro nepřidá a po zapnutí má neznámou polohu → **neopravovat**.
+2. **Tvar je stálý uvnitř jedné kalibrace TDC** (celou hodinu, i za ohřevu po studeném startu), ale **mění se s každou
+   kalibrací z ring oscilátoru**, po power-cyklu u kanálu A až 3,2× (souhlasí se známým nálezem #347: RO kalibrace A se neopakuje).
+3. **Na tabulku stačí 1–2 min** měření z generátoru.
+4. Tvar je specifický pro bitstream (proti F0a korelace 0,65–0,73) a nutně i pro kus křemíku.
+
+## Důsledek: pevná tabulka ve firmwaru NE, samokalibrace z generátoru ANO
+
+Pravdu dává **Si5356 na desce FPGA**: generátor i takt FPGA 100 MHz jsou z téhož VCO, takže skutečný kmitočet je přesně
+dán registry MultiSynthu (nezávisí na OCXO, okolí ani na jiném přístroji). To platí na každé desce tohoto typu.
+
+**Postup samokalibrace (na každém kusu, automaticky):**
+1. Po každé kalibraci TDC (start, `tdc cal`, teplotní rekalibrace) přepnout vstupy na generátor
+   (dnes kabel CLK_2 → A, CLK_4 → B; na nové vstupní desce relé **K_CAL**, STATUS #347).
+2. Generátor 10 000 000,041 Hz (posun fáze 1 025 ps za okno, perioda 10 ns projde za 2,4 s) — přesné registry
+   P1 27647, P2 213052243, P3 213076844, R 1.
+3. ~2 min záznamů segmentů, proložit E(φ) = Σ_k≤13 (a_k cos + b_k sin)(2πkφ / 10 ns) pro každý kanál zvlášť.
+4. Uložit 2 × 26 koeficientů s **identitou bitstreamu (BUILD) a pořadím kalibrace TDC**; korekce platí jen při shodě.
+
+## Kam korekci dát
+
+### Zamítnuto: složit do tabulky TDC (LUT kód → čas)
+
+FPGA počítá čas značky `ts = tick·16384 − V[kód]` (`v3_core.v:1387`). STM zapisuje jen dolních 14 bitů (`neg`),
+horní část `amt` si FPGA **odvozuje samo** (`lw_amt = lw_r + (lw_neg != 0)`, `v3_core.v:1441`). Korigovaný čas proto
+nesmí přejít přes hranici periody taktu — u kódů blízko hrany (amplituda korekce až ±0,7 ns, tj. ~5–15 % kódů) by se
+musel ořezat. Bez změny FPGA to nejde.
+
+### Navrženo: korekce těžiště segmentu v STM (`fpga_v3.c`, místo vkládání `pT` do LSQ)
+
+Do regrese okna vstupuje těžiště segmentu `T = ST/n` proti `X = SX/n`. Značky segmentu mají fáze
+φ_j = φ0 + j·δ, kde φ0 = T0 mod 16384 (jemný čas první značky, už po LUT) a δ = krok fáze mezi značkami
+(rozestup značek m = 2(X̄ − X0)/(n − 1) hran × perioda, mod 10 ns). Oprava těžiště = střední hodnota E přes značky:
+
+    ΔT = (1/n) Σ_j E(φ0 + j·δ) = Σ_k Re[c_k e^{iθ0} (1 − e^{i n α_k}) / (n (1 − e^{i α_k}))],  α_k = 2πkδ / P
+
+(geometrická řada, 13 harmonických, žádná smyčka přes značky).
+- **Koherentní signál (10 / 5 / 1 MHz, GPSDO):** δ ≈ 0 → všechny značky mají stejnou fázi → plná oprava. To je přesně
+  případ, kdy chyba vadí (u koherentního signálu se v segmentu nezprůměruje).
+- **Nekoherentní signál:** δ velké → průměr E přes mnoho fází → oprava sama klesne k ~0 (správně, chyba se zprůměrovala).
+- FPGA ani protokol se nemění, žádné ořezávání.
+
+## Otevřené (rozhoduje o nasazení)
+
+- ⬜ **Závisí tvar na kmitočtu signálu?** Test 1 MHz (`1000000.004`) a 25 MHz (`25000000.102`), táž kalibrace TDC —
+  probíhá 2026-12-01 večer. Pokud ano, tabulka z 10 MHz neplatí pro jiné koherentní kmitočty.
+- ⬜ **Je kalibrace z pinu (`tdc cal pin gen`) opakovatelná?** Pokud ano, dává menší a stálejší zbytek než RO a samokalibrace
+  by se mohla dělat jen po zapnutí.
+- ⬜ Absolutní fáze: fit offline používá fázi od čísla okna (libovolný počátek). Ve firmwaru se fituje proti T0 mod 16384,
+  tedy přímo v souřadnici, ve které se korekce aplikuje.
