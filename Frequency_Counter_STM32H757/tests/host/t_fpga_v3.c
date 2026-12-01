@@ -71,6 +71,39 @@ static void run(double fa, double fb, double sig, uint32_t nseg, uint32_t k, uin
 
 static double sd(double s, double ss, int n) { return n > 1 ? sqrt((ss - s * s / n) / (n - 1)) : 0.0; }
 
+/* v0.45.39 (STATUS #369): okna kanalu A i B s chybou znacek podle faze taktu (emulator ph_a/ph_b, oba kanaly stejne)
+ * a s korekci teziste segmentu sc (NULL = bez korekce) */
+static void run_ph(double f, double sig, const double pa[3], const double pb[3], const fpga_v3_segc_t *sc,
+                   uint32_t nseg, uint32_t seed, res_t *o)
+{
+    memset(o, 0, sizeof *o);
+    fpga_v3_emu_init(&E, f, f, sig, seed);
+    for (int c = 0; c < 2; c++) for (int k = 0; k < 3; k++) { E.ph_a[c][k] = pa[k]; E.ph_b[c][k] = pb[k]; }
+    fpga_v3_grp_init(&G, 10u);
+    uint32_t expect = 0, fr = 0;
+    for (uint32_t s = 0; s < nseg; s += 6) {
+        for (int q = 0; q < 6; q++) fpga_v3_emu_segment(&E);
+        fpga_v3_emu_frame(&E, F);
+        fr++;
+        fpga_v3_hdr_t h; uint32_t n_ok = 0;
+        if (fpga_v3_parse(F, &h, R, &n_ok) != FPGA_V3_OK) { fails++; return; }
+        if (h.rec_first != expect) o->gaps++;
+        for (uint32_t i = 0; i < n_ok; i++) {
+            fpga_v3_win_t w;
+            G.segc[0] = G.segc[1] = sc;
+            if (fpga_v3_grp_feed(&G, &R[i], h.clk_mhz, &w) && w.lsq_ok) {
+                const int c = w.ch;
+                const double eL = w.f_lsq_hz / f - 1.0;
+                o->nlsq[c]++; o->sumL[c] += eL; o->ssL[c] += eL * eL;
+                if (fabs(eL) > o->maxL[c]) o->maxL[c] = fabs(eL);
+            }
+        }
+        expect = h.rec_first + n_ok;
+        fpga_v3_build_ack(M, fr, expect);
+        fpga_v3_emu_rx(&E, M);
+    }
+}
+
 /* udalost pro test fpga_v3_ab_feed; N >= 3 = souhrn (presna jen prvni hrana) */
 static fpga_v3_ev_t evk(uint8_t ch, uint64_t t_u, uint32_t n, double per_u)
 {
@@ -1022,6 +1055,70 @@ int main(void)
         (void)fpga_v3_lin_table(&L4, 100u, tab2, &lr2);
         printf("  lin: nekoherentni signal -> sum v dilu %.0f jednotek\n", lr2.rms_in);
         CHECK(lr2.rms_in > 1000.0, "lin nekoherentni sum %.0f", lr2.rms_in);
+    }
+
+    /* v0.45.39 (STATUS #369, docs/audit/2026-12-01_sw-korekce-faze.md): korekce teziste segmentu tabulkou e(phi).
+     * Emulator pricita znacce chybu e(phi) = sum_k a cos + b sin (k = 1..3, perioda taktu 10 ns); tabulka pro korekci
+     * = tataz funkce ve stredech 64 dilu (jako fpga_v3_lin_table). (a) koherentni 10,000000041 MHz: chyba se
+     * v segmentu nezprumeruje -> velka chyba okna, korekce ji musi stahnout aspon 10x; (b) nesoudelny 13,7123 MHz:
+     * chyba se zprumeruje sama, korekce nesmi zhorsit; (c) 30,0000001 MHz (3 faze na periodu signalu): Fourierova
+     * vetev, korekce musi pomoci. */
+    {
+        static const double pa[3] = { 120.0, 40.0, 20.0 }, pb[3] = { 60.0, 0.0, 15.0 };
+        static const double zero[3] = { 0.0, 0.0, 0.0 };
+        const double up = fpga_v3_unit_ps(100u);
+        int16_t tab[FPGA_V3_LIN_NB];
+        /* tabulka je funkci NAMERENE faze (jako fpga_v3_lin_table na desce: dil = t_u & 0x3FFF namerene znacky), tedy
+         * pro stred dilu phm hledame skutecnou fazi phi s phi + e(phi) = phm (iterace, |e'| < 1) a do tabulky e(phi) */
+        for (uint32_t k = 0; k < FPGA_V3_LIN_NB; k++) {
+            const double phm = 256.0 * (double)k + 128.0;
+            double ph = phm, v = 0.0;
+            for (int it = 0; it < 30; it++) {
+                v = 0.0;
+                for (int h = 1; h <= 3; h++) {
+                    const double a = 2.0 * 3.14159265358979323846 * (double)h * ph / 16384.0;
+                    v += (pa[h - 1] * cos(a) + pb[h - 1] * sin(a)) / up;
+                }
+                ph = phm - v;
+            }
+            tab[k] = (int16_t)lround(v);
+        }
+        static fpga_v3_segc_t sc;
+        fpga_v3_segc_set(&sc, tab);
+        static const struct { double f; double minred; const char *nm; } PH[] = {
+            { 10e6 + 0.041, 10.0, "koherentni 10,000000041 MHz" },
+            { 13712300.0, 0.0, "nesoudelny 13,7123 MHz" },
+            { 30e6 + 0.1, 3.0, "30,0000001 MHz (3 faze)" },
+        };
+        for (unsigned i = 0; i < sizeof PH / sizeof PH[0]; i++) {
+            res_t o0, o1, oz;
+            run_ph(PH[i].f, 5.0, zero, zero, NULL, 2010u, 900u + i, &oz);
+            run_ph(PH[i].f, 5.0, pa, pb, NULL, 2010u, 900u + i, &o0);
+            run_ph(PH[i].f, 5.0, pa, pb, &sc, 2010u, 900u + i, &o1);
+            for (int c = 0; c < 2; c++) {
+                const double sz = sd(oz.sumL[c], oz.ssL[c], oz.nlsq[c]);
+                const double s0 = sd(o0.sumL[c], o0.ssL[c], o0.nlsq[c]), s1 = sd(o1.sumL[c], o1.ssL[c], o1.nlsq[c]);
+                /* chyba zpusobena fazi (nad sumem): v kvadrature */
+                const double x0 = sqrt(fmax(s0 * s0 - sz * sz, 0.0)), x1 = sqrt(fmax(s1 * s1 - sz * sz, 0.0));
+                printf("  segc %-30s %c: sigma LSQ bez chyby %.2e | s chybou %.2e | s korekci %.2e (oken %d, chyba faze %.2e -> %.2e)\n",
+                       PH[i].nm, 'A' + c, sz, s0, s1, o1.nlsq[c], x0, x1);
+                CHECK(o1.nlsq[c] >= 150 && o0.gaps == 0 && o1.gaps == 0, "segc %s %c: oken %d", PH[i].nm, 'A' + c, o1.nlsq[c]);
+                if (PH[i].minred > 0.0)
+                    CHECK(x0 > 3.0 * sz && x1 < x0 / PH[i].minred, "segc %s %c: chyba faze %.2e -> %.2e (cil %.0fx)",
+                          PH[i].nm, 'A' + c, x0, x1, PH[i].minred);
+                else
+                    CHECK(s1 < 1.1 * s0 + 0.2 * sz, "segc %s %c: korekce zhorsila %.2e -> %.2e", PH[i].nm, 'A' + c, s0, s1);
+            }
+        }
+        /* segc_corr primo: koherentni zaznam (vsechny znacky tataz faze) = tabulka; prazdny zaznam = 0 */
+        fpga_v3_rec_t rr;
+        memset(&rr, 0, sizeof rr);
+        rr.n = 1000u; rr.t0 = 5000u; rr.st = (uint64_t)(163840.0 * 1000.0 * 999.0 / 2.0);   /* rozestup presne 10 taktu */
+        const double cv = fpga_v3_segc_corr(&sc, &rr);
+        CHECK(fabs(cv - (double)fpga_v3_lin_corr(tab, 5000u)) < 1.0, "segc koherentni %.1f vs tabulka %d", cv,
+              (int)fpga_v3_lin_corr(tab, 5000u));
+        rr.n = 0u;
+        CHECK(fpga_v3_segc_corr(&sc, &rr) == 0.0, "segc prazdny zaznam");
     }
 
     printf(fails ? "FAIL (%d)\n" : "PASS\n", fails);

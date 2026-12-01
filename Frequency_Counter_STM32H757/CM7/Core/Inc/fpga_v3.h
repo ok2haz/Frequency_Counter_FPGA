@@ -245,6 +245,9 @@ typedef struct {
     uint8_t  narrow;             /* v0.40.0: skladat uzkou hlavicku jako FW 0x0507 (CAPS bit22, ACK jen dolnich 16 b) */
     double   par_ps[2];          /* v0.44.4: vsechny znacky segmentu posunute o +par (sudy SEG_IDX) / -par (lichy) [ps],
                                   * model stridave slozky z noc19 (STATUS #360); vychozi 0 */
+    /* v0.45.39: chyba znacky podle faze taktu e(phi) = sum_k ph_a*cos + ph_b*sin (2 pi k phi / 10 ns) [ps], k = 1..3;
+     * vychozi 0. Soucet pres znacky segmentu presne (geometricka rada), nezavisle na korekci fpga_v3_segc_corr. */
+    double   ph_a[2][3], ph_b[2][3];
     fpga_v3_rec_t ring[FPGA_V3_EMU_RING];
 } fpga_v3_emu_t;
 
@@ -469,6 +472,10 @@ typedef struct {
     uint32_t x0_step[2];         /* v0.44.1: skutecnych skoku X0 (surove X0 prijato, rozpracovane okno zahozeno) */
     uint32_t seg_off;            /* v0.44.1 (STATUS #354): posun mrizky [segmenty, 0..K-1]: bunka = (seg_u + seg_off) / K */
     uint8_t  par_en;             /* v0.44.4 (STATUS #360): 1 = clen parity segmentu v LSQ okna (vychozi, grp_init) */
+    /* v0.45.39 (STATUS #369, docs/audit/2026-12-01_sw-korekce-faze.md): korekce teziste segmentu tabulkou e(phi)
+     * (fpga_v3_segc_corr). NULL = bez korekce; nastavuje volajici pred kazdym fpga_v3_grp_feed (grp_init ji nuluje). */
+    const struct fpga_v3_segc_s *segc[2];
+    uint32_t segc_n[2];          /* segmentu s korekci (diagnostika) */
 } fpga_v3_grp_t;
 #define FPGA_V3_PAR_MIN_SEG  4u  /* clen parity az od 4 segmentu v LSQ (3 parametry + aspon 1 stupen volnosti) */
 
@@ -566,6 +573,22 @@ void     fpga_v3_lin_add(fpga_v3_lin_t *L, uint64_t x, uint64_t t_u);
 int      fpga_v3_lin_table(const fpga_v3_lin_t *L, uint32_t nmin_req, int16_t tab[FPGA_V3_LIN_NB], fpga_v3_lin_res_t *res);
 /* chyba znacky s casem t_u z tabulky (linearni interpolace mezi stredy dilu, periodicky) [jednotky]; korekce = t_u - vysledek */
 int32_t  fpga_v3_lin_corr(const int16_t tab[FPGA_V3_LIN_NB], uint64_t t_u);
+
+/* ---- v0.45.39 (STATUS #369): tataz tabulka e(phi) na cestu KMITOCTU (teziste segmentu v LSQ okna) ----
+ * Znacky segmentu maji casy t0 + j*dt (j = 0..n-1, dt = 2*ST/(n*(n-1)) = rozestup znacek), tedy faze phi_j = phi0 + j*d
+ * (phi0 = T0 mod 16384, d = dt mod 16384). Oprava teziste = stredni e(phi_j) pres znacky:
+ *   - vsechny znacky v rozsahu < 1 dilu tabulky (koherentni signal, 10 / 5 / 1 MHz proti 100 MHz): primo tabulka
+ *     (fpga_v3_lin_corr) ve fazi teziste -- vcetne skoku na hranici periody;
+ *   - jinak presny prumer pres Fourierovu radu tabulky (FPGA_V3_SEGC_K harmonickych, Dirichletovo jadro); u signalu
+ *     nesoudelneho se 100 MHz klesne k ~0 (chyba se v segmentu sama zprumeruje). */
+#define FPGA_V3_SEGC_K   16u
+typedef struct fpga_v3_segc_s {
+    int16_t tab[FPGA_V3_LIN_NB];
+    double  ca[FPGA_V3_SEGC_K + 1u], cb[FPGA_V3_SEGC_K + 1u];   /* e(phi) ~ sum_k ca*cos + cb*sin (2 pi k phi / 16384) */
+} fpga_v3_segc_t;
+void   fpga_v3_segc_set(fpga_v3_segc_t *s, const int16_t tab[FPGA_V3_LIN_NB]);
+/* stredni chyba znacek segmentu r [jednotky T/16384]; korigovane teziste = surove - vysledek */
+double fpga_v3_segc_corr(const fpga_v3_segc_t *s, const fpga_v3_rec_t *r);
 
 /* Selftest (na cili i hostu): CRC bloku, zaznam, MOSI/LUT_WRITE, emulator -> parser -> okno (kmitocet), vadny blok
  * (opakovani od ACK), preteceni kruhu, rozbaleni T0 pres 2^48. @return true = PASS */

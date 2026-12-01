@@ -358,7 +358,9 @@ static void uart_lin_show(int tab)
 	printf("FPGA linearita casovani: korekce %s, tabulka A %s, B %s, z kalibrace TDC #%lu (ted #%lu)%s, opraveno udalosti %lu\n",
 	       li.on ? "ZAP" : "vyp", li.ok[0] ? "ano" : "ne", li.ok[1] ? "ano" : "ne", (unsigned long)li.tdcrun_tab,
 	       (unsigned long)li.tdcrun_now, (li.ok[0] || li.ok[1]) && li.tdcrun_tab != li.tdcrun_now ?
-	       "  <== TDC se mezitim kalibrovalo, tabulku zmer znovu" : "", (unsigned long)li.ncorr);
+	       "  <== TDC se mezitim kalibrovalo, tabulka NEPLATI (zmer znovu)" : "", (unsigned long)li.ncorr);
+	printf("  v0.45.39: plati A %s, B %s (jen pri teze kalibraci TDC) | opraveno segmentu kmitoctu A %lu, B %lu\n",
+	       li.act[0] ? "ano" : "ne", li.act[1] ? "ano" : "ne", (unsigned long)li.nseg[0], (unsigned long)li.nseg[1]);
 	for (int c = 0; c < 2; c++) {
 		if (!li.ok[c]) continue;
 		int mn = 1000000, mx = -1000000;

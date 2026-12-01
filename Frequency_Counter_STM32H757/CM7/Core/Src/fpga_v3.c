@@ -5,6 +5,8 @@
 #include <string.h>
 #include <math.h>
 
+#define V3_PI 3.14159265358979323846   /* M_PI neni v ISO C */
+
 #define MASK40  ((1ull << 40) - 1u)
 #define MASK48  ((1ull << 48) - 1u)
 #define MASK56  ((1ull << 56) - 1u)
@@ -286,11 +288,28 @@ void fpga_v3_emu_segment(fpga_v3_emu_t *e)
                 const double e0 = grand(&e->rng) * sig_u;
                 /* v0.44.4: stridava slozka podle parity segmentu posune vsechny znacky segmentu stejne -> jen T0 (ST ne) */
                 const double dp = ((e->seg_idx & 1u) ? -e->par_ps[c] : e->par_ps[c]) * 1e-12 / unit_s;
-                const double m0 = t / unit_s + e0 + dp;
+                /* v0.45.39: chyba znacky podle faze taktu (ph_a/ph_b). Faze znacky i = (t + i*p) mod T [jednotky]; zacatek
+                 * segmentu je nasobek 16384 jednotek. Soucet pres i presne (Dirichletovo jadro), bez smycky po hranach. */
+                double ph_e0 = 0.0, ph_sum = 0.0;
+                {
+                    const double ut = fmod(t / unit_s, 16384.0), ud = fmod(p / unit_s, 16384.0);
+                    for (int k = 1; k <= 3; k++) {
+                        const double A = e->ph_a[c][k - 1] * 1e-12 / unit_s, B = e->ph_b[c][k - 1] * 1e-12 / unit_s;
+                        if (A == 0.0 && B == 0.0) continue;
+                        const double th0 = 2.0 * V3_PI * (double)k * ut / 16384.0, hal = V3_PI * (double)k * ud / 16384.0;
+                        const double sh = sin(hal);
+                        const double D = (fabs(sh) < 1e-12) ? 1.0 : sin((double)N * hal) / ((double)N * sh);
+                        const double mid = th0 + (double)(N - 1u) * hal;
+                        ph_e0 += A * cos(th0) + B * sin(th0);
+                        ph_sum += (double)N * D * (A * cos(mid) + B * sin(mid));
+                    }
+                }
+                const double m0 = t / unit_s + e0 + dp + ph_e0;
                 const double t0r = floor(m0 + 0.5);
                 const double q0 = t0r - m0;
                 const double nm1 = (double)(N - 1u);
                 double st = (p / unit_s) * (double)N * nm1 * 0.5;
+                st += ph_sum - (double)N * ph_e0;              /* v0.45.39: sum e(phi_i) - N e(phi_0) (ST = sum(t - T0)) */
                 if (N > 1u) st += grand(&e->rng) * sig_u * sqrt(nm1) - nm1 * e0
                                 + grand(&e->rng) * sqrt(nm1 / 12.0) - nm1 * q0;
                 else st = 0.0;
@@ -626,6 +645,12 @@ uint32_t fpga_v3_pr_rec(fpga_v3_pr_t *p, const fpga_v3_rec_t *r, const fpga_v3_e
 }
 
 /* ══════════════ segmenty -> okno ══════════════ */
+/* v0.45.39: korekce teziste segmentu (fpga_v3_segc_corr), 0 = korekce vypnuta pro kanal */
+static double segc_t(const fpga_v3_grp_t *g, uint8_t ch, const fpga_v3_rec_t *r)
+{
+    return g->segc[ch & 1u] ? fpga_v3_segc_corr(g->segc[ch & 1u], r) : 0.0;
+}
+
 void fpga_v3_grp_init(fpga_v3_grp_t *g, uint32_t k_target)
 {
     memset(g, 0, sizeof *g);
@@ -894,13 +919,14 @@ int fpga_v3_grp_feed(fpga_v3_grp_t *g, const fpga_v3_rec_t *r, uint32_t clk_mhz,
         c->seg_bad = 0u; c->seg_max_ps = 0.0;
         c->xc0 = (double)x + (double)r->sx / (double)r->n;
         c->n0  = r->n;
-        c->tc0 = (double)t + (double)r->st / (double)r->n;
+        c->tc0 = (double)t + (double)r->st / (double)r->n - segc_t(g, ch, r);
     }
     /* teziste segmentu relativne k prvni znacce okna; vaha = pocet znacek */
     const double w = (double)r->n;
     c->pw = w;
     c->pX = (double)(x - c->x_first) + (double)r->sx / w;
-    c->pT = (double)(t - c->t_first) + (double)r->st / w;
+    c->pT = (double)(t - c->t_first) + (double)r->st / w - segc_t(g, ch, r);
+    if (g->segc[ch]) g->segc_n[ch]++;
     c->pP = (r->seg_idx & 1u) ? -1.0 : 1.0;           /* v0.44.4: parita segmentu podle cisla z FPGA */
     c->pend = 1u;
     c->k++; c->n_tot += r->n; c->flags_or |= r->flags;
@@ -1071,6 +1097,51 @@ int32_t fpga_v3_lin_corr(const int16_t tab[FPGA_V3_LIN_NB], uint64_t t_u)
     const int32_t a = tab[i0], b = tab[i0 + 1];
     const int32_t num = a * ((int32_t)w - f) + b * f;
     return (num >= 0) ? (num + (int32_t)w / 2) / (int32_t)w : -((-num + (int32_t)w / 2) / (int32_t)w);
+}
+
+/* ══════════════ v0.45.39 (STATUS #369): tabulka e(phi) na teziste segmentu ══════════════ */
+void fpga_v3_segc_set(fpga_v3_segc_t *s, const int16_t tab[FPGA_V3_LIN_NB])
+{
+    memcpy(s->tab, tab, sizeof s->tab);
+    /* Fourierova rada TAZE funkce, jakou pocita fpga_v3_lin_corr (interpolace stredu dilu); 1024 vzorku na periodu */
+    enum { M = 1024 };
+    for (uint32_t k = 0; k <= FPGA_V3_SEGC_K; k++) { s->ca[k] = 0.0; s->cb[k] = 0.0; }
+    for (uint32_t m = 0; m < (uint32_t)M; m++) {
+        const uint32_t ph = (m * 16384u) / (uint32_t)M + 8u;
+        const double v = (double)fpga_v3_lin_corr(s->tab, ph);
+        s->ca[0] += v;
+        for (uint32_t k = 1; k <= FPGA_V3_SEGC_K; k++) {
+            const double a = 2.0 * V3_PI * (double)k * (double)ph / 16384.0;
+            s->ca[k] += v * cos(a); s->cb[k] += v * sin(a);
+        }
+    }
+    s->ca[0] /= (double)M;
+    for (uint32_t k = 1; k <= FPGA_V3_SEGC_K; k++) { s->ca[k] *= 2.0 / (double)M; s->cb[k] *= 2.0 / (double)M; }
+}
+
+double fpga_v3_segc_corr(const fpga_v3_segc_t *s, const fpga_v3_rec_t *r)
+{
+    if (s == NULL || r->n == 0u) return 0.0;
+    const double n = (double)r->n;
+    const double dt = (r->n >= 2u) ? 2.0 * ((double)r->st / n) / (n - 1.0) : 0.0;   /* rozestup znacek [jednotky] */
+    double d = fmod(dt, 16384.0);
+    if (d > 8192.0) d -= 16384.0;                        /* krok faze mezi znackami, (-T/2, T/2] */
+    const double ph0 = (double)(r->t0 & 0x3FFFu);
+    if (fabs(d) * (n - 1.0) < 16384.0 / (double)FPGA_V3_LIN_NB) {
+        /* vsechny znacky v rozsahu < 1 dilu: tabulka ve fazi teziste (zachova skok na hranici periody) */
+        double mid = fmod(ph0 + 0.5 * d * (n - 1.0), 16384.0);
+        if (mid < 0.0) mid += 16384.0;
+        return (double)fpga_v3_lin_corr(s->tab, (uint64_t)(mid + 0.5));
+    }
+    double sum = s->ca[0];
+    for (uint32_t k = 1; k <= FPGA_V3_SEGC_K; k++) {
+        const double th0 = 2.0 * V3_PI * (double)k * ph0 / 16384.0, hal = V3_PI * (double)k * d / 16384.0;
+        const double sh = sin(hal);
+        const double D = (fabs(sh) < 1e-12) ? 1.0 : sin(n * hal) / (n * sh);
+        const double ang = th0 + (n - 1.0) * hal;
+        sum += D * (s->ca[k] * cos(ang) + s->cb[k] * sin(ang));
+    }
+    return sum;
 }
 
 /* ══════════════ v0.42.12: parovani oken A a B ══════════════ */

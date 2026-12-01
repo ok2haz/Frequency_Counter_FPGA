@@ -183,6 +183,12 @@ M = [
     ('lin: kruhove pres hranici periody (pred v0.45.9)', 'const int32_t a = tab[i0], b = tab[i0 + 1];',
      'const int32_t a = (p < 0) ? tab[FPGA_V3_LIN_NB - 1] : tab[i0], b = (p < 0) ? tab[0] : tab[i0 + 1];'),
     ('lin: bez kontroly nejmene v dilu', 'if (L->N < 2u || o.nmin < nmin_req || o.nmin == 0u)', 'if (L->N < 2u || o.nmin == 0u)'),
+    # v0.45.39 (STATUS #369): korekce teziste segmentu tabulkou e(phi)
+    ('segc: korekce s opacnym znamenkem', '(double)r->st / w - segc_t(g, ch, r);', '(double)r->st / w + segc_t(g, ch, r);'),
+    ('segc: faze bez T0', 'const double ph0 = (double)(r->t0 & 0x3FFFu);', 'const double ph0 = 0.0;'),
+    ('segc: bez Dirichletova jadra', 'const double D = (fabs(sh) < 1e-12) ? 1.0 : sin(n * hal) / (n * sh);', 'const double D = 1.0; (void)sh;'),
+    ('segc: bez kroku faze mezi znackami', 'if (d > 8192.0) d -= 16384.0;', 'd = 0.0;'),
+    ('emulator: bez chyby podle faze', 'st += ph_sum - (double)N * ph_e0;', '(void)ph_sum;'),
 ]
 # prekladac: CC (napr. "zig cc"), jinak cc; na Windows spustitelny soubor s .exe
 cc = os.environ.get('CC', 'cc').split() + ['-std=c11', '-O2', '-ICM7/Core/Inc', None, 'CM7/Core/Src/fpga_crc.c',

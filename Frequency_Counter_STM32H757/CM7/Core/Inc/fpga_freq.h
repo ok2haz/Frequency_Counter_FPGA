@@ -862,6 +862,8 @@ typedef struct {
     uint8_t  on, meas, ok[2];
     uint32_t tdcrun_tab, tdcrun_now;   /* poradi kalibrace TDC pri mereni tabulky / ted */
     uint32_t ncorr;                    /* opravenych udalosti */
+    uint8_t  act[2];                   /* v0.45.39: korekce se PRAVE uplatnuje (on, tabulka, tataz kalibrace TDC) */
+    uint32_t nseg[2];                  /* v0.45.39: segmentu (cesta kmitoctu) s korekci */
     uint32_t n[2];                     /* znacek v poslednim sberu */
     int16_t  tab[2][FPGA_V3_LIN_NB];               /* [jednotky T/16384], stredy dilu */
 } fpga_lin_info_t;

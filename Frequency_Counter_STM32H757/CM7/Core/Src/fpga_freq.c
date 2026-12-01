@@ -1339,6 +1339,15 @@ static int16_t        s_lin_tab[2][FPGA_V3_LIN_NB];
 static volatile uint8_t s_lin_meas = 0u, s_lin_on = 0u;
 static uint8_t        s_lin_ok[2];
 static uint32_t       s_lin_tdcrun = 0u, s_lin_ncorr = 0u;
+/* v0.45.39 (STATUS #369, docs/audit/2026-12-01_sw-korekce-faze.md): tataz tabulka na cestu KMITOCTU (teziste segmentu
+ * v LSQ okna, fpga_v3_segc_corr). Korekce (udalosti i segmenty) plati JEN pri te kalibraci TDC, se kterou se tabulka
+ * merila (2026-12-01: kazda kalibrace z ring oscilatoru tvar meni, po power-cyklu u A az 3x). */
+static fpga_v3_segc_t s_segc[2];
+static fpga_tdccal_info_t s_cal_info;                   /* definice nize (sluzba kalibrace TDC) */
+static inline int lin_act(uint8_t c)
+{
+    return s_lin_on && s_lin_ok[c] && s_lin_tdcrun == s_cal_info.runs;
+}
 static uint8_t        s3e_act = 0u;
 static volatile uint8_t s3e_on = 0u, s3e_pair = FPGA_EVP_OFF;   /* zapisuje UART */
 static volatile uint8_t s3e_gen[4];     /* UART: vynulovat kruh / intervaly / zpozdeni, prepnuti zdroje B */
@@ -1476,7 +1485,8 @@ static void s3e_rec(const fpga_v3_rec_t *r, uint32_t clk, uint32_t now)
             __set_PRIMASK(pm);
         }
         if (s_lin_meas) fpga_v3_lin_add(&s_lin_acc[c], e[k].x, e[k].t_u);
-        if (s_lin_on && s_lin_ok[c]) {                  /* v0.45.7: korekce chyby casovani podle faze taktu */
+        if (lin_act(c)) {                               /* v0.45.7: korekce chyby casovani podle faze taktu (v0.45.39: jen
+                                                         * pri kalibraci TDC, se kterou se tabulka merila) */
             e[k].t_u = (uint64_t)((int64_t)e[k].t_u - (int64_t)fpga_v3_lin_corr(s_lin_tab[c], e[k].t_u));
             s_lin_ncorr++;
         }
@@ -1717,6 +1727,8 @@ static void s3_take_records(uint32_t n_ok)
         if (s3e_act) s3e_rec(&s3_rec[i0 + i], clk, now);
         s3s_feed(&s3_rec[i0 + i], clk);
         fpga_v3_win_t w;
+        s3_grp.segc[0] = lin_act(0u) ? &s_segc[0] : NULL;   /* v0.45.39: korekce teziste segmentu (grp_init ji nuluje) */
+        s3_grp.segc[1] = lin_act(1u) ? &s_segc[1] : NULL;
         const int got = fpga_v3_grp_feed(&s3_grp, &s3_rec[i0 + i], clk, &w);
         if (got && (w.ch & 1u) != (s3_chan & 1u)) {
             /* v0.44.5 (STATUS #361): okno druheho kanalu i samostatne -- vydava se jen s oknem vybraneho kanalu, takze
@@ -3752,6 +3764,7 @@ void fpga_freq_lin_set(uint8_t ch, const int16_t tab[FPGA_V3_LIN_NB])
     if (ch > 1u) return;
     s_lin_ok[ch] = 0u;
     memcpy(s_lin_tab[ch], tab, sizeof s_lin_tab[ch]);
+    fpga_v3_segc_set(&s_segc[ch], tab);                  /* Fourierova rada pro segmenty (UART, ~16 k cos/sin) */
     s_lin_tdcrun = s_cal_info.runs;
     s_lin_ok[ch] = 1u;
 }
@@ -3769,6 +3782,7 @@ void fpga_freq_lin_info(fpga_lin_info_t *o)
     o->ok[0] = s_lin_ok[0]; o->ok[1] = s_lin_ok[1];
     o->tdcrun_tab = s_lin_tdcrun; o->tdcrun_now = s_cal_info.runs;
     o->ncorr = s_lin_ncorr;
+    for (uint8_t c = 0; c < 2u; c++) { o->act[c] = (uint8_t)lin_act(c); o->nseg[c] = s3_grp.segc_n[c]; }
     o->n[0] = s_lin_acc[0].N; o->n[1] = s_lin_acc[1].N;
     memcpy(o->tab, s_lin_tab, sizeof o->tab);
 }
