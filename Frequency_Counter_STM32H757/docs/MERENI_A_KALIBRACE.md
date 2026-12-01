@@ -2287,3 +2287,32 @@ interni GPSDO cely cas LOCK, 1PPS 0 der, SPI 0 novych chyb, koherence 100/10 OK.
 - **Citac NENI limitem:** na kratkych tau je videt skutecny sum oscilatoru (ADEV roste, ne 1/tau podlaha TDC).
 - Omezeni: kombinace je horni mez na kteroukoli jednotku; cisty rozklad sumu OCXO by chtel tri oscilatory
   (three-cornered hat). S jednim externim GPSDO je to krizova kontrola a potvrzeni konzistence.
+
+## 2026-12-01 - SW korekce faze: tvar chyby TDC pro raw5@6 a jeho stalost po `tdc cal` (priprava, bez zmeny firmwaru)
+
+Bitstream raw5@6 (FW 0x050D, BUILD 2026-10-24 13:58:50), Si5356 CLK_2 -> A, CLK_4 -> B, oba 10 000 000,041 Hz
+(P1 27647, P2 213052243, P3 213076844, R 1, SHODA), kalibrace TDC z ring oscilatoru. Behy `ab_night.py` 1 h
+(`noc_logs/ab_20261201_raw5_run1`, `_run2`), rozbor `tdc_geneval.py` a novy `tdc_crossrun.py` (tabulka z behu 1 na behu 2,
+spolecny pocatek faze = seq, bez ladeneho posunu; kontrola nastroje: beh 1 proti sobe dava cross ~ self).
+
+**Beh 1 (14 383 oken):** slozka periodicka v 10 ns A rms 105,9 / B 53,0 ps; slozka vazana na 100 ns A 78,1 / B 83,3 ps
+(bez APP_OSC jako F0a 81/78); chyba okna sigma A 78,6 / B 62,3 ps. Tvar bitstream-specificky (korelace s F0a 0,65-0,73,
+s APP_OSC nocí 0,85-0,88).
+
+**Co oprava odecte (sigma chyby okna, ps, cerstva tabulka z poloviny behu, test na druhe):**
+
+| | A | B |
+|---|---|---|
+| surova | 78,6 | 62,3 |
+| jen slozka 10 ns (STM zna fazi z jemne casti znacky) | 22,3 | 14,8 |
+| jen slozka 100 ns | 75,0 | 59,6 |
+| obe | 11,8 | 6,5 |
+
+Zisk je hlavne ze slozky 10 ns (3,5-4x); oprava samotne slozky 100 ns nepomuze. Slozku 100 ns by STM navic
+potrebovala znat vuci 10 MHz (po zapnuti neznama poloha citace taktu vuci 10 MHz).
+
+**Stalost po `tdc cal` (beh 2, tabulka z behu 1, posun 0):** A 69,7 -> 24,3 ps (cerstva 11,6), B 74,1 -> 44,2 ps
+(s posunem -150 ps 32,0; cerstva 6,6). Tvar zustava podobny (korelace 0,996 / 0,991), ale mezi dvema kalibracemi se
+meni o rms 12-13 ps (z 131 / 99 ps) a chybu okna urcuje strmost tvaru -> stara tabulka zlepsi 1,7-2,9x misto 6-11x.
+=> Kazda kalibrace z ring oscilatoru mirne meni chybu TDC; uloženou tabulku nelze brat za presnou bez znalosti
+kalibrace, ze ktere vznikla. Dalsi: stalost po power-cyklu, reprodukovatelnost kalibrace z pinu (`tdc cal pin gen`).
