@@ -2316,3 +2316,16 @@ potrebovala znat vuci 10 MHz (po zapnuti neznama poloha citace taktu vuci 10 MHz
 meni o rms 12-13 ps (z 131 / 99 ps) a chybu okna urcuje strmost tvaru -> stara tabulka zlepsi 1,7-2,9x misto 6-11x.
 => Kazda kalibrace z ring oscilatoru mirne meni chybu TDC; uloženou tabulku nelze brat za presnou bez znalosti
 kalibrace, ze ktere vznikla. Dalsi: stalost po power-cyklu, reprodukovatelnost kalibrace z pinu (`tdc cal pin gen`).
+
+**Delka mereni pro tabulku (`tdc_shortcal.py`, slozka 10 ns, K 13, test na oknech od 30. minuty):** fit z 2 min
+dava A 22,4 / B 15,5 ps, z cele hodiny 21,7 / 15,0 ps (beh 1); po power-cyklu (beh 3) 2 min -> A 20,9 / B 21,8 ps.
+**Na tabulku staci 1-2 minuty mereni z generatoru.**
+
+**Beh 3 po power-cyklu (20:13-21:13, studeny start, OCXO se zahriva; B nutno `fpga presc b 0` -- ochrana proti
+preslechu ho po startu drzela na P 16; `SENS:FREQ:DUAL ON` se neuklada):** surova chyba okna A **226,8** ps (beh 1 78,6),
+B 68,2. Slozka 10 ns A rms **491** ps (p-p 1483, strmost 0,94 ps/ps), B 34 ps. Tvar proti behu 1 (kruhovy posun,
+`tdc_dcmp.py`): korelace A 0,69 (amplituda 3,2x), B 0,70. Tabulka z behu 1 na behu 3 nepomuze (A 227 -> 199 ps).
+Uvnitr behu 3 je tvar stály i za ohrevu (fit 2 min plati celou hodinu). Souhlasi s nalezem STATUS #347: kalibrace
+kanalu A z ring oscilatoru se neopakuje -> tabulka z velke casti opravuje chybu konkretni RO kalibrace.
+**Pravidlo pro samokalibraci (i na jinem HW): po KAZDE kalibraci TDC premerit tabulku z generatoru (~2 min)
+a ulozit ji s identitou bitstreamu a kalibrace.**
