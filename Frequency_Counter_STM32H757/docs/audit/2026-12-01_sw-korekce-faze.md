@@ -70,3 +70,16 @@ Do regrese okna vstupuje těžiště segmentu `T = ST/n` proti `X = SX/n`. Znač
   by se mohla dělat jen po zapnutí.
 - ⬜ Absolutní fáze: fit offline používá fázi od čísla okna (libovolný počátek). Ve firmwaru se fituje proti T0 mod 16384,
   tedy přímo v souřadnici, ve které se korekce aplikuje.
+
+## Stav po implementaci (2026-12-01 večer)
+
+- **Existující mechanismus:** samokalibrace podle fáze taktu z generátoru už byla v kódu (`fpga lin`, v0.45.7, STATUS #366),
+  ale jen pro jednotlivé události (interval A→B). Nebylo třeba ji vymýšlet znovu.
+- **v0.45.39 (`c39da2a`):** tatáž tabulka i na cestu kmitočtu (`fpga_v3_segc_corr` v `fpga_v3_grp_feed`, těžiště segmentu); korekce
+  (události i segmenty) platí jen při kalibraci TDC, se kterou se tabulka měřila. Na desce 10 MHz: σ okna A 72,6 → 31,1 ps, B 57,8 → 26,7 ps.
+- **v0.45.40 (`e1b2ec0`):** tabulka z těžišť segmentů (`fpga_v3_lin_add_seg`) místo z událostí – na desce v0.45.39 omezoval šum tabulky
+  z událostí (~17 ps/díl za 2 min).
+- **Odpověď na otevřené body:** tvar velké složky (chyba kalibrace TDC) na kmitočtu nezávisí (1 / 10 / 25 MHz, korelace ≥ 0,99);
+  zbytková složka desítek ps ano. Kalibrace z pinu opakovatelná NENÍ → samokalibrace po každé kalibraci TDC zůstává nutná.
+- **Na jiném HW:** postup je stejný na každém kusu (`fpga lin cal` s generátorem Si5356 na desce), tabulka se nikam nepřenáší.
+  Automaticky (bez kabelu) až s relé K_CAL na nové vstupní desce; do té doby kabel CLK_2 → A, CLK_4 → B.

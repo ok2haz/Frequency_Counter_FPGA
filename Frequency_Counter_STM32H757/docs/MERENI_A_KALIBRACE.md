@@ -2329,3 +2329,24 @@ Uvnitr behu 3 je tvar stály i za ohrevu (fit 2 min plati celou hodinu). Souhlas
 kanalu A z ring oscilatoru se neopakuje -> tabulka z velke casti opravuje chybu konkretni RO kalibrace.
 **Pravidlo pro samokalibraci (i na jinem HW): po KAZDE kalibraci TDC premerit tabulku z generatoru (~2 min)
 a ulozit ji s identitou bitstreamu a kalibrace.**
+
+**Večer 2026-12-01 – závislost na kmitočtu, opakovatelnost kalibrace z pinu, ověření korekce na desce:**
+- **Kmitočet (táž kalibrace TDC jako běh 3):** 1 MHz (`1000000.004` – nevhodně P/10 za okno, jen K 4) a 25 MHz (`25000000.102`).
+  Kanál A (velká složka z kalibrace TDC, rms ~490 ps): tvar shodný s 10 MHz, korelace 0,994 (1 MHz) / 0,993 (25 MHz), amplituda 1,01 / 1,06
+  → **na kmitočtu nezávisí**. Kanál B (vlastní chyba jen 30–80 ps): korelace 0,75 / 0,54 → zbytková složka desítek ps závisí na signálu
+  (souhlasí s #366). Při 25 MHz zbývá po fitu fáze 10 ns víc (77 / 64 ps proti ~21 ps při 10 MHz).
+- **Kalibrace z pinu 2× (`tdc cal pin gen mez 200`, 22:14 a 22:27):** 1. pokus A ODMÍTNUT (+484 ‰ proti špatné RO tabulce po studeném
+  startu), B prošel; 2. pokus oba prošly. Tvar B pin1 vs pin2 korelace 0,54, amplituda 0,32× → **ani kalibrace z pinu není opakovatelná.**
+- **Ověření v0.45.39 na desce** (CM7 flash 22:40, `tdc cal` #4, `fpga lin cal 120 keep` – tabulka z událostí: 4 800 značek, nejméně
+  24 v dílu, šum v dílu ~85 ps, rozkmit ~180 ps; `noc_logs/ab_20261201_v39_*`, 15 min každý):
+
+  | σ chyby okna [ps] | 10 MHz vyp | 10 MHz **zap** | 25 MHz zap | 25 MHz vyp |
+  |---|---|---|---|---|
+  | A | 72,6 | **31,1** | 305 | 325 |
+  | B | 57,8 | **26,7** | 240 | 252 |
+  | zbytkový tvar 10 ns rms A / B | 50,6 / 53,4 | **16,9 / 18,8** | 93 / 114 | 94 / 110 |
+
+  Při 10 MHz korekce chybu okna snížila 2,2–2,3×; zbytek tvaru ~17–19 ps = šum tabulky z událostí (~17 ps/díl) → v0.45.40 staví tabulku
+  z těžišť segmentů. Při 25 MHz vládne chyba mimo fázový model 10 ns (zbytek po fitu ~240/175 ps, víc než v dřívějším běhu 25 MHz
+  256/145 ps; HYPOTÉZA přeslech A–B při stejném kmitočtu, #367); korekce tam σ téměř nemění, střední odchylku A/B zmenší
+  z +2,7/−2,5·10⁻¹¹ na +1,3/−0,9·10⁻¹¹.

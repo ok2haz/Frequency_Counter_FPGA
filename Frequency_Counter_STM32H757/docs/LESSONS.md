@@ -6891,3 +6891,23 @@ bitstream 0x0420 (ab_test/) + Si5356 CLK0/1 zpet na 100 MHz (REGMAP z HEAD). Ved
   fan-outem (`tvd_f`), rozdíl kontroly počítání hran o takt po `snap` → raw5 8/8 ≥ +0,305 ns (z min +0,056).
 - **Detekce:** `python tools/pnr_seeds.py run <var> 8` + `report` (sloupec „hlavní zdroje“), simulace topv3* + holdinv.
 - **Stav:** aktivní; ✅ simulace + P&R 8/8, ✅ SRAM na desce 2026-11-29 (`fpga v3 test` PASS, koherence OK, 1PPS 0 odmítnuto)
+
+## L-0323 — Korekční tabulka z měření platí jen pro stav, ze kterého vznikla; šum tabulky řeš agregací vzorků (v0.45.39/40)
+- **Datum:** 2026-12-01
+- **Oblast:** `fpga_freq.c` (`lin_act`, `fpga lin`), `fpga_v3.c` (`fpga_v3_segc_corr`, `fpga_v3_lin_add_seg`)
+- **Symptom:** (1) tabulka chyby podle fáze taktu změřená před `tdc cal` po rekalibraci opravila chybu okna jen 1,7–2,9× místo 6–11×,
+  po power-cyklu vůbec (kanál A 227 → 199 ps); stávající korekce událostí `fpga lin on` přitom zůstávala zapnutá i po nové kalibraci TDC.
+  (2) Na desce zbyl po korekci tvar ~17 ps rms, ačkoli ideální tabulka v simulaci dávala ~1 ps.
+- **Příčina:** (1) zbytkový tvar chyby je z velké části chyba konkrétní kalibrace TDC (RO i z pinu se neopakuje, MERENI 2026-12-01);
+  tabulka je vlastnost dvojice (bitstream, kalibrace TDC), ne desky. (2) tabulka se stavěla z jednotlivých událostí (40/s, šum ~85 ps),
+  za 2 min ~24 vzorků v dílu → šum dílu ~17 ps.
+- **Oprava:** korekce (události i segmenty) platí jen při `s_lin_tdcrun == s_cal_info.runs` (`fpga_freq.c` `lin_act`); tabulka
+  se staví z těžišť segmentů (~10^5 značek, šum ~0,2 ps), v simulaci 2 min → 0,30 ps od očekávané (`fpga_v3_lin_add_seg`).
+- **Pravidlo:** každá korekční tabulka odvozená z měření musí nést identitu stavu, ze kterého vznikla (kalibrace, bitstream,
+  nastavení), a při změně se sama zneplatnit; a měř ji z nejvíc agregovaných vzorků, které cesta nabízí (segment, ne jedna značka).
+- **Detekce:** `fpga lin` → řádek `v0.45.39: platí A/B` (ne po `tdc cal`); host test `t_fpga_v3.c` blok „lin ze segmentu“; mutace
+  `segc:*`, `lin seg:*` v `tests/host/mut_fpga_v3.py`.
+- **Vedlejší:** při volbě testovacího kmitočtu znovu past L-0249 (1 000 000,004 Hz = posun přesně P/10 za okno → jen K ≤ 4);
+  kmitočet testu vždy ověř `tdc_gensweep.py` hlášením „fáze okna se opakuje“, než se pustí hodinový běh.
+- **Commit:** `c39da2a` (v0.45.39), `e1b2ec0` (v0.45.40)
+- **Stav:** aktivní; ✅ host + mutace, ✅ HW v0.45.39 (10 MHz: σ okna A 72,6 → 31,1 ps, B 57,8 → 26,7 ps), ⬜ HW v0.45.40 (tabulka ze segmentů)
