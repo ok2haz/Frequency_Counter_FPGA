@@ -865,12 +865,15 @@ typedef struct {
     uint8_t  act[2];                   /* v0.45.39: korekce se PRAVE uplatnuje (on, tabulka, tataz kalibrace TDC) */
     uint32_t nseg[2];                  /* v0.45.39: segmentu (cesta kmitoctu) s korekci */
     uint32_t n[2];                     /* znacek v poslednim sberu */
+    uint32_t nseg_cal[2];              /* v0.45.40: segmentu v poslednim sberu (tabulka z tezist segmentu) */
     int16_t  tab[2][FPGA_V3_LIN_NB];               /* [jednotky T/16384], stredy dilu */
 } fpga_lin_info_t;
 void     fpga_freq_lin_start(double tu_a, double tu_b);   /* perioda generatoru na A / B [jednotky T/16384] */
 void     fpga_freq_lin_stop(void);
 /* tabulka z posledniho sberu (po stop); 0 = malo dat */
 int      fpga_freq_lin_result(uint8_t ch, uint32_t nmin, int16_t tab[FPGA_V3_LIN_NB], fpga_v3_lin_res_t *res);
+/* v0.45.40: totez z tezist segmentu (fpga_v3_lin_add_seg), soubezne se sberem udalosti */
+int      fpga_freq_lin_result_seg(uint8_t ch, uint32_t nmin, int16_t tab[FPGA_V3_LIN_NB], fpga_v3_lin_res_t *res);
 void     fpga_freq_lin_set(uint8_t ch, const int16_t tab[FPGA_V3_LIN_NB]);
 void     fpga_freq_lin_enable(int on);
 void     fpga_freq_lin_info(fpga_lin_info_t *o);

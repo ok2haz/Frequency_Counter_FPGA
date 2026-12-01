@@ -1343,6 +1343,7 @@ static uint32_t       s_lin_tdcrun = 0u, s_lin_ncorr = 0u;
  * v LSQ okna, fpga_v3_segc_corr). Korekce (udalosti i segmenty) plati JEN pri te kalibraci TDC, se kterou se tabulka
  * merila (2026-12-01: kazda kalibrace z ring oscilatoru tvar meni, po power-cyklu u A az 3x). */
 static fpga_v3_segc_t s_segc[2];
+static fpga_v3_lin_t  s_lin_sacc[2];                    /* v0.45.40: sber z tezist segmentu (fpga_v3_lin_add_seg) */
 static fpga_tdccal_info_t s_cal_info;                   /* definice nize (sluzba kalibrace TDC) */
 static inline int lin_act(uint8_t c)
 {
@@ -1730,6 +1731,13 @@ static void s3_take_records(uint32_t n_ok)
         s3_grp.segc[0] = lin_act(0u) ? &s_segc[0] : NULL;   /* v0.45.39: korekce teziste segmentu (grp_init ji nuluje) */
         s3_grp.segc[1] = lin_act(1u) ? &s_segc[1] : NULL;
         const int got = fpga_v3_grp_feed(&s3_grp, &s3_rec[i0 + i], clk, &w);
+        {   /* v0.45.40: sber tabulky z tezist segmentu (rozbaleny X0/T0 prave zpracovaneho zaznamu z grp_feed) */
+            const fpga_v3_rec_t *r = &s3_rec[i0 + i];
+            if (s_lin_meas && r->n > 0u && !(r->flags & FPGA_V3_R_INVALID) && FPGA_V3_REC_PLOG2(r) == 0u) {
+                const uint8_t c = (uint8_t)(r->ch & 1u);
+                fpga_v3_lin_add_seg(&s_lin_sacc[c], s3_grp.c[c].x_prev, s3_grp.c[c].t_prev, r);
+            }
+        }
         if (got && (w.ch & 1u) != (s3_chan & 1u)) {
             /* v0.44.5 (STATUS #361): okno druheho kanalu i samostatne -- vydava se jen s oknem vybraneho kanalu, takze
              * bez signalu na vybranem by se druhy kanal neukazal vubec. Delka okna stejne jako v s3_win_to_meas. */
@@ -3745,6 +3753,8 @@ void fpga_freq_lin_start(double tu_a, double tu_b)
     s_lin_meas = 0u;
     fpga_v3_lin_init(&s_lin_acc[0], tu_a);
     fpga_v3_lin_init(&s_lin_acc[1], tu_b);
+    fpga_v3_lin_init(&s_lin_sacc[0], tu_a);
+    fpga_v3_lin_init(&s_lin_sacc[1], tu_b);
     s_lin_meas = 1u;                                     /* FpgaTask: s3e_apply zapne udalosti, s3e_rec pridava */
 }
 
@@ -3757,6 +3767,12 @@ int fpga_freq_lin_result(uint8_t ch, uint32_t nmin, int16_t tab[FPGA_V3_LIN_NB],
 {
     if (ch > 1u || s_lin_meas) return 0;                /* volat az po fpga_freq_lin_stop (a ~1 pollu FpgaTasku) */
     return fpga_v3_lin_table(&s_lin_acc[ch], nmin, tab, res);
+}
+
+int fpga_freq_lin_result_seg(uint8_t ch, uint32_t nmin, int16_t tab[FPGA_V3_LIN_NB], fpga_v3_lin_res_t *res)
+{
+    if (ch > 1u || s_lin_meas) return 0;
+    return fpga_v3_lin_table(&s_lin_sacc[ch], nmin, tab, res);
 }
 
 void fpga_freq_lin_set(uint8_t ch, const int16_t tab[FPGA_V3_LIN_NB])
@@ -3784,6 +3800,7 @@ void fpga_freq_lin_info(fpga_lin_info_t *o)
     o->ncorr = s_lin_ncorr;
     for (uint8_t c = 0; c < 2u; c++) { o->act[c] = (uint8_t)lin_act(c); o->nseg[c] = s3_grp.segc_n[c]; }
     o->n[0] = s_lin_acc[0].N; o->n[1] = s_lin_acc[1].N;
+    o->nseg_cal[0] = s_lin_sacc[0].N; o->nseg_cal[1] = s_lin_sacc[1].N;
     memcpy(o->tab, s_lin_tab, sizeof o->tab);
 }
 

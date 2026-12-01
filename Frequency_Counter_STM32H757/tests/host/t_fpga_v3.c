@@ -1119,6 +1119,51 @@ int main(void)
               (int)fpga_v3_lin_corr(tab, 5000u));
         rr.n = 0u;
         CHECK(fpga_v3_segc_corr(&sc, &rr) == 0.0, "segc prazdny zaznam");
+
+        /* v0.45.40: tabulka z TEZIST SEGMENTU (fpga_v3_lin_add_seg) z emulatoru s touz chybou musi sedet s ocekavanou
+         * tabulkou tab (funkce namerene faze); rozbaleny X0/T0 bere z G.c[ch] po fpga_v3_grp_feed jako ovladac */
+        {
+            const double f = 10e6 + 0.041;
+            static fpga_v3_lin_t LS[2];
+            const double tu = 16384.0 * 1e8 / f;                     /* perioda signalu [T/16384] pri taktu 100 MHz */
+            fpga_v3_lin_init(&LS[0], tu); fpga_v3_lin_init(&LS[1], tu);
+            fpga_v3_emu_init(&E, f, f, 80.0, 4242u);                  /* sum jedne znacky 80 ps jako na desce */
+            for (int c = 0; c < 2; c++) for (int k = 0; k < 3; k++) { E.ph_a[c][k] = pa[k]; E.ph_b[c][k] = pb[k]; }
+            fpga_v3_grp_init(&G, 10u);
+            uint32_t expect = 0, fr = 0;
+            for (uint32_t s2 = 0; s2 < 4800u; s2 += 6) {             /* 2 min po 25 ms */
+                for (int q = 0; q < 6; q++) fpga_v3_emu_segment(&E);
+                fpga_v3_emu_frame(&E, F);
+                fr++;
+                fpga_v3_hdr_t h; uint32_t n_ok = 0;
+                if (fpga_v3_parse(F, &h, R, &n_ok) != FPGA_V3_OK) { fails++; break; }
+                for (uint32_t i = 0; i < n_ok; i++) {
+                    fpga_v3_win_t w;
+                    (void)fpga_v3_grp_feed(&G, &R[i], h.clk_mhz, &w);
+                    const uint8_t c = (uint8_t)(R[i].ch & 1u);
+                    if (R[i].n > 0u && !(R[i].flags & FPGA_V3_R_INVALID))
+                        fpga_v3_lin_add_seg(&LS[c], G.c[c].x_prev, G.c[c].t_prev, &R[i]);
+                }
+                expect = h.rec_first + n_ok;
+                fpga_v3_build_ack(M, fr, expect);
+                fpga_v3_emu_rx(&E, M);
+            }
+            for (int c = 0; c < 2; c++) {
+                int16_t ts[FPGA_V3_LIN_NB];
+                fpga_v3_lin_res_t lr;
+                const int ok = fpga_v3_lin_table(&LS[c], 20u, ts, &lr);
+                double mu = 0.0, sq = 0.0;
+                for (uint32_t k = 0; k < FPGA_V3_LIN_NB; k++) mu += (double)tab[k];
+                mu /= (double)FPGA_V3_LIN_NB;
+                for (uint32_t k = 0; k < FPGA_V3_LIN_NB; k++) { const double dd = (double)ts[k] - ((double)tab[k] - mu); sq += dd * dd; }
+                const double rmsd = sqrt(sq / (double)FPGA_V3_LIN_NB) * up;
+                printf("  lin ze segmentu %c: segmentu %u (nejmene v dilu %u), rozdil od ocekavane tabulky rms %.2f ps, "
+                       "rozptyl v dilu %.1f ps, drift %.2f ps/1e9 hran\n", 'A' + c, (unsigned)lr.n, (unsigned)lr.nmin, rmsd,
+                       lr.rms_in * up, lr.drift * up);
+                CHECK(ok && lr.n >= 2000u && rmsd < 3.0, "lin ze segmentu %c: ok %d, segmentu %u, rozdil %.2f ps", 'A' + c, ok,
+                      (unsigned)lr.n, rmsd);
+            }
+        }
     }
 
     printf(fails ? "FAIL (%d)\n" : "PASS\n", fails);

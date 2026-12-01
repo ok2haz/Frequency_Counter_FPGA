@@ -423,7 +423,8 @@ static void uart_lin_cal(unsigned sec, int keep)
 		if (s % 30u == 0u) {
 			fpga_lin_info_t li;
 			fpga_freq_lin_info(&li);
-			printf("  %u s: znacek A %lu, B %lu\n", s, (unsigned long)li.n[0], (unsigned long)li.n[1]);
+			printf("  %u s: znacek A %lu, B %lu | segmentu A %lu, B %lu\n", s, (unsigned long)li.n[0], (unsigned long)li.n[1],
+			       (unsigned long)li.nseg_cal[0], (unsigned long)li.nseg_cal[1]);
 		}
 	}
 	fpga_freq_lin_stop();
@@ -442,12 +443,26 @@ static void uart_lin_cal(unsigned sec, int keep)
 		uart_regr_fmt(a3, sizeof a3, r.rms * up, 1);
 		uart_regr_fmt(a4, sizeof a4, r.drift * up, 1);
 		/* sum uvnitr dilu u koherentniho generatoru ~100 ps; nekoherentni signal (jiny zdroj na vstupu) desitky ns */
-		const int valid = ok && r.n >= 2000u && r.rms_in * up < 300.0;
+		const int valid = ok && r.n >= 2000u && r.rms_in * up < 300.0;       /* tabulka z udalosti (zaloha, viz nize) */
 		printf("  kanal %c: znacek %lu (nejmene v dilu %lu), sum uvnitr dilu %s ps, chyba podle faze spicka-spicka %s ps "
 		       "(rms %s ps), drift %s ps / 1e9 hran -> %s\n", 'A' + c, (unsigned long)r.n, (unsigned long)r.nmin, a1, a2, a3, a4,
-		       valid ? "TABULKA NASTAVENA" : (ok ? "ODMITNUTO (sum > 300 ps: neni generator na vstupu?)"
+		       valid ? "platna" : (ok ? "ODMITNUTO (sum > 300 ps: neni generator na vstupu?)"
 		                                          : "ODMITNUTO (malo dat: v nekterem dilu < 20 znacek, prodluz `fpga lin cal <s>`)"));
-		if (valid) { fpga_freq_lin_set((uint8_t)c, t); good++; }
+		/* v0.45.40 (STATUS #369): tabulka z tezist segmentu (sum ~0,2 ps na vzorek proti ~85 ps jedne udalosti) ma prednost;
+		 * udalosti zustavaji jako zaloha (napr. predelicka P > 1, kde se segmenty nesbiraji) */
+		int16_t ts[FPGA_V3_LIN_NB];
+		fpga_v3_lin_res_t rs;
+		const int oks = fpga_freq_lin_result_seg((uint8_t)c, 20u, ts, &rs);
+		const int vs = oks && rs.n >= 500u && rs.rms_in * up < 300.0;
+		uart_regr_fmt(a1, sizeof a1, rs.rms_in * up, 1);
+		uart_regr_fmt(a2, sizeof a2, rs.pp * up, 0);
+		uart_regr_fmt(a3, sizeof a3, rs.rms * up, 1);
+		uart_regr_fmt(a4, sizeof a4, rs.drift * up, 1);
+		printf("  kanal %c ze segmentu: segmentu %lu (nejmene v dilu %lu), rozptyl uvnitr dilu %s ps, spicka-spicka %s ps "
+		       "(rms %s ps), drift %s ps / 1e9 hran -> %s\n", 'A' + c, (unsigned long)rs.n, (unsigned long)rs.nmin, a1, a2, a3, a4,
+		       vs ? "TABULKA NASTAVENA (prednost pred udalostmi)" : "neplatna, plati tabulka z udalosti");
+		if (vs) { fpga_freq_lin_set((uint8_t)c, ts); good++; }
+		else if (valid) { fpga_freq_lin_set((uint8_t)c, t); good++; }
 	}
 	if (!keep) for (int c = 0; c < 2; c++) si5356_gen_request_frac((unsigned)c, sv_f[c], sv_m[c], sv_on[c] != 0u);
 	/* t375b: tabulka zmerena pri jednom nastaveni generatoru intervalu A->B pri jinem NEPOMOHLA (sigma 232 -> 234 ps, 194 ->

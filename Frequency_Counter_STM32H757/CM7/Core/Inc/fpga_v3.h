@@ -569,6 +569,10 @@ typedef struct {
 double   fpga_v3_lin_tu(uint32_t p1, uint32_t p2, uint32_t p3, uint8_t rexp);
 void     fpga_v3_lin_init(fpga_v3_lin_t *L, double tu);
 void     fpga_v3_lin_add(fpga_v3_lin_t *L, uint64_t x, uint64_t t_u);
+/* v0.45.40 (STATUS #369): vzorek = TEZISTE SEGMENTU r (x_u, t_u = rozbaleny index a cas jeho prvni znacky). Segment
+ * koherentniho generatoru ma ~10^5 znacek ve skoro stejne fazi -> sum teziste ~0,2 ps proti ~85 ps jedne udalosti, tabulka
+ * za 2 min bez sumu dilu. Jen predelicka P 1 (x = nedelene hrany, tu = perioda generatoru). */
+void     fpga_v3_lin_add_seg(fpga_v3_lin_t *L, uint64_t x_u, uint64_t t_u, const fpga_v3_rec_t *r);
 /* tabulka e(phi) [jednotky, stredy dilu, prumer pres dily 0]. @return 0 = malo dat (nejmene v dilu < nmin_req) */
 int      fpga_v3_lin_table(const fpga_v3_lin_t *L, uint32_t nmin_req, int16_t tab[FPGA_V3_LIN_NB], fpga_v3_lin_res_t *res);
 /* chyba znacky s casem t_u z tabulky (linearni interpolace mezi stredy dilu, periodicky) [jednotky]; korekce = t_u - vysledek */

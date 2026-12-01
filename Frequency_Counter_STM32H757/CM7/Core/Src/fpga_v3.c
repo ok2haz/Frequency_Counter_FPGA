@@ -1045,6 +1045,23 @@ void fpga_v3_lin_add(fpga_v3_lin_t *L, uint64_t x, uint64_t t_u)
     L->N++; L->S_d += dg; L->S_dd += dg * dg; L->S_r += r; L->S_dr += dg * r;
 }
 
+void fpga_v3_lin_add_seg(fpga_v3_lin_t *L, uint64_t x_u, uint64_t t_u, const fpga_v3_rec_t *r)
+{
+    if (!(L->tu > 0.0) || r->n == 0u) return;
+    const double n = (double)r->n;
+    const double xc = (double)r->sx / n, tc = (double)r->st / n;        /* teziste proti prvni znacce [hrany, jednotky] */
+    if (!L->have) { L->have = 1u; L->t0 = t_u; L->x0 = x_u; }
+    const double d = (double)(int64_t)(x_u - L->x0) + xc;
+    const double rr = (double)(int64_t)(t_u - L->t0) + tc - d * L->tu;
+    const double dg = d * 1e-9;
+    double ph = fmod((double)(t_u & 0x3FFFu) + fmod(tc, 16384.0), 16384.0);   /* namerena faze teziste */
+    if (ph < 0.0) ph += 16384.0;
+    uint32_t k = (uint32_t)(ph * (double)FPGA_V3_LIN_NB / 16384.0);
+    if (k >= FPGA_V3_LIN_NB) k = FPGA_V3_LIN_NB - 1u;
+    L->n[k]++; L->s[k] += rr; L->ss[k] += rr * rr; L->sd[k] += dg;
+    L->N++; L->S_d += dg; L->S_dd += dg * dg; L->S_r += rr; L->S_dr += dg * rr;
+}
+
 int fpga_v3_lin_table(const fpga_v3_lin_t *L, uint32_t nmin_req, int16_t tab[FPGA_V3_LIN_NB], fpga_v3_lin_res_t *res)
 {
     fpga_v3_lin_res_t o;

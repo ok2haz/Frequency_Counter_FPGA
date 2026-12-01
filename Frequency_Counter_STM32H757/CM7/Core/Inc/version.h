@@ -324,6 +324,9 @@
  * SET_CONFIG 0x09 skladany z parovani a hran (bit2 = A invertovany, FPGA FW 0x050D, CAPS bit26); invertovany B smi mit
  * predelicku (P 1 se vynucuje jen pri B z pinu A). IPC beze zmeny. */
 /* v0.45.34 (2026-11-27) = korekce sirky pulzu zvlast pro hranu A (`fpga pw corr <high_ps> <low_ps>`, nepersistuje se). */
+/* v0.45.40 (2026-12-01, STATUS #369) = `fpga lin cal` stavi tabulku i z TEZIST SEGMENTU (fpga_v3_lin_add_seg; sum vzorku
+ * ~0,2 ps proti ~85 ps jedne udalosti, na desce v0.45.39 zbyl po korekci tvar ~17 ps = sum tabulky z udalosti za 2 min);
+ * ma prednost, udalosti jsou zaloha (P > 1). IPC beze zmeny. */
 /* v0.45.39 (2026-12-01, STATUS #369) = korekce chyby casovani podle faze taktu (`fpga lin`) i na cestu KMITOCTU: teziste
  * segmentu v LSQ okna (fpga_v3_segc_corr, docs/audit/2026-12-01_sw-korekce-faze.md); korekce udalosti i segmentu plati
  * jen pri kalibraci TDC, se kterou se tabulka merila. Emulator: chyba znacky podle faze (ph_a/ph_b). IPC beze zmeny. */
@@ -336,7 +339,7 @@
 #define FW_NAME          "gpsdo-ui"
 #define FW_VERSION_MAJOR 0
 #define FW_VERSION_MINOR 45
-#define FW_VERSION_PATCH 39
+#define FW_VERSION_PATCH 40
 /* retezec se ODVOZUJE z cisel (v0.39.1 hlasil "v0.39.0", protoze se zvysilo jen PATCH) */
 #define FW_VER_S_(x)     #x
 #define FW_VER_S(x)      FW_VER_S_(x)
