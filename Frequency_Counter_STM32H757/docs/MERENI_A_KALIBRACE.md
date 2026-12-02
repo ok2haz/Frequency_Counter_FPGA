@@ -2397,3 +2397,13 @@ a ulozit ji s identitou bitstreamu a kalibrace.**
   Přeslech závisí na signálu na druhém kanálu, tabulka jedné proměnné ho opravit neumí; pro shodný kmitočet na A i B (interval A → B,
   porovnání dvou 10 MHz) zůstává soustavnou chybou 30–50 ps rms podle odstupu. Kalibrační tabulka z A+B navíc nesla přeslech jednoho
   náhodného odstupu (proto 15minutový test po ní vyšel výborně a po přeprogramování generátoru už ne).
+- **v0.45.42 na desce** (`678eb3e`, CM7 flash 07:23, po resetu STM nová kalibrace TDC #2 – kanál A z RO vyšel špatně, tabulka A
+  rms 176 ps; B 48 ps): `fpga lin cal 300` = nový výchozí sběr po kanálech (2 × 300 s, druhý výstup vypnutý), obě tabulky nastaveny,
+  generátor vrácen. Ověření 15 min, `noc_logs/ab_20261202_v42_*`:
+
+  | σ chyby okna | vyp (odstup A → B 58 ns) | **zap** (58 ns) | **zap po přeprogramování** (98 ns) |
+  |---|---|---|---|
+  | A | 170,5 ps | **44,5 ps** | **25,2 ps** |
+  | B | 80,1 ps | **31,1 ps** | **31,1 ps** |
+
+  Korekce funguje při libovolném odstupu A–B (tabulka z A+B ne); zbytek (A 25–45, B 31 ps) = přeslech podle odstupu + podlaha ~15–23 ps.

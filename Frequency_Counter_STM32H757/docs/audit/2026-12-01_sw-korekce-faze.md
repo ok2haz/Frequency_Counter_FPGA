@@ -98,3 +98,6 @@ Do regrese okna vstupuje těžiště segmentu `T = ST/n` proti `X = SX/n`. Znač
   ⬜ Zabudovat do `fpga lin cal` (dnes ručně) – kanál, který nemá signál, se odmítne a ponechá si předchozí tabulku.
 - **Přeslech A ↔ B (30–50 ps rms podle odstupu) SW tabulkou jedné proměnné opravit nejde**; souvisí s #367 a #382 (vypnutí nepoužitého kanálu).
   Při různých kmitočtech na A a B se zprůměruje do šumu, při stejném zůstává soustavný.
+- **v0.45.42 (`678eb3e`):** `fpga lin cal [s]` sbírá po kanálech (2 × s, druhý výstup vypnutý), `spolu` = původní A+B naráz.
+  HW 2026-12-02: σ okna A 170,5 → 44,5 / 25,2 ps, B 80,1 → 31,1 / 31,1 ps při dvou různých odstupech A–B – postup pro jiný HW je
+  tedy `fpga lin cal` (kabely CLK_2 → A, CLK_4 → B, ≥ 300 s na kanál) po každé kalibraci TDC a `fpga lin on`.

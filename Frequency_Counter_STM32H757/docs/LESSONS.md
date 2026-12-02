@@ -6928,5 +6928,5 @@ bitstream 0x0420 (ab_test/) + Si5356 CLK0/1 zpet na 100 MHz (REGMAP z HEAD). Ved
   (fáze sousedního kanálu, nastavení zdroje); a dřív než začneš hledat drift, porovnej poslední minuty dobrého běhu s prvními minutami špatného –
   skok ukáže na událost mezi nimi.
 - **Detekce:** `tdc_tabtab.py stara.txt nova.txt` (dvě `fpga lin tab`), rozdíl rms > ~6 ps = jiný stav.
-- **Commit:** (tento docs commit)
-- **Stav:** aktivní; ⬜ automatický postup po kanálech v `fpga lin cal`
+- **Commit:** `4e5719d` (měření), `678eb3e` (v0.45.42: `fpga lin cal` po kanálech, `spolu` = původní)
+- **Stav:** aktivní; ✅ HW v0.45.42 2026-12-02 (σ okna A 170,5 → 44,5 / 25,2 ps, B 80,1 → 31,1 / 31,1 ps při odstupech 58 / 98 ns)
