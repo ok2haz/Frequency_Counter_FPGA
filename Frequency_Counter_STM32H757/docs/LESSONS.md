@@ -6915,3 +6915,18 @@ bitstream 0x0420 (ab_test/) + Si5356 CLK0/1 zpet na 100 MHz (REGMAP z HEAD). Ved
   odvozuj z veličiny, která mezery snáší (index hrany × perioda ST/SX), a emulátor musí modelovat i vynechané vzorky (`gap_frac`),
   jinak test projde na ideálních datech a na desce ne.
 - **Stav:** aktivní; ✅ host + mutace, ✅ HW v0.45.41 (10 MHz, sběr 300 s: σ okna A 57,8 → 22,2 ps, B 93,4 → 20,8 ps; tvar podle fáze 10–13× menší)
+
+## L-0324 — Kalibrační tabulka změřená se dvěma kanály naráz nese i přeslech; „keep“ nestačí (v0.45.41, měření)
+- **Datum:** 2026-12-02
+- **Oblast:** postup `fpga lin cal` (UART), generátor Si5356 CLK2/CLK4, `docs/audit/data/2026-10-29_kanal_b/tdc_tabtab.py`
+- **Symptom:** korekce s tabulkou z A+B dala 15 min po sběru tvar 8/9 ps, ve 4h běhu hned potom 49/75 ps – po celou dobu stejně, bez rekalibrace TDC.
+- **Příčina:** mezi testy se přeprogramoval generátor (25 MHz a zpět) a změnil se odstup výstupů A → B; přeslech mezi kanály (30–50 ps rms)
+  je funkcí toho odstupu a byl v tabulce zapečený. Volba `keep` chrání odstup jen do příštího zápisu do generátoru.
+- **Oprava:** postup – tabulku každého kanálu měřit s vypnutým druhým výstupem (opakovatelné na 4–5 ps i přes přeprogramování). Kód beze změny
+  (⬜ zabudovat do `fpga lin cal`).
+- **Pravidlo:** u korekční tabulky ověř nejen opakovatelnost sběru za sebou, ale i po **změně každého stavu, který měření neřídí, ale ovlivňuje**
+  (fáze sousedního kanálu, nastavení zdroje); a dřív než začneš hledat drift, porovnej poslední minuty dobrého běhu s prvními minutami špatného –
+  skok ukáže na událost mezi nimi.
+- **Detekce:** `tdc_tabtab.py stara.txt nova.txt` (dvě `fpga lin tab`), rozdíl rms > ~6 ps = jiný stav.
+- **Commit:** (tento docs commit)
+- **Stav:** aktivní; ⬜ automatický postup po kanálech v `fpga lin cal`

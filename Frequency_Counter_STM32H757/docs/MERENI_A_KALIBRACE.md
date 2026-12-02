@@ -2370,3 +2370,30 @@ a ulozit ji s identitou bitstreamu a kalibrace.**
   | A / B tvar podle faze 10 ns (rms) | 86,4 / 116,1 ps | **8,2 / 8,9 ps** (10-13x) |
 
   Zbytek ~21 ps = podlaha mimo fazovy model (fit bez korekce nechava tez 17-18 ps). **Fazove zavisla chyba je odstranena.**
+
+**2026-12-02 – 4 h s korekcí zapnutou a příčina, proč nevyšla: tvar chyby závisí na vzájemné fázi A a B (přeslech, #367):**
+- **Noční běh 01:49–05:49** (`noc_logs/ab_20261202_v41_long_on`, v0.45.41, tabulka z 01:11 při TDC cal #6, korekce ZAP a platná celou dobu,
+  577 018 opravených segmentů, žádná teplotní rekalibrace, deska FPGA 34,9–35,6 °C): σ okna A 68–70 ps, B 47 ps, tvar podle fáze rms
+  A 49 / B 75 ps – po hodinách i čtvrthodinách **stejné**, ale jinde než 15minutový test z 01:32–01:47 (22,2 / 20,8 ps, tvar 8 / 9 ps).
+  Skok je mezi 01:47 a 01:49 (poslední 3 min testu A 21,5 ps, první 2 min noci A 77,8 ps).
+- **Mezi tím skript přeprogramoval generátor** (`gen 2/4 25000000.102` a zpět na `10000000.041`). Odstup výstupů CLK2 → CLK4 se tím mění
+  náhodně (`fpga ab`: 18,6 ns, 79,2 ns, −0,9 ns, 39,3 ns po čtyřech přeprogramováních).
+- **Vyloučeno:** čas a teplota (tvar 4 h beze změny), opakovatelnost sběru (dvě tabulky po sobě: rozdíl rms A 4,9 / B 4,3 ps, korelace 0,997),
+  přepnutí předděličky B auto → 0 (rozdíl 5,1 / 2,9 ps), `fpga lin on` (jen příznak).
+- **Potvrzeno:** po přeprogramování generátoru se tabulka změní o rms A 22–49 ps, B 59–64 ps (nástroj `tdc_tabtab.py`).
+- **Tabulka po kanálech (druhý výstup generátoru vypnutý, `gen 4 off` / `gen 2 off`):** rms A 43, B 46 ps a **opakovatelná i přes přeprogramování
+  generátoru** (dvě kola: rozdíl rms A 4,2 / B 4,5 ps, korelace 0,995). Část tabulky z přeslechu (tabulka A+B − tabulka po kanálech):
+
+  | odstup A → B | A | B |
+  |---|---|---|
+  | 18,6 ns | 47,5 ps | 43,7 ps |
+  | 79,2 ns | 38,8 ps | 48,3 ps |
+  | −0,9 ns | 31,4 ps | 29,1 ps |
+
+  Přeslech působí **oběma směry** a i při hranách téměř na sobě.
+- **Ověření tabulek po kanálech s oběma kanály zapnutými** (odstup 39,3 ns, 15 min vyp / zap, `noc_logs/ab_20261202_solo_*`): σ okna
+  A 56,3 → **25,2 ps**, B 93,4 → 75,6 ps; tvar B zůstává rms ~106 ps (přeslech z A při tomto odstupu).
+- **Důsledek:** kalibrovat **každý kanál zvlášť** (druhý výstup generátoru vypnutý) – to je vlastnost TDC a dá se přenést na jiný kus.
+  Přeslech závisí na signálu na druhém kanálu, tabulka jedné proměnné ho opravit neumí; pro shodný kmitočet na A i B (interval A → B,
+  porovnání dvou 10 MHz) zůstává soustavnou chybou 30–50 ps rms podle odstupu. Kalibrační tabulka z A+B navíc nesla přeslech jednoho
+  náhodného odstupu (proto 15minutový test po ní vyšel výborně a po přeprogramování generátoru už ne).

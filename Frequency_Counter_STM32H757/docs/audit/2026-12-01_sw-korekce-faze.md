@@ -88,3 +88,13 @@ Do regrese okna vstupuje těžiště segmentu `T = ST/n` proti `X = SX/n`. Znač
   cast znacek chybi (maska CS). Na desce B: sigma okna 63,8 -> 26,7 ps, tvar podle faze 4,4x mensi. Sber `fpga lin cal` aspon 300 s.
 - **HW, sber 300 s, oba kanaly (v0.45.41):** sigma okna A 57,8 -> 22,2 ps, B 93,4 -> 20,8 ps; tvar podle faze 10-13x mensi
   (A 8,2, B 8,9 ps rms). Zbytek ~21 ps = chyba mimo fazovy model (dalsi krok: 25 MHz / presluch A-B #367).
+
+## 2026-12-02: tabulka závisí na vzájemné fázi A a B (přeslech)
+
+- 4 h s korekcí: tvar chyby se časem ani teplotou nemění, ale tabulka změřená s A i B na generátoru platí jen pro **odstup výstupů A → B**,
+  při kterém vznikla. Přeprogramování Si5356 odstup mění náhodně a tabulka se změní o 22–64 ps rms (MERENI 2026-12-02).
+- **Tabulka po kanálech** (druhý výstup vypnutý) je opakovatelná na 4–5 ps i přes přeprogramování → **správný postup samokalibrace**
+  (i na jiném HW): `gen 4 off` + `fpga lin cal 300 keep` (platí A), `gen 4 on`, `gen 2 off` + `fpga lin cal 300 keep` (platí B), `gen 2 on`.
+  ⬜ Zabudovat do `fpga lin cal` (dnes ručně) – kanál, který nemá signál, se odmítne a ponechá si předchozí tabulku.
+- **Přeslech A ↔ B (30–50 ps rms podle odstupu) SW tabulkou jedné proměnné opravit nejde**; souvisí s #367 a #382 (vypnutí nepoužitého kanálu).
+  Při různých kmitočtech na A a B se zprůměruje do šumu, při stejném zůstává soustavný.
