@@ -86,3 +86,5 @@ Do regrese okna vstupuje těžiště segmentu `T = ST/n` proti `X = SX/n`. Znač
 
 - **v0.45.41 (`786957c`, oprava v0.45.39/40):** faze znacek segmentu z indexu hrany (perioda ST/SX mod takt) misto casu teziste --
   cast znacek chybi (maska CS). Na desce B: sigma okna 63,8 -> 26,7 ps, tvar podle faze 4,4x mensi. Sber `fpga lin cal` aspon 300 s.
+- **HW, sber 300 s, oba kanaly (v0.45.41):** sigma okna A 57,8 -> 22,2 ps, B 93,4 -> 20,8 ps; tvar podle faze 10-13x mensi
+  (A 8,2, B 8,9 ps rms). Zbytek ~21 ps = chyba mimo fazovy model (dalsi krok: 25 MHz / presluch A-B #367).

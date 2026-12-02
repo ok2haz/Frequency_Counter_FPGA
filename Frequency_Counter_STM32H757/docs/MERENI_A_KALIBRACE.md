@@ -2360,3 +2360,13 @@ a ulozit ji s identitou bitstreamu a kalibrace.**
   tvar podle faze 59,0 -> 13,5 ps** (4,4x), zbytek = podlaha mimo fazovy model (~19-20 ps). A tabulka odmitnuta (sber 120 s -> v dilu
   18 < 20 vzorku), A bez korekce 53,4 / 53,4 ps = kontrola. Na desce je rozptyl teziste v dilu ~90 ps (slozka 100 ns), sber tedy
   aspon vychozich 300 s. Data `noc_logs/ab_20261201_v40_*`, `_v41_*`.
+- **v0.45.41, sber 300 s (01:15-01:47, `noc_logs/ab_20261201_v41b_*`), oba kanaly s tabulkou ze segmentu (12 000 segmentu, nejmene
+  59 / 34 v dilu; tabulka A z udalosti odmitnuta -- v nekterem dilu 0 udalosti):**
+
+  | | vyp | **zap** |
+  |---|---|---|
+  | A sigma okna | 57,8 ps | **22,2 ps** (2,6x) |
+  | B sigma okna | 93,4 ps | **20,8 ps** (4,5x) |
+  | A / B tvar podle faze 10 ns (rms) | 86,4 / 116,1 ps | **8,2 / 8,9 ps** (10-13x) |
+
+  Zbytek ~21 ps = podlaha mimo fazovy model (fit bez korekce nechava tez 17-18 ps). **Fazove zavisla chyba je odstranena.**

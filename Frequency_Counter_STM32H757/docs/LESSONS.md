@@ -6914,4 +6914,4 @@ bitstream 0x0420 (ab_test/) + Si5356 CLK0/1 zpet na 100 MHz (REGMAP z HEAD). Ved
   jenže část značek chybí (maska CS) a těžiště neleží na hraně → biny rozmazané, tabulka 0,55×. **Pravidlo:** fázi agregovaného vzorku
   odvozuj z veličiny, která mezery snáší (index hrany × perioda ST/SX), a emulátor musí modelovat i vynechané vzorky (`gap_frac`),
   jinak test projde na ideálních datech a na desce ne.
-- **Stav:** aktivní; ✅ host + mutace, ✅ HW v0.45.41 (10 MHz, kanál B: σ okna 63,8 → 26,7 ps, tvar 59 → 13,5 ps; A kontrola beze změny)
+- **Stav:** aktivní; ✅ host + mutace, ✅ HW v0.45.41 (10 MHz, sběr 300 s: σ okna A 57,8 → 22,2 ps, B 93,4 → 20,8 ps; tvar podle fáze 10–13× menší)
