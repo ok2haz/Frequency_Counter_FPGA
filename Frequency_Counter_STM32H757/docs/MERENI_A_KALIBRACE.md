@@ -2407,3 +2407,15 @@ a ulozit ji s identitou bitstreamu a kalibrace.**
   | B | 80,1 ps | **31,1 ps** | **31,1 ps** |
 
   Korekce funguje při libovolném odstupu A–B (tabulka z A+B ne); zbytek (A 25–45, B 31 ps) = přeslech podle odstupu + podlaha ~15–23 ps.
+
+  3 × 1 h (08:25–11:27, korekce zap, každou hodinu přeprogramovaný generátor = nový odstup A–B, TDC bez rekalibrace, 0 děr,
+  `noc_logs/ab_20261202_v42_h1..h3`):
+
+  | hodina | odstup A → B | σ okna A | σ okna B |
+  |---|---|---|---|
+  | 1 | 18,0 ns | 63,8 ps | 40,0 ps |
+  | 2 | 58,2 ns | 43,0 ps | 31,1 ps |
+  | 3 | 18,1 ns | 63,8 ps | 37,1 ps |
+
+  Tabulky po kanálech drží hodinu po hodině (bez korekce A 170,5 / B 80,1 ps). Stejný odstup (h1, h3) dal A na desetinu ps
+  stejně → zbytek je deterministický přeslech A–B podle odstupu (#367), ne drift tabulky.

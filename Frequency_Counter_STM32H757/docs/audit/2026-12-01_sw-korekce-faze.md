@@ -101,3 +101,15 @@ Do regrese okna vstupuje těžiště segmentu `T = ST/n` proti `X = SX/n`. Znač
 - **v0.45.42 (`678eb3e`):** `fpga lin cal [s]` sbírá po kanálech (2 × s, druhý výstup vypnutý), `spolu` = původní A+B naráz.
   HW 2026-12-02: σ okna A 170,5 → 44,5 / 25,2 ps, B 80,1 → 31,1 / 31,1 ps při dvou různých odstupech A–B – postup pro jiný HW je
   tedy `fpga lin cal` (kabely CLK_2 → A, CLK_4 → B, ≥ 300 s na kanál) po každé kalibraci TDC a `fpga lin on`.
+
+  3 × 1 h (08:25–11:27, korekce zap, každou hodinu přeprogramovaný generátor = nový odstup A–B, TDC bez rekalibrace, 0 děr,
+  `noc_logs/ab_20261202_v42_h1..h3`):
+
+  | hodina | odstup A → B | σ okna A | σ okna B |
+  |---|---|---|---|
+  | 1 | 18,0 ns | 63,8 ps | 40,0 ps |
+  | 2 | 58,2 ns | 43,0 ps | 31,1 ps |
+  | 3 | 18,1 ns | 63,8 ps | 37,1 ps |
+
+  Tabulky po kanálech drží hodinu po hodině (bez korekce A 170,5 / B 80,1 ps). Stejný odstup (h1, h3) dal A na desetinu ps
+  stejně → zbytek je deterministický přeslech A–B podle odstupu (#367), ne drift tabulky.
