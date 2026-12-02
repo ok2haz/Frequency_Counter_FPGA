@@ -2419,3 +2419,25 @@ a ulozit ji s identitou bitstreamu a kalibrace.**
 
   Tabulky po kanálech drží hodinu po hodině (bez korekce A 170,5 / B 80,1 ps). Stejný odstup (h1, h3) dal A na desetinu ps
   stejně → zbytek je deterministický přeslech A–B podle odstupu (#367), ne drift tabulky.
+
+  Podlaha bez přeslechu a mapa přeslechu podle odstupu (2026-12-02 11:28–15:03, v0.45.42, korekce zap, TDC cal #2 bez rekalibrace,
+  `noc_logs/ab_20261202_v42_soloA`, `soloB2`, `map1..map6`):
+
+  - **Jen jeden kanál** (druhý výstup generátoru vypnutý, 30 min): σ okna **A 19,3 ps**, **B 13,3 ps** = podlaha korekce bez přeslechu.
+    Pozor: při jednokanálovém běhu musí být `SENS:FREQ:CHAN` na měřeném kanálu, jinak `ab_night.py` nezapíše nic (první pokus
+    `soloB` prázdný).
+  - **Mapa** (6 × 20 min, pokaždé přeprogramovaný generátor) + předchozí běhy:
+
+    | odstup A → B | σ okna A | σ okna B | běhy |
+    |---|---|---|---|
+    | 18 ns | 60,8 / 63,8 / 63,8 ps | 38,5 / 40,0 / 37,1 ps | map3, h1, h3 |
+    | 38 ns | 31,1 / 29,7 ps | 93,4 / 89,0 ps | map4, map5 |
+    | 58 ns | 46,0 / 43,0 / 44,5 ps | 31,1 / 31,1 / 31,1 ps | map2, h2, 15 min |
+    | 78 ns | 35,6 / 34,1 ps | 86,0 / 84,5 ps | map1, map6 |
+    | 98 ns | 25,2 ps | 31,1 ps | 15 min |
+    | jen jeden kanál | 19,3 ps | 13,3 ps | soloA, soloB2 |
+
+  Odstup po přeprogramování padá jen na mřížku po 20 ns (18/38/58/78/98) a **stejný odstup dává stejný zbytek** (do ~3 ps) →
+  přeslech je deterministický, mapa je úplná. A a B se chovají opačně: A nejhůř při 18 ns, B nejhůř při 38 a 78 ns (≈ 3× nad
+  podlahou). Korekce sama (tabulky po kanálech) drží podlahu 13–19 ps; vše nad ní je přeslech A–B (#367), který tabulka fáze
+  odstranit neumí – závisí na vzájemné poloze hran, ne na fázi vůči taktu. Pro ostrý provoz (jeden signál) platí podlaha.
