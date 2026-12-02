@@ -83,3 +83,6 @@ Do regrese okna vstupuje těžiště segmentu `T = ST/n` proti `X = SX/n`. Znač
   zbytková složka desítek ps ano. Kalibrace z pinu opakovatelná NENÍ → samokalibrace po každé kalibraci TDC zůstává nutná.
 - **Na jiném HW:** postup je stejný na každém kusu (`fpga lin cal` s generátorem Si5356 na desce), tabulka se nikam nepřenáší.
   Automaticky (bez kabelu) až s relé K_CAL na nové vstupní desce; do té doby kabel CLK_2 → A, CLK_4 → B.
+
+- **v0.45.41 (`786957c`, oprava v0.45.39/40):** faze znacek segmentu z indexu hrany (perioda ST/SX mod takt) misto casu teziste --
+  cast znacek chybi (maska CS). Na desce B: sigma okna 63,8 -> 26,7 ps, tvar podle faze 4,4x mensi. Sber `fpga lin cal` aspon 300 s.

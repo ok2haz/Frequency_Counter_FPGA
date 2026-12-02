@@ -2350,3 +2350,13 @@ a ulozit ji s identitou bitstreamu a kalibrace.**
   z těžišť segmentů. Při 25 MHz vládne chyba mimo fázový model 10 ns (zbytek po fitu ~240/175 ps, víc než v dřívějším běhu 25 MHz
   256/145 ps; HYPOTÉZA přeslech A–B při stejném kmitočtu, #367); korekce tam σ téměř nemění, střední odchylku A/B zmenší
   z +2,7/−2,5·10⁻¹¹ na +1,3/−0,9·10⁻¹¹.
+
+**2026-12-02 00:00-01:10 - overeni v0.45.40 a v0.45.41 na desce (10 MHz, CM7 flash, `tdc cal`, `fpga lin cal 120 keep`, 15 min vyp / zap):**
+- **v0.45.40** (tabulka z tezist segmentu): tabulka mela spravny tvar (korelace 0,90 s tvarem z oken, `tdc_tabcmp.py`), ale amplitudu
+  0,55x (rms A 34 / B 48 ps proti oknum 68 / 97 ps) -> korekce jen 1,2x (A 54,9 -> 44,5, B 65,2 -> 54,9 ps). Pricina: cast znacek
+  segmentu chybi (maska CS), teziste nelezi na hrane, cas teziste mod takt neni faze znacek -> biny rozmazane. Tataz chyba ve v0.45.39
+  (krok faze z casoveho rozestupu) -> korekce nepusobila na segmentech s CS (proto jen 2,3x).
+- **v0.45.41** (faze z indexu hrany, `786957c`): B tabulka ze segmentu rms 57,1 ps = z udalosti 57,8 ps; **B sigma okna 63,8 -> 26,7 ps,
+  tvar podle faze 59,0 -> 13,5 ps** (4,4x), zbytek = podlaha mimo fazovy model (~19-20 ps). A tabulka odmitnuta (sber 120 s -> v dilu
+  18 < 20 vzorku), A bez korekce 53,4 / 53,4 ps = kontrola. Na desce je rozptyl teziste v dilu ~90 ps (slozka 100 ns), sber tedy
+  aspon vychozich 300 s. Data `noc_logs/ab_20261201_v40_*`, `_v41_*`.

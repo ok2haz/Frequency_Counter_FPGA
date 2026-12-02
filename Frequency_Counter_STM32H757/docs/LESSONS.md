@@ -6910,4 +6910,8 @@ bitstream 0x0420 (ab_test/) + Si5356 CLK0/1 zpet na 100 MHz (REGMAP z HEAD). Ved
 - **Vedlejší:** při volbě testovacího kmitočtu znovu past L-0249 (1 000 000,004 Hz = posun přesně P/10 za okno → jen K ≤ 4);
   kmitočet testu vždy ověř `tdc_gensweep.py` hlášením „fáze okna se opakuje“, než se pustí hodinový běh.
 - **Commit:** `c39da2a` (v0.45.39), `e1b2ec0` (v0.45.40)
-- **Stav:** aktivní; ✅ host + mutace, ✅ HW v0.45.39 (10 MHz: σ okna A 72,6 → 31,1 ps, B 57,8 → 26,7 ps), ⬜ HW v0.45.40 (tabulka ze segmentů)
+- **Navazující chyba (v0.45.40 → oprava v0.45.41, `786957c`):** fáze značek segmentu se brala z času těžiště (resp. časového rozestupu),
+  jenže část značek chybí (maska CS) a těžiště neleží na hraně → biny rozmazané, tabulka 0,55×. **Pravidlo:** fázi agregovaného vzorku
+  odvozuj z veličiny, která mezery snáší (index hrany × perioda ST/SX), a emulátor musí modelovat i vynechané vzorky (`gap_frac`),
+  jinak test projde na ideálních datech a na desce ne.
+- **Stav:** aktivní; ✅ host + mutace, ✅ HW v0.45.41 (10 MHz, kanál B: σ okna 63,8 → 26,7 ps, tvar 59 → 13,5 ps; A kontrola beze změny)
