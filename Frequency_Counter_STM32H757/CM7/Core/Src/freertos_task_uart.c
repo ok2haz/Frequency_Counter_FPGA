@@ -337,7 +337,8 @@ static void uart_ev_raw(const char *a)
  * [ps], `fpga lin on|off`, `fpga lin cal [s]` = mereni tabulek proti generatoru Si5356 (kabely CLK_2 -> A, CLK_4 -> B, jako
  * `tdc cal pin gen`): generator na dobu mereni 10 000 000,041 Hz (faze proti taktu ~0,41 otacky/s), pak puvodni nastaveni.
  * Hlavne MERENI (rozkmit, sum uvnitr dilu, drift); korekce se nezapina sama (t375b: obecne neplati, viz uart_lin_cal).
- * v0.45.8: `fpga lin cal [s] keep` = generator se neprepisuje (stejny odstup vystupu A-B jako pri naslednem mereni). */
+ * v0.45.8: `fpga lin cal [s] keep` = generator se neprepisuje (stejny odstup vystupu A-B jako pri naslednem mereni).
+ * v0.45.42: vychozi sber po kanalech (druhy vystup generatoru vypnut, 2 x s), `spolu` = puvodni sber A+B naraz. */
 #define UART_LIN_HZ   10000000u
 #define UART_LIN_MHZ  41u
 static const char *s_lin_on_str(void)
@@ -383,10 +384,36 @@ static void uart_lin_show(int tab)
 		}
 	}
 	if (!li.ok[0] && !li.ok[1])
-		printf("  tabulka neni: `fpga lin cal [s] [keep]` (vychozi 300 s; kabely CLK_2 -> A, CLK_4 -> B; generator na dobu mereni 10 MHz\n"
-		       "  + 0,041 Hz, s `keep` beze zmeny generatoru = tentyz odstup A-B jako pri mereni)\n");
+		printf("  tabulka neni: `fpga lin cal [s] [keep] [spolu]` (vychozi 300 s na kanal; kabely CLK_2 -> A, CLK_4 -> B; generator na dobu\n"
+		       "  mereni 10 MHz + 0,041 Hz, kazdy kanal zvlast s vypnutym druhym vystupem; `keep` = kmitocet generatoru beze zmeny,\n"
+		       "  `spolu` = A+B naraz (tabulka pak nese presluch pro jeden odstup A-B, L-0324))\n");
 }
-static void uart_lin_cal(unsigned sec, int keep)
+static int uart_lin_eval(int c);
+/* v0.45.42: zapis generatoru a cekani na ustaleni (zapis MultiSynthu vystup na chvili vypne) */
+static void uart_lin_gen_wait(unsigned ch, uint32_t f, uint16_t mhz, bool on)
+{
+	si5356_gen_request_frac(ch, f, mhz, on);
+	for (int i = 0; i < 100 && g_si_gen[ch].pend; i++) osDelay(20);
+	osDelay(2500);
+}
+/* v0.45.42: sber tabulek (perioda 0 = kanal se nesbira) */
+static void uart_lin_collect(unsigned sec, double tua, double tub)
+{
+	printf("FPGA lin: sber %u s...\n", sec);
+	fpga_freq_lin_start(tua, tub);
+	for (unsigned s = 1u; s <= sec; s++) {
+		osDelay(1000);
+		if (s % 30u == 0u) {
+			fpga_lin_info_t li;
+			fpga_freq_lin_info(&li);
+			printf("  %u s: znacek A %lu, B %lu | segmentu A %lu, B %lu\n", s, (unsigned long)li.n[0], (unsigned long)li.n[1],
+			       (unsigned long)li.nseg_cal[0], (unsigned long)li.nseg_cal[1]);
+		}
+	}
+	fpga_freq_lin_stop();
+	osDelay(200);                                        /* FpgaTask dokonci rozpracovany zaznam */
+}
+static void uart_lin_cal(unsigned sec, int keep, int spolu)
 {
 	fpga_v3_info_t vi;
 	memset(&vi, 0, sizeof vi);
@@ -416,21 +443,40 @@ static void uart_lin_cal(unsigned sec, int keep)
 		printf("FPGA lin: kanal %c = generator CLK%u/%u %lu,%03u Hz%s, perioda %s jednotek T/16384\n", 'A' + c, 2u + 2u * (unsigned)c,
 		       3u + 2u * (unsigned)c, (unsigned long)f, (unsigned)mh, keep ? " (beze zmeny, `keep`)" : "", tb);
 	}
-	printf("FPGA lin: sber %u s...\n", sec);
-	fpga_freq_lin_start(tuc[0], tuc[1]);
-	for (unsigned s = 1u; s <= sec; s++) {
-		osDelay(1000);
-		if (s % 30u == 0u) {
-			fpga_lin_info_t li;
-			fpga_freq_lin_info(&li);
-			printf("  %u s: znacek A %lu, B %lu | segmentu A %lu, B %lu\n", s, (unsigned long)li.n[0], (unsigned long)li.n[1],
-			       (unsigned long)li.nseg_cal[0], (unsigned long)li.nseg_cal[1]);
+	int good = 0;
+	if (spolu) {
+		uart_lin_collect(sec, tuc[0], tuc[1]);
+		for (int c = 0; c < 2; c++) good += uart_lin_eval(c);
+	} else {
+		/* v0.45.42 (STATUS #369, L-0324): kazdy kanal zvlast, vystup generatoru druheho kanalu VYPNUTY. Tabulka z A+B naraz
+		 * nesla i presluch mezi kanaly (30-50 ps rms), ktery zavisi na odstupu vystupu A-B -- ten kazdy zapis MultiSynthu meni
+		 * nahodne (deska 2026-12-02: tabulka se po preprogramovani generatoru zmenila o 22-64 ps rms). Tabulka po kanalech je
+		 * opakovatelna na 4-5 ps i pres preprogramovani, takze neni vazana na konkretni nastaveni generatoru ani na kus desky. */
+		for (int c = 0; c < 2; c++) {
+			if (tuc[c] <= 0.0) { printf("FPGA lin: kanal %c bez generatoru, preskakuji\n", 'A' + c); continue; }
+			const unsigned o = 1u - (unsigned)c;
+			const uint32_t fo = keep ? sv_f[o] : UART_LIN_HZ;
+			const uint16_t mo = keep ? sv_m[o] : (uint16_t)UART_LIN_MHZ;
+			printf("FPGA lin: kanal %c samostatne, CLK%u/%u vypnut (presluch z kanalu %c se do tabulky nedostane)\n",
+			       'A' + c, 2u + 2u * o, 3u + 2u * o, 'A' + (int)o);
+			uart_lin_gen_wait(o, fo, mo, false);
+			uart_lin_collect(sec, (c == 0) ? tuc[0] : 0.0, (c == 1) ? tuc[1] : 0.0);
+			good += uart_lin_eval(c);
+			uart_lin_gen_wait(o, fo, mo, true);
 		}
 	}
-	fpga_freq_lin_stop();
-	osDelay(200);                                        /* FpgaTask dokonci rozpracovany zaznam */
-	int good = 0;
-	for (int c = 0; c < 2; c++) {
+	if (!keep || !spolu) for (int c = 0; c < 2; c++) si5356_gen_request_frac((unsigned)c, sv_f[c], sv_m[c], sv_on[c] != 0u);
+	/* t375b: tabulka zmerena pri jednom nastaveni generatoru intervalu A->B pri jinem NEPOMOHLA (sigma 232 -> 234 ps, 194 ->
+	 * 183 ps); chyba kanalu B se mezi nastavenimi meni a presluch mezi retezci zavisi na vzajemne fazi A-B (t376). Korekce
+	 * se proto sama nezapina -- `fpga lin on` jen vedome. Od v0.45.42 tabulka po kanalech presluch nenese (opravi chybu TDC),
+	 * presluch pri stejnem kmitoctu na A i B tabulka jedne promenne neopravi (#367). */
+	printf("FPGA lin: %s, %s; tabulek nastaveno %d, korekce %s (`fpga lin on`)\n",
+	       spolu ? "A+B naraz" : "po kanalech", keep ? "generator beze zmeny" : "generator vracen", good, s_lin_on_str());
+}
+/* v0.45.42: vyhodnoceni jednoho kanalu po sberu; 1 = tabulka nastavena */
+static int uart_lin_eval(int c)
+{
+	{
 		int16_t t[FPGA_V3_LIN_NB];
 		fpga_v3_lin_res_t r;
 		/* t375: znacky TDC maji ~150 diskretnich hodnot na periodu -> do dilu 156 ps padnou 2-3 kody a pocty v dilech se
@@ -461,15 +507,10 @@ static void uart_lin_cal(unsigned sec, int keep)
 		printf("  kanal %c ze segmentu: segmentu %lu (nejmene v dilu %lu), rozptyl uvnitr dilu %s ps, spicka-spicka %s ps "
 		       "(rms %s ps), drift %s ps / 1e9 hran -> %s\n", 'A' + c, (unsigned long)rs.n, (unsigned long)rs.nmin, a1, a2, a3, a4,
 		       vs ? "TABULKA NASTAVENA (prednost pred udalostmi)" : "neplatna, plati tabulka z udalosti");
-		if (vs) { fpga_freq_lin_set((uint8_t)c, ts); good++; }
-		else if (valid) { fpga_freq_lin_set((uint8_t)c, t); good++; }
+		if (vs) { fpga_freq_lin_set((uint8_t)c, ts); return 1; }
+		if (valid) { fpga_freq_lin_set((uint8_t)c, t); return 1; }
 	}
-	if (!keep) for (int c = 0; c < 2; c++) si5356_gen_request_frac((unsigned)c, sv_f[c], sv_m[c], sv_on[c] != 0u);
-	/* t375b: tabulka zmerena pri jednom nastaveni generatoru intervalu A->B pri jinem NEPOMOHLA (sigma 232 -> 234 ps, 194 ->
-	 * 183 ps); chyba kanalu B se mezi nastavenimi meni a presluch mezi retezci zavisi na vzajemne fazi A-B (t376). Korekce
-	 * se proto sama nezapina -- `fpga lin on` jen vedome, pro pevne usporadani, ve kterem byla tabulka zmerena. */
-	printf("FPGA lin: %s; tabulek nastaveno %d, korekce %s (`fpga lin on` jen pro pevne usporadani mereni, viz STATUS #366)\n",
-	       keep ? "generator beze zmeny" : "generator vracen", good, s_lin_on_str());
+	return 0;
 }
 static void uart_ev_pair_rc(int rc, const char *what)
 {
@@ -3305,7 +3346,8 @@ void UartTask_run(void *argument)
 					  const unsigned sec = uart_num(q, 300u, 900u);
 					  while (*q >= '0' && *q <= '9') q++;
 					  while (*q == ' ') q++;
-					  uart_lin_cal(sec, strcmp(q, "keep") == 0);
+					  /* v0.45.42: volby `keep` a `spolu` v libovolnem poradi */
+					  uart_lin_cal(sec, strstr(q, "keep") != NULL, strstr(q, "spolu") != NULL);
 					  uart_lin_show(0);
 				  }
 				  else uart_lin_show(0);
