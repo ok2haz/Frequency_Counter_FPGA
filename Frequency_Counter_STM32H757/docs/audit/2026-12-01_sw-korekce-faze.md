@@ -135,3 +135,33 @@ Do regrese okna vstupuje těžiště segmentu `T = ST/n` proti `X = SX/n`. Znač
   přeslech je deterministický, mapa je úplná. A a B se chovají opačně: A nejhůř při 18 ns, B nejhůř při 38 a 78 ns (≈ 3× nad
   podlahou). Korekce sama (tabulky po kanálech) drží podlahu 13–19 ps; vše nad ní je přeslech A–B (#367), který tabulka fáze
   odstranit neumí – závisí na vzájemné poloze hran, ne na fázi vůči taktu. Pro ostrý provoz (jeden signál) platí podlaha.
+
+  **Noční mapa přeslechu podle odstupu A–B (2026-12-02 18:02 → 12-03 04:10, v0.45.42, korekce zap, TDC cal #2 bez rekalibrace,
+  `noc_logs/ab_20261202_v43_noc/h1..h10`, skripty a výsledek `docs/audit/data/2026-12-03_presluch_noc/`):**
+  A = 10 000 000,041 Hz, B = 10 000 000,042 Hz → odstup A→B se posouvá −0,1 ns/s, celá perioda 100 ns za 1000 s, 10 × 1 h,
+  před každou hodinou dvě kotvy `fpga ab`. Kotvy sedí na přímku −0,099998 ns/s, rezidua rms 0,23 ns (max 0,40 ns).
+  143 866 oken, 0 děr, teplotní rekalibrace TDC 0×, tabulky platné do konce.
+
+  - **σ okna podle odstupu (MAD, koše 0,5 ns, ~720 oken/koš):** A 15–82 ps, B 15–103 ps. Hrby A u ~16–28 a ~60–76 ns,
+    B u ~28–38 a ~76–92 ns – souhlasí s dřívější mřížkou po 20 ns (A nejhůř 18 ns, B 38/78 ns). Celkem σ okna A 75,7 / B 73,3 ps.
+  - **Opakovatelnost:** křivka z hodin 1–5 proti hodinám 6–10 – korelace A 0,951 / B 0,970, rms rozdíl 5,9 / 5,5 ps.
+  - **Hladká NENÍ:** skok mezi sousedními koši 0,5 ns rms 17,6 (A) / 16,9 (B) ps, max 56 ps, šum odhadu jen ~2,5–2,8 ps →
+    struktura jemnější než 0,5 ns, která se opakuje.
+  - **Tabulka jen podle odstupu chybu NESNÍŽÍ** (z lichých hodin na sudé, koše 0,5 ns): A 75,7 → 75,2, B 73,3 → 72,7 ps.
+    Chyba okna je rozdíl chyb krajních hran a odstup se za okno změní jen o 25 ps – závislost na samotném odstupu se v okně vyruší.
+  - **Chyba je ale téměř celá DETERMINISTICKÁ:** autokorelace chyby okna má vrchol +0,46 při posunu 10 oken a +0,50 při 19
+    (fáze hrany vůči taktu 10 ns se posouvá o 1,025 ns na okno → perioda 9,76 okna). Celý stav (fáze A, fáze B vůči taktu,
+    odstup) se tu opakuje přesně po 4000 oknech (1000 s). Tabulka podle `seq mod 4000` z lichých hodin na sudé:
+    **A 75,7 → 8,4 ps, B 73,3 → 8,1 ps**; kontrola `seq mod 3999` / `4001`: 77,1 / 75,0 ps (nic). Náhodná část chyby okna
+    je tedy jen **~8 ps** – méně než „podlaha" jednoho kanálu 13–19 ps, takže i ta je z velké části opakovatelná chyba.
+  - ⚠️ Past při rozboru: tabulka (odstup × fáze vůči taktu) dala A 16,5 / B 16,9 ps i při kroku fáze 0,9/1,0/1,3 ns.
+    Všechny tyto kroky jsou násobky 0,025 ns (posun odstupu za okno), takže buňka = pozice v cyklu 4000 oken a „2D tabulka"
+    jen přeindexovala tentýž cyklus; skutečná kontrola (krok 1,0123 / 1,0377 ns) nedala nic. V tomto pokusu jsou odstup
+    a fáze vůči taktu **svázané** (jedna čára v rovině), takže 2D tabulku z něj postavit nejde.
+
+  **Verdikt k bodu 1 (#403):** odečet přeslechu v SW **podle odstupu (jedna proměnná) nefunguje** – křivka je opakovatelná,
+  ale chyba okna závisí na vzájemné poloze hran A, B a taktu v měřítku < 0,5 ns, ne na odstupu samotném. Protože je
+  opakovatelná do ~8 ps, oprava by musela být **na každé hraně** jako tabulka dvou proměnných (fáze hrany vůči taktu ×
+  odstup od hrany druhého kanálu, krok ≤ 0,25 ns, tj. ~40 × 400 buněk na kanál) a k jejímu změření je potřeba pokus,
+  kde se obě fáze pohybují nezávisle (A a B nesoudělně vůči taktu i vůči sobě). Pro jednokanálový provoz platí dál
+  podlaha korekce 13–19 ps; i ta je podle tohoto měření z většiny opakovatelná.
