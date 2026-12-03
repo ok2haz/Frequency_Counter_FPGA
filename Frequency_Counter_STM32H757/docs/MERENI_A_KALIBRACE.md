@@ -2471,3 +2471,40 @@ a ulozit ji s identitou bitstreamu a kalibrace.**
   odstup od hrany druhého kanálu, krok ≤ 0,25 ns, tj. ~40 × 400 buněk na kanál) a k jejímu změření je potřeba pokus,
   kde se obě fáze pohybují nezávisle (A a B nesoudělně vůči taktu i vůči sobě). Pro jednokanálový provoz platí dál
   podlaha korekce 13–19 ps; i ta je podle tohoto měření z většiny opakovatelná.
+
+  **Rovina fáze × odstup – pět sklonů (2026-12-03 06:00 → 16:16, v0.45.42, korekce zap, TDC cal #2 bez rekalibrace,
+  `noc_logs/ab_20261203_rovina/h1..h10`, skripty a výstupy `docs/audit/data/2026-12-03_presluch_rovina/`, `vysledky.txt`):**
+  Krok generátoru 1 mHz a okno 0,25 s dávají všechny stavy na mřížce 0,025 ns; jedna dvojice kmitočtů je v rovině
+  (fáze A vůči taktu 10 ns × odstup A→B) jen jedna čára o 4000 stavech. Proto pět dvojic s různým sklonem:
+  A = 10 MHz + 41 / 43 / 47 / 53 / 37 mHz, B vždy o 1 mHz výš (odstup −0,1 ns/s přes celých 100 ns), každá 2 × 1 h
+  (hodiny 1–5 a 6–10, mezi nimi přeprogramování generátoru). Kotvy `fpga ab` a časy hran `fpga ev` před a po každé hodině.
+  143 864 oken, mezery 2× (3 a 4 okna), teplotní rekalibrace TDC 0×. σ okna A 52–70 ps, B 57–78 ps (podle sklonu).
+
+  - **Okno = LSQ přes těžiště 10 segmentů po 25 ms**, takže chyba okna je Σ w_k · e(stav segmentu k), w_k ∝ (k − 4,5).
+    Z toho jde fitovat chyba **hrany** e(a) nebo e(a, d) jako tabulka (a = fáze hrany vůči taktu, d = odstup).
+  - **Souřadnice jsou spolehlivé:** fázi hodiny (posun 1D tabulky e(a)) jde zarovnat korelací mezi hodinami a posun
+    fáze B proti A sedí na odstup z kotev `fpga ab` do ~0,3 ns ve všech 10 hodinách (kontrola a_B = a_A + d).
+    `fpga ev` potvrzuje směr i rychlost posuvu fáze (−0,0025·k ns na segment).
+  - **Uvnitř hodiny je chyba deterministická u všech 5 sklonů:** tabulka podle pozice v cyklu 4000 oken (sudé/liché cykly)
+    A 7,8–10,4 ps, B 7,0–9,6 ps.
+  - **Fáze vůči taktu sama (1D e(a)) vysvětlí málo:** v hodině A 58 → 47 ps i s biny 0,025 ns; přenesená z jiného páru
+    (jiný sklon) A 61 → 51, B 67 → 60 ps. Fázová složka je napříč sklony konzistentní, ale je to jen ~¼ opakovatelné části.
+  - **Tabulka dvou proměnných e(a, d) na vynechaný pár (obě jeho hodiny mimo fit):** a 0,2 × d 4 ns A 60,7 → 45,5,
+    B 66,9 → 55,0 ps; i fitovaná na všech 10 hodinách (a 0,2 × d 2 ns) jen A 43,6 → 40,7 / B 52,2 → 48,4 ps. Daleko od 8 ps.
+  - **Korelační délka v rovině** (autokorelace tabulek 4000 oken, všech 5 sklonů): i při shodné fázi (|Δa| < 0,05 ns)
+    a odstupu jen o 0,3–0,6 ns jinak je korelace 0,53 (A) / 0,43 (B); při velkém posunu odstupu ~0,27 (= fázová složka),
+    ta zaniká do |Δa| ≈ 0,5 ns. Chyba je tedy funkce stavu se strukturou **jemnější než 0,05 ns ve fázi a 0,3 ns v odstupu**.
+  - **Stabilita v čase je dobrá, citlivost na stav extrémní:** noc 2026-12-02 (generátor se nepřepínal) – tabulka jedné hodiny
+    proti ostatním 9 h korelace 0,96–1,00, zbytek 6–24 ps (pomalý drift). Dnes se stejná dvojice po přeprogramování vrátí na
+    tutéž čáru (Δfáze ~0,1 ns, Δodstup do ~0,5 ns), ale tabulky se shodují jen s korelací A 0,54–0,83 / B 0,58–0,89
+    (σ 58 → 29…65 ps). Tabulka jiného páru (jiný sklon): korelace ~0,05 = nic. Desková teplota se přes den změnila o 1,7 °C
+    a se shodou nesouvisí.
+
+  **Verdikt (#403 bod 1, závěr):** chyba okna při A ≈ B je **deterministická a v čase stálá, ale závisí na stavu
+  (fáze hrany vůči taktu, odstup od hrany druhého kanálu) v měřítku pod 0,05 ns / 0,3 ns**. SW tabulka by potřebovala
+  ≥ 200 × 330 buněk na kanál a každou změřit s přesností stavu lepší než tyto meze – z dvojic kmitočtů s krokem 1 mHz to
+  prakticky nejde a hrubá tabulka (0,2 × 2–4 ns) chybu sníží jen o ~25 %. **SW odečet přeslechu se tímto uzavírá jako
+  neproveditelný; pokračovat původem přeslechu (#403 body 2–3: FPGA / napájení řetězu / deska a vstupy).**
+  Pozn.: měřený případ (A a B liší o 1 mHz, odstup se za okno posune o 25 ps) je pro přeslech nejhorší – stav se za okno
+  téměř nemění, takže se chyba nezprůměruje. HYPOTÉZA: při kmitočtech A a B vzdálených od sebe projde odstup v okně
+  mnoho hodnot a přeslech se zprůměruje (ověřit: σ okna při A − B = 1 Hz / 1 kHz proti podlaze s druhým výstupem vypnutým).
