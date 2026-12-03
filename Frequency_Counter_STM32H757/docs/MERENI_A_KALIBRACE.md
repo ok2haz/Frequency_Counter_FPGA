@@ -2528,3 +2528,36 @@ a ulozit ji s identitou bitstreamu a kalibrace.**
   hrana na hranici binu přeskakuje. Pro kmitočet okna je to nepodstatné (okno 0,25 s průměruje ~2,5 milionu značek přes
   celou periodu); omezuje jednorázové intervaly (A→B, šířka pulzu): rozlišení ~67 ps, šum 35–46 ps na značku.
   Druhý výstup generátoru přidá k šumu značky A ~20 ps v kvadratuře, u B nic měřitelného.
+
+  **Rozladění A − B (2026-12-03 17:45 → 21:49, v0.45.42, `fpga lin` platí, TDC cal #2, bez flashe a bez power-cyklu):**
+  ověření hypotézy z verdiktu výše. A = 10 000 000,041 Hz (CLK2) vždy, B (CLK4) = A + ΔF; každá konfigurace 30 min
+  (~7 100 oken 0,25 s), `ab_night.py`. Skript `docs/audit/data/2026-12-03_presluch_rozlad/rozlad.sh` (+ `jenB_chanB.sh`:
+  při vypnutém A se se zvoleným kanálem A nic nezapisuje, `jenB` proto s `SENS:FREQ:CHAN 1`), vyhodnocení `r_rozlad.py`
+  (σ z rozdílů sousedních oken / √2, po vyřazení > 6 MAD), surová data `noc_logs/ab_20261203_rozlad/`.
+
+  | konfigurace | σ okna A | σ okna B |
+  |---|---|---|
+  | jen A (B vyp) | **21,1 ps** | – |
+  | jen B (A vyp) | – | **15,0 ps** |
+  | A = B (odstup stojí) | 40,8 | 68,9 |
+  | ΔF = 1 Hz | **654** | **579** |
+  | ΔF = 10 Hz | 41,2 | 21,5 |
+  | ΔF = 1 kHz | 43,4 | 24,0 |
+  | ΔF = 100 kHz | 46,4 | 23,9 |
+
+  - **B: hypotéza platí.** Od ΔF = 10 Hz klesne σ okna B na 21–24 ps, tedy skoro na podlahu 15 ps (zbytek ~15 ps
+    v kvadratuře). Přeslech do B závisí na odstupu a při rychle se měnícím odstupu se v okně zprůměruje.
+  - **A: hypotéza neplatí.** σ okna A je 41–46 ps při jakémkoli ΔF ≥ 10 Hz i při A = B. Podlaha je 21 ps, takže zůstává
+    ~36 ps v kvadratuře. Chyba A nezávisí na odstupu, jen na tom, že **výstup B běží**, a s ΔF mírně roste.
+    Souhlasí se šumem značky: druhý výstup přidá k A ~20 ps, k B nic (viz výše).
+  - **ΔF = 1 Hz je nejhorší případ, 0,5–0,65 ns.** Chyba okna střídá znaménko s periodou 2 okna (autokorelace lag 1
+    −0,97 u A, −0,88 u B; `r_d1hz.py`), tedy časová značka na hranici okna kmitá mezi dvěma hodnotami ~0,3 ns od sebe.
+    Odstup se mezi hranicemi oken posune o 25 ns (¼ ze 100 ns) a mřížka se nemění. HYPOTÉZA: stroboskopický případ,
+    kdy segmenty 25 ms (2,5 ns odstupu) přeslech nezprůměrují a hranice oken vzorkují stále tytéž body křivky
+    přeslechu. Ověřit: ΔF = 1,1 / 2 / 3 Hz.
+    V praxi: dva kmitočty, které se liší o jednotky Hz (např. dva OCXO 10 MHz), měří přístroj s chybou okna ~0,5 ns.
+  - Proti noční mapě a rovině: tam se odstup posouval o 25 ps za okno, tady o 25 ns (ΔF = 1 Hz) až 25 µs.
+
+  **Verdikt (#403):** přeslech do B je funkcí odstupu a pro vzdálené kmitočty zmizí. Přeslech do A je jiný mechanismus,
+  vázaný na samotný běh výstupu B a nezávislý na odstupu. HYPOTÉZA: napájení / zem (sdílený zdroj generátoru nebo budiče),
+  ne časování ve FPGA. Pokračuje se body 2–3 #403 (výměna kabelů, přesun řetězu B, osciloskop na napájení jádra).
