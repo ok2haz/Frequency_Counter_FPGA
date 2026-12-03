@@ -2508,3 +2508,23 @@ a ulozit ji s identitou bitstreamu a kalibrace.**
   Pozn.: měřený případ (A a B liší o 1 mHz, odstup se za okno posune o 25 ps) je pro přeslech nejhorší – stav se za okno
   téměř nemění, takže se chyba nezprůměruje. HYPOTÉZA: při kmitočtech A a B vzdálených od sebe projde odstup v okně
   mnoho hodnot a přeslech se zprůměruje (ověřit: σ okna při A − B = 1 Hz / 1 kHz proti podlaze s druhým výstupem vypnutým).
+
+  **Šum a rozlišení jedné značky (2026-12-03 ~16:30, v0.45.42, TDC cal #2, A = B = 10 000 000,041 Hz z CLK2/CLK4):**
+  `fpga raw a|b` = 512 po sobě jdoucích značek za 51 µs; σ rozdílů sousedních značek / √2 = šum jedné značky
+  (systematická chyba tabulky TDC se v rozdílu sousedních hran téměř vyruší, fáze se za 51 µs posune o < 1 ps).
+  12 záchytů na konfiguraci (`docs/audit/data/2026-12-03_presluch_rovina/rawsum.sh` + `.out`):
+
+  | konfigurace | rms | medián | rozsah σ rozdílu mezi záchyty |
+  |---|---|---|---|
+  | A sám (CLK4 vyp) | 35 ps | 30 ps | 3–92 ps |
+  | B sám (CLK2 vyp) | 46 ps | 44 ps | 29–88 ps |
+  | A, druhý výstup zap | 42 ps | 37 ps | – |
+  | B, druhý výstup zap | 45 ps | 50 ps | – |
+
+  Rozlišení z CAL reportu (`tdc`): neprázdných kódů na 10 ns A 147 / B 151 → **průměrný bin A 68 / B 66 ps**,
+  největší bin **A 305 ps (3,0 % periody) / B 202 ps (2,0 %)**, rezerva řetězu A 24 / B 28 tapů, za koncem 0.
+  Kvantizace rovnoměrným binem 68 ps by dala 20 ps rms; nerovnoměrné biny (hlavně 305 ps u A) to zvednou (odhad ~25 ps,
+  histogram nepočítán). Silná závislost na fázi (3–92 ps mezi záchyty) = hrana uvnitř širokého binu dává stále týž kód,
+  hrana na hranici binu přeskakuje. Pro kmitočet okna je to nepodstatné (okno 0,25 s průměruje ~2,5 milionu značek přes
+  celou periodu); omezuje jednorázové intervaly (A→B, šířka pulzu): rozlišení ~67 ps, šum 35–46 ps na značku.
+  Druhý výstup generátoru přidá k šumu značky A ~20 ps v kvadratuře, u B nic měřitelného.
