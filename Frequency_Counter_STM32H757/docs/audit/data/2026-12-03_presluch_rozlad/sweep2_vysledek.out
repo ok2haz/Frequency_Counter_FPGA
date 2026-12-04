@@ -1,0 +1,9 @@
+konfig   k     oken      rms   robust  diff/v2 median Hz
+cA_5M    A     1418    124.6     97.1    153.0   5000000.500400
+cA_10M   A     1408    127.2    148.3    155.6  10000001.000700
+cA_12M5  A     1411     14.6     14.8     17.7  12500001.249950
+cA_20M   A      981    134.4     43.0    141.2  20000002.005680
+cA_5M         dF  1.000 alias dF*Tw 1.000 Hz | sigma  122.2 ps | 2.000Hz:68% 0.999Hz:31% 1.501Hz: 1% 1.007Hz:16% 0.499Hz: 0%
+cA_10M        dF  1.000 alias dF*Tw 1.000 Hz | sigma  124.1 ps | 2.000Hz:62% 1.000Hz:28% 1.991Hz:17% 1.983Hz: 2% 1.974Hz: 2%
+cA_12M5       dF  1.250 alias dF*Tw 1.250 Hz | sigma   14.5 ps | 1.497Hz:48% 1.247Hz:15% 1.505Hz:27% 1.256Hz: 6% 0.502Hz: 2%
+cA_20M        dF  1.000 alias dF*Tw 1.000 Hz | sigma  103.8 ps | 1.999Hz:31% 0.624Hz: 1% 1.375Hz: 1% 0.466Hz: 1% 0.584Hz: 1%

@@ -2631,4 +2631,22 @@ a ulozit ji s identitou bitstreamu a kalibrace.**
   - Ověřit (bez flashe): kanál sám na jiných nosných se stejným oběhem fáze vůči taktu (5 MHz + 0,5 Hz, 12,5 MHz +
     1,25 Hz, 20 MHz + 2 Hz proti 10 MHz + 1 Hz) → chyba jen u násobků 10 MHz = vazba s 10 MHz referencí; všude =
     generátor. Rozhodne nezávislý zdroj signálu (uživatel).
+
+  **Kanál A sám na různých nosných, všude +0,1 ppm (2026-12-04 20:37 → 21:02, tentýž stav):** skript `sweep2.sh`,
+  vyhodnocení `r_rozlad.py` + `r_spekt.py` → `sweep2_vysledek.out`.
+
+  | nosná (+0,1 ppm) | σ okna rms [ps] | podíl k 10 MHz | hlavní čáry spektra |
+  |---|---|---|---|
+  | 5 MHz + 0,5 Hz | 125 | ÷2 | 2,0 a 1,0 Hz |
+  | 10 MHz + 1 Hz | 127 | 1 | 2,0 a 1,0 Hz |
+  | **12,5 MHz + 1,25 Hz** | **15** | 5/4 (nevázané) | 1,5 a 1,25 Hz |
+  | 20 MHz + 2 Hz | 134 | ×2 | 2,0 Hz |
+
+  🔴 **POTVRZENO: chyba se váže na 10 MHz referenci, ne na nosnou.** 5 / 10 / 20 MHz (harmonicky vázané na 10 MHz)
+  mají 125–135 ps přes 4× rozsah nosné; 12,5 MHz (stejných 0,1 ppm, ale na 10 MHz harmonicky nevázané) má 8× méně
+  (15 ps). Čáry leží na záznějovém kmitočtu proti 10 MHz (1 a 2 Hz). Mechanismus: záznějová vazba signálu s 10 MHz
+  referencí (OCXO / vstup do Si5356), ~200 ps špička; NE nelinearita TDC vůči taktu, NE nosná, NE korekce #369.
+  - **Důsledek:** tatáž vazba stojí za velkou částí „přeslechu“ A–B (#403/#367) — oba kmitočty jsou odvozené z téhož
+    10 MHz, takže se do sebe promítá zázněj s referencí, ne vazba kanál–kanál. Oprava ve FPGA/SW není v dohledu
+    (zdroj je analogový, před čítačem). Rozhodne nezávislý zdroj signálu, nevázaný na 10 MHz OCXO (uživatel).
   - Během `samo.sh` se poprvé v tomto stavu objevilo `spike-reject 18 oken (obří bin)`, kalibrace beze změny.
