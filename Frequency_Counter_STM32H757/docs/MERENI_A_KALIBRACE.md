@@ -2554,10 +2554,52 @@ a ulozit ji s identitou bitstreamu a kalibrace.**
     −0,97 u A, −0,88 u B; `r_d1hz.py`), tedy časová značka na hranici okna kmitá mezi dvěma hodnotami ~0,3 ns od sebe.
     Odstup se mezi hranicemi oken posune o 25 ns (¼ ze 100 ns) a mřížka se nemění. HYPOTÉZA: stroboskopický případ,
     kdy segmenty 25 ms (2,5 ns odstupu) přeslech nezprůměrují a hranice oken vzorkují stále tytéž body křivky
-    přeslechu. Ověřit: ΔF = 1,1 / 2 / 3 Hz.
+    přeslechu. Ověřeno 2026-12-04 (níže): poloha spektrální čáry stroboskopu odpovídá, ale 1,1 Hz se nezprůměruje.
     V praxi: dva kmitočty, které se liší o jednotky Hz (např. dva OCXO 10 MHz), měří přístroj s chybou okna ~0,5 ns.
   - Proti noční mapě a rovině: tam se odstup posouval o 25 ps za okno, tady o 25 ns (ΔF = 1 Hz) až 25 µs.
 
   **Verdikt (#403):** přeslech do B je funkcí odstupu a pro vzdálené kmitočty zmizí. Přeslech do A je jiný mechanismus,
   vázaný na samotný běh výstupu B a nezávislý na odstupu. HYPOTÉZA: napájení / zem (sdílený zdroj generátoru nebo budiče),
   ne časování ve FPGA. Pokračuje se body 2–3 #403 (výměna kabelů, přesun řetězu B, osciloskop na napájení jádra).
+
+  **Rozladění A − B, doplněk ΔF = 1 / 1,1 / 2 / 3 Hz (2026-12-04 06:04 → 08:40, tentýž stav: TDC cal #2 při 35,6 °C,
+  0 teplotních rekalibrací, bez flashe a power-cyklu):** skript `rozlad2.sh` (4 × 30 min, d1Hz znovu kvůli
+  opakovatelnosti) a kontrolní běhy jednoho kanálu `genB2.sh` + `samo.sh` (6 min, druhý výstup vypnutý, kanál rozladěný
+  od 10 MHz reference). Vyhodnocení `r_rozlad.py`, `r_d1hz.py` (autokorelace, spektrum) a nové `r_stred.py` (střední
+  odchylka kmitočtu od nastavené hodnoty). Výstupy `rozlad2_*.out`, `samo_vysledek.out`, data `noc_logs/ab_20261204_rozlad2/`.
+
+  | konfigurace | σ okna A | σ okna B | čára spektra [1/okno] | střední odchylka A / B [mHz] |
+  |---|---|---|---|---|
+  | A + B, ΔF = 1 Hz (opakování) | 572 | 632 | 0,50 | **+1,94** / −0,65 (±0,2) |
+  | A + B, ΔF = 1,1 Hz | 591 | 528 | 0,45 | −0,02 / +0,01 (±0,2) |
+  | A + B, ΔF = 2 Hz | 275 | 262 | 0,50 | **−5,11 / −14,57** (±0,1) |
+  | A + B, ΔF = 3 Hz | 152 | 190 | 0,25 (77 % výkonu) | −0,54 / −0,01 (±0,08) |
+  | jen B, B − ref = 1 / 2 / 3 Hz | – | 220 / 176 / 128 | – | – / 0,0 (±0,2) |
+  | jen A, A − ref = 1 / 2 Hz | 208 / 164 | – | – | 0,0 (±0,2) / – |
+
+  (A je v párových konfiguracích vždy 10 000 000,041 Hz, tedy 0,041 Hz od reference; „ref“ = 10 MHz OCXO, ze kterého
+  jde přes Si5356 i takt FPGA 100 MHz a generátor.)
+
+  - **d1Hz je opakovatelné:** 572 / 632 ps proti včerejším 654 / 579, autokorelace lag 1 opět −0,97 / −0,90,
+    střední odchylka A +1,94 mHz proti včerejším +1,72 mHz.
+  - **Stroboskop platí jen pro polohu čáry, ne pro velikost chyby.** Čára spektra leží na 2·ΔF·Tw mod 1 (1 Hz → 0,50,
+    1,1 Hz → 0,55 → alias 0,45) nebo na ΔF·Tw mod 1 (2 Hz → 0,50, 3 Hz → 0,25), Tw = 0,25 s. Ale **1,1 Hz se
+    nezprůměruje** (A 591 ps jako při 1 Hz): velikost chyby závisí na samotném ΔF, ne na tom, jestli je ΔF·Tw
+    racionální. Přeslech do A (A je 0,041 Hz od reference, sám by měl ~21 ps) klesá zhruba jako 1/ΔF:
+    1 Hz 572, 2 Hz 275, 3 Hz 152, 10 Hz ~35 ps (nad podlahou v kvadratuře), mezi 3 a 10 Hz strměji.
+  - 🔴 **Při racionálním ΔF·Tw má přeslech i STEJNOSMĚRNOU složku = systematickou chybu kmitočtu.** ΔF = 2 Hz
+    (½ obrátky odstupu na okno): A −5,1 mHz = **−5,1·10⁻¹⁰**, B −14,6 mHz = **−1,46·10⁻⁹**; ΔF = 1 Hz (¼): A +1,9 mHz
+    (opakovatelně dva dny). ΔF = 1,1 Hz a 3 Hz: do ±0,5 mHz. Generátor to není: B samo na 10 000 002,041 Hz dává
+    +0,03 ± 0,17 mHz. Jeden kanál sám nemá stejnosměrnou složku při žádném rozladění (vše do ±0,2 mHz). Šum se tedy
+    v dlouhém průměru neztratí, když odstup obíhá synchronně s okny.
+  - **Nový nález: i JEDEN kanál, rozladěný o 1–3 Hz od 10 MHz reference, má σ okna 130–220 ps** (při 0,041 Hz 15–21 ps,
+    A a B stejně: 208 / 220 ps při 1 Hz). Nemá to nic společného s druhým kanálem. HYPOTÉZA: nelinearita TDC vůči fázi
+    taktu 100 MHz. Signál blízko 10 MHz má všechny hrany v okně v téměř stejné fázi vůči taktu. Při 0,041 Hz se fáze
+    za okno posune o ~1 ns, chyba je společná všem hranám a sklon ji nevidí. Při 1–3 Hz se posune o 25–75 ns, tedy
+    o 2,5–7,5 periody taktu, a chyba se do sklonu promítne. Při ΔF ≥ 10 Hz to už není vidět (d10Hz B 22 ps).
+    Ověřit: jeden kanál rozladěný o 0,2 / 0,5 / 5 / 10 Hz od reference; a fázová korekce #369 vypnutá a zapnutá.
+    Důsledek pro #403: část chyby B v párových konfiguracích je tento jev, ne přeslech (při 1 Hz √(632² − 220²) ≈ 590 ps
+    zbývá na přeslech). Chyba A v párech (A 0,041 Hz od reference) je čistý přeslech z B.
+  - V praxi: zdroj 10 MHz rozladěný o 0,1–0,3 ppm od reference přístroje měří přístroj s chybou okna ~0,2 ns i bez
+    druhého kanálu. Dva kmitočty, které se liší o 1–2 Hz, mají navíc systematickou chybu až 1,5·10⁻⁹.
+  - Během `samo.sh` se poprvé v tomto stavu objevilo `spike-reject 18 oken (obří bin)`, kalibrace beze změny.
