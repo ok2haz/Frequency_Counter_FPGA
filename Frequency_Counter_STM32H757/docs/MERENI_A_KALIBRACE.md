@@ -2602,4 +2602,33 @@ a ulozit ji s identitou bitstreamu a kalibrace.**
     zbývá na přeslech). Chyba A v párech (A 0,041 Hz od reference) je čistý přeslech z B.
   - V praxi: zdroj 10 MHz rozladěný o 0,1–0,3 ppm od reference přístroje měří přístroj s chybou okna ~0,2 ns i bez
     druhého kanálu. Dva kmitočty, které se liší o 1–2 Hz, mají navíc systematickou chybu až 1,5·10⁻⁹.
+
+  **Jeden kanál podle rozladění, korekce #369 ZAP / VYP (2026-12-04 17:38 → 18:24, tentýž stav):** skript `sweep1.sh`
+  (kanál A sám, B vypnuté, 6 min na bod), vyhodnocení `r_rozlad.py`, `r_stred.py` → `sweep1_vysledek.out`, spektrum
+  nové `r_spekt.py` → `sweep1_spekt.out`. dF = skutečná odchylka od 10 MHz (generátor má základ 0,041 Hz).
+
+  | dF [Hz] | σ okna rms, lin ZAP [ps] | lin VYP [ps] | hlavní čáry spektra (fs = 4 Hz) |
+  |---|---|---|---|
+  | 0,041 (3. 12.) | 21 | – | 0,082 Hz = 2·dF jen ~5 % výkonu |
+  | 0,241 | 62 | – | 0,48 = 2·dF |
+  | 0,541 | 115 | 127 | 1,08 = 2·dF, 0,54 = dF |
+  | 1,041 | 164 | – | 1,92 = 2·dF (alias), 1,04 = dF |
+  | 2,041 | 155 | 156 | 1,96 = dF (alias), 0,08 = 2·dF (alias) |
+  | 5,041 | 41 | 41 | 1,04 = dF (alias, 95 %) |
+  | 10,041 | **4,9** | – | bez výrazné čáry |
+
+  Střední odchylka kmitočtu všude do ±0,4 mHz (jeden kanál stejnosměrnou složku nemá).
+  - **Hypotéza nelinearity TDC vůči fázi taktu VYVRÁCENA:** korekce #369 (`fpga lin`) nemění nic (0,5 Hz 115/127,
+    2 Hz 155/156, 5 Hz 41/41), a spektrální čáry leží na **dF a 2·dF**, ne na 10·dF (fáze hrany vůči taktu 100 MHz
+    obíhá 10× rychleji než vůči 10 MHz). Chyba je periodická ve fázi signálu vůči **10 MHz**.
+  - **HYPOTÉZA: fázová modulace signálu proti 10 MHz referenci ~200 ps špička** (záznějová vazba 10 MHz ↔ signál),
+    do ~1 Hz přibližně stálá; nad 1 Hz ji zčásti tlumí odhad kmitočtu v okně (odezva sklonu na modulaci s dF·Tw ≈ 2,5
+    je téměř nulová → 10 Hz 5 ps). Zda amplituda klesá i fyzikálně, z dat nerozliším (záleží na přesné odezvě
+    regrese segmentů). Kanál B sám se chová stejně (1 Hz 172, 3 Hz 131 ps, čáry dF / 2·dF) → společný zdroj
+    (10 MHz, Si5356 nebo generátor), pravděpodobně tentýž mechanismus jako přeslech A–B.
+  - **Podlaha 21 ps při 0,041 Hz není mez TDC** (10 Hz dává 5 ps); čára 2·dF je v ní ale jen ~5 % výkonu, zbytek
+    podlahy má jiný zdroj.
+  - Ověřit (bez flashe): kanál sám na jiných nosných se stejným oběhem fáze vůči taktu (5 MHz + 0,5 Hz, 12,5 MHz +
+    1,25 Hz, 20 MHz + 2 Hz proti 10 MHz + 1 Hz) → chyba jen u násobků 10 MHz = vazba s 10 MHz referencí; všude =
+    generátor. Rozhodne nezávislý zdroj signálu (uživatel).
   - Během `samo.sh` se poprvé v tomto stavu objevilo `spike-reject 18 oken (obří bin)`, kalibrace beze změny.
