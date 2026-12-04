@@ -2649,4 +2649,22 @@ a ulozit ji s identitou bitstreamu a kalibrace.**
   - **Důsledek:** tatáž vazba stojí za velkou částí „přeslechu“ A–B (#403/#367) — oba kmitočty jsou odvozené z téhož
     10 MHz, takže se do sebe promítá zázněj s referencí, ne vazba kanál–kanál. Oprava ve FPGA/SW není v dohledu
     (zdroj je analogový, před čítačem). Rozhodne nezávislý zdroj signálu, nevázaný na 10 MHz OCXO (uživatel).
+
+  **Nezávislý zdroj na kanálu A (2026-12-04 21:40 → 22:22, uživatel připojil cizí zdroj):**
+
+  | zdroj na A | odstup od ref | σ okna rms [ps] | čára spektra |
+  |---|---|---|---|
+  | externí GPSDO (GPS, okenní anténa) | ~0 mHz (bloudí ±5) | 77–98 | – (vlastní šum zdroje) |
+  | externí volný OCXO (+3 Hz, usazený) | +2,975 Hz | **128** | 1,03 Hz = ΔF·Tw (97 %) |
+
+  🔴 **ROZHODNUTO: efekt 125 ps NEvzniká v naší generační cestě.** Nezávislý volný OCXO na +3 Hz dává σ okna 128 ps,
+  stejně jako náš generátor na 2–3 Hz (155/152), a čára leží na stroboskopické poloze ΔF·Tw (1,03 Hz, 97 % výkonu),
+  ne širokopásmový šum zdroje; OCXO za běh neujel (rozsah 19 mHz). Kdyby to byl spur našeho Si5356 nebo artefakt
+  sdíleného OCXO, nezávislý zdroj by měl ~20 ps. **Efekt dělá jakýkoli ~10 MHz signál, který zázněje s naší
+  referencí o ~Hz, a vzniká v měřicím řetězci** (vstup / vzorkování TDC vůči časové základně 100/10 MHz), ne v
+  generátoru. (Externí GPSDO na ~0 mHz dal 77–98 ps = jeho vlastní ADEV, okenní anténa; o našem jevu neříká nic,
+  odstup je příliš malý.)
+  - V běžném provozu (dva zdroje ~stejně, odstup 0,041 Hz) je čára u DC a efekt malý; dominuje až při odstupu ~Hz.
+  - Oprava: zdroj je před čítačem (vstupní tvarování nebo vzorkování TDC vůči taktu), ne ve FPGA logice ani v SW
+    kmitočtové cesty. Souvisí s #367; reálný dopad posoudí nový vstupní modul (#394).
   - Během `samo.sh` se poprvé v tomto stavu objevilo `spike-reject 18 oken (obří bin)`, kalibrace beze změny.
