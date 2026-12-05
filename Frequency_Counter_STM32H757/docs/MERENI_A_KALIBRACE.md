@@ -2778,3 +2778,32 @@ korekce fáze prázdné (`vyp | bez tabulky`) — nepersistují se, po každém 
 Chyba A podle fáze je po tomto zapnutí ~3× větší než před ním (107 vs 34 ps rms), histogram TDC se přitom téměř nezměnil
 (týž kód 161 nejširší) — příčina neznámá (HYPOTÉZA: jiný výstupní offset generátoru vůči taktu po startu Si5356). Korekce
 ji srazí na σ okna 27,8 ps, takže výsledek je ve stejném pásmu jako před power-cyklem (19–40 ps).
+
+### 2026-12-05 17:03–19:05 — #367 přeslech A ↔ B podle polohy řetězce B na čipu (t379 konečně změřeno, CM7 v0.45.47)
+
+Tři obrazy FPGA (RTL raw5 = FW 0x050D, liší se jen `GRP_LOC g_tdcb`), varianty jen do SRAM (`programmer_cli --run 2`), na
+konci `--run 1` (flash beze změny). Sestavení `tools/pnr_seeds.py run raw5+tdcB9 8` / `raw5+tdcB20 8` (zpráva
+`Frequency_Counter_FPGA_Module/abl_tdcB_report.txt`), kontrola `sim/check_tdc_placement.py` PASS. Měření
+`docs/audit/data/2026-12-03_presluch_rozlad/xt367.sh` (výstupy `xt367.out`, `xt367_B9.out`, `xt367_B20.out`, data
+`noc_logs/xt367_*`): po `fpga lin cal` korekce ZAP, DUAL, etapy po 5 min. AB = A i B 10 MHz + 0,041 Hz (pevný odstup),
+ROT = B + 0,113 Hz (vzájemná fáze se točí), jen B (CLK2 vyp, CHAN B), jen A (CLK4 vyp). σ okna `r_sigma.py`.
+
+| obraz (A v R26) | rezerva retězu B | AB: A / B | ROT: A / B | jen B | jen A | přeslech A→B (AB, kvadr.) |
+|---|---|---|---|---|---|---|
+| **R27** (dnes, `raw5@6`, setup +0,779) | 28 tapů | 26,6 / 72,1 | 57,5 / 123,0 | 15,6 ¹ | 26,1 | 70 ps |
+| **R9** (`raw5+tdcB9@1`, +0,820) | **0 tapů, 7 040 hran za koncem** | 17,6 / 489 | 55,6 / 239 | 174 ² | 17,8 | – (B vadné) |
+| **R20** (`raw5+tdcB20@2`, +0,951) | 15 tapů | 40,4 / 80,2 | 72,1 / 127,2 | 20,7 | 43,2 | 77 ps |
+
+¹ z dnešního běhu `jenB408` téhož obrazu (etapa „jen B“ v R27 bez dat — skript zapomněl `CHAN 1`, opraveno).
+² řetěz B v R9 nepokryje periodu taktu (na křemíku rychlejší řádek) → kanál B neplatný sám o sobě, ne přeslechem.
+
+- **Vzdálenost řetězců přeslech NEMĚNÍ.** A→B při pevném odstupu 70 ps (sousední řádky) proti 77 ps (6 řádků); při točící se
+  fázi trpí oba kanály stejně ve všech třech obrazech (A 56–72, B 123–127 ps, zbytek po odečtení „jen“ ~50 / ~120 ps).
+  → vazba je **globální (napájení jádra / rozvod taktu)**, ne místní mezi sousedními řádky (HYPOTÉZA t378 potvrzena nepřímo).
+  Přesun řetězce na čipu jako oprava #367 **padá**.
+- **Při pevném odstupu je přeslech jednosměrný**: A jen ≈ A s B (26,1 / 26,6; 17,8 / 17,6; 43,2 / 40,4), B zhoršeno 4×.
+- σ okna A „samotného“ se mezi obrazy liší 18–43 ps — závisí na rozmístění celého obrazu (seed), ne na B.
+- Řádek R9 je pro řetěz TDC nepoužitelný (krátký); R20 má rezervu 15 tapů = na mezi OK.
+- Co zbývá (HYPOTÉZY, žádná neověřena): omezit spínání řetězu B mimo časované hrany (hradlování vstupu řetězu = jen okolo
+  hrany, jako předdělička t383), oddělit doménu zpracování časované hrany od 100 MHz, filtrace napájení jádra Tang Nano (HW,
+  osciloskop dosud neměřil při signálu na B).

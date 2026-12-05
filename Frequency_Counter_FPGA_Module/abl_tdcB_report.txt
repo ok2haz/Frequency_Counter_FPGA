@@ -1,0 +1,32 @@
+=== raw5: 8 sestaveni, CLS 3421..3479, setup min 0.305 / median 0.590 / max 0.779 ns, PASS (>= 0) 8
+   raw5@0           CLS 3421  setup   0.326  viol    0  u_ring/seg_tick_s0/Q -> u_tdcb/cal_valid_s4/CE
+   raw5@1           CLS 3469  setup   0.561  viol    0  u_tdcb/busy_ra_s0/Q -> u_cseq/gd_3_s6/D
+   raw5@2           CLS 3462  setup   0.684  viol    0  u_tdcb/cal_fail_s0/Q -> u_cseq/pb_s5/D
+   raw5@3           CLS 3459  setup   0.573  viol    0  u_ring/seg_tick_s0/Q -> u_tdca/cal_valid_s4/CE
+   raw5@4           CLS 3479  setup   0.305  viol    0  u_ring/seg_tick_s0/Q -> u_tdcb/cal_valid_s4/CE
+   raw5@5           CLS 3463  setup   0.607  viol    0  u_pcb/c_1_s0/Q -> u_pcb/c_3_s0/D
+   raw5@6           CLS 3476  setup   0.779  viol    0  bs2_s_0_s0/Q -> u_sb/p_ne_s0/D
+   raw5@7           CLS 3448  setup   0.752  viol    0  u_tdcb/busy_ra_s0/Q -> u_cseq/gd_3_s6/D
+   cil (porusene cesty z top 50)       sestaveni  nejhorsi  hlavni zdroje
+=== raw5+tdcB9: 8 sestaveni, CLS 3410..3480, setup min -0.601 / median 0.092 / max 0.820 ns, PASS (>= 0) 5
+   raw5+tdcB9@0     CLS 3410  setup   0.174  viol    0  u_pca/c_0_s0/Q -> u_pca/c_2_s0/D
+   raw5+tdcB9@1     CLS 3441  setup   0.820  viol    0  u_raw/ch_s0/Q -> u_raw/mem_mem_0_0_s/DI[9]
+   raw5+tdcB9@2     CLS 3479  setup   0.300  viol    0  u_raw/ch_s0/Q -> u_raw/mem_mem_0_1_s/DI[15]
+   raw5+tdcB9@3     CLS 3435  setup   0.222  viol    0  u_pca/c_1_s0/Q -> u_pca/c_3_s0/D
+   raw5+tdcB9@4     CLS 3443  setup  -0.601  viol    3  u_pcb/c_0_s0/Q -> u_pcb/c_2_s0/D
+   raw5+tdcB9@5     CLS 3452  setup   0.010  viol    0  u_ring/clo_0_s0/Q -> u_ring/clo_10_s1/D
+   raw5+tdcB9@6     CLS 3480  setup  -0.299  viol    3  u_pcb/c_0_s0/Q -> u_pcb/c_1_s0/D
+   raw5+tdcB9@7     CLS 3473  setup  -0.032  viol    1  u_pca/c_0_s0/Q -> u_pca/c_1_s0/D
+   cil (porusene cesty z top 50)       sestaveni  nejhorsi  hlavni zdroje
+   u_pcb/c                                2/8     -0.601   u_pcb/c(6)
+   u_pca/c                                1/8     -0.032   u_pca/c(1)
+=== raw5+tdcB20: 8 sestaveni, CLS 3450..3492, setup min 0.007 / median 0.896 / max 0.951 ns, PASS (>= 0) 8
+   raw5+tdcB20@0    CLS 3450  setup   0.601  viol    0  u_ring/chi_1_s3/Q -> u_ring/chi_10_s2/D
+   raw5+tdcB20@1    CLS 3484  setup   0.945  viol    0  u_pcb/c_1_s0/Q -> u_pcb/c_3_s0/D
+   raw5+tdcB20@2    CLS 3492  setup   0.951  viol    0  u_pca/c_2_s0/Q -> u_pca/c_3_s0/D
+   raw5+tdcB20@3    CLS 3473  setup   0.949  viol    0  u_pca/c_2_s0/Q -> u_pca/c_3_s0/D
+   raw5+tdcB20@4    CLS 3474  setup   0.007  viol    0  pr_b_s_1_s0/Q -> u_sb/p_ne_s0/D
+   raw5+tdcB20@5    CLS 3483  setup   0.022  viol    0  u_ring/chi_1_s3/Q -> u_ring/chi_10_s2/D
+   raw5+tdcB20@6    CLS 3480  setup   0.951  viol    0  u_pcb/c_1_s0/Q -> u_pcb/c_3_s0/D
+   raw5+tdcB20@7    CLS 3451  setup   0.847  viol    0  u_ring/chi_0_s3/Q -> u_ring/chi_10_s2/D
+   cil (porusene cesty z top 50)       sestaveni  nejhorsi  hlavni zdroje
