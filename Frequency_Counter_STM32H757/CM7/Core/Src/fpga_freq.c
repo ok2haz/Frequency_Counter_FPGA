@@ -1487,7 +1487,10 @@ static void s3e_rec(const fpga_v3_rec_t *r, uint32_t clk, uint32_t now)
             s3e_raw[s3e_raww % FPGA_EV_RAW_N] = w; s3e_raww++;
             __set_PRIMASK(pm);
         }
-        if (s_lin_meas) fpga_v3_lin_add(&s_lin_acc[c], e[k].x, e[k].t_u);
+        /* v0.45.45 (STATUS #408, L-0326): jen predelicka P 1 (jako sber ze segmentu) -- pri P > 1 je X index DELENYCH hran
+         * a primka t = t0 + x*tu neplati. Po zapnuti vystupu generatoru vybere auto predelicka na par zaznamu P 16 (deska
+         * 2026-12-05: 3 udalosti po 15 625 hranach / 25 ms) a tabulka B z udalosti vysla se sumem 1,5e9 ps. */
+        if (s_lin_meas && e[k].plog2 == 0u) fpga_v3_lin_add(&s_lin_acc[c], e[k].x, e[k].t_u);
         if (lin_act(c)) {                               /* v0.45.7: korekce chyby casovani podle faze taktu (v0.45.39: jen
                                                          * pri kalibraci TDC, se kterou se tabulka merila) */
             e[k].t_u = (uint64_t)((int64_t)e[k].t_u - (int64_t)fpga_v3_lin_corr(s_lin_tab[c], e[k].t_u));

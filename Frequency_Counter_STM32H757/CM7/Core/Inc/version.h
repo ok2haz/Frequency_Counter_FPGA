@@ -324,6 +324,9 @@
  * SET_CONFIG 0x09 skladany z parovani a hran (bit2 = A invertovany, FPGA FW 0x050D, CAPS bit26); invertovany B smi mit
  * predelicku (P 1 se vynucuje jen pri B z pinu A). IPC beze zmeny. */
 /* v0.45.34 (2026-11-27) = korekce sirky pulzu zvlast pro hranu A (`fpga pw corr <high_ps> <low_ps>`, nepersistuje se). */
+/* v0.45.45 (2026-12-05, STATUS #408, L-0326) = `fpga lin cal`: sber z udalosti jen pri predelicce P 1 (jako ze segmentu);
+ * po zapnuti vystupu generatoru vybrala auto predelicka na par zaznamu P 16 a tabulka B z udalosti vysla vzdy odmitnuta
+ * (sum 1,5e9 ps). IPC beze zmeny. */
 /* v0.45.44 (2026-12-05, STATUS #408) = diagnostika sberu `fpga lin cal`: skoky odchylky mezi sousednimi vzorky (> 40 ns)
  * a obsazeni 64 dilu faze u odmitnute tabulky; faze segmentu mimo rozsah (NaN) se do dilu 0 uz nepricita. IPC beze zmeny. */
 /* v0.45.43 (2026-12-05, STATUS #404, L-0325) = korekce faze: uspesny `fpga lin cal` po kanalech korekci ZAPNE sam (sber dal
@@ -349,7 +352,7 @@
 #define FW_NAME          "gpsdo-ui"
 #define FW_VERSION_MAJOR 0
 #define FW_VERSION_MINOR 45
-#define FW_VERSION_PATCH 44
+#define FW_VERSION_PATCH 45
 /* retezec se ODVOZUJE z cisel (v0.39.1 hlasil "v0.39.0", protoze se zvysilo jen PATCH) */
 #define FW_VER_S_(x)     #x
 #define FW_VER_S(x)      FW_VER_S_(x)
