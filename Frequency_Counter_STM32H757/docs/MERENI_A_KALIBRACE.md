@@ -2741,3 +2741,20 @@ Sestava jako výše (FPGA raw5@6, CLK_2 → A, CLK_4 → B, 10 000 000,041 Hz, D
 - **Zbytek chyby B s korekcí = přeslech z kanálu A (#367), potvrzeno:** B s běžícím A 72,2 ps (ráno 74,9, `diag408b` 86,0),
   **B samotné 15,6 ps** — korekce na B funguje stejně jako na A. Velikost přeslechu závisí na náhodném odstupu výstupů A–B po
   přeprogramování generátoru (A s korekcí 19–40 ps podle běhu). Tabulka jedné proměnné (fáze vůči taktu) ho neopraví.
+
+### 2026-12-05 — varování ZÁZNĚJ S REFERENCÍ (#406, v0.45.47)
+
+CM7 v0.45.47 (`2b35163`) po flashi; CLK2 → A přeladěný, CLK4 → B 10 000 000,041 Hz. Skript a výstup
+`docs/audit/data/2026-12-03_presluch_rozlad/beat406.{sh,out}`; `status` → `ZAZNEJ S REFERENCI` a `VAROVANI`.
+
+| CLK2 | změřeno A | zázněj | `POZOR` / počet varování |
+|---|---|---|---|
+| 10 000 000,041 Hz | 10 000 000,041 | 0,041 Hz od 1×10 MHz | ne / 1 (jen teplota po resetu) |
+| 10 000 001 Hz | 10 000 001,000 | 1,000 Hz | **ano / 2** |
+| 10 000 005 Hz | 10 000 004,998 | 4,998 Hz | **ano / 2** |
+| 10 000 020 Hz | 10 000 020,000 | 20,0 Hz | ne / 1 |
+| 5 000 000,5 Hz | 5 000 000,501 | 1,001 Hz (2f od 10 MHz) | **ano / 2** |
+| 12 500 000 Hz | 12 500 000,001 | 2,5 MHz (bez vztahu) | ne / 1 |
+
+Pásmo 0,15–8 Hz je z měření #403 (MĚŘENÍ 2026-12-04: maximum 1–3 Hz, nad ~10 Hz se chyba v okně 0,25 s zprůměruje). Vztahy
+jiné než n×10 MHz a 10 MHz/n (např. 12,5 MHz = 10·5/4) se nehlásí — tam chyba nevyskočila. Pruh na displeji vizuálně neověřen.
