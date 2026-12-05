@@ -126,6 +126,10 @@ jednorázového času (jitter).
    aby se vešel.
 4. **Kalibrační matice:** rozměr (kolik bodů cesta × útlum × amplituda) → podle toho úložiště.
 5. **Pořadí parametrů v encoder cyklu** (§4) — potvrdit s uživatelem (ergonomie).
+6. **Kalibrace (K_CAL) v UI:** uživatel 2026-12-05 — pro kalibraci bude **vyhrazený výstup Si5356**, na měřený kanál
+   se přepne relé K_CAL (K106/K206); FIRMWARE.md v7 přitom počítá s půjčením CLK_2 a vrácením nastavení uživatele → sladit.
+   UI: tlačítko „KALIBRACE FÁZE“ (dnes UART `fpga lin cal`, #404), stav korekce per kanál (platí / NEPLATNÁ po rekalibraci TDC)
+   a během kalibrace kanál označit „kalibrace — vstup odpojen“.
 
 ## 10. Rozpad na TODO (po schválení návrhu)
 

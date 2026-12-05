@@ -6930,3 +6930,18 @@ bitstream 0x0420 (ab_test/) + Si5356 CLK0/1 zpet na 100 MHz (REGMAP z HEAD). Ved
 - **Detekce:** `tdc_tabtab.py stara.txt nova.txt` (dvě `fpga lin tab`), rozdíl rms > ~6 ps = jiný stav.
 - **Commit:** `4e5719d` (měření), `678eb3e` (v0.45.42: `fpga lin cal` po kanálech, `spolu` = původní)
 - **Stav:** aktivní; ✅ HW v0.45.42 2026-12-02 (σ okna A 170,5 → 44,5 / 25,2 ps, B 80,1 → 31,1 / 31,1 ps při odstupech 58 / 98 ns)
+
+## L-0325 — Identita stavu u tabulky po kanálech musí být taky po kanálech (v0.45.43)
+- **Datum:** 2026-12-05
+- **Oblast:** `fpga_freq.c` (`s_lin_tdcrun`, `lin_act`, `fpga_freq_lin_set`), `freertos_task_uart.c` (`uart_lin_cal`)
+- **Symptom:** (nalezeno čtením kódu při #404, na desce se neprojevilo) tabulky korekce fáze jsou po kanálech (`s_lin_ok[2]`, `s_lin_tab[2]`),
+  ale číslo kalibrace TDC, se kterou vznikly, bylo jedno společné. Sběr po rekalibraci TDC, ve kterém projde jen kanál A (B odmítnut –
+  např. cizí signál na vstupu), přepsal číslo na nové i za B → stará tabulka B z předchozí kalibrace TDC se začala uplatňovat jako platná.
+- **Příčina:** při přechodu na sběr po kanálech (v0.45.42, L-0324) se rozdělila data, ale ne jejich identita (L-0323 = tabulka nese stav).
+- **Oprava:** `s_lin_tdcrun[2]`, `lin_act(c)` porovnává číslo daného kanálu, `fpga_lin_info_t.tdcrun_tab[2]`. Zároveň (rozhodnutí uživatele)
+  úspěšný sběr po kanálech korekci zapne sám — a teprve tím se chyba stala nebezpečnou, proto jde ve stejném commitu.
+- **Pravidlo:** když rozdělíš data na kanály/instance, rozděl i všechna metadata, která rozhodují o jejich platnosti (identitu stavu,
+  čítače, časová razítka). Grepni každé pole struktury, ze které se rozhoduje „platí/neplatí“, a ověř, že má stejnou granularitu jako data.
+- **Detekce:** `fpga lin` vypisuje kalibraci TDC tabulky A a B zvlášť; `status` → `KOREKCE FAZE` hlásí NEPLATNA po kanálech.
+- **Commit:** `eb34eb3` (v0.45.43)
+- **Stav:** aktivní; ⬜ neověřeno na HW
