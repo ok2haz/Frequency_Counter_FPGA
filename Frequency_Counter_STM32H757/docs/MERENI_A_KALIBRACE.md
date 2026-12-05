@@ -2738,6 +2738,8 @@ Sestava jako výše (FPGA raw5@6, CLK_2 → A, CLK_4 → B, 10 000 000,041 Hz, D
 - **„nejmene v dilu 0“ (L-0327):** fáze značky je kvantovaná kódy TDC (~150 na periodu). Kanál A po každé ze tří kalibrací TDC nevydá
   žádný čas ve fázi ~3,12–3,28 ns (díl 20; sousedé 140–340 vzorků, obsazení dílů 52–339) — systematická mezera kódů, k obřímu binu #267.
   U segmentů se fáze posouvá o člen tězíště, takže mezera padne celá jednou do dílu z událostí, jindy ze segmentů. Doplnění interpolací.
+  `tdc hist` (v0.45.47, `tdchist_v0.45.47.out`, rozbor `r_tdchist.py`): nejširší bin A = kód 161, **289 ps**, fáze 3 169–3 458 ps
+  (doplňkový směr kódu) = díly 20,3–22,1 → HYPOTÉZA, že je to ta mezera (posun kód → fáze značky ~0,3 dílu neznám); B nejširší 221 ps.
 - **Zbytek chyby B s korekcí = přeslech z kanálu A (#367), potvrzeno:** B s běžícím A 72,2 ps (ráno 74,9, `diag408b` 86,0),
   **B samotné 15,6 ps** — korekce na B funguje stejně jako na A. Velikost přeslechu závisí na náhodném odstupu výstupů A–B po
   přeprogramování generátoru (A s korekcí 19–40 ps podle běhu). Tabulka jedné proměnné (fáze vůči taktu) ho neopraví.
