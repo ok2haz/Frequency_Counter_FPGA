@@ -356,10 +356,11 @@ static void uart_lin_show(int tab)
 {
 	fpga_lin_info_t li;
 	fpga_freq_lin_info(&li);
-	printf("FPGA linearita casovani: korekce %s, tabulka A %s, B %s, z kalibrace TDC #%lu (ted #%lu)%s, opraveno udalosti %lu\n",
-	       li.on ? "ZAP" : "vyp", li.ok[0] ? "ano" : "ne", li.ok[1] ? "ano" : "ne", (unsigned long)li.tdcrun_tab,
-	       (unsigned long)li.tdcrun_now, (li.ok[0] || li.ok[1]) && li.tdcrun_tab != li.tdcrun_now ?
-	       "  <== TDC se mezitim kalibrovalo, tabulka NEPLATI (zmer znovu)" : "", (unsigned long)li.ncorr);
+	const int stale = (li.ok[0] && li.tdcrun_tab[0] != li.tdcrun_now) || (li.ok[1] && li.tdcrun_tab[1] != li.tdcrun_now);
+	printf("FPGA linearita casovani: korekce %s, tabulka A %s, B %s, z kalibrace TDC A #%lu, B #%lu (ted #%lu)%s, opraveno udalosti %lu\n",
+	       li.on ? "ZAP" : "vyp", li.ok[0] ? "ano" : "ne", li.ok[1] ? "ano" : "ne", (unsigned long)li.tdcrun_tab[0],
+	       (unsigned long)li.tdcrun_tab[1], (unsigned long)li.tdcrun_now,
+	       stale ? "  <== TDC se mezitim kalibrovalo, tabulka NEPLATI (zmer znovu)" : "", (unsigned long)li.ncorr);
 	printf("  v0.45.39: plati A %s, B %s (jen pri teze kalibraci TDC) | opraveno segmentu kmitoctu A %lu, B %lu\n",
 	       li.act[0] ? "ano" : "ne", li.act[1] ? "ano" : "ne", (unsigned long)li.nseg[0], (unsigned long)li.nseg[1]);
 	for (int c = 0; c < 2; c++) {
@@ -387,6 +388,24 @@ static void uart_lin_show(int tab)
 		printf("  tabulka neni: `fpga lin cal [s] [keep] [spolu]` (vychozi 300 s na kanal; kabely CLK_2 -> A, CLK_4 -> B; generator na dobu\n"
 		       "  mereni 10 MHz + 0,041 Hz, kazdy kanal zvlast s vypnutym druhym vystupem; `keep` = kmitocet generatoru beze zmeny,\n"
 		       "  `spolu` = A+B naraz (tabulka pak nese presluch pro jeden odstup A-B, L-0324))\n");
+}
+/* v0.45.43 (STATUS #404): radek `status` -- stav korekce faze po kanalech. Tabulka plati jen pro kalibraci TDC, se kterou
+ * byla zmerena (L-0323); po rekalibraci (start, `tdc cal`, teplota) se korekce sama prestane uplatnovat a tady se to rekne. */
+static void uart_lin_status(void)
+{
+	fpga_lin_info_t li;
+	fpga_freq_lin_info(&li);
+	int stale = 0;
+	printf("  KOREKCE FAZE (#369): %s", li.on ? "ZAP" : "vyp");
+	for (int c = 0; c < 2; c++) {
+		const char *s;
+		if (!li.ok[c])                                  s = "bez tabulky";
+		else if (li.tdcrun_tab[c] != li.tdcrun_now) { s = "NEPLATNA (TDC znovu kalibrovano)"; stale = 1; }
+		else                                            s = li.act[c] ? "plati" : "platna, vypnuta";
+		printf(" | %c %s", 'A' + c, s);
+	}
+	printf("%s\n", stale ? "  <== spust `fpga lin cal` (kabely CLK_2 -> A, CLK_4 -> B)"
+	                     : ((!li.ok[0] && !li.ok[1]) ? " (`fpga lin cal`)" : ""));
 }
 static int uart_lin_eval(int c);
 /* v0.45.42: zapis generatoru a cekani na ustaleni (zapis MultiSynthu vystup na chvili vypne) */
@@ -467,11 +486,16 @@ static void uart_lin_cal(unsigned sec, int keep, int spolu)
 	}
 	if (!keep || !spolu) for (int c = 0; c < 2; c++) si5356_gen_request_frac((unsigned)c, sv_f[c], sv_m[c], sv_on[c] != 0u);
 	/* t375b: tabulka zmerena pri jednom nastaveni generatoru intervalu A->B pri jinem NEPOMOHLA (sigma 232 -> 234 ps, 194 ->
-	 * 183 ps); chyba kanalu B se mezi nastavenimi meni a presluch mezi retezci zavisi na vzajemne fazi A-B (t376). Korekce
-	 * se proto sama nezapina -- `fpga lin on` jen vedome. Od v0.45.42 tabulka po kanalech presluch nenese (opravi chybu TDC),
-	 * presluch pri stejnem kmitoctu na A i B tabulka jedne promenne neopravi (#367). */
-	printf("FPGA lin: %s, %s; tabulek nastaveno %d, korekce %s (`fpga lin on`)\n",
-	       spolu ? "A+B naraz" : "po kanalech", keep ? "generator beze zmeny" : "generator vracen", good, s_lin_on_str());
+	 * 183 ps); chyba kanalu B se mezi nastavenimi meni a presluch mezi retezci zavisi na vzajemne fazi A-B (t376). Od v0.45.42
+	 * tabulka po kanalech presluch nenese (opravi chybu TDC, opakovatelna na 4-5 ps i pres preprogramovani generatoru, L-0324);
+	 * presluch pri stejnem kmitoctu na A i B tabulka jedne promenne neopravi (#367).
+	 * v0.45.43 (STATUS #404, rozhodnuti uzivatele 2026-12-05): sber jen na pokyn, ale uspesny sber PO KANALECH korekci ZAPNE
+	 * sam; `spolu` (tabulka nese presluch) dal jen vedome `fpga lin on`. Po rekalibraci TDC korekce sama prestane platit
+	 * (lin_act) a `status` -> `KOREKCE FAZE` rekne, ze je treba sber zopakovat. */
+	if (good > 0 && !spolu) fpga_freq_lin_enable(1);
+	printf("FPGA lin: %s, %s; tabulek nastaveno %d, korekce %s%s\n",
+	       spolu ? "A+B naraz" : "po kanalech", keep ? "generator beze zmeny" : "generator vracen", good, s_lin_on_str(),
+	       (good > 0 && !spolu) ? " (zapnuto automaticky)" : " (`fpga lin on`)");
 }
 /* v0.45.42: vyhodnoceni jednoho kanalu po sberu; 1 = tabulka nastavena */
 static int uart_lin_eval(int c)
@@ -4906,6 +4930,7 @@ void UartTask_run(void *argument)
 								    printf("  TDC HISTOGRAM: spatny soucet %lu, z toho novy sber %lu\n",
 								           (unsigned long)ci.sum_bad, (unsigned long)ci.sum_resample);
 							  }
+							  uart_lin_status();   /* v0.45.43 (#404): korekce faze plati / neplatna po rekalibraci TDC */
 							  {
 							    /* v0.44.5 (STATUS #350): σ znacky za behu z reziduí segmentu; 0 = nahrada 105 ps (MP_TDC_PS) */
 							    printf("  TDC SUM ZNACKY:");

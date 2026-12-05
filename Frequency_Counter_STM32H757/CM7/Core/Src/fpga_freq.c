@@ -1338,7 +1338,9 @@ static fpga_v3_lin_t  s_lin_acc[2];
 static int16_t        s_lin_tab[2][FPGA_V3_LIN_NB];
 static volatile uint8_t s_lin_meas = 0u, s_lin_on = 0u;
 static uint8_t        s_lin_ok[2];
-static uint32_t       s_lin_tdcrun = 0u, s_lin_ncorr = 0u;
+/* v0.45.43 (STATUS #404): poradi kalibrace TDC PO KANALECH. Dokud bylo spolecne, novy sber, ve kterem prosel jen jeden kanal,
+ * prepsal cislo i za druhy a jeho tabulka z drivejsi kalibrace TDC se zacala uplatnovat jako platna. */
+static uint32_t       s_lin_tdcrun[2], s_lin_ncorr = 0u;
 /* v0.45.39 (STATUS #369, docs/audit/2026-12-01_sw-korekce-faze.md): tataz tabulka na cestu KMITOCTU (teziste segmentu
  * v LSQ okna, fpga_v3_segc_corr). Korekce (udalosti i segmenty) plati JEN pri te kalibraci TDC, se kterou se tabulka
  * merila (2026-12-01: kazda kalibrace z ring oscilatoru tvar meni, po power-cyklu u A az 3x). */
@@ -1347,7 +1349,7 @@ static fpga_v3_lin_t  s_lin_sacc[2];                    /* v0.45.40: sber z tezi
 static fpga_tdccal_info_t s_cal_info;                   /* definice nize (sluzba kalibrace TDC) */
 static inline int lin_act(uint8_t c)
 {
-    return s_lin_on && s_lin_ok[c] && s_lin_tdcrun == s_cal_info.runs;
+    return s_lin_on && s_lin_ok[c] && s_lin_tdcrun[c] == s_cal_info.runs;
 }
 static uint8_t        s3e_act = 0u;
 static volatile uint8_t s3e_on = 0u, s3e_pair = FPGA_EVP_OFF;   /* zapisuje UART */
@@ -3781,7 +3783,7 @@ void fpga_freq_lin_set(uint8_t ch, const int16_t tab[FPGA_V3_LIN_NB])
     s_lin_ok[ch] = 0u;
     memcpy(s_lin_tab[ch], tab, sizeof s_lin_tab[ch]);
     fpga_v3_segc_set(&s_segc[ch], tab);                  /* Fourierova rada pro segmenty (UART, ~16 k cos/sin) */
-    s_lin_tdcrun = s_cal_info.runs;
+    s_lin_tdcrun[ch] = s_cal_info.runs;
     s_lin_ok[ch] = 1u;
 }
 
@@ -3796,7 +3798,7 @@ void fpga_freq_lin_info(fpga_lin_info_t *o)
     memset(o, 0, sizeof *o);
     o->on = s_lin_on; o->meas = s_lin_meas;
     o->ok[0] = s_lin_ok[0]; o->ok[1] = s_lin_ok[1];
-    o->tdcrun_tab = s_lin_tdcrun; o->tdcrun_now = s_cal_info.runs;
+    o->tdcrun_tab[0] = s_lin_tdcrun[0]; o->tdcrun_tab[1] = s_lin_tdcrun[1]; o->tdcrun_now = s_cal_info.runs;
     o->ncorr = s_lin_ncorr;
     for (uint8_t c = 0; c < 2u; c++) { o->act[c] = (uint8_t)lin_act(c); o->nseg[c] = s3_grp.segc_n[c]; }
     o->n[0] = s_lin_acc[0].N; o->n[1] = s_lin_acc[1].N;

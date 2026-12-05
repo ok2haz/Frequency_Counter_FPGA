@@ -324,6 +324,9 @@
  * SET_CONFIG 0x09 skladany z parovani a hran (bit2 = A invertovany, FPGA FW 0x050D, CAPS bit26); invertovany B smi mit
  * predelicku (P 1 se vynucuje jen pri B z pinu A). IPC beze zmeny. */
 /* v0.45.34 (2026-11-27) = korekce sirky pulzu zvlast pro hranu A (`fpga pw corr <high_ps> <low_ps>`, nepersistuje se). */
+/* v0.45.43 (2026-12-05, STATUS #404, L-0325) = korekce faze: uspesny `fpga lin cal` po kanalech korekci ZAPNE sam (sber dal
+ * jen na pokyn); poradi kalibrace TDC tabulky PO KANALECH (drive spolecne -> tabulka kanalu, ktery v novem sberu neprosel,
+ * se brala jako platna); `status` radek `KOREKCE FAZE` (plati / NEPLATNA po rekalibraci TDC). IPC beze zmeny. */
 /* v0.45.42 (2026-12-02, STATUS #369, L-0324) = `fpga lin cal` sbira tabulky PO KANALECH (druhy vystup generatoru vypnut),
  * `spolu` = puvodni sber A+B naraz. Tabulka z A+B nesla presluch pro jeden nahodny odstup vystupu A-B (30-50 ps rms). */
 /* v0.45.41 (2026-12-02, STATUS #369) = OPRAVA v0.45.39/40: faze znacek segmentu z indexu hrany (perioda ST/SX mod takt),
@@ -344,7 +347,7 @@
 #define FW_NAME          "gpsdo-ui"
 #define FW_VERSION_MAJOR 0
 #define FW_VERSION_MINOR 45
-#define FW_VERSION_PATCH 42
+#define FW_VERSION_PATCH 43
 /* retezec se ODVOZUJE z cisel (v0.39.1 hlasil "v0.39.0", protoze se zvysilo jen PATCH) */
 #define FW_VER_S_(x)     #x
 #define FW_VER_S(x)      FW_VER_S_(x)

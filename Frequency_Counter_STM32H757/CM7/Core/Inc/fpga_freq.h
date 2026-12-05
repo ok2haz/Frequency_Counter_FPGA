@@ -860,7 +860,7 @@ int      fpga_freq_ev_raw_get(uint32_t idx, fpga_ev_raw_t *o);  /* absolutni ind
  * tabulku TDC, se kterou byla zmerena (tdcrun_tab; po nove kalibraci TDC se ma zmerit znovu). */
 typedef struct {
     uint8_t  on, meas, ok[2];
-    uint32_t tdcrun_tab, tdcrun_now;   /* poradi kalibrace TDC pri mereni tabulky / ted */
+    uint32_t tdcrun_tab[2], tdcrun_now; /* poradi kalibrace TDC pri mereni tabulky (po kanalech, v0.45.43) / ted */
     uint32_t ncorr;                    /* opravenych udalosti */
     uint8_t  act[2];                   /* v0.45.39: korekce se PRAVE uplatnuje (on, tabulka, tataz kalibrace TDC) */
     uint32_t nseg[2];                  /* v0.45.39: segmentu (cesta kmitoctu) s korekci */
