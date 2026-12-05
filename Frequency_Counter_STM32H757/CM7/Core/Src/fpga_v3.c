@@ -1042,6 +1042,23 @@ int16_t fpga_v3_calpin_cover(double f_hz, uint32_t n)
     return (int16_t)worst8(occ, (double)n);
 }
 
+/* ══════════════ v0.45.47: zaznej s referenci 10 MHz (STATUS #406) ══════════════ */
+double fpga_v3_ref_beat(double f_hz, int32_t *rel)
+{
+    const double R = FPGA_V3_BEAT_REF_HZ;
+    *rel = 0;
+    if (!(f_hz > 0.0) || !(f_hz < 1e12)) return -1.0;
+    if (f_hz >= R / 1.5) {                               /* nasobek: n = 1, 2, ... */
+        const double n = floor(f_hz / R + 0.5);
+        *rel = (int32_t)n;
+        return fabs(f_hz - n * R);
+    }
+    const double n = floor(R / f_hz + 0.5);              /* podil 10 MHz / n, n >= 2 */
+    if (n > (double)FPGA_V3_BEAT_SUB_MAX) return -1.0;
+    *rel = -(int32_t)n;
+    return fabs(n * f_hz - R);
+}
+
 /* ══════════════ v0.45.7: chyba casovani podle faze taktu (STATUS #366, t374) ══════════════ */
 double fpga_v3_lin_tu(uint32_t p1, uint32_t p2, uint32_t p3, uint8_t rexp)
 {

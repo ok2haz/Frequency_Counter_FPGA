@@ -582,6 +582,17 @@ typedef struct {
     double   pp, rms;            /* rozkmit a rms tabulky e(phi) [jednotky] */
     double   drift;              /* sklon odchylky [jednotek na 1e9 hran] */
 } fpga_v3_lin_res_t;
+/* ---- v0.45.47 (STATUS #406): zaznej mereneho signalu s referenci 10 MHz ----
+ * Chyba okna vyskoci z ~20 na 130-220 ps, kdyz signal lezi ~0,2-5 Hz od nasobku 10 MHz nebo od 10 MHz/n (MERENI 2026-12-04,
+ * #403: 5/10/20 MHz ano, 12,5 MHz ne; maximum ~1-3 Hz, nad ~10 Hz se v okne 0,25 s zprumeruje). Zaznej = |f - n*10 MHz|
+ * (f >= 10 MHz/1,5) nebo |n*f - 10 MHz| (10 MHz/n, n = 2..FPGA_V3_BEAT_SUB_MAX). Pasmo nebezpeci LO..HI. Koherentni signal
+ * (zaznej ~0, napr. generator z teze reference) je mimo pasmo -- chybu faze tam opravuje korekce #369. */
+#define FPGA_V3_BEAT_REF_HZ   10.0e6
+#define FPGA_V3_BEAT_SUB_MAX  10
+#define FPGA_V3_BEAT_LO_HZ    0.15
+#define FPGA_V3_BEAT_HI_HZ    8.0
+/* @return zaznej [Hz] k nejblizsimu vztahu, -1 = zadny (f mimo rozsah); *rel = +n (n*10 MHz), -n (10 MHz/n), 0 = zadny */
+double   fpga_v3_ref_beat(double f_hz, int32_t *rel);
 /* perioda vystupu Si5356 v jednotkach T/16384 taktu FPGA z parametru MultiSynthu (si5356_ms_t), 0 = neplatne */
 double   fpga_v3_lin_tu(uint32_t p1, uint32_t p2, uint32_t p3, uint8_t rexp);
 void     fpga_v3_lin_init(fpga_v3_lin_t *L, double tu);

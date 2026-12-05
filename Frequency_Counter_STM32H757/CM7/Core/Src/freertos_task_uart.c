@@ -407,6 +407,28 @@ static void uart_lin_status(void)
 	printf("%s\n", stale ? "  <== spust `fpga lin cal` (kabely CLK_2 -> A, CLK_4 -> B)"
 	                     : ((!li.ok[0] && !li.ok[1]) ? " (`fpga lin cal`)" : ""));
 }
+/* v0.45.47 (STATUS #406): radek `status` -- zaznej kanalu s referenci 10 MHz (pasmo nebezpeci chyby okna, #403) */
+static void uart_beat_status(void)
+{
+	double f[2], b[2];
+	int32_t r[2];
+	const uint8_t m = fpga_freq_beat(f, b, r);
+	char lo[16], hi[16];
+	uart_regr_fmt(lo, sizeof lo, FPGA_V3_BEAT_LO_HZ, 2);
+	uart_regr_fmt(hi, sizeof hi, FPGA_V3_BEAT_HI_HZ, 0);
+	printf("  ZAZNEJ S REFERENCI (#406, pasmo %s-%s Hz):", lo, hi);
+	for (int c = 0; c < 2; c++) {
+		if (!(f[c] > 0.0)) { printf(" | %c bez mereni", 'A' + c); continue; }
+		char fb[24], bb[24];
+		uart_regr_fmt(fb, sizeof fb, f[c], 3);
+		if (b[c] < 0.0) { printf(" | %c %s Hz bez vztahu k 10 MHz", 'A' + c, fb); continue; }
+		uart_regr_fmt(bb, sizeof bb, b[c], 3);
+		if (r[c] > 0) printf(" | %c %s Hz: %s Hz od %ld x 10 MHz", 'A' + c, fb, bb, (long)r[c]);
+		else          printf(" | %c %s Hz: %s Hz (n x f) od 10 MHz, n %ld", 'A' + c, fb, bb, (long)-r[c]);
+		if (m & (1u << c)) printf(" POZOR");
+	}
+	printf("%s\n", m ? "  <== presnost okna snizena (130-220 ps), viz MERENI 2026-12-04" : "");
+}
 static int uart_lin_eval(int c);
 /* v0.45.42: zapis generatoru a cekani na ustaleni (zapis MultiSynthu vystup na chvili vypne) */
 static void uart_lin_gen_wait(unsigned ch, uint32_t f, uint16_t mhz, bool on)
@@ -4968,6 +4990,7 @@ void UartTask_run(void *argument)
 								           (unsigned long)ci.sum_bad, (unsigned long)ci.sum_resample);
 							  }
 							  uart_lin_status();   /* v0.45.43 (#404): korekce faze plati / neplatna po rekalibraci TDC */
+							  uart_beat_status();  /* v0.45.47 (#406): zaznej s referenci 10 MHz */
 							  {
 							    /* v0.44.5 (STATUS #350): σ znacky za behu z reziduí segmentu; 0 = nahrada 105 ps (MP_TDC_PS) */
 							    printf("  TDC SUM ZNACKY:");

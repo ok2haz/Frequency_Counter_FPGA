@@ -9445,6 +9445,8 @@ static uint8_t warn_eval(const char **txt, int *count)
     static const char *T_OCXO = "OCXO MIMO TEPLOTNÍ PÁSMO";
     static const char *T_WARM = "TEPLOTA NEUSTÁLENÁ  - OCXO se zahřívá, přesnost snížena";
     static const char *T_BAT  = "ZÁLOŽNÍ BATERIE SLABÁ  - hrozi ztráta času a nastavení";
+    /* v0.45.47 (STATUS #406): signal ~0,15-8 Hz od n x 10 MHz / 10 MHz/n -> chyba okna 130-220 ps misto ~20 (#403) */
+    static const char *T_BEAT = "ZÁZNĚJ S REFERENCÍ 10 MHz  - přesnost okna snížena";
 
     /* ⚠️ Kapacita MUSI pokryt kazde `if` nize. Do 2026-09-06 tu bylo `w[8]` pri
      * osmi podminkach, tedy PRESNE na doraz — devate `if` by tise pretekalo
@@ -9465,6 +9467,7 @@ static uint8_t warn_eval(const char **txt, int *count)
     if (g_mon_ocxo_bad)                      WARN_ADD(6, T_OCXO);
     { float sl; if (!warmup_ready(&sl))      WARN_ADD(7, T_WARM); }
     if (g_mon_vbat_bad)                      WARN_ADD(8, T_BAT);
+    { double f[2], b[2]; int32_t r[2]; if (!g_freq_stale && fpga_freq_beat(f, b, r)) WARN_ADD(9, T_BEAT); }
 
     #undef WARN_ADD
     #undef WARN_MAX

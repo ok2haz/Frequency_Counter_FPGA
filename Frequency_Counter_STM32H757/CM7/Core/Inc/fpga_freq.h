@@ -771,6 +771,9 @@ typedef struct {
 } fpga_v3_sec_t;
 /* @return 1 = cerstve okno druheho kanalu v *o (jen protokol v3) */
 int  fpga_freq_v3_sec(fpga_v3_sec_t *o);
+/* v0.45.47 (STATUS #406): zaznej kanalu A/B s referenci 10 MHz (fpga_v3_ref_beat) z posledniho mereni; bezstavove.
+ * @return maska kanalu v pasmu nebezpeci (bit0 A, bit1 B); kanal bez mereni: f_hz 0, beat_hz -1 */
+uint8_t fpga_freq_beat(double f_hz[2], double beat_hz[2], int32_t rel[2]);
 /* v0.44.5 (STATUS #350): σ JEDNE casove znacky TDC [ps] zmerena za behu z reziduí segmentu kanalu `ch` (0 A, 1 B,
  * -1 = vybrany kanal). 0 = neni (protokol v2, malo segmentu, KOHERENTNI signal). `n` = dobrych segmentu od vynulovani,
  * `coh` = 1 pri koherentnim signalu (smi byt NULL). Nahrada pri 0: MP_TDC_PS (meas_present.h). */

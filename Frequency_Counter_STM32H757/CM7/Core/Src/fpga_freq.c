@@ -3991,6 +3991,28 @@ int fpga_freq_v3_sec(fpga_v3_sec_t *o)
     return ok && o->prim == (chan & 1u) && o->age_ms <= S3_LOST_MS + fpga_gate_idx_ms(s3_gate);
 }
 
+/* v0.45.47 (STATUS #406): zaznej obou kanalu s referenci 10 MHz z posledniho mereni (vybrany kanal z latche DATA ramce,
+ * druhy z fpga_freq_v3_sec). Bezstavove, smi volat kterykoli task (UiTask pruh varovani, UartTask `status`).
+ * @return bitova maska kanalu v pasmu nebezpeci (bit0 A, bit1 B); f_hz[c] = 0 a beat_hz[c] = -1 = kanal bez mereni */
+uint8_t fpga_freq_beat(double f_hz[2], double beat_hz[2], int32_t rel[2])
+{
+    uint8_t mask = 0u;
+    for (int c = 0; c < 2; c++) { f_hz[c] = 0.0; beat_hz[c] = -1.0; rel[c] = 0; }
+    if (!fpga_freq_link_ok()) return 0u;
+    fpga_meas_t m;
+    if (fpga_freq_get_last(&m) && (m.measurement_status & 1u) && !(m.error_flags & FPGA_ERR_SIGNAL_LOST) &&
+        m.frequency_x100000 != 0u)
+        f_hz[m.channel_id & 1u] = (double)m.frequency_x100000 * 1e-5;
+    fpga_v3_sec_t sc;
+    if (s_proto == 3u && fpga_freq_v3_sec(&sc) && sc.x100000 != 0u) f_hz[sc.ch & 1u] = (double)sc.x100000 * 1e-5;
+    for (int c = 0; c < 2; c++) {
+        if (!(f_hz[c] > 0.0)) continue;
+        beat_hz[c] = fpga_v3_ref_beat(f_hz[c], &rel[c]);
+        if (beat_hz[c] >= FPGA_V3_BEAT_LO_HZ && beat_hz[c] <= FPGA_V3_BEAT_HI_HZ) mask |= (uint8_t)(1u << c);
+    }
+    return mask;
+}
+
 /* Stav v3 pro UART `fpga v3` */
 void fpga_freq_v3_info(fpga_v3_info_t *o)
 {

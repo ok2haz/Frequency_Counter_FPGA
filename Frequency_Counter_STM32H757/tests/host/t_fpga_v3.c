@@ -929,6 +929,26 @@ int main(void)
         CHECK(fabs(tu41 - 163839.99933) < 2e-5, "lin tu +0,041 Hz %.6f", tu41);
         CHECK(fabs(fpga_v3_lin_tu(27648u, 0u, 1u, 2u) - 4.0 * 163840.0) < 1e-6, "lin tu R = 4");
         CHECK(fpga_v3_lin_tu(1u, 2u, 0u, 0u) == 0.0, "lin tu P3 = 0");
+        /* v0.45.47 (#406): zaznej s referenci 10 MHz -- nasobky, podily 10 MHz/n, nevazany kmitocet, mimo rozsah */
+        {
+            int32_t rl;
+            double b1 = fpga_v3_ref_beat(10000001.0, &rl);
+            CHECK(fabs(b1 - 1.0) < 1e-6 && rl == 1, "beat 10 MHz + 1 Hz: %.6f rel %ld", b1, (long)rl);
+            b1 = fpga_v3_ref_beat(19999998.0, &rl);
+            CHECK(fabs(b1 - 2.0) < 1e-6 && rl == 2, "beat 20 MHz - 2 Hz: %.6f rel %ld", b1, (long)rl);
+            b1 = fpga_v3_ref_beat(5000000.5, &rl);
+            CHECK(fabs(b1 - 1.0) < 1e-6 && rl == -2, "beat 5 MHz + 0,5 Hz (2f): %.6f rel %ld", b1, (long)rl);
+            b1 = fpga_v3_ref_beat(1000000.1, &rl);
+            CHECK(fabs(b1 - 1.0) < 1e-6 && rl == -10, "beat 1 MHz + 0,1 Hz (10f): %.6f rel %ld", b1, (long)rl);
+            b1 = fpga_v3_ref_beat(12500000.0, &rl);
+            CHECK(fabs(b1 - 2.5e6) < 1e-3 && rl == 1, "beat 12,5 MHz mimo pasmo: %.1f rel %ld", b1, (long)rl);
+            b1 = fpga_v3_ref_beat(7000000.0, &rl);
+            CHECK(fabs(b1 - 3.0e6) < 1e-3 && rl == 1, "beat 7 MHz: %.1f rel %ld", b1, (long)rl);
+            b1 = fpga_v3_ref_beat(500000.0, &rl);
+            CHECK(b1 < 0.0 && rl == 0, "beat 500 kHz bez vztahu: %.1f rel %ld", b1, (long)rl);
+            b1 = fpga_v3_ref_beat(0.0, &rl);
+            CHECK(b1 < 0.0 && rl == 0, "beat 0 Hz");
+        }
 
         /* syntetika: e(phi) = 400 sin + 150 cos(2x) jednotek, sum ~160 jednotek, linearni drift 300 jednotek pres beh */
         static fpga_v3_lin_t L;
