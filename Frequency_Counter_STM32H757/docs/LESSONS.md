@@ -6945,3 +6945,40 @@ bitstream 0x0420 (ab_test/) + Si5356 CLK0/1 zpet na 100 MHz (REGMAP z HEAD). Ved
 - **Detekce:** `fpga lin` vypisuje kalibraci TDC tabulky A a B zvlášť; `status` → `KOREKCE FAZE` hlásí NEPLATNA po kanálech.
 - **Commit:** `eb34eb3` (v0.45.43)
 - **Stav:** aktivní; ✅ HW 2026-12-05 po power-cyklu: po `tdc cal` sběr jen kanálu A (CLK4 vyp) → A platí (#6), B NEPLATNA (#4)
+
+## L-0326 — Dvě cesty téhož sběru musí mít tytéž vstupní filtry; filtr ze segmentů chyběl u událostí (v0.45.45)
+- **Datum:** 2026-12-05
+- **Oblast:** `fpga_freq.c` (`s3e_rec` → `fpga_v3_lin_add`), sběr `fpga lin cal` (STATUS #408)
+- **Symptom:** tabulka kanálu B z událostí vyšla při sběru po kanálech pokaždé odmítnutá — „šum uvnitř dílu 1,5·10⁹ ps, špička-špička
+  39 999 ps“ (= mez int16 tabulky), nebo „nejméně v dílu 18“. Tabulka B ze segmentů z týchž záznamů byla v pořádku, takže to vypadalo
+  na náhodnou anomálii (#408). Kanál A totéž neměl.
+- **Příčina:** sběr ze segmentů bere jen záznamy s předděličkou P 1 (`FPGA_V3_REC_PLOG2(r) == 0`), sběr z událostí ten filtr neměl. Před
+  sběrem kanálu B se zapne výstup CLK4 a automatická předdělička vybere na první ~3 záznamy P 16 — index X pak počítá DĚLENÉ hrany
+  (diagnostika v0.45.44: 3 události po 15 625 hranách za 25 ms = 10 MHz / 16). Přímka t = t0 + x·tu pro ně neplatí, čtyři vadné vzorky
+  na začátku posunuly všechny další o 0,117 s. Kanál A to nemá, protože se sbírá první a jeho výstup se před ním nepřepíná.
+- **Oprava:** `if (s_lin_meas && e[k].plog2 == 0u)` — tatáž podmínka jako u segmentů. Nález vznikl až přidáním diagnostiky
+  (v0.45.44: skoky odchylky > 40 ns mezi sousedními vzorky s počtem hran mezi nimi, obsazení dílů u odmítnuté tabulky).
+- **Pravidlo:** když stejná veličina vzniká dvěma cestami (tady tabulka ze segmentů a z událostí), filtry vstupu jedné cesty projdi
+  i ve druhé (L-0318). Odmítnutí, které se opakuje jen na jednom kanálu, není náhoda: hledej, čím se ten kanál v postupu liší
+  (tady: přepnutí výstupu generátoru těsně před sběrem).
+- **Detekce:** `fpga lin cal` → řádek `diag B udalosti: skoku odchylky > 40 ns N` (zdravý stav 0) a u skoků „hran od předchozího“.
+- **Commit:** `fbaf41c` (diagnostika v0.45.44), `70c0bdd` (oprava v0.45.45)
+- **Stav:** aktivní; ✅ HW 2026-12-05 (po flashi, bez power-cyklu): tabulka B z událostí platná, 0 skoků, rms 48,7 ps proti 49,1 ps ze segmentů
+
+## L-0327 — Kritérium „každý díl má aspoň N vzorků“ nad kvantovanou veličinou selže náhodně; doplň díl interpolací (v0.45.46)
+- **Datum:** 2026-12-05
+- **Oblast:** `fpga_v3.c` (`fpga_v3_lin_table`), sběr `fpga lin cal` (STATUS #408)
+- **Symptom:** tabulka korekce fáze kanálu A vyšla po některých kalibracích TDC odmítnutá „nejméně v dílu 0“ — ráno 2× ze segmentů,
+  odpoledne z událostí, jindy obě prošly. Vypadalo to na chybu sběru navázanou na `tdc cal`.
+- **Příčina:** fáze značky (`t_u & 0x3FFF`) je kvantovaná kódy TDC: ~150 kódů na periodu, tedy 2–3 kódy na díl 156 ps (obsazení dílů
+  kolísá 52–339). Když má kalibrace TDC bin širší než díl, nepadne do dílu NIC (deska: díl 20 = 0, sousedé 140–340). To není vada sběru,
+  časy v té fázi TDC prostě nevydává; každá kalibrace z ring oscilátoru má jiné šířky binů, proto náhodnost „po `tdc cal`“.
+  Pravidlo „každý díl ≥ 20“ (z t375) tak odmítlo celou tabulku kvůli dílu, který se v provozu nikdy nepoužije.
+- **Oprava:** díl pod mezí se doplní lineární interpolací z nejbližších platných dílů (na kraji periody kopií, bez přechodu 63 → 0 —
+  chyba má na hranici skok, jako v `fpga_v3_lin_corr`); nejvýš 4 díly a nejvýš 2 za sebou, jinak odmítnout. `nmin` hlásí minimum
+  nedoplněných dílů, `nfill` počet doplněných; host test + 4 mutace.
+- **Pravidlo:** u histogramu nad kvantovanou veličinou (kódy TDC, ADC) počítej s prázdnými přihrádkami jako se stavem, ne poruchou.
+  Kritérium kvality formuluj tak, aby jedna prázdná přihrádka neshodila celek — a omez jen to, co by doplnění zkreslilo (počet, délku řady).
+- **Detekce:** `fpga lin cal` → `doplneno dilu N`; odmítnutá tabulka vypíše obsazení všech 64 dílů (diagnostika v0.45.44).
+- **Commit:** `f512f04` (v0.45.46), `f5e0200` (mutace)
+- **Stav:** aktivní; ✅ HW 2026-12-05 (po flashi, bez power-cyklu): A z událostí i ze segmentů platná, `doplneno dilu 1`; σ okna A 19,3 ps

@@ -2718,3 +2718,26 @@ data `noc_logs/ab_20261205_over404/{pred,po}`.
   tabulka z událostí (spička-spička 106–109 ps, rms 28 ps; ze segmentů před `tdc cal` 234 ps / 51 ps); v kroku 6 tabulka B z událostí
   `sum uvnitr dilu 1567419628,5 ps` (odmítnuta, platí ze segmentů); v kroku 2 tabulka B z událostí `nejmene v dilu 18, sum 0,0 ps`.
 - Příkazy poslané během sběru (fronta UART 64 B) se zahodily (TDC #4 a CLK4 ZAP i potom) — nic se neprovedlo dodatečně.
+
+### 2026-12-05 — anomálie sběru `fpga lin cal` (#408, v0.45.44–46) a zbytek chyby B = přeslech z A (#367)
+
+Sestava jako výše (FPGA raw5@6, CLK_2 → A, CLK_4 → B, 10 000 000,041 Hz, DUAL ON, hradlo 0,25 s); CM7 flashováno po každé verzi,
+**bez power-cyklu**. Skripty a výstupy `docs/audit/data/2026-12-03_presluch_rozlad/{diag408,diag408b,ver46,jenB408}.{sh,out}`,
+σ okna `r_sigma.py` (e = (f/medián − 1)·0,25·10¹² ps, σ = std(diff)/√2 po řezu 6 MAD; na ranních datech dává 57,6 → 19,3 / 105,2 → 74,9 ps).
+
+| běh | FW | tabulky | σ okna s korekcí A / B |
+|---|---|---|---|
+| `diag408` (sběr po startu, `tdc cal`, sběr) | v0.45.44 (diagnostika) | B z událostí 2× odmítnuta, šum 1,5·10⁹ ps, **4 skoky** (3 události po 15 625 hranách / 25 ms) | — |
+| `diag408b` krok 1 | v0.45.45 (L-0326) | B z událostí **platná**, 0 skoků (rms 48,7 ps, ze segmentů 49,1); A z událostí `nejmene v dilu 0` (díl 20 = 0) | 39,7 / 86,0 |
+| `diag408b` kroky 3–5 (`ab_night`, `tdc cal`, `keep` CLK4 vyp, sběr) | v0.45.45 | A z událostí znovu díl 20 = 0 (po nové kalibraci TDC); ranní selhání A ze segmentů se nezopakovalo | — |
+| `ver46` | v0.45.46 (L-0327) | **všechny 4 platné**; A doplněn 1 díl (události i segmenty); A 34,3 / 33,5 ps rms, B 56,1 / 56,7 ps | **19,3 / 72,2** |
+| `jenB408` (CLK2 vyp, CHAN B, tytéž tabulky) | v0.45.46 | — | — / **15,6** |
+
+- **B z událostí (L-0326):** před sběrem B se zapne CLK4 a automatická předdělička vybere na první ~3 záznamy P 16; index X pak počítá
+  dělené hrany. Sběr ze segmentů filtr P 1 měl, z událostí ne. Deterministické (3/3 běhy).
+- **„nejmene v dilu 0“ (L-0327):** fáze značky je kvantovaná kódy TDC (~150 na periodu). Kanál A po každé ze tří kalibrací TDC nevydá
+  žádný čas ve fázi ~3,12–3,28 ns (díl 20; sousedé 140–340 vzorků, obsazení dílů 52–339) — systematická mezera kódů, k obřímu binu #267.
+  U segmentů se fáze posouvá o člen tězíště, takže mezera padne celá jednou do dílu z událostí, jindy ze segmentů. Doplnění interpolací.
+- **Zbytek chyby B s korekcí = přeslech z kanálu A (#367), potvrzeno:** B s běžícím A 72,2 ps (ráno 74,9, `diag408b` 86,0),
+  **B samotné 15,6 ps** — korekce na B funguje stejně jako na A. Velikost přeslechu závisí na náhodném odstupu výstupů A–B po
+  přeprogramování generátoru (A s korekcí 19–40 ps podle běhu). Tabulka jedné proměnné (fáze vůči taktu) ho neopraví.

@@ -1,0 +1,11 @@
+GEN CLK2/3: 10000000,041 Hz VYP  stav OK (zlomek Hz se neuklada)
+GEN CLK4/5: 10000000,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+  KOREKCE FAZE (#369): ZAP | A plati | B plati
+== jenB start 14:25:08
+== jenB hotovo 14:31:15
+GEN CLK2/3: 10000000,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+GEN CLK4/5: 10000000,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+  KOREKCE FAZE (#369): ZAP | A plati | B plati
+noc_logs/ab_20261205_ver46/jenB  A: bez dat
+noc_logs/ab_20261205_ver46/jenB  B: sigma okna 15.6 ps (n 1392, vyrazeno 18)
+== hotovo 14:31:34

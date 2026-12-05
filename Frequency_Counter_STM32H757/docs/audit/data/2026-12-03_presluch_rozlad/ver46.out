@@ -1,0 +1,39 @@
+== 0) cekam na UartTask 14:05:58
+gpsdo-ui v0.45.46
+GEN CLK2/3: 10000000,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+GEN CLK4/5: 10000000,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+GEN CLK6/7: 200000000,000 Hz ZAP  stav OK
+  TDC KALIBRACE (STM): OK | behu 2, selhani 0, opakovani zapisu 0 | posledni 20 ms, 512 adres/kanal | zdroj A RO, B RO
+  KOREKCE FAZE (#369): vyp | A bez tabulky | B bez tabulky (`fpga lin cal`)
+== 1) fpga lin cal 14:06:51
+===== > fpga lin cal
+fpga lin cal
+FPGA lin: kanal A = generator CLK2/3 10000000,041 Hz, perioda 163839.9993 jednotek T/16384
+FPGA lin: kanal B = generator CLK4/5 10000000,041 Hz, perioda 163839.9993 jednotek T/16384
+FPGA lin: kanal A samostatne, CLK4/5 vypnut (presluch z kanalu B se do tabulky nedostane)
+FPGA lin: sber 300 s...
+  kanal A: znacek 12000 (nejmene v dilu 75, doplneno dilu 1), sum uvnitr dilu 86.3 ps, chyba podle faze spicka-spicka 173.0 ps (rms 34.3 ps), drift 4.8 ps / 1e9 hran -> platna
+    diag A udalosti: skoku odchylky > 40 ns 0, faze neurcitelna 0
+  kanal A ze segmentu: segmentu 12000 (nejmene v dilu 92, doplneno dilu 1), rozptyl uvnitr dilu 79.2 ps, spicka-spicka 149.0 ps (rms 33.5 ps), drift 4.7 ps / 1e9 hran -> TABULKA NASTAVENA (prednost pred udalostmi)
+    diag A segmenty: skoku odchylky > 40 ns 0, faze neurcitelna 0
+FPGA lin: kanal B samostatne, CLK2/3 vypnut (presluch z kanalu A se do tabulky nedostane)
+FPGA lin: sber 300 s...
+ADEV: rekonstrukce z datalogu hotova, 81 vzorku posledniho souvisleho useku (tau0=10 s, 350 rezu)
+  kanal B: znacek 11993 (nejmene v dilu 106, doplneno dilu 0), sum uvnitr dilu 91.6 ps, chyba podle faze spicka-spicka 226.0 ps (rms 56.1 ps), drift 8.6 ps / 1e9 hran -> platna
+    diag B udalosti: skoku odchylky > 40 ns 0, faze neurcitelna 0
+  kanal B ze segmentu: segmentu 11993 (nejmene v dilu 87, doplneno dilu 0), rozptyl uvnitr dilu 82.4 ps, spicka-spicka 224.0 ps (rms 56.7 ps), drift -2.1 ps / 1e9 hran -> TABULKA NASTAVENA (prednost pred udalostmi)
+    diag B segmenty: skoku odchylky > 40 ns 0, faze neurcitelna 0
+FPGA lin: po kanalech, generator vracen; tabulek nastaveno 2, korekce ZAP (zapnuto automaticky)
+FPGA linearita casovani: korekce ZAP, tabulka A ano, B ano, z kalibrace TDC A #2, B #2 (ted #2), opraveno udalosti 0
+  v0.45.39: plati A ano, B ano (jen pri teze kalibraci TDC) | opraveno segmentu kmitoctu A 0, B 0
+  kanal A: chyba podle faze taktu -70 .. +79 ps (spicka-spicka 149 ps, rms 33.5 ps)
+  kanal B: chyba podle faze taktu -112 .. +112 ps (spicka-spicka 224 ps, rms 56.7 ps)
+  TDC KALIBRACE (STM): OK | behu 2, selhani 0, opakovani zapisu 0 | posledni 20 ms, 512 adres/kanal | zdroj A RO, B RO
+  KOREKCE FAZE (#369): ZAP | A plati | B plati
+== 2) mereni s korekci 6 min 14:17:56
+  TDC KALIBRACE (STM): OK | behu 2, selhani 0, opakovani zapisu 0 | posledni 20 ms, 512 adres/kanal | zdroj A RO, B RO
+  KOREKCE FAZE (#369): ZAP | A plati | B plati
+GEN CLK2/3: 10000000,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+GEN CLK4/5: 10000000,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+GEN CLK6/7: 200000000,000 Hz ZAP  stav OK
+== hotovo 14:24:07
