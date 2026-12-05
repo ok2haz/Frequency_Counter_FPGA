@@ -1,3 +1,21 @@
+# TODO na 2026-12-06 — přeslech A ↔ B ve FPGA (#367)
+
+> Výchozí stav (2026-12-05 večer): přesun řetězce B dál od A přeslech NESNÍŽIL (R27 70 ps, R20 77 ps; MĚŘENÍ
+> 2026-12-05 17:03 „#367 přeslech podle polohy řetězce B“, commit `da2d487`) → vazba je globální (napájení / rozvod taktu).
+> Všechny body níže jsou HYPOTÉZY a body 1–2 znamenají změnu RTL a nahrání FPGA = **jen se souhlasem uživatele**.
+> Měřítko pro všechny: `docs/audit/data/2026-12-03_presluch_rozlad/xt367.sh <štítek> skip` (FPGA nahrávat v POPŘEDÍ,
+> programmer z úlohy na pozadí kabel neotevře), etapy AB / ROT / jen B / jen A; dnešní obraz: B s A 72 ps, B samotné 15,6 ps.
+
+1. ⬜ **Přivádět signál do řetězce B jen v okolí časované hrany** (hradlování vstupu řetězu), podobně jako předdělička,
+   která přeslech už jednou snížila (t383: P 16 → přebytek 189 → 87 ps). Zjistit z RTL, kolik spínání řetězu B je mimo
+   časované hrany a jestli hradlo nezhorší časování (`pnr_seeds` 8 sestavení).
+2. ⬜ **Oddělit zpracování časované hrany od hlavního taktu 100 MHz** (t378: druhý hrb zpoždění 70–90 ns po hraně B =
+   dekodér / tabulka / součty v DSP). Nejdřív rozbor, která logika po hraně spíná, a odhad CLS.
+3. ⬜ **Osciloskop na napájení jádra Tang Nano při signálu na B** (HW, uživatel u desky): zvlnění synchronní s hranami B?
+   Případně lepší filtrace napájení jádra. Tohle je nejlevnější rozhodnutí mezi „napájení“ a „rozvod taktu“ → dělat první.
+
+---
+
 # TODO — aktuální stav (2026-08-15)
 
 > Přepsáno po dokončení **ověřovacího průchodu na HW** (`HW_OVERENI_PRUCHOD.md`).
