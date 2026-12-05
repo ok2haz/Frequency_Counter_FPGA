@@ -6944,4 +6944,4 @@ bitstream 0x0420 (ab_test/) + Si5356 CLK0/1 zpet na 100 MHz (REGMAP z HEAD). Ved
   čítače, časová razítka). Grepni každé pole struktury, ze které se rozhoduje „platí/neplatí“, a ověř, že má stejnou granularitu jako data.
 - **Detekce:** `fpga lin` vypisuje kalibraci TDC tabulky A a B zvlášť; `status` → `KOREKCE FAZE` hlásí NEPLATNA po kanálech.
 - **Commit:** `eb34eb3` (v0.45.43)
-- **Stav:** aktivní; ⬜ neověřeno na HW
+- **Stav:** aktivní; ✅ HW 2026-12-05 po power-cyklu: po `tdc cal` sběr jen kanálu A (CLK4 vyp) → A platí (#6), B NEPLATNA (#4)

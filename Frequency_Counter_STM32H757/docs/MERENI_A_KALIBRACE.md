@@ -2694,3 +2694,27 @@ a ulozit ji s identitou bitstreamu a kalibrace.**
     (drift mediánu o mHz naseká desítky skluzů cyklů), takže případný sinus rozmázne. Deterministický tvar
     vs. fáze taktu tenhle běh nerozhodne; na závěr to nic nemění.
   - Data: `noc_logs/ab_20261204_extocxo_noc/ab.csv`.
+
+### 2026-12-05 — ověření v0.45.43 (#404, L-0325) na desce
+
+Sestava: CM7 v0.45.43 (`eb34eb3`) po flashi a power-cyklu, FPGA raw5@6 (TEST 0x050D), CLK_2 → A, CLK_4 → B, oba
+10 000 000,041 Hz, DUAL ON, hradlo 0,25 s. Skripty `docs/audit/data/2026-12-03_presluch_rozlad/over404.sh` (krok 1 platí, zbytek
+neplatný: `uartq.ps1` má strop `-Max 15000` ms na příkaz, `fpga lin cal` běží ~10 min) a `over404b.sh` (kroky 2–6), výstupy `*.out`,
+data `noc_logs/ab_20261205_over404/{pred,po}`.
+
+| krok | výsledek |
+|---|---|
+| po power-cyklu | `KOREKCE FAZE (#369): vyp \| A bez tabulky \| B bez tabulky` ✅ |
+| `fpga lin cal` | „korekce ZAP (zapnuto automaticky)“, A i B „plati“ (TDC #4) ✅ |
+| σ okna diff/√2, 6 min bez → s korekcí | **A 57,6 → 18,8 ps**, **B 100,5 → 74,9 ps** |
+| `tdc cal` | A i B „NEPLATNA (TDC znovu kalibrovano) <== spust `fpga lin cal`“ ✅ |
+| L-0325: CLK4 vyp, `fpga lin cal 300 keep` | **A plati (#6), B NEPLATNA (#4)** ✅ (se společným číslem by se stará B brala jako platná) |
+| závěrečný `fpga lin cal` | A i B „plati“ (#6) ✅ |
+
+- **B jen 100 → 75 ps** (v0.45.42 dávalo ~21–31): s oběma kanály na témž kmitočtu zbývá přeslech A↔B (#367), jehož velikost závisí na
+  odstupu výstupů A–B, a ten se při každém `fpga lin cal` (přeprogramování generátoru) mění náhodně; mapa 2026-12-02 dává pro B 31–93 ps.
+  HYPOTÉZA — ověřit 6 min B samotného (CLK2 vyp).
+- **Anomálie sběru (STATUS #408):** po `tdc cal` dvakrát tabulka A ze segmentů `segmentu 12000 (nejmene v dilu 0)` → neplatná, použila se
+  tabulka z událostí (spička-spička 106–109 ps, rms 28 ps; ze segmentů před `tdc cal` 234 ps / 51 ps); v kroku 6 tabulka B z událostí
+  `sum uvnitr dilu 1567419628,5 ps` (odmítnuta, platí ze segmentů); v kroku 2 tabulka B z událostí `nejmene v dilu 18, sum 0,0 ps`.
+- Příkazy poslané během sběru (fronta UART 64 B) se zahodily (TDC #4 a CLK4 ZAP i potom) — nic se neprovedlo dodatečně.
