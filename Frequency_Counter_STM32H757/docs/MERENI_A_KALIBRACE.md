@@ -2668,3 +2668,29 @@ a ulozit ji s identitou bitstreamu a kalibrace.**
   - Oprava: zdroj je před čítačem (vstupní tvarování nebo vzorkování TDC vůči taktu), ne ve FPGA logice ani v SW
     kmitočtové cesty. Souvisí s #367; reálný dopad posoudí nový vstupní modul (#394).
   - Během `samo.sh` se poprvé v tomto stavu objevilo `spike-reject 18 oken (obří bin)`, kalibrace beze změny.
+
+  **Nezávislý zdroj přes noc, OBA kanály (2026-12-04 23:04 → 2026-12-05 07:23, 8,3 h, `noc_ext.sh`):**
+  A = cizí volný OCXO (+2,98 Hz), B = náš generátor (+3,04 Hz), DUAL zapnuté; 119 657 oken, bez výpadku.
+  Rozbor `scratchpad/noc_rozbor.py` (median-norm. chyba okna, spektrum, fázové biny, křížová korelace).
+
+  | kanál | zdroj | σ okna diff/√2 [ps] | čára spektra |
+  |---|---|---|---|
+  | A | cizí OCXO (+2,98 Hz) | **154** | 1,016 Hz = 4 − ΔF_A (alias beatu) |
+  | B | náš generátor (+3,04 Hz) | **133** | 0,959 Hz = 4 − ΔF_B (alias beatu) |
+
+  🔴 **Tři nové poznatky, všechny potvrzují měřicí řetězec a uzavírají vazbu kanál↔kanál:**
+  1. **Nezávislý zdroj (A) = náš generátor (B) i přes 8 h** (154 vs 133 ps) — původní závěr „efekt není
+     v generační cestě" teď platí dlouhodobě, ne jen pár minut.
+  2. **Stabilita přes noc plochá:** A 150–159 ps, B 132–134 ps po hodinách, žádný drift ani teplotní trend →
+     jev je deterministický a stálý, ne šum/náhoda.
+  3. **Každý kanál má spektrální čáru přesně na SVÉM aliasu beatu** vůči 10 MHz (A 1,016, B 0,959 Hz =
+     fs − ΔF) → chyba je vázaná na záznej daného vstupu s referencí, zvlášť pro každý kanál.
+  4. **Křížová korelace chyby okna A↔B (okno po okně) r = 0,006 ≈ 0.** Přestože oba beatují proti téže
+     10 MHz referenci a sdílejí tutéž základnu 100 MHz, jejich chyby spolu nijak nekorelují → **není to
+     společný (common-mode) jev ani vazba kanál↔kanál, ale dvě nezávislé kopie téhož mechanismu**, každá
+     řízená beatem svého vstupu. Tím padá poslední alternativa u „přesluchu" #367.
+  - ⚠️ Poctivě: fázový profil (chyba binovaná podle rekonstruované fáze beatu) vyšel plochý (p-p 4–5 ps),
+    ale je **neprůkazný** — naivní integrace fáze přes 8 h / 120 k vzorků se na skutečný beat neuzamkne
+    (drift mediánu o mHz naseká desítky skluzů cyklů), takže případný sinus rozmázne. Deterministický tvar
+    vs. fáze taktu tenhle běh nerozhodne; na závěr to nic nemění.
+  - Data: `noc_logs/ab_20261204_extocxo_noc/ab.csv`.
