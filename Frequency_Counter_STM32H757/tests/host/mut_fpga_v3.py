@@ -182,7 +182,11 @@ M = [
      'const int32_t f = (p < 0) ? 0 : p - i0 * (int32_t)w;'),
     ('lin: kruhove pres hranici periody (pred v0.45.9)', 'const int32_t a = tab[i0], b = tab[i0 + 1];',
      'const int32_t a = (p < 0) ? tab[FPGA_V3_LIN_NB - 1] : tab[i0], b = (p < 0) ? tab[0] : tab[i0 + 1];'),
-    ('lin: bez kontroly nejmene v dilu', 'if (L->N < 2u || o.nmin < nmin_req || o.nmin == 0u)', 'if (L->N < 2u || o.nmin == 0u)'),
+    ('lin: bez kontroly nejmene v dilu', 'miss[k] = (uint8_t)(L->n[k] < nmin_req);', 'miss[k] = (uint8_t)(L->n[k] == 0u);'),
+    ('lin: bez meze poctu doplnenych dilu', 'o.nfill > FPGA_V3_LIN_FILL_MAX ||', 'o.nfill > FPGA_V3_LIN_NB ||'),
+    ('lin: bez meze dilu za sebou', 'run_max > FPGA_V3_LIN_RUN_MAX ||', '0 ||'),
+    ('lin: doplneni kopii misto interpolace', 'm[k] = m[p] + (m[q] - m[p]) * (double)((int)k - p) / (double)(q - p);', 'm[k] = m[p];'),
+    ('lin: doplneni kruhove pres hranici periody', 'else m[k] = (p >= 0) ? m[p] : m[q];', 'else m[k] = 0.5 * (m[FPGA_V3_LIN_NB - 1u] + m[(p >= 0) ? p : q]);'),
     # v0.45.39 (STATUS #369): korekce teziste segmentu tabulkou e(phi)
     ('segc: korekce s opacnym znamenkem', '(double)r->st / w - segc_t(g, ch, r);', '(double)r->st / w + segc_t(g, ch, r);'),
     ('segc: faze bez T0', 'const double ph0 = (double)(r->t0 & 0x3FFFu);', 'const double ph0 = 0.0;'),
