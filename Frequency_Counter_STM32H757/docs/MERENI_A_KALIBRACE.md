@@ -2760,3 +2760,21 @@ CM7 v0.45.47 (`2b35163`) po flashi; CLK2 → A přeladěný, CLK4 → B 10 000 0
 
 Pásmo 0,15–8 Hz je z měření #403 (MĚŘENÍ 2026-12-04: maximum 1–3 Hz, nad ~10 Hz se chyba v okně 0,25 s zprůměruje). Vztahy
 jiné než n×10 MHz a 10 MHz/n (např. 12,5 MHz = 10·5/4) se nehlásí — tam chyba nevyskočila. Pruh na displeji vizuálně neověřen.
+
+### 2026-12-05 — v0.45.44–47 po power-cyklu (pravidlo 4b)
+
+Skript a výstup `docs/audit/data/2026-12-03_presluch_rozlad/pc47.{sh,out}`, histogram TDC `tdchist_pc47.out`.
+`Reset: power-on`, `SELFTEST: 16/16 PASS`, `FPGA v3 selftest: PASS`, SCPI/HTTP na CM4 PASS. Po zapnutí jsou tabulky
+korekce fáze prázdné (`vyp | bez tabulky`) — nepersistují se, po každém zapnutí je nutné `fpga lin cal`.
+
+| | A | B |
+|---|---|---|
+| tabulka z událostí | platná, `doplneno dilu 1`, rms 103,9 ps | platná, rms 47,7 ps |
+| tabulka ze segmentů | platná, rms 107,2 ps (p-p 372 ps) | platná, rms 47,3 ps |
+| skoky > 40 ns / fáze neurčitelná | 0 / 0 | 0 / 0 |
+| σ okna s korekcí (6 min) | **27,8 ps** | 71,7 ps (přeslech z A, #367) |
+| nejširší bin TDC | kód 161, 307 ps (díly 20,2–22,2) | kód 39, 207 ps |
+
+Chyba A podle fáze je po tomto zapnutí ~3× větší než před ním (107 vs 34 ps rms), histogram TDC se přitom téměř nezměnil
+(týž kód 161 nejširší) — příčina neznámá (HYPOTÉZA: jiný výstupní offset generátoru vůči taktu po startu Si5356). Korekce
+ji srazí na σ okna 27,8 ps, takže výsledek je ve stejném pásmu jako před power-cyklem (19–40 ps).

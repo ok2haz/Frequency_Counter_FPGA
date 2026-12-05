@@ -6963,7 +6963,7 @@ bitstream 0x0420 (ab_test/) + Si5356 CLK0/1 zpet na 100 MHz (REGMAP z HEAD). Ved
   (tady: přepnutí výstupu generátoru těsně před sběrem).
 - **Detekce:** `fpga lin cal` → řádek `diag B udalosti: skoku odchylky > 40 ns N` (zdravý stav 0) a u skoků „hran od předchozího“.
 - **Commit:** `fbaf41c` (diagnostika v0.45.44), `70c0bdd` (oprava v0.45.45)
-- **Stav:** aktivní; ✅ HW 2026-12-05 (po flashi, bez power-cyklu): tabulka B z událostí platná, 0 skoků, rms 48,7 ps proti 49,1 ps ze segmentů
+- **Stav:** aktivní; ✅ HW 2026-12-05 (po flashi, bez power-cyklu): tabulka B z událostí platná, 0 skoků, rms 48,7 ps proti 49,1 ps ze segmentů; ✅ po power-cyklu 2026-12-05 (v0.45.47, `pc47.out`): B z událostí platná, 0 skoků, rms 47,7 ps proti 47,3 ps ze segmentů
 
 ## L-0327 — Kritérium „každý díl má aspoň N vzorků“ nad kvantovanou veličinou selže náhodně; doplň díl interpolací (v0.45.46)
 - **Datum:** 2026-12-05
@@ -6981,4 +6981,4 @@ bitstream 0x0420 (ab_test/) + Si5356 CLK0/1 zpet na 100 MHz (REGMAP z HEAD). Ved
   Kritérium kvality formuluj tak, aby jedna prázdná přihrádka neshodila celek — a omez jen to, co by doplnění zkreslilo (počet, délku řady).
 - **Detekce:** `fpga lin cal` → `doplneno dilu N`; odmítnutá tabulka vypíše obsazení všech 64 dílů (diagnostika v0.45.44).
 - **Commit:** `f512f04` (v0.45.46), `f5e0200` (mutace)
-- **Stav:** aktivní; ✅ HW 2026-12-05 (po flashi, bez power-cyklu): A z událostí i ze segmentů platná, `doplneno dilu 1`; σ okna A 19,3 ps
+- **Stav:** aktivní; ✅ HW 2026-12-05 (po flashi, bez power-cyklu): A z událostí i ze segmentů platná, `doplneno dilu 1`; σ okna A 19,3 ps; ✅ po power-cyklu 2026-12-05 (v0.45.47, `pc47.out`): A z událostí platná s `doplneno dilu 1`, σ okna A 27,8 ps
