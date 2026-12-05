@@ -1043,6 +1043,27 @@ int main(void)
         fpga_v3_lin_init(&L3, tu41);
         for (uint32_t k = 0; k < 500u; k++) fpga_v3_lin_add(&L3, x0 + (uint64_t)k * 250000u, t0 + (uint64_t)llround((double)k * 250000.0 * tu41));
         CHECK(fpga_v3_lin_table(&L3, 100u, tab2, &lr2) == 0, "lin malo dat");
+        /* v0.45.46 (#408): prazdny dil (mezera v kodech TDC) se doplni interpolaci ze sousedu; nejvys 4 dily, nejvys 2 za sebou,
+         * na kraji periody nejblizsi platny dil (bez prechodu 63 -> 0) */
+        {
+            static fpga_v3_lin_t Lm;
+            int16_t tm[FPGA_V3_LIN_NB];
+            fpga_v3_lin_res_t rm;
+            Lm = L; Lm.n[20] = 0u; Lm.s[20] = Lm.ss[20] = Lm.sd[20] = 0.0;
+            const int ok1 = fpga_v3_lin_table(&Lm, 100u, tm, &rm);
+            const double mid = 0.5 * ((double)tm[19] + (double)tm[21]);
+            printf("  lin: prazdny dil 20 -> tabulka %d, doplneno %lu, dil 20 %d (sousede %d %d, bez mezery %d)\n", ok1,
+                   (unsigned long)rm.nfill, tm[20], tm[19], tm[21], tab[20]);
+            CHECK(ok1 == 1 && rm.nfill == 1u && fabs((double)tm[20] - mid) <= 1.0 && abs(tm[20] - tab[20]) < 25,
+                  "lin doplneni dilu 20: ok %d nfill %lu dil %d sousede %d %d", ok1, (unsigned long)rm.nfill, tm[20], tm[19], tm[21]);
+            Lm = L; Lm.n[0] = 3u;                          /* dil 0 pod mezi (3 < 100): kraj periody -> kopie dilu 1 */
+            const int ok2 = fpga_v3_lin_table(&Lm, 100u, tm, &rm);
+            CHECK(ok2 == 1 && rm.nfill == 1u && tm[0] == tm[1], "lin doplneni dilu 0: ok %d dil0 %d dil1 %d", ok2, tm[0], tm[1]);
+            Lm = L; Lm.n[30] = Lm.n[31] = Lm.n[32] = 0u;  /* 3 za sebou -> odmitnout */
+            CHECK(fpga_v3_lin_table(&Lm, 100u, tm, &rm) == 0 && rm.nmin == 0u, "lin 3 dily za sebou odmitnuto");
+            Lm = L; Lm.n[3] = Lm.n[13] = Lm.n[23] = Lm.n[33] = Lm.n[43] = 0u;   /* 5 dilu -> odmitnout */
+            CHECK(fpga_v3_lin_table(&Lm, 100u, tm, &rm) == 0 && rm.nfill == 5u, "lin 5 dilu odmitnuto (nfill %lu)", (unsigned long)rm.nfill);
+        }
         /* nekoherentni signal (nahodna prochazka faze): sum v dilu velky -> volajici odmitne */
         fpga_v3_lin_t L4;
         fpga_v3_lin_init(&L4, tu41);

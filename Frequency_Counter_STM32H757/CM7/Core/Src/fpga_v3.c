@@ -1112,9 +1112,22 @@ int fpga_v3_lin_table(const fpga_v3_lin_t *L, uint32_t nmin_req, int16_t tab[FPG
     fpga_v3_lin_res_t o;
     memset(&o, 0, sizeof o);
     o.n = L->N;
+    if (nmin_req == 0u) nmin_req = 1u;
+    /* v0.45.46 (#408): dily s malo daty (miss) se doplni interpolaci, je-li jich malo a nejdou v dlouhe rade */
+    uint8_t miss[FPGA_V3_LIN_NB];
+    uint32_t nmin_all = 0xFFFFFFFFu, run = 0u, run_max = 0u;
     o.nmin = 0xFFFFFFFFu;
-    for (uint32_t k = 0; k < FPGA_V3_LIN_NB; k++) if (L->n[k] < o.nmin) o.nmin = L->n[k];
-    if (L->N < 2u || o.nmin < nmin_req || o.nmin == 0u) { if (res) *res = o; return 0; }
+    for (uint32_t k = 0; k < FPGA_V3_LIN_NB; k++) {
+        if (L->n[k] < nmin_all) nmin_all = L->n[k];
+        miss[k] = (uint8_t)(L->n[k] < nmin_req);
+        if (miss[k]) { o.nfill++; if (++run > run_max) run_max = run; }
+        else { run = 0u; if (L->n[k] < o.nmin) o.nmin = L->n[k]; }
+    }
+    if (L->N < 2u || o.nfill > FPGA_V3_LIN_FILL_MAX || run_max > FPGA_V3_LIN_RUN_MAX || o.nfill == FPGA_V3_LIN_NB) {
+        o.nmin = nmin_all;                               /* odmitnuto: hlasit skutecne minimum */
+        if (res) *res = o;
+        return 0;
+    }
     /* linearni drift odchylky (teplotni putovani zpozdeni, nepresna perioda): sklon regrese r na d */
     const double N = (double)L->N, den = N * L->S_dd - L->S_d * L->S_d;
     const double beta = (den > 0.0) ? (N * L->S_dr - L->S_d * L->S_r) / den : 0.0;
@@ -1122,10 +1135,24 @@ int fpga_v3_lin_table(const fpga_v3_lin_t *L, uint32_t nmin_req, int16_t tab[FPG
     double m[FPGA_V3_LIN_NB], mu = 0.0, vin = 0.0;
     for (uint32_t k = 0; k < FPGA_V3_LIN_NB; k++) {
         const double nk = (double)L->n[k];
-        m[k] = (L->s[k] - beta * L->sd[k]) / nk;
+        if (nk > 0.0) {                                  /* rozptyl uvnitr dilu i z doplnovanych dilu, maji-li data */
+            const double raw_mean = L->s[k] / nk;
+            vin += L->ss[k] - nk * raw_mean * raw_mean;
+        }
+        if (!miss[k]) m[k] = (L->s[k] - beta * L->sd[k]) / nk;
+    }
+    for (uint32_t k = 0; k < FPGA_V3_LIN_NB; k++) {
+        if (!miss[k]) continue;
+        /* nejblizsi platne dily na obou stranach BEZ prechodu 63 -> 0 (chyba ma na hranici periody skok, viz lin_corr);
+         * na kraji periody nejblizsi platny dil */
+        int p = (int)k - 1, q = (int)k + 1;
+        while (p >= 0 && miss[p]) p--;
+        while (q < (int)FPGA_V3_LIN_NB && miss[q]) q++;
+        if (p >= 0 && q < (int)FPGA_V3_LIN_NB) m[k] = m[p] + (m[q] - m[p]) * (double)((int)k - p) / (double)(q - p);
+        else m[k] = (p >= 0) ? m[p] : m[q];
+    }
+    for (uint32_t k = 0; k < FPGA_V3_LIN_NB; k++) {
         mu += m[k];
-        const double raw_mean = L->s[k] / nk;
-        vin += L->ss[k] - nk * raw_mean * raw_mean;
     }
     mu /= (double)FPGA_V3_LIN_NB;
     o.rms_in = sqrt((vin > 0.0 ? vin : 0.0) / N);

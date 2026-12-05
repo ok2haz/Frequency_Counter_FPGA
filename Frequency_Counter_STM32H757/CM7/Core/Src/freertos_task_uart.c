@@ -546,10 +546,12 @@ static int uart_lin_eval(int c)
 		uart_regr_fmt(a4, sizeof a4, r.drift * up, 1);
 		/* sum uvnitr dilu u koherentniho generatoru ~100 ps; nekoherentni signal (jiny zdroj na vstupu) desitky ns */
 		const int valid = ok && r.n >= 2000u && r.rms_in * up < 300.0;       /* tabulka z udalosti (zaloha, viz nize) */
-		printf("  kanal %c: znacek %lu (nejmene v dilu %lu), sum uvnitr dilu %s ps, chyba podle faze spicka-spicka %s ps "
-		       "(rms %s ps), drift %s ps / 1e9 hran -> %s\n", 'A' + c, (unsigned long)r.n, (unsigned long)r.nmin, a1, a2, a3, a4,
+		/* v0.45.46 (#408): az 4 dily (nejvys 2 za sebou) s < 20 znackami se doplni interpolaci (mezera v kodech TDC) */
+		printf("  kanal %c: znacek %lu (nejmene v dilu %lu, doplneno dilu %lu), sum uvnitr dilu %s ps, chyba podle faze spicka-spicka %s ps "
+		       "(rms %s ps), drift %s ps / 1e9 hran -> %s\n", 'A' + c, (unsigned long)r.n, (unsigned long)r.nmin, (unsigned long)r.nfill,
+		       a1, a2, a3, a4,
 		       valid ? "platna" : (ok ? "ODMITNUTO (sum > 300 ps: neni generator na vstupu?)"
-		                                          : "ODMITNUTO (malo dat: v nekterem dilu < 20 znacek, prodluz `fpga lin cal <s>`)"));
+		                              : "ODMITNUTO (malo dat: < 20 znacek ve vic nez 4 dilech nebo ve 3 za sebou, prodluz `fpga lin cal <s>`)"));
 		uart_lin_diag(c, 0, !valid);
 		/* v0.45.40 (STATUS #369): tabulka z tezist segmentu (sum ~0,2 ps na vzorek proti ~85 ps jedne udalosti) ma prednost;
 		 * udalosti zustavaji jako zaloha (napr. predelicka P > 1, kde se segmenty nesbiraji) */
@@ -561,8 +563,9 @@ static int uart_lin_eval(int c)
 		uart_regr_fmt(a2, sizeof a2, rs.pp * up, 0);
 		uart_regr_fmt(a3, sizeof a3, rs.rms * up, 1);
 		uart_regr_fmt(a4, sizeof a4, rs.drift * up, 1);
-		printf("  kanal %c ze segmentu: segmentu %lu (nejmene v dilu %lu), rozptyl uvnitr dilu %s ps, spicka-spicka %s ps "
-		       "(rms %s ps), drift %s ps / 1e9 hran -> %s\n", 'A' + c, (unsigned long)rs.n, (unsigned long)rs.nmin, a1, a2, a3, a4,
+		printf("  kanal %c ze segmentu: segmentu %lu (nejmene v dilu %lu, doplneno dilu %lu), rozptyl uvnitr dilu %s ps, spicka-spicka %s ps "
+		       "(rms %s ps), drift %s ps / 1e9 hran -> %s\n", 'A' + c, (unsigned long)rs.n, (unsigned long)rs.nmin,
+		       (unsigned long)rs.nfill, a1, a2, a3, a4,
 		       vs ? "TABULKA NASTAVENA (prednost pred udalostmi)" : "neplatna, plati tabulka z udalosti");
 		uart_lin_diag(c, 1, !vs);
 		if (vs) { fpga_freq_lin_set((uint8_t)c, ts); return 1; }

@@ -554,6 +554,11 @@ int      fpga_v3_calpin_check(const uint32_t *hist, const uint32_t *ref_h, uint3
  * Linearni drift odchylky (teplotni putovani zpozdeni vystupu, nepresne tu) odstrani regrese odchylky na x. */
 #define FPGA_V3_LIN_NB         64u     /* dilu periody taktu (256 jednotek = 156 ps) */
 #define FPGA_V3_LIN_JMP        4u      /* v0.45.44: zapamatovanych skoku odchylky (diagnostika sberu, #408) */
+/* v0.45.46 (#408): dil s malo daty (pod nmin_req) se doplni interpolaci ze sousedu, nejvys FILL_MAX dilu a nejvys RUN_MAX
+ * za sebou. Faze znacky je kvantovana kody TDC (~150 kodu na periodu = 2-3 na dil); bin kalibrace sirsi nez dil (156 ps)
+ * necha dil prazdny -- casy v te fazi TDC nevydava (deska 2026-12-05: dil 20 kanalu A 0 znacek, sousede 140-340). */
+#define FPGA_V3_LIN_FILL_MAX   4u
+#define FPGA_V3_LIN_RUN_MAX    2u
 #define FPGA_V3_LIN_JUMP_U     65536.0 /* v0.45.44: skok odchylky mezi sousednimi vzorky [jednotky] = 40 ns (sum ~85 ps) */
 typedef struct {
     double   tu;                 /* perioda signalu [jednotky T/16384]; 0 = nepouzito */
@@ -571,7 +576,8 @@ typedef struct {
     struct { uint32_t i; int64_t dx; double dr, r; } jmp[FPGA_V3_LIN_JMP];
 } fpga_v3_lin_t;
 typedef struct {
-    uint32_t n, nmin;            /* znacek celkem, nejmene v dilu */
+    uint32_t n, nmin;            /* znacek celkem, nejmene v dilu (v0.45.46: mezi dily, ktere se nedoplnovaly) */
+    uint32_t nfill;              /* v0.45.46: dilu doplnenych interpolaci (malo dat, typicky mezera v kodech TDC) */
     double   rms_in;             /* rms odchylky uvnitr dilu (nahodna slozka) [jednotky] */
     double   pp, rms;            /* rozkmit a rms tabulky e(phi) [jednotky] */
     double   drift;              /* sklon odchylky [jednotek na 1e9 hran] */
