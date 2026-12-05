@@ -2804,6 +2804,43 @@ ROT = B + 0,113 Hz (vzájemná fáze se točí), jen B (CLK2 vyp, CHAN B), jen A
 - **Při pevném odstupu je přeslech jednosměrný**: A jen ≈ A s B (26,1 / 26,6; 17,8 / 17,6; 43,2 / 40,4), B zhoršeno 4×.
 - σ okna A „samotného“ se mezi obrazy liší 18–43 ps — závisí na rozmístění celého obrazu (seed), ne na B.
 - Řádek R9 je pro řetěz TDC nepoužitelný (krátký); R20 má rezervu 15 tapů = na mezi OK.
-- Co zbývá (HYPOTÉZY, žádná neověřena): omezit spínání řetězu B mimo časované hrany (hradlování vstupu řetězu = jen okolo
+- Co zbývá (HYPOTÉZY, žádná neověřena) — viz i výměna modulu níže: omezit spínání řetězu B mimo časované hrany (hradlování vstupu řetězu = jen okolo
   hrany, jako předdělička t383), oddělit doménu zpracování časované hrany od 100 MHz, filtrace napájení jádra Tang Nano (HW,
   osciloskop dosud neměřil při signálu na B).
+
+### 2026-12-05 20:12–20:55 — výměna modulu Tang Nano: modul I (původní) → modul II (jiný kus téhož typu), diferenciální test
+
+Modul II naprogramován před zasunutím samostatně přes USB (`--run 6`, „Verify Failed“ falešné; po `--run 1` User Code
+`0x59B6` = `TEST_FW_0x050D_v3_raw5_20261129-1941.fs` = `raw5@6`, výrobní obsah byl `0x3E0A`). Výměna při vypnutém
+napájení. Týž bitstream, generátory, CM7 v0.45.47 a skript `xt367.sh` jako modul I dnes odpoledne (modul I = obraz R27).
+Výstupy `swap.out`, `diff_new.out`, `tdchist_novy.out`, `pps_novy.out`; srovnání histogramů `r_tdccmp.py`, odlehlá okna `r_outl.py`.
+
+| veličina | modul I | modul II |
+|---|---|---|
+| kódů TDC A / B | 149–153 / 148–151 | 172 / 173 |
+| průměrný krok A / B | 65–67 / 66–68 ps | **58 / 58 ps** (rychlejší křemík) |
+| nejširší bin A | 279–308 ps (kód 161) | **153 ps** (kód 159) |
+| nejširší bin B | 205–227 ps (kód 39) | 227 ps (kód 161) |
+| DNL rms A / B | 0,70–0,72 / 0,61–0,65 | 0,62 / 0,62 |
+| **rezerva řetězce A / B** (z 268) | 20–25 / 28 tapů | **0 / 2 tapy — KRITICKÉ** |
+| **hrany za koncem řetězce A** | 0 | **6 124 z 1 048 576 (0,58 %)** |
+| prázdné díly tabulky `fpga lin` (A) | 1 (díl 20, po každé kalibraci) | 0 |
+| rozptyl uvnitř dílu A / B (segmenty) | 78–89 / 82–84 ps | 64 / 65 ps |
+| chyba podle fáze rms A / B | 34–107 / 44–48 ps | 69 / 62 ps |
+| σ okna AB: A / B | 26,6 / 72,1 ps | **16,4** / 74,0 ps |
+| σ okna AB bez řezu 6 MAD: A | 28,3 ps (8 odlehlých) | 22,3 ps (33 odlehlých — nižší práh) |
+| σ okna ROT: A / B | 57,5 / 123,0 ps | 54,6 / 107,0 ps |
+| σ okna jen B / jen A | 15,6 / 26,1 ps | **13,9 / 16,4 ps** |
+| přeslech A→B (AB, kvadr.) | 70 ps | 73 ps |
+| SPI chyby po zapnutí | 0 | 0 (1 579 transakcí) |
+| 1PPS jemný čas d | −4 … −2 | −3 … −2 (64 hran) |
+| 1PPS odmítnuto | 2 / 12 919 | 0 / 2 163 |
+
+- **Modul II je měřicí lepší** (jemnější krok, bez širokého binu, σ okna A 16 proti 26 ps, B samotné 14 proti 16 ps), **ale
+  řetězec TDC nepokryje periodu taktu**: A 0,58 % hran za koncem (kód 511), B rezerva 2 tapy. Při teplejším čipu se zpoždění
+  prodlouží (lepší), při chladném zkrátí (horší) — na studeném startu může začít chybovat i B. Dnes se to na σ okna A viditelně
+  neprojevilo (odlehlá okna stejně velká jako u modulu I, ~150–190 ps), ale jde o nevyhodnocený systematický zdroj chyby.
+  Oprava: delší řetěz (`TDC_TAPS` > 268, CLS) — změna FPGA.
+- **Široký bin kanálu A (kód 161, ~300 ps) a prázdný díl 20 tabulky `fpga lin` byly vlastnost křemíku modulu I**, ne logiky
+  (#267/#408 L-0327): modul II je nemá.
+- **Přeslech A↔B je na obou kusech stejný** (70 / 73 ps, ROT podobně) → vlastnost návrhu / desky, ne kusu (#367).

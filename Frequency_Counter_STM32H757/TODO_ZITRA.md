@@ -6,6 +6,10 @@
 > Měřítko pro všechny: `docs/audit/data/2026-12-03_presluch_rozlad/xt367.sh <štítek> skip` (FPGA nahrávat v POPŘEDÍ,
 > programmer z úlohy na pozadí kabel neotevře), etapy AB / ROT / jen B / jen A; dnešní obraz: B s A 72 ps, B samotné 15,6 ps.
 
+0. 🔴 **Večer 2026-12-05 vyměněn modul Tang Nano (I → II, MĚŘENÍ 2026-12-05 20:12).** Modul II má rychlejší křemík: řetězec
+   TDC nepokryje periodu (rezerva A 0 / B 2 tapy, 0,58 % hran A za koncem). Rozhodnout: (a) delší řetěz (`TDC_TAPS` > 268,
+   změna FPGA, CLS, `pnr_seeds` 8×, kontrola rozmístění), nebo (b) vrátit modul I (rezerva 20–28 tapů). Výchozí stav pro
+   #367 na modulu II: B s A 74 ps, B samotné 13,9 ps, A 16,4 ps (`xt367_NOVY`).
 1. ⬜ **Přivádět signál do řetězce B jen v okolí časované hrany** (hradlování vstupu řetězu), podobně jako předdělička,
    která přeslech už jednou snížila (t383: P 16 → přebytek 189 → 87 ps). Zjistit z RTL, kolik spínání řetězu B je mimo
    časované hrany a jestli hradlo nezhorší časování (`pnr_seeds` 8 sestavení).
