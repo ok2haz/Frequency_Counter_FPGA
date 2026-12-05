@@ -497,6 +497,38 @@ static void uart_lin_cal(unsigned sec, int keep, int spolu)
 	       spolu ? "A+B naraz" : "po kanalech", keep ? "generator beze zmeny" : "generator vracen", good, s_lin_on_str(),
 	       (good > 0 && !spolu) ? " (zapnuto automaticky)" : " (`fpga lin on`)");
 }
+/* v0.45.44 (STATUS #408): diagnostika sberu -- skoky odchylky mezi sousednimi vzorky (vadny index / cas jednoho vzorku)
+ * a pri odmitnute tabulce obsazeni 64 dilu faze (prazdny dil = faze se neprotocila, nebo se urcuje spatne) */
+static void uart_i64_fmt(char *o, size_t n, int64_t v)
+{
+	const char *sg = (v < 0) ? "-" : "";
+	const uint64_t a = (v < 0) ? (uint64_t)(-v) : (uint64_t)v;
+	if (a >= 1000000000ull) snprintf(o, n, "%s%lu%09lu", sg, (unsigned long)(a / 1000000000ull), (unsigned long)(a % 1000000000ull));
+	else snprintf(o, n, "%s%lu", sg, (unsigned long)a);
+}
+static void uart_lin_diag(int c, int seg, int bins)
+{
+	const fpga_v3_lin_t *L = fpga_freq_lin_acc((uint8_t)c, seg);
+	if (L == NULL) return;
+	const double up = fpga_v3_unit_ps(100u);
+	printf("    diag %c %s: skoku odchylky > 40 ns %lu, faze neurcitelna %lu\n", 'A' + c, seg ? "segmenty" : "udalosti",
+	       (unsigned long)L->njump, (unsigned long)L->nbadph);
+	for (uint32_t j = 0; j < L->njump && j < FPGA_V3_LIN_JMP; j++) {
+		char a[32], b[40], d[40];
+		uart_i64_fmt(a, sizeof a, L->jmp[j].dx);
+		uart_ps_fmt(b, sizeof b, L->jmp[j].dr * up);
+		uart_ps_fmt(d, sizeof d, L->jmp[j].r * up);
+		printf("      vzorek %lu: hran od predchoziho %s, skok %s, odchylka %s\n", (unsigned long)L->jmp[j].i, a, b, d);
+	}
+	if (!bins) return;
+	printf("      obsazeni dilu:");
+	for (uint32_t k = 0; k < FPGA_V3_LIN_NB; k++) {
+		if ((k & 15u) == 0u) printf("\n       ");
+		printf(" %lu", (unsigned long)L->n[k]);
+	}
+	printf("\n");
+	osDelay(5);
+}
 /* v0.45.42: vyhodnoceni jednoho kanalu po sberu; 1 = tabulka nastavena */
 static int uart_lin_eval(int c)
 {
@@ -518,6 +550,7 @@ static int uart_lin_eval(int c)
 		       "(rms %s ps), drift %s ps / 1e9 hran -> %s\n", 'A' + c, (unsigned long)r.n, (unsigned long)r.nmin, a1, a2, a3, a4,
 		       valid ? "platna" : (ok ? "ODMITNUTO (sum > 300 ps: neni generator na vstupu?)"
 		                                          : "ODMITNUTO (malo dat: v nekterem dilu < 20 znacek, prodluz `fpga lin cal <s>`)"));
+		uart_lin_diag(c, 0, !valid);
 		/* v0.45.40 (STATUS #369): tabulka z tezist segmentu (sum ~0,2 ps na vzorek proti ~85 ps jedne udalosti) ma prednost;
 		 * udalosti zustavaji jako zaloha (napr. predelicka P > 1, kde se segmenty nesbiraji) */
 		int16_t ts[FPGA_V3_LIN_NB];
@@ -531,6 +564,7 @@ static int uart_lin_eval(int c)
 		printf("  kanal %c ze segmentu: segmentu %lu (nejmene v dilu %lu), rozptyl uvnitr dilu %s ps, spicka-spicka %s ps "
 		       "(rms %s ps), drift %s ps / 1e9 hran -> %s\n", 'A' + c, (unsigned long)rs.n, (unsigned long)rs.nmin, a1, a2, a3, a4,
 		       vs ? "TABULKA NASTAVENA (prednost pred udalostmi)" : "neplatna, plati tabulka z udalosti");
+		uart_lin_diag(c, 1, !vs);
 		if (vs) { fpga_freq_lin_set((uint8_t)c, ts); return 1; }
 		if (valid) { fpga_freq_lin_set((uint8_t)c, t); return 1; }
 	}

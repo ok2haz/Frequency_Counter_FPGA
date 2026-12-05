@@ -3777,6 +3777,12 @@ int fpga_freq_lin_result_seg(uint8_t ch, uint32_t nmin, int16_t tab[FPGA_V3_LIN_
     return fpga_v3_lin_table(&s_lin_sacc[ch], nmin, tab, res);
 }
 
+const fpga_v3_lin_t *fpga_freq_lin_acc(uint8_t ch, int seg)
+{
+    if (ch > 1u || s_lin_meas) return NULL;              /* jen po fpga_freq_lin_stop: sber pak uz nikdo nepise */
+    return seg ? &s_lin_sacc[ch] : &s_lin_acc[ch];
+}
+
 void fpga_freq_lin_set(uint8_t ch, const int16_t tab[FPGA_V3_LIN_NB])
 {
     if (ch > 1u) return;

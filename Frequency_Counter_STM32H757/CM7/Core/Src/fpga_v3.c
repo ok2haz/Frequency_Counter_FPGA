@@ -1058,12 +1058,27 @@ void fpga_v3_lin_init(fpga_v3_lin_t *L, double tu)
     L->tu = tu;
 }
 
+/* v0.45.44 (STATUS #408): skok odchylky proti predchozimu vzorku -- zapamatuje prvnich FPGA_V3_LIN_JMP (poradi vzorku, rozdil
+ * indexu hran, skok a odchylka), pocita vsechny. Jen diagnostika, do souctu tabulky vzorek jde dal beze zmeny. */
+static void lin_jump(fpga_v3_lin_t *L, uint64_t x, double r)
+{
+    if (L->N > 0u && fabs(r - L->r_last) > FPGA_V3_LIN_JUMP_U) {
+        if (L->njump < FPGA_V3_LIN_JMP) {
+            L->jmp[L->njump].i = L->N; L->jmp[L->njump].dx = (int64_t)(x - L->x_last);
+            L->jmp[L->njump].dr = r - L->r_last; L->jmp[L->njump].r = r;
+        }
+        L->njump++;
+    }
+    L->r_last = r; L->x_last = x;
+}
+
 void fpga_v3_lin_add(fpga_v3_lin_t *L, uint64_t x, uint64_t t_u)
 {
     if (!(L->tu > 0.0)) return;
     if (!L->have) { L->have = 1u; L->t0 = t_u; L->x0 = x; }
     const double d = (double)(int64_t)(x - L->x0);
     const double r = (double)(int64_t)(t_u - L->t0) - d * L->tu;
+    lin_jump(L, x, r);
     const double dg = d * 1e-9;                          /* regrese na mensich cislech */
     const uint32_t k = (uint32_t)(((t_u & 0x3FFFu) * FPGA_V3_LIN_NB) >> 14);
     L->n[k]++; L->s[k] += r; L->ss[k] += r * r; L->sd[k] += dg;
@@ -1079,10 +1094,12 @@ void fpga_v3_lin_add_seg(fpga_v3_lin_t *L, uint64_t x_u, uint64_t t_u, const fpg
     const double d = (double)(int64_t)(x_u - L->x0) + xc;
     const double rr = (double)(int64_t)(t_u - L->t0) + tc - d * L->tu;
     const double dg = d * 1e-9;
+    lin_jump(L, x_u, rr);
     /* v0.45.41: faze znacek = faze T0 + (index hrany) x krok faze na hranu (perioda ST/SX mod takt). Teziste NELEZI na hrane
      * (cast znacek chybi -- maska pri CS), takze cas teziste mod takt (v0.45.40) fazi rozmazal: na desce tabulka 0,55x. */
     const double de = (r->sx > 0u) ? seg_step(L->tu) : 0.0;
     double ph = fmod((double)(t_u & 0x3FFFu) + de * xc, 16384.0);
+    if (!(ph > -16384.0 && ph < 16384.0)) { L->nbadph++; return; }   /* v0.45.44: NaN/nekonecno -> dil neurcitelny (#408) */
     if (ph < 0.0) ph += 16384.0;
     uint32_t k = (uint32_t)(ph * (double)FPGA_V3_LIN_NB / 16384.0);
     if (k >= FPGA_V3_LIN_NB) k = FPGA_V3_LIN_NB - 1u;

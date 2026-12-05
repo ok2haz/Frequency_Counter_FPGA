@@ -874,6 +874,8 @@ void     fpga_freq_lin_stop(void);
 int      fpga_freq_lin_result(uint8_t ch, uint32_t nmin, int16_t tab[FPGA_V3_LIN_NB], fpga_v3_lin_res_t *res);
 /* v0.45.40: totez z tezist segmentu (fpga_v3_lin_add_seg), soubezne se sberem udalosti */
 int      fpga_freq_lin_result_seg(uint8_t ch, uint32_t nmin, int16_t tab[FPGA_V3_LIN_NB], fpga_v3_lin_res_t *res);
+/* v0.45.44 (STATUS #408): sber kanalu ch (seg 0 = udalosti, 1 = teziste segmentu) pro diagnostiku; NULL behem sberu */
+const fpga_v3_lin_t *fpga_freq_lin_acc(uint8_t ch, int seg);
 void     fpga_freq_lin_set(uint8_t ch, const int16_t tab[FPGA_V3_LIN_NB]);
 void     fpga_freq_lin_enable(int on);
 void     fpga_freq_lin_info(fpga_lin_info_t *o);

@@ -553,6 +553,8 @@ int      fpga_v3_calpin_check(const uint32_t *hist, const uint32_t *ref_h, uint3
  * znacky od primky podle faze taktu (t_u & 0x3FFF) = chyba casovani kanalu e(phi) (t374: spicka-spicka ~370-410 ps).
  * Linearni drift odchylky (teplotni putovani zpozdeni vystupu, nepresne tu) odstrani regrese odchylky na x. */
 #define FPGA_V3_LIN_NB         64u     /* dilu periody taktu (256 jednotek = 156 ps) */
+#define FPGA_V3_LIN_JMP        4u      /* v0.45.44: zapamatovanych skoku odchylky (diagnostika sberu, #408) */
+#define FPGA_V3_LIN_JUMP_U     65536.0 /* v0.45.44: skok odchylky mezi sousednimi vzorky [jednotky] = 40 ns (sum ~85 ps) */
 typedef struct {
     double   tu;                 /* perioda signalu [jednotky T/16384]; 0 = nepouzito */
     uint8_t  have;
@@ -561,6 +563,12 @@ typedef struct {
     double   s[FPGA_V3_LIN_NB], ss[FPGA_V3_LIN_NB], sd[FPGA_V3_LIN_NB];  /* soucty odchylky r, r^2 a d = (x-x0)*1e-9 */
     uint32_t N;
     double   S_d, S_dd, S_r, S_dr;   /* globalni regrese r na d (drift) */
+    /* v0.45.44 (STATUS #408): diagnostika sberu -- skok odchylky mezi po sobe jdoucimi vzorky > FPGA_V3_LIN_JUMP_U (vadny
+     * index nebo cas jednoho vzorku; tabulka B z udalosti 2026-12-05 sum 1,5e9 ps) a faze mimo rozsah (dil nelze urcit) */
+    double   r_last;
+    uint64_t x_last;
+    uint32_t njump, nbadph;
+    struct { uint32_t i; int64_t dx; double dr, r; } jmp[FPGA_V3_LIN_JMP];
 } fpga_v3_lin_t;
 typedef struct {
     uint32_t n, nmin;            /* znacek celkem, nejmene v dilu */
