@@ -2897,3 +2897,14 @@ A 352 / B 387 ps špička-špička (rms 83 / 90 ps); po kalibraci po ustálení 
 (rms 166 / 183 ps). Obě tabulky platné a korekce zapnutá, ale **velikost nelinearity se mezi dvěma kalibracemi TDC při
 téže teplotě liší 2×** — souhlasí s dřívějším rozptylem nejširšího binu mezi kalibracemi (A 139–167, B 211–293 ps).
 ⬜ Ověřit, zda zbytková chyba PO korekci závisí na tom, která kalibrace TDC proběhla (opakovat `tdc cal` + `fpga lin cal` 3×).
+
+**Doplněk 12:16–12:25 — mrazicí sprej (v0.45.51, `tdc cal` každých ~8 s, data `docs/audit/data/2026-12-03_presluch_rozlad/freeze_20261206.txt`):**
+celá deska ochlazená (0x4A 17,3 → 22,3 °C): koncový bin A 20 → 6 ps, B 4,4 → 0,2 ps (A ~3 ps/°C). Pak sprej jen na FPGA
+(od ~12:18:10): **maximum A 280 ps, B 657 ps** (~18 tapů = 0,66 ns chybí), přitom 0x4A ukazoval 18–23 °C — teploměr vedle
+čipu se zpožďuje, teplotu křemíku při sprejování NEZNÁME (odhad pod 0 °C, nepodloženo). Body během rychlého ochlazování
+jsou nespolehlivé (kalibrace ~0,5 s při měnícím se zpoždění; B skáče 49 → 247 → 391 → 85 ps). Návrat: při 0x4A 15,8 °C
+A 78 / B 49 ps, při 20 °C A 20 / B 4 ps, při 26,7 °C A 4 / B 0 ps. **B má za studena strmější sklon než A** (v teple
+o 2 tapy delší, za mrazu o ~10 tapů kratší).
+Závěr: v místnosti (křemík ≥ ~15 °C) koncový bin < ~90 ps = pod prahem POZOR, přesnost neohrožena. Pro provoz pod
+~5–10 °C (venku, neohřátá krabice) chybí až ~0,7 ns → 105 MHz (0,48 ns) by B nepokryl, 110 MHz (0,91 ns) nebo druhá
+sada vzorků (`DUAL`) ano. Rozbor: `docs/audit/2026-12-06_kmitocet-reference-rezerva-tdc.md`.
