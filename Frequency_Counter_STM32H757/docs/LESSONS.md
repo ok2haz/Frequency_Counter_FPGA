@@ -6998,4 +6998,25 @@ bitstream 0x0420 (ab_test/) + Si5356 CLK0/1 zpet na 100 MHz (REGMAP z HEAD). Ved
   předpoklad změní (jiný kus křemíku, jiný P&R), náhradní veličina začne hlásit trvale — a trvalé varování se přestane číst (L-0016).
 - **Detekce:** `status` → `TDC REZERVA: koncovy bin A … ps OK`; selftest `fpga` (hranice 99,9/100,0 a 199,9/200,0 ps).
 - **Commit:** `d96f8a0` (v0.45.48)
-- **Stav:** aktivní; ⬜ neověřeno na HW (flash až po měření studeného startu)
+- **Stav:** aktivní; ✅ HW 2026-12-06 po flashi (bez power-cyklu): `status` → `TDC REZERVA: koncovy bin A 108.1 ps POZOR` po resetu
+  STM (kalibrace FPGA během výpadku hodin, viz MĚŘENÍ), po `tdc cal` `A 0.0 ps OK, B 0.0 ps OK`; `FONTY: preskocenych glyfu 0`
+
+## L-0329 — Odvozená (cachovaná) geometrie se musí přepočítat po KAŽDÉ změně svého vstupu, i té přidané později (v0.45.50)
+- **Datum:** 2026-12-06
+- **Oblast:** `CM7/app/screens/screen_main.c` (`num_layout`, `num_build_for`, `screen_main_redraw_freq`, `freq_area`)
+- **Symptom:** při přechodu kmitočtu z 10 000 00x Hz na 9 999 999,xxx Hz se číslice velkého čísla kreslily přes sebe (hlášení
+  uživatele 2026-12-06); nad 10 MHz v pořádku.
+- **Příčina:** v0.45.13 (`21249e6`, ukotvení desetinné čárky) posouvá u hodnoty těsně pod mocninou 10 střed čísla
+  (`s_num.x_center`) o půl číslice vpravo — ale AŽ po `num_layout`, která už spočítala cachovanou geometrii `s_num_left`
+  a `s_seg_x` z nevycentrovaného stavu. Kreslení (`ui_big_number_render*`) bere pozice z `x_center`, mazání při dílčím
+  překreslení ze `s_seg_x` → mazalo se o ~22 px vlevo a pravý okraj čísla zůstal nesmazaný. Plný redraw při změně formátu
+  maže pevnou maximální zónu, proto chyba vypadala jen „někdy“ (každý další snímek dílčího překreslení).
+- **Oprava:** `num_geom_update()` přepočítá šířku, levý okraj a x skupin z aktuálního `x_center`; volá ji `num_layout`
+  i `num_build_for` hned po posunu středu.
+- **Pravidlo:** cache odvozená ze vstupu (geometrie, rozložení) se přepočítává funkcí, kterou volá **každé** místo, které
+  vstup mění — ne kopií výpočtu na jednom místě. Při přidání nové změny vstupu (posun, škála) hledej všechny cache z něj
+  odvozené (`grep` na cílové proměnné) a v témže commitu je přepočítej.
+- **Detekce:** vizuálně na desce: signál kmitající kolem 10 MHz (nebo `fpgasim on 9999999.9`) → velké číslo bez překryvů;
+  kód: každý zápis `s_num.x_center` je následován `num_geom_update()`.
+- **Commit:** `6b31ca4` (v0.45.50)
+- **Stav:** aktivní; ⬜ neověřeno na HW

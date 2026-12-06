@@ -2876,3 +2876,12 @@ zapnutí, přečtená 18 s po novém startu (nic ji nepřepsalo), další body p
   („nevyhodnocený systematický zdroj chyby… oprava delší řetěz“): 6 124 hran za koncem tam byla rovněž kalibrace po zapnutí za
   studena.
 - Rozptyl nejširšího běžného binu mezi kalibracemi z ring oscilátoru (A 139–167, B 211–293 ps) je větší než změna s teplotou.
+
+**Doplněk 10:25 (flash CM7 v0.45.49, reset STM, FPGA běží dál, deska FPGA 35,0 °C):** po resetu STM `status` →
+`FPGA HODINY 100M: OK, vypadku 1` a `TDC REZERVA: koncovy bin A 108.1 ps POZOR` (11 338 hran za koncem, kalibrace FPGA
+proběhla během/po výpadku hodin při novém startu Si5356); **okamžitě `tdc cal` při téže teplotě → A 9 hran = 0,0 ps OK**.
+Kalibrace navázaná na start STM je tedy POŠKOZENÁ výpadkem/ustalováním hodin, ne teplotou (2× horší než studený bod k00b).
+Důsledky: (1) studený bod k00b (54 ps, kalibrace po zapnutí) může nést TÝŽ artefakt — čistě teplotní závislost dávají jen
+body k01+ (`tdc cal`); (2) po resetu STM v teple zůstane špatná tabulka až do první teplotní rekalibrace (≥ 3 °C), tedy
+třeba hodiny. Návrh opravy (STATUS #410): STM spustí `tdc cal` po ustálení hodin (pár s po startu / po nárůstu
+`vypadku`). Nové varování v0.45.48 to správně ukázalo jako POZOR.
