@@ -2844,3 +2844,35 @@ Výstupy `swap.out`, `diff_new.out`, `tdchist_novy.out`, `pps_novy.out`; srovná
 - **Široký bin kanálu A (kód 161, ~300 ps) a prázdný díl 20 tabulky `fpga lin` byly vlastnost křemíku modulu I**, ne logiky
   (#267/#408 L-0327): modul II je nemá.
 - **Přeslech A↔B je na obou kusech stejný** (70 / 73 ps, ROT podobně) → vlastnost návrhu / desky, ne kusu (#367).
+
+### 2026-12-06 06:51–07:52 — studený start modulu II: šířka koncového binu TDC podle teploty (TODO 0a)
+
+Přístroj vypnutý přes noc, CM7 v0.45.47, FPGA `raw5@6`, bez sondy. Skript `cold0a.sh` (čeká na konzoli, pak 12× po 5 min
+`tdc cal` + `tdc` + `tdc hist` + teploty), souhrn `r_cold.py`, data `cold0a_20261206/`. Šířka koncového binu = hrany za koncem
+řetězce / 2^20 × 10 ns (kalibrace hustotou kódů je zahrne jako poslední bin, adresa 511). k00 je prázdný: uživatel v tu chvíli
+dělal power-cyklus kvůli přeškrtnutému kmitočtu po zapnutí (Si5356, starý problém), konzole zmizela; **k00b** je kalibrace po
+zapnutí, přečtená 18 s po novém startu (nic ji nepřepsalo), další body po vlastním `tdc cal`.
+
+| bod | uptime | deska FPGA 0x4A | kalibrace | koncový bin A | koncový bin B | nejširší běžný bin A / B | rezerva A / B |
+|---|---|---|---|---|---|---|---|
+| k00b | 18 s | 23,5 °C | po zapnutí (22,7 °C) | **54,0 ps** (5 667 hran) | 6,4 ps (674) | 157 / 242 ps | 0 / 0 tapů |
+| k01 | 282 s | 29,9 °C | `tdc cal` | 5,6 ps | 0 | 146 / 238 ps | 0 / 2 |
+| k02 | 581 s | 32,9 °C | `tdc cal` | 2,7 ps | 0 | 146 / 227 ps | 0 / 2 |
+| k03 | 880 s | 34,0 °C | `tdc cal` | 2,0 ps | 0 | 145 / 226 ps | 0 / 2 |
+| k04 | 1 180 s | 34,4 °C | `tdc cal` | 1,8 ps | 0 | 143 / 293 ps | 0 / 2 |
+| k05–k12 | 1 479–3 572 s | 34,6–34,9 °C | `tdc cal` | 0,9–1,3 ps | 0 | 139–167 / 211–261 ps | 0 / 2 |
+
+- **Koncový bin je i za studena užší než nejširší běžné biny** (A 54 proti 157 ps, B 6 proti 242 ps) a po zahřátí ~1 ps.
+  „Rezerva 0 tapů — KRITICKÉ“ tedy neznamenala zhoršení měření, jen že řetězec končí těsně za periodou → varování přepsáno na
+  šířku koncového binu (v0.45.48, #409, L-0328).
+- **Automatická teplotní rekalibrace (≥ 3 °C, `TDC_RECAL_DELTA_C`) zkrátí studený stav na ~2 min** (deska 23,5 → 26,5 °C);
+  v provozu tedy koncový bin A nepřekročí hodnotu z kalibrace po zapnutí.
+- Lineární úsek k00b → k01: 54 → 5,6 ps za 7,2 °C = **~6,7 ps/°C** (zpoždění řetězce roste s teplotou, pokryje víc periody;
+  pod ~3 ps už jen chvost, ne geometrie). **HYPOTÉZA** (extrapolace, neměřeno): kalibrace po zapnutí v místnosti pod ~16 °C dá
+  koncový bin ≥ 100 ps (POZOR), pod ~1 °C ≥ 200 ps (KRITICKÉ) — vždy jen do první teplotní rekalibrace. Ověření: studený start
+  v chladné místnosti, `status` → `TDC REZERVA: koncovy bin`.
+- **Rozhodnutí k bodu 0 (modul II, krátký řetězec): delší řetězec ani návrat modulu I nejsou potřeba** — škoda z krátkého
+  řetězce je při pokojové teplotě pod nejširším běžným binem a po zahřátí zanedbatelná. Opravuje závěr předchozího oddílu
+  („nevyhodnocený systematický zdroj chyby… oprava delší řetěz“): 6 124 hran za koncem tam byla rovněž kalibrace po zapnutí za
+  studena.
+- Rozptyl nejširšího běžného binu mezi kalibracemi z ring oscilátoru (A 139–167, B 211–293 ps) je větší než změna s teplotou.

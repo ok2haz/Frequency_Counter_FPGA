@@ -1,0 +1,12 @@
+===== > version
+version
+gpsdo-ui v0.45.47
+RUNNING gpsdo-ui v0.45.47  uptime 8s
+LTDC: podteceni FIFO 0 / 66 flipu = 0 na 1000  (v poradku)
+===== > tdc
+tdc
+TDC: CAL report nedorazil (stary FW? link? fpgasim?)
+
+fpga: protokol v3
+===== > sensors
+CHYBA: Exception calling "ReadExisting" with "0" argument(s): "The port is closed."

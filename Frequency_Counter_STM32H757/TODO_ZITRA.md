@@ -10,11 +10,15 @@
    TDC nepokryje periodu (rezerva A 0 / B 2 tapy, 0,58 % hran A za koncem). Rozhodnout: (a) delší řetěz (`TDC_TAPS` > 268,
    změna FPGA, CLS, `pnr_seeds` 8×, kontrola rozmístění), nebo (b) vrátit modul I (rezerva 20–28 tapů). Výchozí stav pro
    #367 na modulu II: B s A 74 ps, B samotné 13,9 ps, A 16,4 ps (`xt367_NOVY`).
-   0a. ⬜ **Studený start modulu II** (přístroj vychladlý přes noc, power-cyklus, hned po náběhu bez zahřívání): `tdc` +
+   ✅ **ROZHODNUTO 2026-12-06 (MĚŘENÍ „studený start modulu II“): ponechat modul II, delší řetězec ani modul I netřeba.**
+   Koncový bin A po zapnutí za studena 54 ps (deska 23,5 °C), po 5 min 5,6 ps, ustáleně ~1 ps; B ≤ 6,4 ps; nejširší běžný
+   bin 139–293 ps. Teplotní rekalibrace (≥ 3 °C) studený stav zkrátí na ~2 min. HYPOTÉZA: pod ~16 °C v místnosti ≥ 100 ps.
+   0a. ✅ (2026-12-06, `cold0a_20261206/`) **Studený start modulu II** (přístroj vychladlý přes noc, power-cyklus, hned po náběhu bez zahřívání): `tdc` +
        `tdc hist` → počet hran „za koncem“ A i B a z nich ŠÍŘKA koncového binu (podíl hran × 10 ns), `sensors` 0x4A (teplota desky
        FPGA). Pak po 30 a 60 min znovu `tdc cal` + `tdc` → závislost šířky na teplotě (zatím jediný bod: 58 ps při 34,4 °C,
        0,2 ps při 35,6 °C). Rozhodne, zda je co řešit: koncový bin < ~150 ps = v pořádku.
-   0b. ⬜ **STM: varování podle ŠÍŘKY koncového binu, ne podle rezervy tapů.** Hrany „za koncem“ kalibrace hustotou kódů
+   0b. 🟡 (v0.45.48 `d96f8a0` + v0.45.49 pruh `d8968f6`, STATUS #409, L-0328; ⬜ flash CM7 + power-cyklus — chyběla sonda)
+       **STM: varování podle ŠÍŘKY koncového binu, ne podle rezervy tapů.** Hrany „za koncem“ kalibrace hustotou kódů
        zahrne jako poslední bin s šířkou podle počtu hran (`fpga_tdccal_lut`, adresa 511), takže „rezerva 0 tapů“ sama o sobě
        není chyba; chyba je až koncový bin širší než ostatní. `status` řádek `TDC REZERVA` + varování (pruh): šířka koncového
        binu = hist[511] / součet × perioda; práh POZOR ~100 ps, KRITICKÉ ~150–200 ps (nad nejširší běžný bin). Host test.
