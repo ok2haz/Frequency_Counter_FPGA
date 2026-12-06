@@ -10,8 +10,10 @@ S() { { U "version" 2000; U "status" 4000 | grep -aE "RUNNING|TDC"; U "tdc" 3000
       U "tdc hist" 4000 60000 > $O/$1_hist.txt 2>&1
       python -I $D/r_cold.py $O/$1.txt $1 | tee -a $O/souhrn.txt; }
 echo "== cekam na konzoli $(date +%H:%M:%S)" | tee -a $O/souhrn.txt
-until U "version" 2000 3000 | grep -q "gpsdo-ui"; do sleep 3; done
-echo "== konzole zije $(date +%H:%M:%S)" | tee -a $O/souhrn.txt
+# 2026-12-06: cekat az na hotovy CAL report kalibrace po zapnuti, ne jen na `version` -- 8 s po startu `tdc` jeste
+# hlasil "CAL report nedorazil" a USB konzole se vzapeti znovu pripojila (k00 bez dat). `tdc` nekalibruje, jen cte.
+until U "tdc" 3000 8000 2>/dev/null | grep -aq "TDC A: kodu"; do sleep 3; done
+echo "== konzole zije, CAL report hotovy $(date +%H:%M:%S)" | tee -a $O/souhrn.txt
 S k00
 for k in 01 02 03 04 05 06 07 08 09 10 11 12; do
   sleep 270
