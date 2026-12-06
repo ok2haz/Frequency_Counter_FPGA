@@ -2885,3 +2885,9 @@ Důsledky: (1) studený bod k00b (54 ps, kalibrace po zapnutí) může nést TÝ
 body k01+ (`tdc cal`); (2) po resetu STM v teple zůstane špatná tabulka až do první teplotní rekalibrace (≥ 3 °C), tedy
 třeba hodiny. Návrh opravy (STATUS #410): STM spustí `tdc cal` po ustálení hodin (pár s po startu / po nárůstu
 `vypadku`). Nové varování v0.45.48 to správně ukázalo jako POZOR.
+
+**Doplněk 10:45 (power-cyklus v teple, CM7 v0.45.50, deska FPGA 35,0 °C):** kalibrace po zapnutí → koncový bin A **64,3 ps**
+(6 749 hran), `vypadku 0`; o minutu později `tdc cal` při téže teplotě → **0,1 ps** (13 hran). **Kalibrace po zapnutí je
+poškozená i v teple a bez započteného výpadku hodin** → studený bod k00b (54 ps) je z velké části tentýž artefakt, ne teplota.
+Opravuje závěr „~6,7 ps/°C“ a hypotézu „pod ~16 °C ≥ 100 ps“ výše: skutečně teplotní body jsou jen k01+ (`tdc cal`, 5,6 → 0,9 ps
+při 29,9 → 34,9 °C). Rozhodnutí „ponechat modul II“ platí dál (i artefakt je pod nejširším běžným binem). Oprava = STATUS #410.
