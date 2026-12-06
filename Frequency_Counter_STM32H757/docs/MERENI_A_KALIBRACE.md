@@ -2891,3 +2891,9 @@ třeba hodiny. Návrh opravy (STATUS #410): STM spustí `tdc cal` po ustálení 
 poškozená i v teple a bez započteného výpadku hodin** → studený bod k00b (54 ps) je z velké části tentýž artefakt, ne teplota.
 Opravuje závěr „~6,7 ps/°C“ a hypotézu „pod ~16 °C ≥ 100 ps“ výše: skutečně teplotní body jsou jen k01+ (`tdc cal`, 5,6 → 0,9 ps
 při 29,9 → 34,9 °C). Rozhodnutí „ponechat modul II“ platí dál (i artefakt je pod nejširším běžným binem). Oprava = STATUS #410.
+
+**Doplněk 11:30 (`fpga lin cal`, ~35 °C, dvě kalibrace TDC po sobě):** po ruční `tdc cal` (v0.45.50) chyba podle fáze taktu
+A 352 / B 387 ps špička-špička (rms 83 / 90 ps); po kalibraci po ustálení hodin (v0.45.51, reset STM) A 585 / B 663 ps
+(rms 166 / 183 ps). Obě tabulky platné a korekce zapnutá, ale **velikost nelinearity se mezi dvěma kalibracemi TDC při
+téže teplotě liší 2×** — souhlasí s dřívějším rozptylem nejširšího binu mezi kalibracemi (A 139–167, B 211–293 ps).
+⬜ Ověřit, zda zbytková chyba PO korekci závisí na tom, která kalibrace TDC proběhla (opakovat `tdc cal` + `fpga lin cal` 3×).
