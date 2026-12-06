@@ -908,6 +908,7 @@ static uint64_t freq_frame_to_lsb(uint64_t x100000, uint64_t edges, uint64_t gat
  * `frac_digits` desetin) pro dany pocet celych cislic. Naplni s_num_seg/s_seps/
  * s_num + geometrii. Hodnoty cislic se doplni pozdeji freq_fill_segments().
  * @return skutecny pocet segmentu. */
+static void num_geom_update(void);
 static int num_layout(int int_digits, int frac_digits, int n_unc)
 {
     if (int_digits < 1) int_digits = 1;
@@ -1029,11 +1030,21 @@ static int num_layout(int int_digits, int frac_digits, int n_unc)
         .separators = s_seps, .sep_color = UI_COLOR_INK_3,
         .decimal_color = UI_COLOR_ACC, .unit = s_disp_unit, .unit_color = UI_COLOR_INK_2,
     };
-    s_num_w    = ui_big_number_width(&s_num);
-    s_num_left = (int16_t)(UI_DIM_SCREEN_W / 2 - s_num_w / 2);
-    s_num_top  = (int16_t)(SCR_MAIN_NUMBER_Y_BASELINE - 72);
-    for (int i = 0; i < gn; i++) s_seg_x[i] = ui_big_number_seg_x(&s_num, (int16_t)i);
+    num_geom_update();
     return gn;
+}
+
+/* Cachovana geometrie cisla (sirka, levy okraj, x skupin) ze `s_num` -- VZDY z aktualniho `s_num.x_center`.
+ * 🔴 v0.45.50 (L-0329): volat po KAZDE zmene `s_num.x_center`. Ukotveni carky (v0.45.13, num_build_for) posouvalo stred
+ * az po num_layout a geometrie zustala z nevycentrovaneho stavu: u 9 999 999,x Hz (7 celych cislic, nominal 8) se cislo
+ * kreslilo o pul cislice vpravo, dilci prekresleni (`s_seg_x`, `s_num_left`) ale mazalo na stare pozici -> pravy okraj
+ * se nemazal a cislice se kreslily pres sebe; freq_area (RUN/STOP) taktez. */
+static void num_geom_update(void)
+{
+    s_num_w    = ui_big_number_width(&s_num);
+    s_num_left = (int16_t)(s_num.x_center - s_num_w / 2);
+    s_num_top  = (int16_t)(SCR_MAIN_NUMBER_Y_BASELINE - 72);
+    for (int i = 0; i < s_num.segment_count; i++) s_seg_x[i] = ui_big_number_seg_x(&s_num, (int16_t)i);
 }
 
 /* ── #51: kolik trailing cislic je NEJISTYCH (kresli se fade fontem) ───────────
@@ -1425,6 +1436,7 @@ static void num_build_for(uint64_t x100000, uint64_t edges, uint64_t gate_ps, in
             const int sw = prim_text_width(".", &ui_font_mono_25);          /* sirka tecky mezi trojicemi (sep_font) */
             const int dots = (nom_int - 1) / 3 - (s_disp_int - 1) / 3;      /* o kolik tecek ma nominalni format vic */
             s_num.x_center = (int16_t)(UI_DIM_SCREEN_W / 2 + ((nom_int - s_disp_int) * dw + dots * sw) / 2);
+            num_geom_update();   /* L-0329: dilci prekresleni a freq_area musi mazat tam, kde se cislo opravdu kresli */
         }
         s_freq_unc_last = freq_uncertain_frac(x100000, gate_ps, s_disp_frac);  /* #1: zapamatuj pro trigger prestavby */
         /* 🔴 2026-10-21: kmitocet (`s_freq_n`, `s_freq_frac`) si NECHAVA plne rozliseni zdroje (max_frac) -- cte ho Math/limity, okno
