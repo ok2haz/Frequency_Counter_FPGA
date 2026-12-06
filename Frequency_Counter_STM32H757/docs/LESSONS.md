@@ -7020,3 +7020,21 @@ bitstream 0x0420 (ab_test/) + Si5356 CLK0/1 zpet na 100 MHz (REGMAP z HEAD). Ved
   kód: každý zápis `s_num.x_center` je následován `num_geom_update()`.
 - **Commit:** `6b31ca4` (v0.45.50)
 - **Stav:** aktivní; ⬜ neověřeno na HW
+
+## L-0330 — Automatická kalibrace „po návratu hodin“ proběhla příliš brzy: zdroj hodin se ještě ustaloval (v0.45.51)
+- **Datum:** 2026-12-06
+- **Oblast:** FPGA boot kalibrace TDC (L-0146: 168 ms stabilních hodin), `freertos_task_fpga.c` (STATUS #410)
+- **Symptom:** koncový bin A po zapnutí 64 ps (výpadek hodin 0), po resetu STM 108 ps (výpadek 1); `tdc cal` o minutu
+  později při téže teplotě 0,1 ps. Ranní „studený“ bod 54 ps se tím vykládal jako teplotní závislost (~6,7 ps/°C) — mylně.
+- **Příčina:** hlídač ve FPGA pozná jen hrubý výpadek (±4 přechody / 102 µs); Si5356 po `si5356_init` (soft reset, náběh
+  PLL) dává hodiny „v pásmu“ dřív, než je kmitočet a fáze ustálený, a kalibrace code density za 168 ms to nerozliší.
+- **Oprava:** STM po 10 s splněných podmínek (link, `FPGA_CLK_OK` bez `RECOVER`, obě tabulky hotové, bez BUSY/FAIL) spustí
+  jednu `tdc cal`, znovu po každé změně počtu výpadků hodin; tato kalibrace je i referencí teplotní rekalibrace.
+- **Pravidlo:** kalibrace odvozená z hodin (nebo jiného zdroje) se dělá až po prokazatelném ustálení zdroje, ne po prvním
+  „v pásmu“; a datový bod pořízený hned po startu se do teplotní závislosti nezapočítává, dokud se nevyloučí artefakt startu
+  (kontrolní měření při téže teplotě o chvíli později).
+- **Detekce:** `status` → `TDC: … po ustaleni hodin Nx` (N roste o 1 na start a na každý výpadek hodin) a `TDC REZERVA`
+  koncový bin v jednotkách ps i hned po startu.
+- **Commit:** `a1ba3d7` (v0.45.51)
+- **Stav:** aktivní; ✅ HW 2026-12-06 po flashi (reset STM, výpadek hodin 1): kalibrace po ustálení 1×, koncový bin A 0,4 ps
+  (před opravou 108 ps); ⬜ po power-cyklu a za studena
