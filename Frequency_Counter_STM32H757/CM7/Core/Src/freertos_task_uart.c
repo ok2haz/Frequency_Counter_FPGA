@@ -3716,14 +3716,19 @@ void UartTask_run(void *argument)
 						     (d.status & FPGA_TDC_CAL_A) ? 1u : 0u, (d.status & FPGA_TDC_CAL_B) ? 1u : 0u,
 						     (d.status & FPGA_TDC_CAL_FAIL) ? 1u : 0u, (d.status & FPGA_TDC_CAL_BUSY) ? 1u : 0u,
 						     (d.status & FPGA_TDC_SHORT_A) ? 1u : 0u, (d.status & FPGA_TDC_SHORT_B) ? 1u : 0u);
-					  {   /* rezerva retezu z TOHOTO reportu (stejne vyhodnoceni jako `status`; behem kalibrace jsou hodnoty nedokoncene) */
+					  {   /* koncovy bin a rezerva retezu z TOHOTO reportu (stejne vyhodnoceni jako `status`; behem kalibrace jsou hodnoty
+						   * nedokoncene). Uroven od v0.45.48 podle sirky koncoveho binu, rezerva v tapech je jen udaj (fpga_freq.h). */
+						  static const char *const ln[3] = { "OK", "POZOR", "KRITICKE" };
 						  fpga_tdc_rez_t rz;
-						  fpga_tdc_rez_eval(&d, &rz);
-						  printf("TDC: rezerva retezu A %d tapu, B %d tapu z %u (OK >= %d, POZOR >= %d), za koncem A %lu B %lu ud.%s\n",
-						         (int)rz.rez_tap[0], (int)rz.rez_tap[1], (unsigned)rz.taps,
-						         FPGA_TDC_REZ_OK_TAPS, FPGA_TDC_REZ_WARN_TAPS,
+						  fpga_tdc_rez_eval(&d, tdc_per_ps, &rz);
+						  printf("TDC: koncovy bin A %lu.%lu ps %s, B %lu.%lu ps %s (POZOR >= %u, KRITICKE >= %u ps), za koncem A %lu B %lu ud.%s\n",
+						         (unsigned long)(rz.end_ps10[0] / 10u), (unsigned long)(rz.end_ps10[0] % 10u), ln[rz.lvl[0] > 2u ? 2u : rz.lvl[0]],
+						         (unsigned long)(rz.end_ps10[1] / 10u), (unsigned long)(rz.end_ps10[1] % 10u), ln[rz.lvl[1] > 2u ? 2u : rz.lvl[1]],
+						         (unsigned)FPGA_TDC_END_WARN_PS, (unsigned)FPGA_TDC_END_KRIT_PS,
 						         (unsigned long)rz.ovf_ev[0], (unsigned long)rz.ovf_ev[1],
 						         (d.status & FPGA_TDC_CAL_BUSY) ? "  (kalibrace bezi, hodnoty nejsou konecne)" : "");
+						  printf("TDC: rezerva retezu A %d tapu, B %d tapu z %u (jen udaj: hrany za koncem kalibrace zahrne jako koncovy bin)\n",
+						         (int)rz.rez_tap[0], (int)rz.rez_tap[1], (unsigned)rz.taps);
 					  }
 					  printf("TDC: zdravy stav = nejvetsi bin < ~200 ps (~2 %% periody). Obri bin (1,4 ns u A, 4,8 ns u B ve FW <= 0x040F)\n"
 					         "     = hrany, ktere spoustec videl o takt pozdeji a spadly za konec retezu (viz docs/audit/2026-10-07_tdc-vlastni-reference.md)\n");
@@ -4960,19 +4965,19 @@ void UartTask_run(void *argument)
 							  }
 							  {
 							    /* Rezerva TDC retezu (audit 2026-10-10_volba-kmitoctu-hodin.md kap. 10): cte se jednou po kazde kalibraci.
-							     * Hranice: >= 15 tapu OK, 8..14 POZOR, < 8 tapu nebo aspon jedna udalost za koncem KRITICKE. */
+							     * Od v0.45.48 uroven podle sirky koncoveho binu (hrany za koncem): < 100 ps OK, 100..199 POZOR, >= 200 ps
+							     * KRITICKE; rezerva v tapech je jen udaj (fpga_freq.h, FPGA_TDC_END_*). */
 							    fpga_tdc_rez_t rz;
 							    if (fpga_tdc_rez_get(&rz)) {
 							      static const char *const ln[3] = { "OK", "POZOR", "KRITICKE" };
-							      uint32_t pa = rz.taps ? ((uint32_t)rz.rez_tap[0] * 1000u) / rz.taps : 0u;
-							      uint32_t pb = rz.taps ? ((uint32_t)rz.rez_tap[1] * 1000u) / rz.taps : 0u;
 							      uint8_t  lw = (rz.lvl[0] > rz.lvl[1]) ? rz.lvl[0] : rz.lvl[1];
-							      printf("  TDC REZERVA: A %d tapu (%lu.%lu %%) %s | B %d tapu (%lu.%lu %%) %s | z %u tapu, za koncem A %lu B %lu ud. (cal #%lu)%s\n",
-							             (int)rz.rez_tap[0], (unsigned long)(pa / 10u), (unsigned long)(pa % 10u), ln[rz.lvl[0] > 2u ? 2u : rz.lvl[0]],
-							             (int)rz.rez_tap[1], (unsigned long)(pb / 10u), (unsigned long)(pb % 10u), ln[rz.lvl[1] > 2u ? 2u : rz.lvl[1]],
-							             (unsigned)rz.taps, (unsigned long)rz.ovf_ev[0], (unsigned long)rz.ovf_ev[1], (unsigned long)rz.n,
-							             (lw >= FPGA_TDC_REZ_KRIT) ? "  <== retez TDC temer/uz kratky (`tdc`, rekalibrace)" :
-							             ((lw == FPGA_TDC_REZ_POZOR) ? "  <== rezerva retezu klesa" : ""));
+							      printf("  TDC REZERVA: koncovy bin A %lu.%lu ps %s | B %lu.%lu ps %s | rezerva A %d B %d tapu z %u, za koncem A %lu B %lu ud. (cal #%lu)%s\n",
+							             (unsigned long)(rz.end_ps10[0] / 10u), (unsigned long)(rz.end_ps10[0] % 10u), ln[rz.lvl[0] > 2u ? 2u : rz.lvl[0]],
+							             (unsigned long)(rz.end_ps10[1] / 10u), (unsigned long)(rz.end_ps10[1] % 10u), ln[rz.lvl[1] > 2u ? 2u : rz.lvl[1]],
+							             (int)rz.rez_tap[0], (int)rz.rez_tap[1], (unsigned)rz.taps,
+							             (unsigned long)rz.ovf_ev[0], (unsigned long)rz.ovf_ev[1], (unsigned long)rz.n,
+							             (lw >= FPGA_TDC_REZ_KRIT) ? "  <== koncovy bin TDC siroky = retez kratky (`tdc`, rekalibrace)" :
+							             ((lw == FPGA_TDC_REZ_POZOR) ? "  <== koncovy bin TDC se rozsiruje" : ""));
 							    } else {
 							      printf("  TDC REZERVA: jeste nenacteno (ceka na dokonceni kalibrace)\n");
 							    }

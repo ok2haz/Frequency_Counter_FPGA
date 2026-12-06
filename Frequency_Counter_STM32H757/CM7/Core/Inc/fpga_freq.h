@@ -496,25 +496,33 @@ void fpga_freq_tdccal_info(fpga_tdccal_info_t *o);
  * studenem startu 258 z 268). Hrany za koncem retezu padnou do JEDNOHO posledniho binu, ktery kalibrace nastavi na
  * jeho stred, takze degradace je pozvolna (chyba ±s/2), ale nic ji dosud nehlasilo drive nez FPGA priznak SHORT
  * (> 1/16 udalosti za koncem). Tohle je VCASNE varovani, jen z CAL reportu — nic nemeni v mereni ani ve FPGA.
- * Vyhodnocuje se jednou po kazde kalibraci (report je ulozen v `fpga_freq_tdc_report`). */
-#define FPGA_TDC_REZ_OK       0u    /* >= FPGA_TDC_REZ_OK_TAPS tapu, nic za koncem */
-#define FPGA_TDC_REZ_POZOR    1u    /* 8..14 tapu */
-#define FPGA_TDC_REZ_KRIT     2u    /* < 8 tapu, nebo aspon jedna udalost za koncem (FPGA priznak SHORT az od 1/16) */
-#define FPGA_TDC_REZ_OK_TAPS    15
-#define FPGA_TDC_REZ_WARN_TAPS  8
+ * Vyhodnocuje se jednou po kazde kalibraci (report je ulozen v `fpga_freq_tdc_report`).
+ *
+ * v0.45.48 (TODO 2026-12-06 bod 0b): UROVEN se urcuje podle SIRKY KONCOVEHO BINU, ne podle rezervy tapu. Hrany za koncem
+ * retezu kalibrace hustotou kodu zahrne jako posledni bin (adresa 511) se sirkou podle poctu hran, takze "rezerva 0 tapu"
+ * sama o sobe neni chyba: chyba je az koncovy bin sirsi nez bezne biny (chyba casu v nem az +-sirka/2). Modul Tang Nano II
+ * ma rezervu trvale 0..2 tapy a koncovy bin 0..54 ps (studeny start 2026-12-06, nejsirsi bezny bin 146..242 ps), takze stara
+ * uroven hlasila KRITICKE trvale = varovani k nerozeznani od normalniho provozu (L-0016). Rezerva v tapech zustava jako udaj. */
+#define FPGA_TDC_REZ_OK       0u    /* koncovy bin < FPGA_TDC_END_WARN_PS (i bez hran za koncem = 0 ps) */
+#define FPGA_TDC_REZ_POZOR    1u    /* koncovy bin FPGA_TDC_END_WARN_PS .. FPGA_TDC_END_KRIT_PS */
+#define FPGA_TDC_REZ_KRIT     2u    /* koncovy bin >= FPGA_TDC_END_KRIT_PS (FPGA priznak SHORT = 1/16 periody = 625 ps) */
+#define FPGA_TDC_END_WARN_PS  100u  /* ~1,7x stredni bin modulu II (58 ps) */
+#define FPGA_TDC_END_KRIT_PS  200u  /* ~ nejsirsi bezny bin (zdravy stav `tdc` < ~200 ps) */
 /* Pocet udalosti kalibrace = 2^CAL_LOG2 ve FPGA (top.v: CAL_LOG2 = 20). Jediny zdroj je FPGA; zmena tam = zmena tady. */
 #define FPGA_TDC_CAL_LOG2     20u
 typedef struct {
     int16_t  rez_tap[2];   /* [A,B] zbyvajici tapy = taps - last; 0, kdyz uz jsou udalosti za koncem (last je pak max. kod) */
     uint32_t ovf_ev[2];    /* udalosti kalibrace za koncem retezu */
     uint32_t ovf_ppm[2];   /* totez v ppm vsech udalosti */
-    uint8_t  lvl[2];       /* FPGA_TDC_REZ_* */
+    uint32_t end_ps10[2];  /* v0.45.48: sirka koncoveho binu [0,1 ps] = ovf_ev / 2^CAL_LOG2 * perioda hodin FPGA */
+    uint32_t per_ps;       /* perioda hodin FPGA pouzita k vypoctu [ps] */
+    uint8_t  lvl[2];       /* FPGA_TDC_REZ_* podle end_ps10 */
     uint16_t taps;         /* fyzicke tapy z reportu */
     uint8_t  valid;        /* 1 = report aspon jednou precten */
     uint32_t n;            /* kolikaty report (pocita jen uspesna cteni) */
 } fpga_tdc_rez_t;
-/** Ciste vyhodnoceni CAL reportu (bez stavu, testovatelne). */
-void fpga_tdc_rez_eval(const fpga_tdc_cal_t *c, fpga_tdc_rez_t *r);
+/** Ciste vyhodnoceni CAL reportu (bez stavu, testovatelne). `per_ps` = perioda hodin FPGA [ps], 0 = 10 000 (100 MHz). */
+void fpga_tdc_rez_eval(const fpga_tdc_cal_t *c, uint32_t per_ps, fpga_tdc_rez_t *r);
 /** Posledni ulozene vyhodnoceni (z jakehokoli uspesneho `fpga_freq_tdc_report`). @return r->valid */
 bool fpga_tdc_rez_get(fpga_tdc_rez_t *r);
 /* Vypis histogramu kalibrace (FW >= 0x040B): hist[k] obou kanalu (pocet udalosti

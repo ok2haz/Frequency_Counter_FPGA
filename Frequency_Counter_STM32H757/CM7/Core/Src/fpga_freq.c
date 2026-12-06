@@ -2790,32 +2790,37 @@ bool fpga_freq_select_selftest(void)
     ok &= (fpga_seq_gap(5u, 6u + FPGA_SEQ_GAP_MAX) == FPGA_SEQ_RESYNC);
     ok &= (fpga_seq_gap(100u, 3u) == FPGA_SEQ_RESYNC);    /* reset FPGA */
     ok &= (fpga_seq_gap(0xFFFFFFFFu, 12345u) == 0u);      /* jeste zadne mereni */
-    /* 2026-10-14: rezerva TDC retezu (fpga_tdc_rez_eval). 268 tapu: A 252 -> 16 OK, B 258 -> 10 POZOR (stav z desky po studenem
-     * startu); hranice 15/14 a 8/7; udalosti za koncem (last = max. kod) rezervu nepocitaji a davaji vzdy KRITICKE. */
+    /* Rezerva TDC retezu (fpga_tdc_rez_eval). Od v0.45.48 je uroven podle SIRKY KONCOVEHO BINU (hrany za koncem / 2^20 x perioda),
+     * rezerva v tapech je jen udaj. Bez hran za koncem vzdy OK (i pri rezerve 0 tapu); hranice 100 ps (999,9 OK / 1000,0 POZOR)
+     * a 200 ps (POZOR / KRITICKE); studeny start modulu II 2026-12-06: A 5667 hran = 54,0 ps OK. */
     {   fpga_tdc_cal_t c;
         fpga_tdc_rez_t  r;
         memset(&c, 0, sizeof c);
         c.taps = 268u;
         c.last[0] = 252u; c.last[1] = 258u;
-        fpga_tdc_rez_eval(&c, &r);
-        ok &= (r.rez_tap[0] == 16 && r.lvl[0] == FPGA_TDC_REZ_OK && r.rez_tap[1] == 10 && r.lvl[1] == FPGA_TDC_REZ_POZOR);
-        c.last[0] = 253u; c.last[1] = 254u;                                   /* 15 = OK, 14 = POZOR */
-        fpga_tdc_rez_eval(&c, &r);
-        ok &= (r.lvl[0] == FPGA_TDC_REZ_OK && r.lvl[1] == FPGA_TDC_REZ_POZOR);
-        c.last[0] = 260u; c.last[1] = 261u;                                   /* 8 = POZOR, 7 = KRITICKE */
-        fpga_tdc_rez_eval(&c, &r);
-        ok &= (r.lvl[0] == FPGA_TDC_REZ_POZOR && r.lvl[1] == FPGA_TDC_REZ_KRIT && r.rez_tap[1] == 7);
-        c.last[0] = 268u; c.last[1] = 300u;                                   /* za koncem bez udalosti: rezerva 0, nikdy zaporna */
-        fpga_tdc_rez_eval(&c, &r);
-        ok &= (r.rez_tap[0] == 0 && r.rez_tap[1] == 0 && r.lvl[0] == FPGA_TDC_REZ_KRIT && r.lvl[1] == FPGA_TDC_REZ_KRIT);
+        fpga_tdc_rez_eval(&c, 10000u, &r);
+        ok &= (r.rez_tap[0] == 16 && r.rez_tap[1] == 10 && r.lvl[0] == FPGA_TDC_REZ_OK && r.lvl[1] == FPGA_TDC_REZ_OK);
+        ok &= (r.end_ps10[0] == 0u && r.end_ps10[1] == 0u && r.per_ps == 10000u);
+        c.last[0] = 268u; c.last[1] = 300u;                                   /* za koncem bez udalosti: rezerva 0, nikdy zaporna, OK */
+        fpga_tdc_rez_eval(&c, 0u, &r);                                        /* 0 = vychozi 10 ns */
+        ok &= (r.rez_tap[0] == 0 && r.rez_tap[1] == 0 && r.lvl[0] == FPGA_TDC_REZ_OK && r.lvl[1] == FPGA_TDC_REZ_OK && r.per_ps == 10000u);
         c.last[0] = 511u; c.last[1] = 511u;                                   /* udalosti za koncem: last = max. adresa */
-        c.ovf[0] = 1000u; c.ovf[1] = 65536u;                                  /* 954 ppm / 62500 ppm = presne 1/16 */
-        fpga_tdc_rez_eval(&c, &r);
-        ok &= (r.rez_tap[0] == 0 && r.ovf_ppm[0] == 953u && r.lvl[0] == FPGA_TDC_REZ_KRIT);
-        ok &= (r.ovf_ppm[1] == 62500u && r.lvl[1] == FPGA_TDC_REZ_KRIT);
-        c.ovf[1] = 1u; c.ovf[0] = 0u; c.last[0] = 254u;                       /* jedina udalost za koncem = KRITICKE; bez ni a 14 tapu POZOR */
-        fpga_tdc_rez_eval(&c, &r);
-        ok &= (r.ovf_ppm[1] == 0u && r.lvl[1] == FPGA_TDC_REZ_KRIT && r.lvl[0] == FPGA_TDC_REZ_POZOR);
+        c.ovf[0] = 5667u; c.ovf[1] = 1u;                                      /* deska: 54,0 ps; jedina hrana = 0,0 ps */
+        fpga_tdc_rez_eval(&c, 10000u, &r);
+        ok &= (r.rez_tap[0] == 0 && r.end_ps10[0] == 540u && r.lvl[0] == FPGA_TDC_REZ_OK);
+        ok &= (r.ovf_ppm[1] == 0u && r.end_ps10[1] == 0u && r.lvl[1] == FPGA_TDC_REZ_OK);
+        c.ovf[0] = 10485u; c.ovf[1] = 10486u;                                 /* 99,9 ps OK / 100,0 ps POZOR */
+        fpga_tdc_rez_eval(&c, 10000u, &r);
+        ok &= (r.end_ps10[0] == 999u && r.lvl[0] == FPGA_TDC_REZ_OK && r.end_ps10[1] == 1000u && r.lvl[1] == FPGA_TDC_REZ_POZOR);
+        c.ovf[0] = 20971u; c.ovf[1] = 20972u;                                 /* 199,9 ps POZOR / 200,0 ps KRITICKE */
+        fpga_tdc_rez_eval(&c, 10000u, &r);
+        ok &= (r.end_ps10[0] == 1999u && r.lvl[0] == FPGA_TDC_REZ_POZOR && r.end_ps10[1] == 2000u && r.lvl[1] == FPGA_TDC_REZ_KRIT);
+        c.ovf[0] = 1000u; c.ovf[1] = 65536u;                                  /* 953 ppm / 62500 ppm = presne 1/16 = FPGA SHORT */
+        fpga_tdc_rez_eval(&c, 10000u, &r);
+        ok &= (r.ovf_ppm[0] == 953u && r.ovf_ppm[1] == 62500u && r.end_ps10[1] == 6250u && r.lvl[1] == FPGA_TDC_REZ_KRIT);
+        c.ovf[0] = 13108u;                                                    /* 125 MHz (8 ns): 100,0 ps -> POZOR, sirka z periody */
+        fpga_tdc_rez_eval(&c, 8000u, &r);
+        ok &= (r.end_ps10[0] == 1000u && r.lvl[0] == FPGA_TDC_REZ_POZOR && r.per_ps == 8000u);
     }
     printf("fpga: select hystereze + ticky okna + miscount + regrese + souvislost SEQ + rezerva TDC selftest %s\n", ok ? "OK" : "FAIL");
     return ok != 0;
@@ -3026,30 +3031,37 @@ bool fpga_freq_tdc_cal_start_ex(uint8_t mask, bool pin)
 }
 
 /* ── Rezerva TDC retezu (viz fpga_freq.h) ───────────────────────────────────────────────────────────────────── */
-void fpga_tdc_rez_eval(const fpga_tdc_cal_t *c, fpga_tdc_rez_t *r)
+void fpga_tdc_rez_eval(const fpga_tdc_cal_t *c, uint32_t per_ps, fpga_tdc_rez_t *r)
 {
-    r->taps = c->taps;
+    if (per_ps == 0u) per_ps = 10000u;
+    r->taps   = c->taps;
+    r->per_ps = per_ps;
     for (int ch = 0; ch < 2; ch++) {
         uint32_t ev  = c->ovf[ch];
         uint32_t ppm = (uint32_t)(((uint64_t)ev * 1000000ull) >> FPGA_TDC_CAL_LOG2);
+        /* sirka koncoveho binu = podil hran za koncem z periody (kalibrace hustotou kodu, adresa 511) */
+        uint32_t w10 = (uint32_t)(((uint64_t)ev * per_ps * 10ull) >> FPGA_TDC_CAL_LOG2);
         int16_t  rez = 0;
-        uint8_t  lvl;
-        if (ev == 0u) {
-            /* nic za koncem: `last` je nejvyssi skutecny kod retezu, zbytek do `taps` je rezerva */
+        if (ev == 0u)   /* nic za koncem: `last` je nejvyssi skutecny kod retezu, zbytek do `taps` je rezerva (jen udaj) */
             rez = (c->taps > c->last[ch]) ? (int16_t)(c->taps - c->last[ch]) : (int16_t)0;
-            lvl = (rez >= FPGA_TDC_REZ_OK_TAPS)   ? FPGA_TDC_REZ_OK
-                : (rez >= FPGA_TDC_REZ_WARN_TAPS) ? FPGA_TDC_REZ_POZOR : FPGA_TDC_REZ_KRIT;
-        } else {
-            /* hrany uz dosly za konec: `last` je kod "za koncem" (max. adresa), z nej rezerva nejde. Uroven musi byt
-             * MONOTONNI se zkracovanim retezu: v simulaci (38 ps/tap) je rezerva 7 tapu = KRITICKE bez zhorseni sigmy,
-             * o ~1 ps/tap kratsi retez uz ma 3,9 % udalosti za koncem, takze to nesmi vyjit mirneji nez rezerva 7. */
-            lvl = FPGA_TDC_REZ_KRIT;
-        }
-        r->rez_tap[ch] = rez;
-        r->ovf_ev[ch]  = ev;
-        r->ovf_ppm[ch] = ppm;
-        r->lvl[ch]     = lvl;
+        /* Uroven podle sirky koncoveho binu: monotonni se zkracovanim retezu (vic hran za koncem = sirsi bin = horsi uroven),
+         * pri zadne hrane za koncem vzdy OK bez ohledu na pocet zbyvajicich tapu. */
+        uint8_t lvl = (w10 >= FPGA_TDC_END_KRIT_PS * 10u) ? FPGA_TDC_REZ_KRIT
+                    : (w10 >= FPGA_TDC_END_WARN_PS * 10u) ? FPGA_TDC_REZ_POZOR : FPGA_TDC_REZ_OK;
+        r->rez_tap[ch]  = rez;
+        r->ovf_ev[ch]   = ev;
+        r->ovf_ppm[ch]  = ppm;
+        r->end_ps10[ch] = w10;
+        r->lvl[ch]      = lvl;
     }
+}
+
+/* Perioda hodin FPGA [ps] z posledniho ramce (abs 99 / hlavicka v3); bez ramce 10 000 (100 MHz). */
+static uint32_t tdc_per_ps(void)
+{
+    fpga_meas_t tf;
+    if (fpga_freq_get_frame(&tf) && tf.clk_mhz != 0u) return 1000000u / tf.clk_mhz;
+    return 10000u;
 }
 
 static fpga_tdc_rez_t s_rez;               /* posledni vyhodnoceni; psat smi FpgaTask i UartTask (`tdc`), cist kdokoli */
@@ -3068,7 +3080,7 @@ bool fpga_tdc_rez_get(fpga_tdc_rez_t *r)
 static void rez_store(const fpga_tdc_cal_t *c)
 {
     fpga_tdc_rez_t t;
-    fpga_tdc_rez_eval(c, &t);
+    fpga_tdc_rez_eval(c, tdc_per_ps(), &t);
     t.valid = 1u;
     uint32_t pm = __get_PRIMASK();
     __disable_irq();

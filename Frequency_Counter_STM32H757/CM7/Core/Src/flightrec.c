@@ -1004,14 +1004,16 @@ void errlog_fmt_detail(const errlog_rec_t *r, char *buf, size_t n)
         snprintf(buf, n, "GPS prijem MRTVY az do resetu (re-arm selhal, pokusu=%lu)",
                  (unsigned long)r->a);
         break;
-    /* a = zbyvajici tapy A | B << 16, b = uroven A | B << 4 | ppm << 8 (errlog.h). Uroven 0 OK, 1 POZOR, 2 KRITICKE. */
+    /* a = zbyvajici tapy A | B << 16, b = uroven A | B << 4 | ppm << 8 (errlog.h). Uroven 0 OK, 1 POZOR, 2 KRITICKE;
+     * od v0.45.48 podle sirky koncoveho binu (do v0.45.47 podle rezervy tapu). Sirka = ppm / 100 ps pri 100 MHz. */
     case ERRLOG_K_TDC: {
         static const char *const lv[3] = { "OK", "POZOR", "KRITICKE" };
-        uint32_t la = r->b & 0xFu, lb = (r->b >> 4) & 0xFu;
-        snprintf(buf, n, "rezerva TDC retezu A=%luT %s, B=%luT %s, za koncem %lu ppm",
-                 (unsigned long)(r->a & 0xFFFFu), lv[la > 2u ? 2u : la],
-                 (unsigned long)(r->a >> 16),     lv[lb > 2u ? 2u : lb],
-                 (unsigned long)(r->b >> 8));
+        uint32_t la = r->b & 0xFu, lb = (r->b >> 4) & 0xFu, ppm = r->b >> 8;
+        /* nejdelsi veta (625,0 ps, 62500 ppm, 2x KRITICKE, rezerva 0/0) = 71 znaku = ERRLOG_DETAIL_LEN - 1 */
+        snprintf(buf, n, "TDC koncovy bin %lu.%lu ps (%lu ppm), A %s, B %s, rez. %lu/%luT",
+                 (unsigned long)(ppm / 100u), (unsigned long)((ppm / 10u) % 10u), (unsigned long)ppm,
+                 lv[la > 2u ? 2u : la], lv[lb > 2u ? 2u : lb],
+                 (unsigned long)(r->a & 0xFFFFu), (unsigned long)(r->a >> 16));
         break;
     }
     case ERRLOG_K_SENSOR: {

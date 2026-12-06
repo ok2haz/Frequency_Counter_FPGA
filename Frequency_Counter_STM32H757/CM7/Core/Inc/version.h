@@ -324,6 +324,10 @@
  * SET_CONFIG 0x09 skladany z parovani a hran (bit2 = A invertovany, FPGA FW 0x050D, CAPS bit26); invertovany B smi mit
  * predelicku (P 1 se vynucuje jen pri B z pinu A). IPC beze zmeny. */
 /* v0.45.34 (2026-11-27) = korekce sirky pulzu zvlast pro hranu A (`fpga pw corr <high_ps> <low_ps>`, nepersistuje se). */
+/* v0.45.48 (2026-12-06, STATUS #409, TODO bod 0b) = uroven rezervy TDC retezu podle SIRKY KONCOVEHO BINU (hrany za koncem
+ * / 2^20 x perioda): < 100 ps OK, 100..199 POZOR, >= 200 ps KRITICKE; rezerva v tapech jen udaj. Modul Tang Nano II ma rezervu
+ * trvale 0..2 tapy a koncovy bin 0..54 ps (studeny start), stara uroven hlasila trvale KRITICKE. `status`, `tdc`, errlog,
+ * okno AUTOKALIBRACE (radek "koncovy bin A / B" v ps). IPC beze zmeny (web tdc_lvl_* ma novy vyznam urovne). */
 /* v0.45.47 (2026-12-05, STATUS #406) = varovani ZAZNEJ S REFERENCI: kanal A/B 0,15-8 Hz od n x 10 MHz nebo 10 MHz/n
  * (n <= 10) -> pruh varovani na hlavni obrazovce (priorita 9, informativni) a radek `status` `ZAZNEJ S REFERENCI`; chyba okna
  * tam vyskoci z ~20 na 130-220 ps (#403). Web zatim ne (IPC). IPC beze zmeny. */
@@ -358,7 +362,7 @@
 #define FW_NAME          "gpsdo-ui"
 #define FW_VERSION_MAJOR 0
 #define FW_VERSION_MINOR 45
-#define FW_VERSION_PATCH 47
+#define FW_VERSION_PATCH 48
 /* retezec se ODVOZUJE z cisel (v0.39.1 hlasil "v0.39.0", protoze se zvysilo jen PATCH) */
 #define FW_VER_S_(x)     #x
 #define FW_VER_S(x)      FW_VER_S_(x)

@@ -343,7 +343,9 @@ void StartFpgaTask(void *argument)
           uint8_t lvl = (rz.lvl[0] > rz.lvl[1]) ? rz.lvl[0] : rz.lvl[1];
           if (s_rez_lvl_prev < 0 ? (lvl != FPGA_TDC_REZ_OK) : ((int8_t)lvl != s_rez_lvl_prev)) {
             uint32_t ppm = (rz.ovf_ppm[0] > rz.ovf_ppm[1]) ? rz.ovf_ppm[0] : rz.ovf_ppm[1];
-            printf("TDC: rezerva retezu A %d, B %d tapu z %u, za koncem %lu ppm -> %s\n",
+            printf("TDC: koncovy bin A %lu.%lu ps, B %lu.%lu ps (rezerva A %d, B %d tapu z %u, za koncem %lu ppm) -> %s\n",
+                   (unsigned long)(rz.end_ps10[0] / 10u), (unsigned long)(rz.end_ps10[0] % 10u),
+                   (unsigned long)(rz.end_ps10[1] / 10u), (unsigned long)(rz.end_ps10[1] % 10u),
                    (int)rz.rez_tap[0], (int)rz.rez_tap[1], (unsigned)rz.taps, (unsigned long)ppm,
                    (lvl == FPGA_TDC_REZ_OK) ? "OK" : ((lvl == FPGA_TDC_REZ_POZOR) ? "POZOR" : "KRITICKE"));
             (void)errlog_put(ERRLOG_K_TDC, 0u,

@@ -4764,7 +4764,7 @@ static void app_gpsdo_render_autocal(void)
         ui_button_render(&b2);
     }
     static const char *const LBL[8] = { "VREF+ (2,5 V):", "+3V3:", "+5V:", "VBAT (baterie RTC):",
-                                         "TDC kalibrace A / B:", "rezerva retezu A / B:", "zpoždění B-A:", "nula intervalu A-B:" };
+                                         "TDC kalibrace A / B:", "koncový bin A / B:", "zpoždění B-A:", "nula intervalu A-B:" };
     char v[8][44];
     uint8_t ci[8];
 
@@ -4785,9 +4785,12 @@ static void app_gpsdo_render_autocal(void)
     {
         fpga_tdc_rez_t rz;
         if (fpga_tdc_rez_get(&rz)) {
-            if (ti.last_tick) snprintf(v[5], sizeof v[5], "%d / %d tapu, před %lu s", (int)rz.rez_tap[0], (int)rz.rez_tap[1],
+            /* v0.45.48: sirka koncoveho binu (hrany za koncem retezu) urcuje uroven; rezerva v tapech je jen v `status` */
+            if (ti.last_tick) snprintf(v[5], sizeof v[5], "%lu / %lu ps, před %lu s",
+                                       (unsigned long)(rz.end_ps10[0] / 10u), (unsigned long)(rz.end_ps10[1] / 10u),
                                        (unsigned long)((now - ti.last_tick) / 1000u));
-            else              snprintf(v[5], sizeof v[5], "%d / %d tapu", (int)rz.rez_tap[0], (int)rz.rez_tap[1]);
+            else              snprintf(v[5], sizeof v[5], "%lu / %lu ps",
+                                       (unsigned long)(rz.end_ps10[0] / 10u), (unsigned long)(rz.end_ps10[1] / 10u));
             const uint8_t lv = (rz.lvl[0] > rz.lvl[1]) ? rz.lvl[0] : rz.lvl[1];
             ci[5] = (lv == FPGA_TDC_REZ_OK) ? 0u : (lv == FPGA_TDC_REZ_POZOR) ? 1u : 2u;
         } else { snprintf(v[5], sizeof v[5], "--"); ci[5] = 3u; }
@@ -4908,10 +4911,10 @@ static void app_gpsdo_render_calwiz(void)
     if (s_wz_step == 0u) {
         ak_tdc_state(va, sizeof va, &ca);
         s_wz_run = s_ak_req ? 1u : (s_ak_res == 1u) ? 2u : (s_ak_res >= 2u) ? 3u : 0u;
-        la = "stav TDC (A / B):"; lb = "rezerva retezu A / B:";
+        la = "stav TDC (A / B):"; lb = "koncový bin A / B:";
         fpga_tdc_rez_t rz;
         if (fpga_tdc_rez_get(&rz)) {
-            snprintf(vb, sizeof vb, "%d / %d tapu", (int)rz.rez_tap[0], (int)rz.rez_tap[1]);
+            snprintf(vb, sizeof vb, "%lu / %lu ps", (unsigned long)(rz.end_ps10[0] / 10u), (unsigned long)(rz.end_ps10[1] / 10u));
             const uint8_t lv = (rz.lvl[0] > rz.lvl[1]) ? rz.lvl[0] : rz.lvl[1];
             cb = (lv == FPGA_TDC_REZ_OK) ? 0u : (lv == FPGA_TDC_REZ_POZOR) ? 1u : 2u;
         }
