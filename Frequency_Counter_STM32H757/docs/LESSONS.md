@@ -6982,3 +6982,20 @@ bitstream 0x0420 (ab_test/) + Si5356 CLK0/1 zpet na 100 MHz (REGMAP z HEAD). Ved
 - **Detekce:** `fpga lin cal` → `doplneno dilu N`; odmítnutá tabulka vypíše obsazení všech 64 dílů (diagnostika v0.45.44).
 - **Commit:** `f512f04` (v0.45.46), `f5e0200` (mutace)
 - **Stav:** aktivní; ✅ HW 2026-12-05 (po flashi, bez power-cyklu): A z událostí i ze segmentů platná, `doplneno dilu 1`; σ okna A 19,3 ps; ✅ po power-cyklu 2026-12-05 (v0.45.47, `pc47.out`): A z událostí platná s `doplneno dilu 1`, σ okna A 27,8 ps
+
+## L-0328 — Varování podle náhradní veličiny (rezerva tapů) místo skutečné škody (šířka koncového binu) křičí trvale (v0.45.48)
+- **Datum:** 2026-12-06
+- **Oblast:** `fpga_freq.c` (`fpga_tdc_rez_eval`), `status` řádek `TDC REZERVA`, errlog `TDC`, okno AUTOKALIBRACE (STATUS #409)
+- **Symptom:** po výměně Tang Nano I → II hlásil `status` trvale `TDC REZERVA: A 0 tapu KRITICKE | B 2 tapu KRITICKE`
+  („řetěz TDC téměř/už krátký“), přitom σ okna A byla lepší než u modulu I (16 vs 26 ps).
+- **Příčina:** úroveň se brala z rezervy v tapech (OK ≥ 15, POZOR 8..14) a z „aspoň jedné hrany za koncem“. Hrany za koncem
+  ale kalibrace hustotou kódů zahrne jako poslední bin s šířkou podle počtu hran (`fpga_tdccal_lut`, adresa 511) — škoda je
+  jen ±šířka/2 v tom binu. Změřeno 2026-12-06 (studený start, `cold0a_*`): koncový bin A 54 ps při 23,5 °C, po 5 min 5,6 ps,
+  po 10 min 2,7 ps; nejširší běžný bin přitom 146–242 ps. „0 tapů“ tedy neznamenalo zhoršení, jen že řetěz končí těsně za periodou.
+- **Oprava:** úroveň podle šířky koncového binu = hrany za koncem / 2^20 × perioda hodin: < 100 ps OK, 100..199 POZOR,
+  ≥ 200 ps KRITICKÉ (`FPGA_TDC_END_*`); rezerva v tapech zůstává jen jako údaj. Výpisy ukazují šířku v ps.
+- **Pravidlo:** varování musí měřit **škodu**, ne náhradní veličinu, která s ní souvisí jen za určitých předpokladů. Když se
+  předpoklad změní (jiný kus křemíku, jiný P&R), náhradní veličina začne hlásit trvale — a trvalé varování se přestane číst (L-0016).
+- **Detekce:** `status` → `TDC REZERVA: koncovy bin A … ps OK`; selftest `fpga` (hranice 99,9/100,0 a 199,9/200,0 ps).
+- **Commit:** `d96f8a0` (v0.45.48)
+- **Stav:** aktivní; ⬜ neověřeno na HW (flash až po měření studeného startu)
