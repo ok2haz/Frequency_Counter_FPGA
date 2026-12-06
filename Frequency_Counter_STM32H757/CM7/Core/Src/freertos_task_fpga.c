@@ -34,6 +34,13 @@
 #define TDC_RECAL_MIN_MS    30000u    /* min. odstup dvou rekalibraci (proti thrashingu na prahu) */
 volatile uint32_t g_tdc_recal_count = 0;   /* kolik teplotnich rekalibraci probehlo (status) */
 volatile int16_t  g_tdc_cal_temp_c10 = 0;  /* teplota posledni kalibrace, ×10 °C (status) */
+/* v0.45.51 (STATUS #410): kalibrace TDC, kterou FPGA udela sama po zapnuti / po vypadku hodin (L-0146: 168 ms stabilnich
+ * hodin), je POSKOZENA -- Si5356 se po `si5356_init` (start STM) jeste ustaluje. Zmereno 2026-12-06 pri 35 °C: po zapnuti
+ * koncovy bin A 64 ps (vypadku 0), po resetu STM 108 ps (vypadku 1), `tdc cal` o minutu pozdeji pri teze teplote 0,1 ps.
+ * Proto STM po TDC_BOOTCAL_DELAY_MS stabilnich hodin (link, hodiny OK, obe tabulky hotove) spusti jednu novou kalibraci;
+ * znovu po kazdem narustu poctu vypadku hodin FPGA. */
+#define TDC_BOOTCAL_DELAY_MS 10000u
+volatile uint32_t g_tdc_bootcal_count = 0;
 
 /* Cesta A (2026-10-04): vyrazeni oken poskozenych obrim binem TDC (kod 134 = 19,5 %
  * hran). Kdyz hrana okna padne do saturovaneho kodu, dt_a je o ~2-4 ns mimo ->
@@ -293,6 +300,39 @@ void StartFpgaTask(void *argument)
           tdc_cal_last_ms    = now_ms;
           tdc_cal_any        = 1u;
           g_tdc_recal_count++;
+        }
+      }
+    }
+
+    /* v0.45.51 (STATUS #410): jedna nova kalibrace TDC po ustaleni hodin (start STM, vypadek hodin FPGA), viz hlavicka. */
+    {
+      static uint8_t  s_bc_done;              /* 1 = pro aktualni stav hodin uz probehla */
+      static uint32_t s_bc_t0;                /* HAL_GetTick, od kdy jsou podminky splneny bez preruseni (0 = nejsou) */
+      static int16_t  s_bc_loss = -1;         /* pocet vypadku hodin pri posledni kalibraci (-1 = jeste nezname) */
+      fpga_meas_t bm;
+      if (fpga_freq_link_ok() && fpga_freq_get_last(&bm) && (bm.caps & FPGA_CAP_DT)) {
+        if (s_bc_loss < 0) s_bc_loss = (int16_t)bm.clk_loss;
+        else if ((int16_t)bm.clk_loss != s_bc_loss) { s_bc_loss = (int16_t)bm.clk_loss; s_bc_done = 0u; s_bc_t0 = 0u; }
+        const uint8_t both = (uint8_t)(FPGA_TDC_CAL_A | FPGA_TDC_CAL_B);
+        const int clk_ok = !(bm.caps & FPGA_CAP_SELFCHK) ||
+                           ((bm.clk_status & FPGA_CLK_OK) && !(bm.clk_status & FPGA_CLK_RECOVER));
+        const int ready = clk_ok && (bm.tdc_status & both) == both &&
+                          !(bm.tdc_status & (FPGA_TDC_CAL_BUSY | FPGA_TDC_CAL_FAIL));
+        uint32_t n_ms = HAL_GetTick();
+        if (s_bc_done || !ready) {
+          s_bc_t0 = 0u;
+        } else if (s_bc_t0 == 0u) {
+          s_bc_t0 = n_ms | 1u;                                       /* 0 je vyhrazena pro "nebezi" */
+        } else if ((uint32_t)(n_ms - s_bc_t0) >= TDC_BOOTCAL_DELAY_MS && fpga_freq_tdc_cal_start()) {
+          s_bc_done = 1u;
+          g_tdc_bootcal_count++;
+          printf("TDC: kalibrace po ustaleni hodin FPGA (start / vypadek, vypadku %u)\n", (unsigned)bm.clk_loss);
+          if (g_sensors[SENS_T4A].valid) {                           /* reference teplotni rekalibrace = tato kalibrace */
+            tdc_cal_t          = g_sensors[SENS_T4A].last;
+            g_tdc_cal_temp_c10 = (int16_t)(tdc_cal_t * 10.0f);
+          }
+          tdc_cal_last_ms = n_ms;
+          tdc_cal_any     = 1u;
         }
       }
     }

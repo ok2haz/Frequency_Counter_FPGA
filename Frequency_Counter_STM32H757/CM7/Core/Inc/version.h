@@ -324,6 +324,10 @@
  * SET_CONFIG 0x09 skladany z parovani a hran (bit2 = A invertovany, FPGA FW 0x050D, CAPS bit26); invertovany B smi mit
  * predelicku (P 1 se vynucuje jen pri B z pinu A). IPC beze zmeny. */
 /* v0.45.34 (2026-11-27) = korekce sirky pulzu zvlast pro hranu A (`fpga pw corr <high_ps> <low_ps>`, nepersistuje se). */
+/* v0.45.51 (2026-12-06, STATUS #410, L-0330) = kalibrace TDC po USTALENI hodin: FPGA kalibruje samo po zapnuti / po vypadku
+ * hodin, kdy se Si5356 jeste ustaluje (koncovy bin A 64-108 ps proti 0,1 ps z `tdc cal` pri teze teplote). STM po 10 s
+ * stabilnich hodin (link, hodiny OK, obe tabulky) spusti jednu `tdc cal`, znovu po narustu poctu vypadku hodin; `status`
+ * radek `TDC: ... po ustaleni hodin Nx`. IPC beze zmeny. */
 /* v0.45.50 (2026-12-06, L-0329) = OPRAVA prekreslovani velkeho cisla pod mocninou 10 (9 999 999,x Hz): ukotveni carky
  * (v0.45.13) posouvalo stred cisla az po vypoctu cachovane geometrie -> dilci prekresleni mazalo o pul cislice vlevo a cislice
  * se kreslily pres sebe. Geometrie se ted prepocita po kazde zmene stredu (num_geom_update). IPC beze zmeny. */
@@ -367,7 +371,7 @@
 #define FW_NAME          "gpsdo-ui"
 #define FW_VERSION_MAJOR 0
 #define FW_VERSION_MINOR 45
-#define FW_VERSION_PATCH 50
+#define FW_VERSION_PATCH 51
 /* retezec se ODVOZUJE z cisel (v0.39.1 hlasil "v0.39.0", protoze se zvysilo jen PATCH) */
 #define FW_VER_S_(x)     #x
 #define FW_VER_S(x)      FW_VER_S_(x)

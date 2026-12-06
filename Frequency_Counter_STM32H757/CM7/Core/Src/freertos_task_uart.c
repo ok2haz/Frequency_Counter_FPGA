@@ -4960,8 +4960,8 @@ void UartTask_run(void *argument)
 							  {
 							    int c0 = g_tdc_cal_temp_c10 / 10, c1 = g_tdc_cal_temp_c10 % 10;
 							    if (c1 < 0) { c1 = -c1; }
-							    printf("  TDC: teplot. rekal %lux (cal pri %d.%d C) | spike-reject %lu oken (obri bin)\n",
-							           (unsigned long)g_tdc_recal_count, c0, c1, (unsigned long)g_tdc_spike_count);
+							    printf("  TDC: teplot. rekal %lux (cal pri %d.%d C) | po ustaleni hodin %lux | spike-reject %lu oken (obri bin)\n",
+							           (unsigned long)g_tdc_recal_count, c0, c1, (unsigned long)g_tdc_bootcal_count, (unsigned long)g_tdc_spike_count);
 							  }
 							  {
 							    /* Rezerva TDC retezu (audit 2026-10-10_volba-kmitoctu-hodin.md kap. 10): cte se jednou po kazde kalibraci.
