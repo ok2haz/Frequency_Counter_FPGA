@@ -372,3 +372,27 @@ SI5356: sticky bude vynulovan (obslouzi SensorsTask do ~0,5 s)
 ===== > si5356 regs
 si5356 regs
 Si5356 regs: 6=04 27=70 28=37 29=20 30=A8 45=F7 46=0F 47=14 48=31 49=95 218=0D 230=00 235=F7 236=0F 237=00 241=65 246=00 247=0D
+######## 2. studeny start (15:21), po osciloskopu 18:58:35
+===== > si5356 regs
+si5356 regs
+Si5356 regs: 6=04 27=70 28=37 29=20 30=A8 45=CB 46=1F 47=14 48=31 49=95 218=1C 230=00 235=F7 236=0F 237=00 241=05 246=00 247=1C
+===== > si5356
+si5356
+Si5356A re-init: zapisy=OK, status218=0x1C LOS_XTAL(bez krystalu, ok) LOS_CLKIN! PLL_LOL! (generator CLK2-7 zachovan)
+===== > si5356 regs
+si5356 regs
+Si5356 regs: 6=04 27=70 28=37 29=20 30=A8 45=CB 46=1F 47=14 48=31 49=95 218=1C 230=00 235=F7 236=0F 237=00 241=05 246=00 247=1D
+===== > si5356 regs
+si5356 regs
+Si5356 regs: 6=04 27=70 28=37 29=20 30=A8 45=CB 46=1F 47=14 48=31 49=95 218=1C 230=00 235=F7 236=0F 237=00 241=05 246=00 247=1D
+######## po kratkem power-cyklu (zdravy) 18:59:38
+RUNNING gpsdo-ui v0.45.51  uptime 23s
+Reset: power-on
+REFERENCE: bez vypadku od vynulovani (sticky 247 = 0)
+REFERENCE: auto re-init Si5356 zadny (zamceno od startu)
+NAPAJENI/HODINY: OK SYSCLK 480 MHz HCLK 240 MHz WRHIGHFREQ=3
+  FPGA REFERENCE: OCXO | externi vstup: bez hran (`ref` = detail)
+  FPGA HODINY 100M: OK, vypadku 0
+  TDC: teplot. rekal 0x (cal pri 32.6 C) | po ustaleni hodin 1x | spike-reject 0 oken (obri bin)
+  TDC REZERVA: koncovy bin A 8.7 ps OK | B 2.2 ps OK | rezerva A 0 B 0 tapu z 268, za koncem A 914 B 231 ud. (cal #2)
+Si5356 regs: 6=04 27=70 28=37 29=20 30=A8 45=CB 46=1F 47=14 48=31 49=95 218=04 230=00 235=F7 236=0F 237=00 241=05 246=00 247=04
