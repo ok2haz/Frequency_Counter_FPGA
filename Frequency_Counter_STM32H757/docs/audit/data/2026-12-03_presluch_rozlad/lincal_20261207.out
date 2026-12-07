@@ -1,0 +1,53 @@
+===== > fpga lin cal
+fpga lin cal
+FPGA lin: kanal A = generator CLK2/3 10000000,041 Hz, perioda 163839.9993 jednotek T/16384
+FPGA lin: kanal B = generator CLK4/5 10000000,041 Hz, perioda 163839.9993 jednotek T/16384
+FPGA lin: kanal A samostatne, CLK4/5 vypnut (presluch z kanalu B se do tabulky nedostane)
+FPGA lin: sber 300 s...
+  30 s: znacek A 1200, B 0 | segmentu A 1200, B 0
+  60 s: znacek A 2400, B 0 | segmentu A 2400, B 0
+  90 s: znacek A 3600, B 0 | segmentu A 3600, B 0
+  120 s: znacek A 4800, B 0 | segmentu A 4800, B 0
+  150 s: znacek A 6000, B 0 | segmentu A 6000, B 0
+  180 s: znacek A 7200, B 0 | segmentu A 7200, B 0
+  210 s: znacek A 8400, B 0 | segmentu A 8400, B 0
+  240 s: znacek A 9600, B 0 | segmentu A 9600, B 0
+  270 s: znacek A 10800, B 0 | segmentu A 10800, B 0
+  300 s: znacek A 12000, B 0 | segmentu A 12000, B 0
+  kanal A: znacek 12000 (nejmene v dilu 82, doplneno dilu 0), sum uvnitr dilu 69.1 ps, chyba podle faze spicka-spicka 200.0 ps (rms 56.3 ps), drift -11.6 ps / 1e9 hran -> platna
+    diag A udalosti: skoku odchylky > 40 ns 0, faze neurcitelna 0
+  kanal A ze segmentu: segmentu 12000 (nejmene v dilu 93, doplneno dilu 0), rozptyl uvnitr dilu 65.1 ps, spicka-spicka 201.0 ps (rms 56.4 ps), drift -12.8 ps / 1e9 hran -> TABULKA NASTAVENA (prednost pred udalostmi)
+    diag A segmenty: skoku odchylky > 40 ns 0, faze neurcitelna 0
+FPGA lin: kanal B samostatne, CLK2/3 vypnut (presluch z kanalu A se do tabulky nedostane)
+FPGA lin: sber 300 s...
+  30 s: znacek A 0, B 1193 | segmentu A 0, B 1193
+  60 s: znacek A 0, B 2393 | segmentu A 0, B 2393
+  90 s: znacek A 0, B 3593 | segmentu A 0, B 3593
+TDC: teplotni rekalibrace, FPGA 32.6 -> 35.6 C
+  120 s: znacek A 0, B 4771 | segmentu A 0, B 4771
+  150 s: znacek A 0, B 5971 | segmentu A 0, B 5971
+  180 s: znacek A 0, B 7171 | segmentu A 0, B 7171
+  210 s: znacek A 0, B 8371 | segmentu A 0, B 8371
+  240 s: znacek A 0, B 9571 | segmentu A 0, B 9571
+  270 s: znacek A 0, B 10771 | segmentu A 0, B 10771
+  300 s: znacek A 0, B 11971 | segmentu A 0, B 11971
+  kanal B: znacek 11971 (nejmene v dilu 102, doplneno dilu 0), sum uvnitr dilu 0.4294967285 ps, chyba podle faze spicka-spicka 39999.0 ps (rms 19999.4 ps), drift 0.4294967285 ps / 1e9 hran -> ODMITNUTO (sum > 300 ps: neni generator na vstupu?)
+    diag B udalosti: skoku odchylky > 40 ns 1, faze neurcitelna 0
+      vzorek 4279: hran od predchoziho 379945, skok 0.587005497634 s, odchylka 0.587005497701 s
+      obsazeni dilu:
+        159 210 205 186 214 139 270 155 198 217 126 229 165 186 217 198
+        224 162 252 174 187 203 179 167 162 314 159 138 228 182 183 182
+        198 160 160 173 241 161 171 171 229 155 211 230 173 190 159 189
+        181 192 178 151 226 133 175 144 210 102 234 151 265 123 249 116
+  kanal B ze segmentu: segmentu 11971 (nejmene v dilu 119, doplneno dilu 0), rozptyl uvnitr dilu 0.4294967285 ps, spicka-spicka 39999.0 ps (rms 19999.4 ps), drift 0.4294967285 ps / 1e9 hran -> neplatna, plati tabulka z udalosti
+    diag B segmenty: skoku odchylky > 40 ns 1, faze neurcitelna 0
+      vzorek 4279: hran od predchoziho 379945, skok 0.587005497508 s, odchylka 0.587005497669 s
+      obsazeni dilu:
+        188 119 252 230 147 202 213 216 206 177 127 248 171 183 207 150
+        231 216 207 137 228 193 145 262 175 206 227 170 168 220 169 205
+        126 200 213 187 140 207 192 161 176 245 175 231 184 192 144 185
+        152 198 194 178 132 133 238 148 166 179 134 227 189 207 165 178
+FPGA lin: po kanalech, generator vracen; tabulek nastaveno 1, korekce ZAP (zapnuto automaticky)
+FPGA linearita casovani: korekce ZAP, tabulka A ano, B ne, z kalibrace TDC A #4, B #0 (ted #6)  <== TDC se mezitim kalibrovalo, tabulka NEPLATI (zmer znovu), opraveno udalosti 0
+  v0.45.39: plati A ne, B ne (jen pri teze kalibraci TDC) | opraveno segmentu kmitoctu A 0, B 0
+  kanal A: chyba podle faze taktu -82 .. +118 ps (spicka-spicka 200 ps, rms 56.3 ps)

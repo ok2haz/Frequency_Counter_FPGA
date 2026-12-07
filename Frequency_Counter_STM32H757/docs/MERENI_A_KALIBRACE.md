@@ -2908,3 +2908,7 @@ o 2 tapy delší, za mrazu o ~10 tapů kratší).
 Závěr: v místnosti (křemík ≥ ~15 °C) koncový bin < ~90 ps = pod prahem POZOR, přesnost neohrožena. Pro provoz pod
 ~5–10 °C (venku, neohřátá krabice) chybí až ~0,7 ns → 105 MHz (0,48 ns) by B nepokryl, 110 MHz (0,91 ns) nebo druhá
 sada vzorků (`DUAL`) ano. Rozbor: `docs/audit/2026-12-06_kmitocet-reference-rezerva-tdc.md`.
+
+**2026-12-07 19:2x `fpga lin cal` po power-cyklu (~36 °C, TDC kalibrace #6):** korekce ZAP, tabulky A i B platné; chyba podle fáze
+A 600 ps p-p (rms 162), B 216 ps (rms 61). První běh týž večer (#4) zkazila teplotní rekalibrace během sběru (#411); jeho platná část
+kanálu A měla 200 ps p-p → nelinearita A se mezi kalibracemi TDC liší 3×.

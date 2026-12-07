@@ -1,0 +1,113 @@
+===== > fpga lin cal
+fpga lin cal
+FPGA lin: kanal A = generator CLK2/3 10000000,041 Hz, perioda 163839.9993 jednotek T/16384
+FPGA lin: kanal B = generator CLK4/5 10000000,041 Hz, perioda 163839.9993 jednotek T/16384
+FPGA lin: kanal A samostatne, CLK4/5 vypnut (presluch z kanalu B se do tabulky nedostane)
+FPGA lin: sber 300 s...
+# posloucham COM10 po dobu 660s (cas = s od startu poslechu)
+   4.38    60 s: znacek A 2400, B 0 | segmentu A 2400, B 0
+  34.36    90 s: znacek A 3600, B 0 | segmentu A 3600, B 0
+  64.35    120 s: znacek A 4800, B 0 | segmentu A 4800, B 0
+  94.33    150 s: znacek A 6000, B 0 | segmentu A 6000, B 0
+ 124.37    180 s: znacek A 7200, B 0 | segmentu A 7200, B 0
+ 154.33    210 s: znacek A 8400, B 0 | segmentu A 8400, B 0
+ 184.34    240 s: znacek A 9600, B 0 | segmentu A 9600, B 0
+ 214.34    270 s: znacek A 10800, B 0 | segmentu A 10800, B 0
+ 244.33    300 s: znacek A 12000, B 0 | segmentu A 12000, B 0
+ 244.52    kanal A: znacek 12000 (nejmene v dilu 26, doplneno dilu 1), sum uvnitr dilu 68.5 ps, chyba podle faze spicka-spicka 580.0 ps (rms 157.3 ps), drift -1.0 ps / 1e9 hran -> platna
+ 244.52      diag A udalosti: skoku odchylky > 40 ns 0, faze neurcitelna 0
+ 244.52    kanal A ze segmentu: segmentu 12000 (nejmene v dilu 51, doplneno dilu 2), rozptyl uvnitr dilu 65.7 ps, spicka-spicka 600.0 ps (rms 161.5 ps), drift -0.9 ps / 1e9 hran -> TABULKA NASTAVENA (prednost pred udalostmi)
+ 244.52      diag A segmenty: skoku odchylky > 40 ns 0, faze neurcitelna 0
+ 247.33  FPGA lin: kanal B samostatne, CLK2/3 vypnut (presluch z kanalu A se do tabulky nedostane)
+ 250.33  FPGA lin: sber 300 s...
+ 280.31    30 s: znacek A 0, B 1193 | segmentu A 0, B 1193
+ 310.32    60 s: znacek A 0, B 2393 | segmentu A 0, B 2393
+ 340.33    90 s: znacek A 0, B 3593 | segmentu A 0, B 3593
+ 370.32    120 s: znacek A 0, B 4793 | segmentu A 0, B 4793
+ 400.33    150 s: znacek A 0, B 5993 | segmentu A 0, B 5993
+ 430.33    180 s: znacek A 0, B 7193 | segmentu A 0, B 7193
+ 460.34    210 s: znacek A 0, B 8393 | segmentu A 0, B 8393
+ 490.33    240 s: znacek A 0, B 9593 | segmentu A 0, B 9593
+ 520.32    270 s: znacek A 0, B 10793 | segmentu A 0, B 10793
+ 550.32    300 s: znacek A 0, B 11993 | segmentu A 0, B 11993
+ 550.55    kanal B: znacek 11993 (nejmene v dilu 108, doplneno dilu 0), sum uvnitr dilu 77.4 ps, chyba podle faze spicka-spicka 214.0 ps (rms 60.9 ps), drift 8.8 ps / 1e9 hran -> platna
+ 550.55      diag B udalosti: skoku odchylky > 40 ns 0, faze neurcitelna 0
+ 550.55    kanal B ze segmentu: segmentu 11993 (nejmene v dilu 91, doplneno dilu 0), rozptyl uvnitr dilu 65.6 ps, spicka-spicka 215.0 ps (rms 61.3 ps), drift 3.2 ps / 1e9 hran -> TABULKA NASTAVENA (prednost pred udalostmi)
+ 550.55      diag B segmenty: skoku odchylky > 40 ns 0, faze neurcitelna 0
+ 553.34  FPGA lin: po kanalech, generator vracen; tabulek nastaveno 2, korekce ZAP (zapnuto automaticky)
+ 553.35  FPGA linearita casovani: korekce ZAP, tabulka A ano, B ano, z kalibrace TDC A #6, B #6 (ted #6), opraveno udalosti 0
+ 553.35    v0.45.39: plati A ano, B ano (jen pri teze kalibraci TDC) | opraveno segmentu kmitoctu A 76, B 0
+ 553.35    kanal A: chyba podle faze taktu -270 .. +330 ps (spicka-spicka 600 ps, rms 161.5 ps)
+ 553.35    kanal B: chyba podle faze taktu -98 .. +118 ps (spicka-spicka 216 ps, rms 61.4 ps)
+ 553.35  status
+ 553.35  RUNNING gpsdo-ui v0.45.51  uptime 1360s
+ 553.35  Reset: power-on
+ 553.35    RSR=0x00FE0000
+ 553.35  Heap: free 21104 B, min-ever 21104 B   CPU 8%
+ 553.35  CM4: alive (IPC heartbeat), stall x0
+ 553.35    ETH(CM4): init OK, PHY ID 0x0007C131 (LAN8742A)
+ 553.35    SCPI(CM4): selftest PASS
+ 553.35    HTTP(CM4): selftest PASS
+ 553.35    NET: UP 100 Mbit full, IP 10.0.0.107
+ 553.35    TX(CM4): odeslano 14, zahozeno 0
+ 553.35    stack default free 1712 B
+ 553.35    stack Uart    free 4924 B
+ 553.35    stack I2C4    free 924 B
+ 553.35    stack Ui      free 5376 B
+ 553.35    stack Fpga    free 1284 B
+ 553.35  VAROVANI: zadne
+ 553.35  UI: encoder delic=4 | fokus tlacitek max 9/24
+ 553.35  UI: navigace (ZPET) max 0/6
+ 553.35  ADEV rekonstrukce: preskocena ??? start po zapnuti napajeni
+ 553.35  REFERENCE: bez vypadku od vynulovani (sticky 247 = 0)
+ 553.35  REFERENCE: auto re-init Si5356 zadny (zamceno od startu)
+ 553.35  DAC OCXO: AD5693R 0x4C, ctrl OK | kod 24921 = 1901 mV | readback 24921 (pred 20 s)
+ 553.35  DAC OCXO: zapisu 67984, chyb I2C 0, readback nesedi 0 (kontrol za behu 22) | pin VC (AIN0) 1919 mV
+ 553.35  DAC OCXO: Vc prumer 10 s 1919.305 mV (n 20)
+ 553.35  DAC OCXO: dither 100 Hz (DacTask 5 ms) | kroky bez mutexu 0, vynechano po chybe 0
+ 553.35  DAC OCXO: obnova po startu: kod z flash zapsan a overen | ulozeny kod 24920 = 1901 mV
+ 553.35  GPSDO: LOCK (ZAMCENO) | 1040 s | y -0.051 ppb | faze -9 ns | TIE -10 ns | kod 24920.68 | K 3.85e-11 | tau 1000 s
+ 553.35  GPSDO: 1PPS prijato 1284, odmitnuto 0, diry 0, roztrzena cteni 0 | FLL okno 128 s | sawtooth -q (rozptyl ns2: bez 116 / +q 462 / -q 1, rozhodnuti 20)
+ 553.35  GPSDO: kvalita GNSS OK | fix 3D, druzic 10, HDOP 0.9 | meze: 3D, druzic >= 5, HDOP <= 2.5 (navrat 6 / 2.0 po 30 s) | poklesu 0
+ 553.35  GPSDO: nejistota reference 0.052 ppb (zmereno) | ADEV faze 52 ppt | sklon faze 26 ppt | drift kodu -- | prochazka kodu -- | pred vstupem do stavu 134 ppt (zmereno)
+ 553.35  GPSDO: 1PPS prvni videna hrana: PSEQ 0, 0.000 ms od startu FPGA, dalsi za 1141.418 ms
+ 553.35  GPSDO: start FPGA (PSEQ 1->2): interval nezmeren (STM nevidelo PSEQ 1 a 2 za sebou) -> bez vlivu na smycku
+ 553.35  GPSDO: tau min. -- (malo dat: 105 bodu LOCK po 10 s od zamceni/zmeny tau, potreba 180 = 30 min)
+ 553.35  DISPLEJ: bring-up OK
+ 553.35  LTDC: podteceni FIFO 0 / 8292 flipu = 0 na 1000  (v poradku)
+ 553.35  DMA2D: chyb 0, timeout 0 | flip timeout 0 | max cekani 228.983 ms (mez 500)  (v poradku)
+ 553.35  DIGITS: podle signalu
+ 553.35  DMA2D: pomala vetev cekani (yield) 37359 x
+ 553.35  FONTY: preskocenych glyfu 0  (v poradku)
+ 553.35  FORMAT: omezenych desetin 0  (v poradku)
+ 553.35  ULOZISTE: syscfg OK | calib OK | sestavy OK | flightrec OK | errlog OK
+ 553.35  SEQ FPGA: diry 0 (zmeskano 0 mereni), preruseni 17 (33 oken: posun mrizky, gen, ...), resync 2
+ 553.35  NAPAJENI/HODINY: OK SYSCLK 480 MHz HCLK 240 MHz WRHIGHFREQ=3
+ 553.35  KONZOLE: host pritomen (DTR 1), zahozeno nejstarsich 0 B
+ 553.35  VBAT nabijeni: VYP (VBE=0) | mustek jen pri prevodu, perioda 600 s | korekce na baterii +76 mV
+ 553.35  VREFBUF: CSR=0x09 VRR ok | pri startu ok, opakovanych zapnuti 0 | VREF+ mimo 2400-2600 mV: 0 x
+ 553.35  WATCHDOG: PR=4 RLR=2000 -> 4002 ms | pipak ok
+ 553.35  GPIO HLIDAC: 0 oprav (hlida 10 pinu na GPIOA/B/C/G)
+ 553.35  I2C4: SCL=1 SDA=1 idle | TMP117 0x48 err 0 (v rade 0)
+ 553.35    EXPERIMENT: recovery nesaha na ATTINY (bez HW resetu TP); jas funguje
+ 553.35  FPGA: link OK, CRC err 0
+ 553.35    FPGA FW:0x050D CAPS:0x7E32 CLK:0x01 REGR:neni (`regr` = detail)
+ 553.35    FPGA BUILD: 2026-10-24 13:58:50 UTC git 0000000
+ 553.35    FPGA REFERENCE: OCXO | externi vstup: bez hran (`ref` = detail)
+ 553.35    FPGA HODINY 100M: OK, vypadku 0
+ 553.36    FPGA SAMOKONTROLA: zamitnuto oken: citani 0, hodiny 0, delka okna 0 | posledni rozdil 0
+ 553.36    TDC: cal A:1 B:1 busy:0 fail:0 | retez kratky A:0 B:0 | okno 249999 us (`tdc` = detail)
+ 553.36    TDC: teplot. rekal 1x (cal pri 35.6 C) | po ustaleni hodin 1x | spike-reject 0 oken (obri bin)
+ 553.36    TDC REZERVA: koncovy bin A 8.7 ps OK | B 2.2 ps OK | rezerva A 0 B 0 tapu z 268, za koncem A 914 B 231 ud. (cal #2)
+ 553.36    TDC KALIBRACE (STM): OK | behu 6, selhani 0, opakovani zapisu 0 | posledni 25 ms, 512 adres/kanal | zdroj A RO, B RO
+ 553.36    TDC HISTOGRAM: spatny soucet 0, z toho novy sber 0
+ 553.36    KOREKCE FAZE (#369): ZAP | A plati | B plati
+ 553.36    ZAZNEJ S REFERENCI (#406, pasmo 0.15-8.0 Hz): | A 10000000.040 Hz: 0.040 Hz od 1 x 10 MHz | B bez mereni
+ 553.36    TDC SUM ZNACKY: A -- (koherentni signal, segmentu 0) | B -- (koherentni signal, segmentu 0) | pouzito konstanta 105 ps
+ 553.36    CITANI HRAN: okno s hranou navic 0, s chybejici 0 (nezobrazeno, mimo statistiku)
+ 553.36    FPGA DIAG: koherence 100/10 MHz OK, chybnych epoch 0 | bubliny okna P 0 S 0 | znacky pri CS P 0 S 0
+ 553.36    FPGA KONTROLY E0: okno nad mezi primeho mereni 0, chyba koherence 0 (odmitnuto)
+ 553.36    REGR MEZ: aktualne 50.00 ppb (adaptivni) | sum odectu 1PPS 2.89 ns (za behu)
+ 553.36    FAZOVY ZAZNAM: selftest OK | usek 7 bodu, useku 19, predano 2973, pouzito 2973 | ADEV z faze e-15: m4 0.0 (0) m40 0.0 (0) m400 0.0 (0)
+ 553.36    flight recorder: je ulozeny zaznam -> `flightrec`
+ 553.36  DATALOG W25Q ON 600205/696960 rec seq:613901 err:0 skip:0
