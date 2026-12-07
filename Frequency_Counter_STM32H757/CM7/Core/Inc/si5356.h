@@ -63,6 +63,11 @@ bool si5356_init_quiet(I2C_HandleTypeDef *hi2c, si5356_init_res_t *r);
  *  Pri bootu se nevola (g_si_gen jeste neni nacteny ze syscfg). Volat pod i2c1MutexHandle, bez printf. */
 bool si5356_reinit_keep_gen(I2C_HandleTypeDef *hi2c, si5356_init_res_t *r);
 
+/** Diagnostika studeneho startu (#295): precte `n` registru (stranka 0); `okmask[i]` = cteni probehlo. */
+void si5356_dump_regs(I2C_HandleTypeDef *hi2c, uint8_t *val, const uint8_t *addr, unsigned n, uint8_t *okmask);
+/** Diagnostika #295: uplna sekvence podle AN565 (viz si5356.c). Zachova nastaveni generatoru. */
+bool si5356_seq_an565(I2C_HandleTypeDef *hi2c, si5356_init_res_t *r);
+
 /** Precte status reg 218 (0xDA). Bitova mapa dle AN565: bit0=SYS_CAL (probiha
  *  kalibrace), bit2=LOS_XTAL (krystal XA/XB — na teto desce NEOSAZEN, piny
  *  uzemnene -> bit je TRVALE 1, benigni), bit3=LOS_CLKIN (ztrata 10 MHz na

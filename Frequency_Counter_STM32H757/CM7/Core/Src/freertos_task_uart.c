@@ -3121,6 +3121,37 @@ void UartTask_run(void *argument)
 				  }
 				  if (req >= 0) dac_print_status();
 			  }
+			  else if (strcmp(RxBuffer, "si5356 regs") == 0) {
+			  	/* #295: stavove a ridici registry Si5356 */
+			  	static const uint8_t A[] = { 6, 27, 28, 29, 30, 45, 46, 47, 48, 49, 218, 230, 235, 236, 237, 241, 246, 247 };
+			  	uint8_t v[sizeof A], okm[sizeof A];
+			  	if (osMutexAcquire(i2c1MutexHandle, 300) == osOK) {
+			  		si5356_dump_regs(&hi2c1, v, A, sizeof A, okm);
+			  		osMutexRelease(i2c1MutexHandle);
+			  		printf("Si5356 regs:");
+			  		for (unsigned i = 0; i < sizeof A; i++) {
+			  			if (okm[i]) printf(" %u=%02X", A[i], v[i]);
+			  			else printf(" %u=--", A[i]);
+			  		}
+			  		printf("\n");
+			  	} else {
+			  		printf("Si5356A: I2C1 busy\n");
+			  	}
+			  }
+			  else if (strcmp(RxBuffer, "si5356 seq") == 0) {
+			  	/* #295: uplna sekvence AN565 (pokus o zamek zaseknuteho cipu) */
+			  	if (osMutexAcquire(i2c1MutexHandle, 500) == osOK) {
+			  		si5356_init_res_t r;
+			  		const bool ok = si5356_seq_an565(&hi2c1, &r);
+			  		osMutexRelease(i2c1MutexHandle);
+			  		if (!r.present) printf("Si5356A: NACK na 0x70\n");
+			  		else printf("Si5356A AN565: zapisy=%s, status218=0x%02X%s%s%s\n", ok ? "OK" : "CHYBA", r.st,
+			  		            (r.st & 0x01) ? " SYS_CAL" : "", (r.st & 0x08) ? " LOS_CLKIN!" : "",
+			  		            (r.st & 0x10) ? " PLL_LOL!" : "");
+			  	} else {
+			  		printf("Si5356A: I2C1 busy\n");
+			  	}
+			  }
 			  else if (strcmp(RxBuffer, "si5356") == 0) {
 				  /* Re-init Si5356A (aplikuje register map) + vypise status. */
 				  if (osMutexAcquire(i2c1MutexHandle, 300) == osOK) {

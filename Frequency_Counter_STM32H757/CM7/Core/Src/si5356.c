@@ -333,6 +333,66 @@ bool si5356_reinit_keep_gen(I2C_HandleTypeDef *hi2c, si5356_init_res_t *r)
     return ok;
 }
 
+/* ── Diagnostika studeneho startu (#295) ─────────────────────────────────────────────────────────────────────────
+ * `si5356_dump_regs`: stavove a ridici registry (porovnani zaseknuteho a zamceneho cipu).
+ * `si5356_seq_an565`: uplna sekvence podle SiLabs AN565 (Si5338/56): proti `si5356_init_quiet` navic DIS_LOL
+ * (reg 241 b7) pred zapisem, FCAL_OVRD_EN=0 pred soft resetem, restart hlidani LOL (reg 241 = 0x65), prenos FCAL
+ * (235..237 -> 45..47) a FCAL_OVRD_EN=1. Jen z UartTasku, volajici drzi i2c1MutexHandle. */
+void si5356_dump_regs(I2C_HandleTypeDef *hi2c, uint8_t *val, const uint8_t *addr, unsigned n, uint8_t *okmask)
+{
+    for (unsigned i = 0; i < n; i++) {
+        val[i] = 0u;
+        okmask[i] = rd(hi2c, addr[i], &val[i]) ? 1u : 0u;
+    }
+}
+
+bool si5356_seq_an565(I2C_HandleTypeDef *hi2c, si5356_init_res_t *r)
+{
+    uint32_t hz[SI5356_GEN_N];
+    uint16_t mhz[SI5356_GEN_N];
+    uint8_t  on[SI5356_GEN_N];
+    for (unsigned i = 0; i < SI5356_GEN_N; i++) { hz[i] = g_si_gen[i].freq_hz; mhz[i] = g_si_gen[i].mhz; on[i] = g_si_gen[i].on; }
+
+    r->present = 0u; r->writes_ok = 0u; r->st_ok = 0u; r->st = 0u;
+    uint8_t v = 0u;
+    if (!rd(hi2c, 0x00, &v)) return false;
+    r->present = 1u;
+
+    bool ok = true;
+    ok &= wr_masked(hi2c, REG_OEB_ALL, 0x10, 0x10);          /* vystupy OFF */
+    ok &= wr_masked(hi2c, 241u, 0x80, 0x80);                 /* DIS_LOL = 1 */
+    for (unsigned i = 0; i < REGMAP_N; i++)
+        if (!wr_masked(hi2c, REGMAP[i].addr, REGMAP[i].val, REGMAP[i].mask)) ok = false;
+    ok &= wr_masked(hi2c, REG_OEB_ALL, 0x10, 0x10);          /* REGMAP reg 230 vystupy pustil -> znovu OFF */
+    ok &= wr_masked(hi2c, 49u, 0x00, 0x80);                  /* FCAL_OVRD_EN = 0 */
+    ok &= wr(hi2c, REG_SOFTRST, 0x02);                       /* SOFT_RESET */
+    HAL_Delay(25);
+    ok &= wr(hi2c, 241u, 0x65);                              /* restart hlidani LOL */
+    for (unsigned i = 0; i < 20u; i++) {                     /* az 200 ms na zamek */
+        HAL_Delay(10);
+        if (rd(hi2c, REG_STATUS, &v) && (v & 0x11u) == 0u) break;
+    }
+    uint8_t c0 = 0u, c1 = 0u, c2 = 0u;                       /* FCAL 237[1:0], 236, 235 */
+    ok &= rd(hi2c, 235u, &c0);
+    ok &= rd(hi2c, 236u, &c1);
+    ok &= rd(hi2c, 237u, &c2);
+    ok &= wr(hi2c, 45u, c0);
+    ok &= wr(hi2c, 46u, c1);
+    ok &= wr(hi2c, 47u, (uint8_t)(0x14u | (c2 & 0x03u)));
+    ok &= wr_masked(hi2c, 49u, 0x80, 0x80);                  /* FCAL_OVRD_EN = 1 */
+    ok &= wr_masked(hi2c, REG_OEB_ALL, 0x00, 0x10);          /* vystupy ON */
+
+    si5356_gen_defaults();
+    for (unsigned i = 0; i < SI5356_GEN_N; i++)
+        if (g_si_gen[i].freq_hz != hz[i] || g_si_gen[i].mhz != mhz[i] || g_si_gen[i].on != on[i])
+            si5356_gen_request_frac(i, hz[i], mhz[i], on[i] != 0u);
+
+    r->st_ok     = rd(hi2c, REG_STATUS, &v) ? 1u : 0u;
+    r->st        = v;
+    r->writes_ok = ok ? 1u : 0u;
+    return ok;
+}
+
 /* Jadro initu BEZ printf: vola ho i SensorsTask (automaticka re-inicializace, #295), ktery printf nesmi
  * (zasobnik 1,5 kB, viz `sensor_update`). `si5356_init` vyse je jen tenky obal s vypisem. */
 bool si5356_init_quiet(I2C_HandleTypeDef *hi2c, si5356_init_res_t *r)
