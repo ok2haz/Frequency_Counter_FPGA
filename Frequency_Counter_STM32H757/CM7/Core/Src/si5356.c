@@ -367,6 +367,7 @@ bool si5356_seq_an565(I2C_HandleTypeDef *hi2c, si5356_init_res_t *r)
     ok &= wr_masked(hi2c, 49u, 0x00, 0x80);                  /* FCAL_OVRD_EN = 0 */
     ok &= wr(hi2c, REG_SOFTRST, 0x02);                       /* SOFT_RESET */
     HAL_Delay(25);
+    ok &= wr(hi2c, REG_SOFTRST, 0x00);                       /* uvolnit reset (jinak zustane SYS_CAL) */
     ok &= wr(hi2c, 241u, 0x65);                              /* restart hlidani LOL */
     for (unsigned i = 0; i < 20u; i++) {                     /* az 200 ms na zamek */
         HAL_Delay(10);
