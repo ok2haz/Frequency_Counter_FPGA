@@ -2946,3 +2946,32 @@ ověřit samostatně, až se bude SCK zvedat.
 
 **Závěr:** firmware přežil 39 h agresivního multi-osého souběhu bez jediného pádu, resetu, stallu nebo úniku paměti;
 CM4 i smyčka stabilní. Log: `scratchpad/soak_20261211b.log`.
+
+### 2026-12-13 13:47→15:47 — SOAK „brutal" 2 h, CM7 v0.45.51, FPGA FW 0x050D (build 2026-10-24, raw5@6)
+
+**Cíl:** cíleně zlomit dokumentovaná slabá místa — vyhladovění poolu spojení CM4 (`HTTPD_MAX_CONN=5`,
+regrese `conn_close`/`conn_abort` F-0057, SSE eviction F-0059) a hladovění plánovače (IWDG).
+
+**Nástroj:** `soak.py --brutal` (12 HTTP vláken + **4 SSE + 3 vyhrazená `/api/log` vlákna bez pauzy** proti CM4 →
+přetlak 19 spojení na 5 slotů; UART v těsné smyčce gap 50 ms = `membench` zády k sobě + `fpgaloop` + thrash UI
+`tap`/`view`/`screen main`/`clear`). Hlídač 20 s. Sestava a deska beze změny (viz 39h záznam výše). Bez `i2cspeed`
+(sweep na 500 kHz brickne TMP117 do power-cyklu), bez SWD/resetu/flashe.
+
+**Výsledek — PASS, 0 vad, 0 POZOR:**
+
+| veličina | hodnota za 2 h | výklad |
+|---|---|---|
+| reset / crash / stall / CM4 absent | **žádný** | plánovač ani pod max zátěží nespadl do IWDG |
+| heap_min | **21 104 B konstantní** | **žádný leak spojení** navzdory 1,6 M odmítnutých připojení → `conn_close`/`abort` čisté |
+| UART příkazů | 3 987, **0 chyb** | (méně než 39h běh — brutal load je samý `membench`/`fpgaloop`) |
+| HTTP | OK 104 751, **err 1 606 708**, 503 28 728 | **err = odmítnutá/resetovaná spojení nad 5 slotů = zdravý load-shedding**, ne vada serveru |
+| SSE | 173 873 řádků, 641 reconnect | eviction přebytečných SSE, server drží |
+| SCPI 5025 | OK 109 244, err 228 | |
+| FPGA CRC err | 17 → 21 (~2/h) | vyšší než 39h (0,4/h) kvůli tvrdšímu `fpgaloop`, driver ošetřil |
+
+**Hlavní poznatek:** při přetlaku 19 souběžných spojení na 5slotový HTTPD **CM4 shazuje zátěž, ne sebe** — odmítne
+~1,6 M připojení (proto HTTP `err`), ale OK provoz (104 k) i SSE běží dál, CM4 zůstává `alive` a **heap se nehnul**.
+To je přesně žádoucí chování a přímý důkaz, že cesta zavírání spojení (F-0057) pod extrémním churnem **neteče**.
+
+**Závěr:** ani brutální 2h přetlak firmware nezlomil. Jediný rostoucí reálný signál zůstává SPI CRC pod `fpgaloop`
+(~2/h, zotaveno). Log: `scratchpad/soak_brutal_20261213.log`.
