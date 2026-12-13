@@ -2912,3 +2912,37 @@ sada vzorků (`DUAL`) ano. Rozbor: `docs/audit/2026-12-06_kmitocet-reference-rez
 **2026-12-07 19:2x `fpga lin cal` po power-cyklu (~36 °C, TDC kalibrace #6):** korekce ZAP, tabulky A i B platné; chyba podle fáze
 A 600 ps p-p (rms 162), B 216 ps (rms 61). První běh týž večer (#4) zkazila teplotní rekalibrace během sběru (#411); jeho platná část
 kanálu A měla 200 ps p-p → nelinearita A se mezi kalibracemi TDC liší 3×.
+
+### 2026-12-11 21:01 → 2026-12-13 12:00 — SOAK (zátěžový) test ~39 h, CM7 v0.45.51, FPGA FW 0x050D (build 2026-10-24 13:58:50, raw5@6)
+
+**Cíl:** ne metrologie, ale **robustnost firmwaru pod souběžnou zátěží** všech cest naráz — hledat závody, hladovění tasků,
+resety, úniky paměti, nesoulad bank. Deska beze změny, bez power-cyklu, jen UART + ETH (žádné SWD).
+
+**Nástroj:** `scratchpad/soak.py` (orchestrátor; jedno vlákno vlastní COM10 pod zámkem, 4 HTTP vlákna + SSE + SCPI 5025
+souběžně proti CM4 na 10.0.0.106, hlídač čte `status` 1×/min a rozlišuje VADU od load-efektu). Zátěž UART: rotace
+`membench`/`selftest`/`fpgaloop`/`fpgaraw`/`sdramlog` + dotazy. Sestava: kanál A/B = externí GPSDO, reference OCXO na desce,
+smyčka GPSDO zapnutá (FLL/LOCK).
+
+**Výsledek — PASS, 0 skutečných vad:**
+
+| veličina | hodnota za 39 h | výklad |
+|---|---|---|
+| reset za běhu | **žádný** (stále `power-on`) | žádný IWDG/crash/stall |
+| CM4 | **`alive` celou dobu** (0× absent, stall x0) | round-trip IPC držel pod zátěží |
+| heap_min | **21 104 B konstantní** (min = max) | **žádný únik ani fragmentace** za 39 h |
+| watchdog | `PR=4 RLR=2000 → 4002 ms, pipak ok` | timing OK |
+| UART příkazů | 55 966, **0 chyb** | serializace COM10 + `uartTxMutex` bez zádrhelu |
+| HTTP /api/* | 8,33 M OK, err 14 057 (0,17 %), 503 1,56 M | 503 = očekávaná kontence `/api/log` (1 transfer naráz) |
+| SSE /api/stream | 1,06 M řádků, 1480 reconnect (~38/h) | běžné cyklování idle timeoutu 120 s |
+| SCPI 5025 | 2,52 M OK, err 289 (0,011 %) | |
+| FPGA CRC err | **0 → 17** (~0,4/h) | jediný rostoucí reálný signál, viz níže |
+| LTDC podtečení | 1 560 → 33 767 | **load-efekt `membenche`** (saturace SDRAM, dokumentováno), žádný abnormální skok |
+
+**Jediný nález k pozornosti (⚠️ neověřeno, zátěží vyvolané):** SPI link FPGA↔STM měl pod trvalým `fpgaloop` (drží SPI mutex)
+**17 CRC chyb za 39 h**. Z milionů rámců je to řádově 10⁻⁷ a driver je ošetřil (re-read, žádná ztráta linku, žádná vada),
+ale je to jediná věc, která za celý běh monotónně rostla → pod extrémní kontencí SPI má občasný CRC zádrhel. Za běžného
+provozu (polling ~25/s bez `fpgaloop`) se CRC nehýbe. HYPOTÉZA, že by při zvýšení `FPGA_SCK_TARGET_HZ` rostla rychleji —
+ověřit samostatně, až se bude SCK zvedat.
+
+**Závěr:** firmware přežil 39 h agresivního multi-osého souběhu bez jediného pádu, resetu, stallu nebo úniku paměti;
+CM4 i smyčka stabilní. Log: `scratchpad/soak_20261211b.log`.
