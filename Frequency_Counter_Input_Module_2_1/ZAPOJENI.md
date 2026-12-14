@@ -78,7 +78,7 @@ přepnutí ≤ 3 ms, kontakt 100 mΩ, 60 V DC / 1 A. **Klidová poloha (bez prou
 |---|---|---|
 | J101 | SMA 50 Ω do DPS (dříve BNC; konektor na desce je SMA, koaxiálním kabelem na BNC na předním panelu; poznámka k návrhu DPS, schéma a BOM beze změny) | kabel 50 Ω co nejkratší, stejná délka A a B |
 | K106 | G6K-2F-Y 5 V, K_CAL | klid: BNC; sepnuto: CAL_A (list 7) |
-| K101, C101 | G6K-2F-Y; 100 nF X7R ∥ 1 nF C0G, 100 V | klid: kontakt přemosťuje C101 (DC); sepnuto: AC |
+| K101, C101 | G6K-2F-Y; 1 µF X7R 100 V 1206 ∥ 1 nF C0G (netlist 14. 12.) | klid: kontakt přemosťuje C101 (DC); sepnuto: AC |
 | K102, R101, R102 | G6K-2F-Y; 2× 100 Ω 1 % 2512 (1 W) paralelně k GND | sepnuto: zakončení 50 Ω (2 W, vstup max. 0,5 W ≈ +27 dBm) `[O]` |
 | K104 | G6K-2F-Y, oba kontakty | klid: ÷10 v cestě; sepnuto: ×1 |
 | R106, CT106 (C106 DNP) | **909 kΩ** 0,1 % **0805** (Yageo RT0805BRD07909KL, od 5. 12.; 150 V); **trimr 2–6 pF / 100 V SEHWA STC3MA06-T1**, C106 neosazen (4. 12.) | horní člen ÷10: potřeba 3,9–4,7 pF, trimr + parazitní 2,7–7,5 pF `[O]`; rotor trimru (šroub) na stranu DC |
@@ -129,7 +129,7 @@ Abs. max. rozdíl vstupů ±13 V `[D]` (u ADCMP582 byl problém ±2 V — odpad�
 | Součástka | Hodnota | Poznámka |
 |---|---|---|
 | J301 | SMA 50 Ω (přední panel) | jen 50 Ω; od 6. 12. vazba AC přes C301 10 nF (−3 dB ≈ 160 kHz se zdrojem 50 Ω; C/D se používají od ≈ 1 MHz, zadání podle auditu 29. 11.) |
-| **D303 (D403)** | **MADL-011021-14150T** (MACOM, PIN + Schottky antiparalelně, TDFN-6 1,5 × 1,2 mm, `datasheets/MADL-011021-14150T.pdf` `[D]`) | **1. stupeň omezení** (29. 11. 2026, podle Pendulum CNT-90): mezi SMA (RFIN 2) a uzlem C_IN (RFOUT 5), ploška 7 a N/C 1, 3, 4, 6 na GND (DS); 10 MHz – 6 GHz, **snese +33 dBm CW** (abs. max. při 85 °C, typ. +34 dBm), propustí ≤ +18 dBm (flat leakage), špička +20 dBm, P1dB +5 dBm, útlum 0,15 dB, RL 20 dB (750 MHz), zotavení 100 ns. Bez oddělovacích kondenzátorů (DS je má jen na zkušební desce), vstup zůstává DC vázaný. Pouzdro `vstup:TDFN-6-1EP_1.5x1.2mm_P0.4mm_EP0.47x0.85mm` (vlastní, podle výkresu DS) |
+| **D303 (D403)** | **MADL-011021-14150T** (MACOM, PIN + Schottky antiparalelně, TDFN-6 1,5 × 1,2 mm, `datasheets/MADL-011021-14150T.pdf` `[D]`) | **1. stupeň omezení** (29. 11. 2026, podle Pendulum CNT-90): mezi SMA (RFIN 2) a uzlem C_IN (RFOUT 5), ploška 7 a N/C 1, 3, 4, 6 na GND (DS); 10 MHz – 6 GHz, **snese +33 dBm CW** (abs. max. při 85 °C, typ. +34 dBm), propustí ≤ +18 dBm (flat leakage), špička +20 dBm, P1dB +5 dBm, útlum 0,15 dB, RL 20 dB (750 MHz), zotavení 100 ns. Bez oddělovacích kondenzátorů kolem omezovače (DS je má jen na zkušební desce); vazbu AC dělá C301 před ním (od 6. 12.). Pouzdro `vstup:TDFN-6-1EP_1.5x1.2mm_P0.4mm_EP0.47x0.85mm` (vlastní, podle výkresu DS) |
 | R301 | **59 Ω** 0,5 % 0603 | zakončení u pinu; s odbočkou 317 Ω paralelně vyjde uzel 50 Ω `[O]` |
 | D301, D302 | 2× BAT15-04W (dvě diody v sérii na každou stranu k GND; vývody 1 = A, 2 = K, 3 = společný bod, shodně s BAT54S, DS Infineon v1.0 `[D]`) | **2. stupeň omezení**: klamp ≈ ±0,5 V při 1 mA, ±0,7 V při 10 mA, ±1,0–1,3 V při 20–50 mA, ±1,6 V při 100 mA (DS: VF 0,25 / 0,35 V při 1 / 10 mA, RF 5,8 Ω `[D]`); sám snese ≈ +15 až +20 dBm (I_F 110 mA, P_tot 100 mW `[D]`), za MADL-011021 dostane nejvýš +18 až +20 dBm (≈ 72 mA špička) `[O]`. Drží uzel komparátoru v ±1,6 V (LMH7322: vstup VEE − 0,2 … VCCI − 2 V; původně kvůli ADCMP582, rozdíl vstupů ±2 V). R301 zůstává 0603 (≈ 14 mW). Úroveň z AD8317 se nad ≈ +3 dBm (typ.; při min. VF už od ≈ 0 dBm) zkresluje klampem (firmware hlásí přebuzení). **D301/D302 (D401/D402) lze vypustit (DNP) bez nové verze desky** (rozhodnutí 13. 12.: osazovat): detektor pak do ≈ +5 dBm (P1dB MADL-011021 `[D]`), LMH7322 chrání jen omezovač (únik +18 / +20 dBm ≈ 2,8–3,2 V špičkově vs. abs. max. ±5,2 V) |
 | R331, R332 (R431, R432) | **267 Ω, 49,9 Ω** | odbočka −16,05 dB k detektoru AD8317 u pinu: uzel −39…+11 dBm (clamp) → detektor −55…−5 dBm; DS: ±1 dB −54…−4 dBm při 5,8 GHz, nominálně −50…0 dBm, abs. max. +12 dBm `[D]`; s 953 Ω (−26 dB) by spodních 10 dB leželo pod pásmem |
@@ -152,13 +152,13 @@ Přepínají ho TMUX6112PW (4× SPST, log. 1 = sepnuto, VDD − VSS 10–34 V, l
 | S1 | A: RHYS_A — 22,1 kΩ — RHREF_A (≈ 3,5 mV) | B: totéž (22,1 kΩ) |
 | S2 | A: 6,81 kΩ (≈ 16 mV) | B: 6,81 kΩ |
 | S3 | A: 0 Ω, jen Ron spínače (≈ 52–58 mV) | B: 0 Ω |
-| S4 | C: 22,1 kΩ (≈ 3,5 mV) | rezerva |
+| S4 | C: 22,1 kΩ R123 (≈ 3,5 mV), HYS_C | D: 22,1 kΩ R223 (≈ 3,5 mV), HYS_D = U602 GPB7 |
 
 Stupně (odečteno z obr. 16, typ.): 0 (vše rozpojeno) / ≈ 3,5 (S1) / ≈ 16 (S2) / ≈ 21 (S1 + S2 paralelně, 5,2 kΩ) / ≈ 55 mV (S3).
 Nejmenší nenulový stupeň 3,5 mV zvyšuje citlivost z ~15 na ~7–8 mV š-š (≈ −38 dBm) `[O]`: hystereze + 2× chyba prahu 1 mV + 10σ šumu
 (σ 0,19 mV přes BUF802 `[D v5]`); vlastní šum LMH7322 DS neuvádí `[?]` → změřit. Nulová hystereze jen pro rychlé hrany (chvění u pomalých).
 Skutečnou hysterezi změří samokalibrace (sweep prahu).
-VDD − VSS = 5,42 + 5,0 = 10,4 V (s ±5 V by bylo 9,98 V < 10 V min).
+~~VDD − VSS = 5,42 + 5,0 = 10,4 V~~ (neplatí od 29. 11.: VDD ze zenerky D115/D215, VDD − VSS ≈ 14,7 V, viz výše).
 
 ## List 6: řízení
 
@@ -172,7 +172,7 @@ RESET̅ obou expandérů společně z J601.7.
 | U602 GPA0–3 | REL_CAL_A, REL_AC_A, REL_50_A, REL_X1_A | U604 TBD62083 IN1–4 |
 | U602 GPA4–7 | REL_CAL_B, REL_AC_B, REL_50_B, REL_X1_B | U604 IN5–8 |
 | U602 GPB0–3 | HYS_A1, HYS_A2, HYS_A3, HYS_C | U111 SEL1–4 |
-| U602 GPB4–6 | HYS_B1, HYS_B2, HYS_B3 | U211 SEL1–3 |
+| U602 GPB4–7 | HYS_B1, HYS_B2, HYS_B3, HYS_D | U211 SEL1–4 (GPB7 je jen výstup) |
 | U603 GPA0–3 | REL_FLT_A, REL_FLT_B, C_SEL, D_SEL | **U609 TBD62083AFWG** IN1–IN4 ve stejném pořadí (pořadí pinů pro DPS, 28. 11.) → K105, K205, K107, K207; COMMON na +5V3, IN5–8 na GND. 2N7002 zamítnut: VGS(th) až 2,5 V `[D]` |
 | U603 GPA4 | RST_C16 | U303 ~RESET (aktivní L); pull-down **R345 4,7 kΩ** u děliče (vnitřní pull-up SY89874U i SY89871U 25 kΩ, práh VCC/2: se 100 kΩ by bylo 2,64 V = běh, se 4,7 kΩ 0,52 V = klid); stejně RST_D16 s R445 |
 | U603 GPA5, GPA6 | DIV_C0, DIV_C1 | U303 S0, S1: 11 = ÷16 (výchozí), 10 = ÷8, 01 = ÷4, 00 = ÷2 (DS Truth Table, S2 = 1); piny SY89874U mají pull-up 25 kΩ, po resetu ÷16 |
