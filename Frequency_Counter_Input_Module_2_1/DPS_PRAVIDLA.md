@@ -33,7 +33,7 @@ Mezera 0,15 mm je nutná kvůli ploškám TDFN MADL (rozteč 0,4 mm, mezera plo�
 - [ ] Exponované plošky QFN/DFN: prokovy 0,30–0,35 mm do země (SY89874U DS), pasta v okénkách.
 - [ ] Pod U.FL (J103, J104, J203, J204) nevést spoje (Hirose).
 - [ ] CT106/CT206: vývod s rotorem (šroubem) na stranu DC — vývod prozvonit na kusu (výkres SEHWA ho neuvádí).
-- [ ] J601: ověřit mapování vývodů vůči J4 desky STM po rozmístění (přehození = obrácená polarita napájení; F801 + D801 chrání jen napájení). MP plošky na GND.
+- [ ] J601: ověřit mapování vývodů vůči J4 desky STM po rozmístění (přehození poškodí STM32: 12 V na PA6 a I2C; prozvonit kabel před prvním připojením, označit pin 1 — `REVIZE_PRED_DPS_2026-12-14.md`). MP plošky na GND.
 - [ ] Trimry (CT106/CT206, RV181/RV281), testovací body a LED přístupné po osazení do přístroje.
 - [ ] Fiducialy (3×) pro osazení, díry pro upevnění podle mechaniky.
 
