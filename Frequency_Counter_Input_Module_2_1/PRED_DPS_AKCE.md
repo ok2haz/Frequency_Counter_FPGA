@@ -106,7 +106,7 @@ přímo u distributora):**
   - [ ] J601 ↔ J4 (rozbor 13. 12.): footprinty jsou shodné a vodič plochého kabelu drží příčnou polohu, takže to, jestli
         se J4.n spojí s J601.n, **závisí na natočení obou desek a tvaru kabelu**, ne jen na straně kontaktů. Koplanární desky
         s konektory proti sobě a rovný kabel dají 1↔20; desky nad sebou s kabelem do U dají 1↔1.
-        Přehození = VBUS (J4.19/20) na GND modulu (J601.1/2) = **zkrat 12 V před pojistkou modulu**.
+        **Oprava 14. 12.:** přehození otočí polaritu napájení modulu. Proud jde přes D801 v propustném směru a pojistku F801, ta se má přetavit (netlist: D801 je za F801). Dřívější „zkrat před pojistkou“ bylo chybně. Signály se přitom prohodí, přežití obvodů není zaručené.
         Ověřit po rozmístění (mechanika, 3D) před objednávkou; případné prohození vývodů J601 ve schématu je jednoduché.
   - [ ] MP pady J601 nejsou v symbolu — na DPS je připojit k GND (nebo nechat volné, jak je to na desce STM).
 - [x] **D3** *13. 12. hotovo — výsledek:*
