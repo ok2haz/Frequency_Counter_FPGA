@@ -153,7 +153,7 @@
         "min_text_height": 0.8,
         "min_text_thickness": 0.08,
         "min_through_hole_diameter": 0.3,
-        "min_track_width": 0.2,
+        "min_track_width": 0.15,
         "min_via_annular_width": 0.1,
         "min_via_diameter": 0.5,
         "solder_mask_to_copper_clearance": 0.0,
@@ -240,7 +240,7 @@
       "internal_id": "",
       "mfg": "",
       "mpn": "",
-      "sch_revision": "v10"
+      "sch_revision": "v11"
     },
     "layer_pairs": [],
     "layer_presets": [],
@@ -495,7 +495,7 @@
     "classes": [
       {
         "bus_width": 12,
-        "clearance": 0.2,
+        "clearance": 0.15,
         "diff_pair_gap": 0.25,
         "diff_pair_via_gap": 0.25,
         "diff_pair_width": 0.2,
@@ -507,6 +507,63 @@
         "priority": 2147483647,
         "schematic_color": "rgba(0, 0, 0, 0.000)",
         "track_width": 0.2,
+        "tuning_profile": "",
+        "via_diameter": 0.6,
+        "via_drill": 0.3,
+        "wire_width": 6
+      },
+      {
+        "bus_width": 12,
+        "clearance": 0.15,
+        "diff_pair_gap": 0.2,
+        "diff_pair_via_gap": 0.25,
+        "diff_pair_width": 0.25,
+        "line_style": 0,
+        "microvia_diameter": 0.3,
+        "microvia_drill": 0.1,
+        "name": "DIFF",
+        "pcb_color": "rgba(0, 0, 0, 0.000)",
+        "priority": 1,
+        "schematic_color": "rgba(0, 0, 0, 0.000)",
+        "track_width": 0.25,
+        "tuning_profile": "",
+        "via_diameter": 0.6,
+        "via_drill": 0.3,
+        "wire_width": 6
+      },
+      {
+        "bus_width": 12,
+        "clearance": 0.15,
+        "diff_pair_gap": 0.25,
+        "diff_pair_via_gap": 0.25,
+        "diff_pair_width": 0.2,
+        "line_style": 0,
+        "microvia_diameter": 0.3,
+        "microvia_drill": 0.1,
+        "name": "PWR",
+        "pcb_color": "rgba(0, 0, 0, 0.000)",
+        "priority": 2,
+        "schematic_color": "rgba(0, 0, 0, 0.000)",
+        "track_width": 0.5,
+        "tuning_profile": "",
+        "via_diameter": 0.8,
+        "via_drill": 0.4,
+        "wire_width": 6
+      },
+      {
+        "bus_width": 12,
+        "clearance": 0.15,
+        "diff_pair_gap": 0.25,
+        "diff_pair_via_gap": 0.25,
+        "diff_pair_width": 0.2,
+        "line_style": 0,
+        "microvia_diameter": 0.3,
+        "microvia_drill": 0.1,
+        "name": "RF50",
+        "pcb_color": "rgba(0, 0, 0, 0.000)",
+        "priority": 0,
+        "schematic_color": "rgba(0, 0, 0, 0.000)",
+        "track_width": 0.3,
         "tuning_profile": "",
         "via_diameter": 0.6,
         "via_drill": 0.3,
@@ -648,7 +705,7 @@
         "uuid": "e2e0af11-f850-47a4-86c6-5a38759aa50e"
       }
     ],
-    "used_designators": "",
+    "used_designators": "C1,D601-602,#PWR157,#PWR275-278,R630-631",
     "variants": []
   },
   "sheets": [
@@ -657,32 +714,40 @@
       "FPGA_Counter_Input_Module_2_1"
     ],
     [
-      "4a30c5e4-2658-4acf-9a05-e117f164447f",
-      "Vstup A"
-    ],
-    [
-      "0cfa3726-1e67-42da-8aa4-817616235014",
-      "Vstup B"
-    ],
-    [
-      "1c8330af-de8b-41e0-8a25-965ecc6e843b",
-      "Vstup C"
-    ],
-    [
-      "07809968-92f8-48f6-81ff-27aea0d08753",
-      "Komparator A"
-    ],
-    [
-      "67bf408e-9bd7-405f-bbbd-ff0f1496e4ca",
-      "Komparator B"
-    ],
-    [
-      "4e52509d-adf1-40fe-bcf8-74b15daf29f0",
+      "c4971f04-2d51-4ac4-a0bb-083d6b22209d",
       "Rizeni"
     ],
     [
-      "d89c8515-9f3e-42d6-b12c-4cce4e310926",
+      "148f8838-9557-4228-88d8-13925c17ebfc",
+      "Kalibrace"
+    ],
+    [
+      "dc360410-1e45-483a-a742-4e565e8df5b8",
+      "Vstup A"
+    ],
+    [
+      "66575dd6-5eda-4ac5-bde7-01de2f44f3a9",
+      "Vstup C"
+    ],
+    [
+      "d20b9c0c-269b-49fe-a892-0ce6cfa50f5f",
+      "Vstup D"
+    ],
+    [
+      "a24cdfd1-ed1f-4c07-9c65-67cef7ea1d1b",
+      "Vstup B"
+    ],
+    [
+      "fbebad8e-68e5-4067-b56a-a563c48baa2f",
       "Napajeni"
+    ],
+    [
+      "5a1f6308-2f1b-4408-be49-6b4eb9350aa3",
+      "Komparator A"
+    ],
+    [
+      "0df38a30-fc6f-471f-971f-3a0053d9b32f",
+      "Komparator B"
     ]
   ],
   "text_variables": {},

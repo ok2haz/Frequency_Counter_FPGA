@@ -1,5 +1,7 @@
 # Generátor schématu vstupního modulu v10
 
+> **ZAMČENO od 4. 12. 2026.** Schéma se od té doby upravuje ručně v KiCadu (hodnoty a pole MPN/LCSC, trimry, C801 elektrolyt, TBD62083AFWG, přeuspořádaný kanál A …). Generátor je se schématem mimo synchron a `build.py` by všechny ruční úpravy přepsal, proto se po spuštění zastaví. Platná je uložená verze `.kicad_sch`; generátor slouží jen jako historie návrhu. Odemknout jen vědomě (`GENERATOR_ODEMKNOUT=ano`) a výsledek porovnat s gitem.
+
 Schéma v `../FPGA_Counter_Input_Module_2_1/` vyrábí tenhle generátor. Ruční úpravy
 v KiCadu se při dalším spuštění přepíšou, takže každou změnu zapojení dělej tady.
 
@@ -80,3 +82,9 @@ Reference: kanál A = 1xx, B = 2xx, C = 3xx, D = 4xx (kontext `n` v `s_vstup.py`
 - `prvni_verze/`: první generátor (mřížkové rozmístění, propojení jen návěštími),
   nahrazený 27. 11. 2026. Jeho výstup je v záloze projektu
   `FPGA_Counter_Input_Module_2_1-backups/prvni_verze_2026-11-27_1808/`.
+
+## Pozor: generátor je od 29. 11. 2026 jen historický (5. 12. 2026)
+
+Schéma se upravuje v KiCadu, platný je uložený `.kicad_sch`. `s_vstup.py` (ř. 132) kreslí C{n}85 (CF 56 pF) na síť `BUF`
+(paralelně k R{n}85), což je chyba proti DS BUF802 obr. 8-1 — ve schématu je od 5. 12. CF z výstupu OPA140 na jeho „−“
+(vlajky `OPA_OUT_A`/`OPA_OUT_B`, viz `SIMULACE_2026-12-05.md` oddíl 7). Generátor nespouštět.

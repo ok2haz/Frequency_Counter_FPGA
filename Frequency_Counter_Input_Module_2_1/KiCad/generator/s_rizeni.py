@@ -239,10 +239,10 @@ def build():
     d.T(147.32, 205.74, 'Mapa adres I2C2 (7 bit): 0x20 U602, 0x21 U603 (MCP23017), 0x48 U601 (ADS1115),', 1.0)
     d.T(147.32, 208.28, '0x49 U606 (TMP117), 0x50 U607 (24LC256), 0x60 U605 (MCP4728); bez kolize', 1.0)
     # ESD ochrana linek J601 zrusena 29. 11. (U608, U610): modul je s deskou STM spojen kabelem uvnitr pristroje
-    # ---------------- indikace napajeni a stav modulu (LED 0603, ~0,9 mA; vodorovne: zdroj vlevo, zem / zaporna vetev vpravo)
+    # ---------------- indikace napajeni a stav modulu (LED 0805, ~0,9 mA; vodorovne: zdroj vlevo, zem / zaporna vetev vpravo)
     LED, TP = 'Device:LED', 'Connector:TestPoint'
-    FLED, FTP = 'LED_SMD:LED_0603_1608Metric', 'TestPoint:TestPoint_Pad_D1.5mm'
-    d.T(241.3, 172.72, 'Indikace (LED 0603, ~0,9 mA)', 1.27, True)
+    FLED, FTP = 'LED_SMD:LED_0805_2012Metric', 'TestPoint:TestPoint_Pad_D1.5mm'
+    d.T(241.3, 172.72, 'Indikace (LED 0805, ~0,9 mA)', 1.27, True)
     leds = (('+5V3', '3k3'), ('+3V3', '1k5'), ('+5V_A', '3k3'), ('-5V_A', '3k3'), ('+5V_B', '3k3'), ('-5V_B', '3k3'), ('LED_STAT', '1k5'))
     for i, (rail, rv) in enumerate(leds):
         y = 182.88 + i * 10.16

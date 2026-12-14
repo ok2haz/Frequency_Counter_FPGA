@@ -10,7 +10,7 @@ SCH = os.path.join(MOD, 'KiCad', 'vstupni_modul_v11.pdf')
 OUT = os.path.join(MOD, 'DATASHEET_vstupni_modul_v11.pdf')
 TMP = os.path.join(HERE, 'out')
 FONTS = r'C:/Windows/Fonts'
-DATE = '29. 11. 2026'
+DATE = '14. 12. 2026'
 
 # ---------------------------------------------------------------- blokove schema (SVG -> PNG)
 def box(x, y, w, h, t, sub='', fill='#eef3f8', stroke='#3a5a7a'):
@@ -120,7 +120,7 @@ def html(png):
              '<li><b>Citlivost</b> ≈ −38 dBm (8 mV š-š) [O]; práh ±0,512 V (×1) / ±5,12 V (÷10) po 0,25 mV; hystereze 0–55 mV v pěti stupních</li>'
              '<li><b>Měření úrovně:</b> AD8307 (A, B, 92 dB) a AD8317 (C, D, 1 MHz–10 GHz) přes ADS1115</li>'
              '<li><b>Osciloskopická sonda</b> 10:1 nebo 100:1 na vstupech A, B: firmware přepočítá práh a úrovně na hrot (práh až ±51 V se sondou 10:1)</li>'
-             '<li><b>Ochrana vstupů C, D</b> do +30 dBm (omezovač PIN + Schottky a klamp; abs. max. omezovače +33 dBm); A, B 50 Ω do +27 dBm, 1 MΩ ±50 V</li>'
+             '<li><b>Ochrana vstupů C, D</b> do +30 dBm (omezovač PIN + Schottky a klamp; abs. max. omezovače +33 dBm); A, B 50 Ω do +27 dBm a ±5 V DC, 1 MΩ ±50 V</li>'
              '<li><b>Výstupy do FPGA</b> LVCMOS 3,3 V (LMK00804B) přes SMA; jitter komparátoru 0,57 ps ef. [D]</li>'
              '<li><b>Řízení</b> po I2C (400 kHz) z desky STM32, 12 relé s bezpečným klidovým stavem (DC, 1 MΩ, ÷10)</li>'
              '<li><b>Napájení</b> VBUS 12 V (do 15 V), ≈ 3,2 W typicky [O]; cena součástek 304 USD (autorizovaní) / 209 USD (nejlevnější)</li></ul>')
@@ -130,12 +130,12 @@ def html(png):
         ['Konektor', 'SMA na desce, BNC na panelu (koax 50 Ω)', ''],
         ['Kmitočet', 'DC–200 MHz', 'strop pinu FPGA (pracovní předpoklad); vstupní obvody jdou výš'],
         ['Impedance', '1 MΩ ∥ ≈ 8 pF / 50 Ω', 'PSV ≈ 1,5–1,6 při 200 MHz [O]; 50 Ω = 2× 100 Ω 1 W'],
-        ['Vazba', 'DC / AC', 'AC: 0,16 Hz (1 MΩ), 3,2 kHz (50 Ω)'],
+        ['Vazba', 'DC / AC', 'AC: 0,16 Hz (1 MΩ), 3,2 kHz (50 Ω); v 50 Ω výchozí AC, DC jen na volbu'],
         ['Útlum', '×1 / ÷10', 'kompenzovaný dělič 909 k / 113 k (÷9,947, kalibrace), trimr'],
         ['Filtr', 'dolní propust ≈ 97 kHz', 'relé K105 / K205, RC 49,9 Ω × 33 nF'],
         ['Citlivost (sinus)', '≈ 8 mV š-š ≈ −38 dBm; s filtrem 3–4 mV š-š', 'hystereze 3,5 mV [O]; šum LMH7322 datasheet neudává'],
         ['Nezkreslený rozkmit', '×1 do +11,5 dBm (0,84 V ef.); ÷10 do +30,7 dBm', 'klamp bufferu ±1,16 V'],
-        ['Max. vstup', '50 Ω: +27 dBm (÷10, 0,5 W); 1 MΩ: ±50 V DC', 'přebuzení 50 Ω hlídá firmware (uvolní K102 do 3 ms)'],
+        ['Max. vstup', '50 Ω: +27 dBm (÷10, 0,5 W), ±5 V DC jen ve vazbě DC; 1 MΩ: ±50 V DC', 'přebuzení 50 Ω hlídá firmware (uvolní K102 do ≈ 5 ms); ve vazbě AC drží DC C101'],
         ['Sonda', 'pasivní 1:1 / 10:1 / 100:1 na 1 MΩ', 'firmware přepočítá práh a úrovně na hrot; s 10:1 a ÷10 práh ±51 V'],
         ['Práh', '±0,512 V (×1) / ±5,12 V (÷10), krok 0,25 mV', 'MCP4728 + OPA2277; ±1 mV po kalibraci [O]'],
         ['Hystereze', '0 / 3,5 / 16 / 21 / 55 mV', 'TMUX6112; skutečnou změří samokalibrace'],
@@ -144,13 +144,13 @@ def html(png):
         ['Výchozí stav', 'BNC, DC, 1 MΩ, ÷10, bez filtru, bez K_CAL', 'relé v klidu = bezpečný stav'],
     ], ['22%', '40%', '38%']))
     h.append('<h2>Vstupy C a D</h2>' + tbl(['Parametr', 'Hodnota', 'Poznámka'], [
-        ['Konektor', 'SMA 50 Ω, DC vazba', 'C do kanálu A (K107), D do kanálu B (K207)'],
-        ['Kmitočet', 'DC až ≈ 2 GHz', 'LMH7322 3,9 Gb/s [D]; dělička SY89874U do 3,2 GHz [D]'],
+        ['Konektor', 'SMA 50 Ω, vazba AC (C301 / C401 10 nF)', 'C do kanálu A (K107), D do kanálu B (K207)'],
+        ['Kmitočet', '≈ 1 MHz až ≈ 2 GHz', 'vazba −3 dB ≈ 160 kHz; LMH7322 3,9 Gb/s [D]; dělička SY89874U do 3,2 GHz [D]'],
         ['Dělení', '÷2 / ÷4 / ÷8 / ÷16 (po resetu ÷16)', 'firmware volí, aby výstup byl ≤ 200 MHz'],
         ['Citlivost', '≈ −38 dBm do stovek MHz [O], ≈ −16 dBm při 2 GHz', ''],
         ['Max. vstup', '+30 dBm CW (1 W)', 'MADL-011021 (abs. max. +33 dBm, DS 10 MHz–6 GHz; 1–10 MHz ověřit) + klamp 2× BAT15-04W'],
         ['Práh, hystereze', '±0,512 V (společný pro C a D), hystereze 0 / 3,5 mV', ''],
-        ['Úroveň (AD8317)', '−39 … ≈ +5 dBm', 'nad +5 dBm omezuje ochrana (firmware hlásí přebuzení)'],
+        ['Úroveň (AD8317)', '−39 … ≈ +3 dBm', 'výš komprimuje klamp BAT15 (bez něj ≈ +5 dBm, P1dB omezovače); firmware hlásí přebuzení'],
         ['Měření', 'jen kmitočet', 'pulsní RF (bursty) až s výkonnějším FPGA'],
     ], ['22%', '40%', '38%']))
     h.append('<!--PAGE-->')

@@ -62,7 +62,7 @@ def sym_relay():
         return (g, [_pin(c, 'COM', -5.08, 0, 0), _pin(nc, 'NC', 5.08, 0, 180), _pin(no, 'NO', 5.08, 2.54, 180)])
     return custom('G6K-2F-Y', {1: coil, 2: pole('3', '2', '4'), 3: pole('6', '7', '5')}, (3.2, 1.27, 3.2, -1.27), pin_names=False,
                   desc='Rele DPDT monostabilni 5 V (Omron G6K-2F-Y): civka 1(+)-8; kontakty 3-2 (klid) / 3-4, 6-7 (klid) / 6-5',
-                  fp='Relay_SMD:Relay_DPDT_Omron_G6K-2F-Y', ds='https://omronfs.omron.com/en_US/ecb/products/pdf/en-g6k.pdf', ref='K')
+                  fp='vstup:Relay_DPDT_Omron_G6K-2F-Y', ds='https://omronfs.omron.com/en_US/ecb/products/pdf/en-g6k.pdf', ref='K')
 
 def sym_tmux():
     def sw(d, s, sel):
@@ -177,7 +177,7 @@ def sym_ad8317():
          ('5', 'VOUT', 15.24, 2.54, 180, 'output', 0), ('4', 'VSET', 15.24, -2.54, 180, 'input', 0), ('2', 'COMM', -5.08, -12.7, 90, 'power_in', 0),
          ('9', 'EPAD', -5.08, -12.7, 90, 'passive', 1), ('3', 'CLPF', 0, -12.7, 90, 'passive', 0), ('6', 'TADJ', 5.08, -12.7, 90, 'passive', 0)]
     return sym_box('AD8317', 25.4, 20.32, P, 'Log. detektor 1 MHz - 10 GHz, LFCSP-8 2x3 mm CP-8-23 (ADI AD8317 rev. D)',
-                   'Package_CSP:LFCSP-8-1EP_3x2mm_P0.5mm_EP1.6x1.65mm', 'datasheets/ad8317.pdf')
+                   'vstup:LFCSP-8-1EP_3x2mm_P0.5mm_EP1.74x0.45mm_CP-8-23', 'datasheets/ad8317.pdf')
 
 def sym_tlv759():
     P = [('6', 'IN', -10.16, 2.54, 0, 'power_in', 0), ('4', 'EN', -10.16, -2.54, 0, 'input', 0), ('1', 'OUT', 10.16, 2.54, 180, 'power_out', 0),

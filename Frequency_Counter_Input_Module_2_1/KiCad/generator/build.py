@@ -2,6 +2,13 @@
 # python build.py <adresar projektu> [dpi]   (dpi = navic PDF a PNG stranek do out/)
 import os, glob, sys, re, subprocess
 sys.stdout.reconfigure(encoding='utf-8')
+
+# ZAMCENO 4. 12. 2026: schema se od te doby upravuje rucne v KiCadu (hodnoty, MPN, trimry, C801, TBD62083AFWG,
+# kanal A). Generator je se schematem mimo synchron a jeho spusteni by vsechny rucni upravy prepsalo.
+# Odemknout jen vedome: promenna prostredi GENERATOR_ODEMKNOUT=ano (a pak zkontrolovat rozdily proti gitu).
+if os.environ.get('GENERATOR_ODEMKNOUT') != 'ano':
+    sys.exit('build.py je zamceny: schema se od 4. 12. 2026 upravuje v KiCadu, generator by ho prepsal. '
+             'Viz KiCad/generator/README.md.')
 import kdraw as KD
 from kdraw import Doc, POWER, CLIB, PROJ, U
 

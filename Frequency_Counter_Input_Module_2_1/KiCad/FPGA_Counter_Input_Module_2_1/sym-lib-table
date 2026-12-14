@@ -225,7 +225,6 @@
 	(lib (name "Video") (type "KiCad") (uri "${KICAD10_SYMBOL_DIR}/Video.kicad_sym") (options "") (descr "Video symbols"))
   (lib (name "AOI-16_segment_LED_display_Common_Anode")(type "Legacy")(uri "G:/My Drive/JNJ-HAZ/11_Kicad_lib_PLUS_AI/kicad/library\AOI-16_segment_LED_display_Common_Anode.lib")(options "")(descr "OK2HAZ, soubor AOI-16_segment_LED_display_Common_Anode.lib"))
   (lib (name "AOI-16_segment_LED_display_Common_Cathode")(type "Legacy")(uri "G:/My Drive/JNJ-HAZ/11_Kicad_lib_PLUS_AI/kicad/library\AOI-16_segment_LED_display_Common_Cathode.lib")(options "")(descr "OK2HAZ, soubor AOI-16_segment_LED_display_Common_Cathode.lib"))
-  (lib (name "NXP")(type "Legacy")(uri "G:/My Drive/JNJ-HAZ/11_Kicad_lib_PLUS_AI/kicad/library\NXP.lib")(options "")(descr "OK2HAZ, soubor NXP.lib"))
   (lib (name "kingbright_Bx56-12")(type "Legacy")(uri "G:/My Drive/JNJ-HAZ/11_Kicad_lib_PLUS_AI/kicad/library\kingbright_Bx56-12.lib")(options "")(descr "OK2HAZ, soubor kingbright_Bx56-12.lib"))
   (lib (name "kingbright_leddisplay")(type "Legacy")(uri "G:/My Drive/JNJ-HAZ/11_Kicad_lib_PLUS_AI/kicad/library\kingbright_leddisplay.lib")(options "")(descr "OK2HAZ, soubor kingbright_leddisplay.lib"))
   (lib (name "kingbright_pdx54-11")(type "Legacy")(uri "G:/My Drive/JNJ-HAZ/11_Kicad_lib_PLUS_AI/kicad/library\kingbright_pdx54-11.lib")(options "")(descr "OK2HAZ, soubor kingbright_pdx54-11.lib"))
