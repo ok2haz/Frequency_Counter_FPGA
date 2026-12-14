@@ -267,8 +267,8 @@ Tlumivky L801, L802 ≥ 30 mm od komparátorů; π filtry před komparátory a B
 - **LMR33630 (1,4 MHz):** výstup 2× 22 µF (DS tab. 9-2), pro výstup 5 V DS chce kondenzátory ≥ 16 V → **CL31A226KAHNNNE 22 µF 1206 25 V X5R**
   i na +3V3, +3V3_ECL (jeden typ).
 - **Všechny pasivy mají pole `MPN`, `LCSC`, `Manufacturer`; C navíc `Voltage`, `Dielectric`, R `Tolerance`, `Power`.** Kondenzátory 100 pF jsou C0G,
-  blokování X7R 50 V. Odpory 0603 1 % UniOhm 0603WAF (většinou základní díly JLC). Přesné odpory: MPN zůstává Panasonic ERA (Mouser),
-  pole LCSC = Yageo RT 0,1 % 25 ppm (R191/R291 přímo ERA-8AEB8063V). C181/C281, C101/C201: LCSC je stejný díl jiné balení / řada TDK.
+  blokování X7R 50 V. Odpory 0603 1 % UniOhm 0603WAF (většinou základní díly JLC). Přesné odpory: MPN i LCSC = Yageo RT 0,1 % 25 ppm
+  (R107/R207, R186/R286, R192/R292 sjednoceno 14. 12.; R191/R291 přímo ERA-8AEB8063V). C181/C281, C101/C201: LCSC je stejný díl jiné balení / řada TDK.
 
 ## Pouzdra: 1206 jen výjimečně (5. 12. 2026)
 

@@ -6008,7 +6008,7 @@
 				)
 			)
 		)
-		(property "Manufacturer" "Panasonic"
+		(property "Manufacturer" "Yageo"
 			(at 142.24 82.55 0)
 			(hide yes)
 			(show_name no)
@@ -6019,7 +6019,7 @@
 				)
 			)
 		)
-		(property "MPN" "ERA-3AEB1133V"
+		(property "MPN" "RT0603BRD07113KL"
 			(at 142.24 82.55 0)
 			(hide yes)
 			(show_name no)
@@ -10365,6 +10365,39 @@
 				)
 			)
 		)
+		(property "Manufacturer" "Amphenol RF"
+			(at 25.4 58.42 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "MPN" "132134"
+			(at 25.4 58.42 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C3174425"
+			(at 25.4 58.42 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "d0b9f20c-c394-4608-9106-ad7a59146160")
 		)
@@ -14159,7 +14192,7 @@
 				)
 			)
 		)
-		(property "Manufacturer" "Panasonic"
+		(property "Manufacturer" "Yageo"
 			(at 157.48 87.63 0)
 			(hide yes)
 			(show_name no)
@@ -14170,7 +14203,7 @@
 				)
 			)
 		)
-		(property "MPN" "ERA-3AEB204V"
+		(property "MPN" "RT0603BRD07200KL"
 			(at 157.48 87.63 0)
 			(hide yes)
 			(show_name no)
@@ -15308,6 +15341,39 @@
 				)
 			)
 		)
+		(property "Manufacturer" "Hirose"
+			(at 210.82 129.54 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "MPN" "U.FL-R-SMT-1(10)"
+			(at 210.82 129.54 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C88373"
+			(at 210.82 129.54 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "b6ebbff5-9214-4730-8efb-d819d95f7fc4")
 		)
@@ -16199,7 +16265,7 @@
 				)
 			)
 		)
-		(property "Manufacturer" "Panasonic"
+		(property "Manufacturer" "Yageo"
 			(at 165.1 115.57 0)
 			(hide yes)
 			(show_name no)
@@ -16210,7 +16276,7 @@
 				)
 			)
 		)
-		(property "MPN" "ERA-3AEB203V"
+		(property "MPN" "RT0603BRD0720KL"
 			(at 165.1 115.57 0)
 			(hide yes)
 			(show_name no)

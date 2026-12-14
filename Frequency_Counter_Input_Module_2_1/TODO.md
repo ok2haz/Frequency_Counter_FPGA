@@ -199,14 +199,15 @@ Měřeno nástrojem `kbtools.checks_schstyle` (pravidla STY, báze `KiCAD_AI_che
   - [x] Předzesilovač: návrh LMH6703MF/NOPB G = +10 za BUF802 (podrobnosti `PRED_DPS_AKCE.md` A6) — *13. 12. zamítnuto („necháme BUF“), A/B zůstává jen s BUF802; citlivost ≈ 7–8 mV š-š (s filtrem K105 ≈ 3–4 mV).* Pozor: se zesilovačem při nejhorším odběru −5V_X ≈ −4,70 V (pumpa LM27762 lehce mimo regulaci, audit N1), práh v ×1 jen ±51 mV, filtr K105 zatíží výstup ≈ 50 Ω.
 - [ ] DPS (13. 12.): `DPS_PRAVIDLA.md` + síťové třídy v `.kicad_pro`; uživatel: F8 (aktualizovat desku ze schématu), skladba JLC04161H-7628, ověřit šířky 50 Ω / 100 Ω v kalkulačce JLC.
 - [ ] Před objednávkou: výkres SMA Amphenol 132134 proti footprintu (ruční stažení), sklad MADL-011021 / LMH7322 / BAT15-04W (`PRED_DPS_AKCE.md` C1, D2).
-- [ ] BOM pro JLC PCBA (14. 12.): doplnit LCSC u J101–J105, J201–J204, J301, J401, J601, U105/U205, C801, L801/L802, C106/C206; čísla ověřit u LCSC.
+- [ ] BOM pro JLC PCBA (14. 12.): doplnit LCSC u J101–J105, J201–J204, J301, J401, J601, U105/U205, C801, L801/L802, C106/C206; čísla ověřit u LCSC. *14. 12. večer: konektory SMA a U.FL hotové (ř. níže); zbývá J601, U105/U205, C801, L801/L802, C106/C206.*
 - [x] 14. 12. revize před DPS (`REVIZE_PRED_DPS_2026-12-14.md`): vývody a plošky IO bez nálezu; kostra ovladače `firmware/`, postup oživení `OZIVENI.md`.
 - [ ] OPA140AIDBVR (U102, U202): v katalogu JLC sklad 0 — koupit u DigiKey/Mouser (ruční osazení) nebo počkat.
 - [ ] Ovladač `firmware/input_module.c`: zapojit do STM32 (I2C2 v .ioc), doplnit sweep, kalibraci, EEPROM, SCPI; ověřit na HW.
-- [ ] Schéma (až bude KiCad zavřený): doplnit LCSC (SMA C3174425, U.FL C88373), sjednotit MPN u R107/R207, R186/R286, R192/R292 na Yageo.
+- [x] Schéma (až bude KiCad zavřený): doplnit LCSC (SMA C3174425, U.FL C88373), sjednotit MPN u R107/R207, R186/R286, R192/R292 na Yageo. *14. 12. večer hotovo skriptem (KiCad zavřený): J101/102/105/201/202/301/401 = Amphenol RF 132134 C3174425, J103/104/203/204 = Hirose U.FL-R-SMT-1(10) C88373 (LCSC píše „not recommended for new designs“), R107/R207 RT0603BRD07113KL C705718, R186/R286 RT0603BRD0720KL C723637, R192/R292 RT0603BRD07200KL C728585 — všech 5 čísel ověřeno na lcsc.com. Styl 0 varování, ERC 0, BOM export pole nese.*
 - [x] Kritická validace celku (14. 12.): `firmware/input_module.c` nezapínal hysterezi kanálu D (`HYS_D` = U602 GPB7 → U211.8). Opraveno, přeloží se; na HW neověřeno.
 - [x] `PARAMETRY.md` přepsán na v11 (14. 12.), hodnoty ověřeny proti netlistu.
 - [ ] Deska FPGA má konektor J4 „Input_board“ s jiným zapojením (I2C sdílené s obvody desky FPGA, bez RESET/INT/ALERT). Modul patří do J4 desky STM — popsat na DPS / v `OZIVENI.md`.
 - [x] Oprava 14. 12. (platí místo řádku „Mapa J4 ověřena“): J4.7 = **PC6** (RESET expandérů), J4.8 = **PC7** (EXP_INT), J4.9 = PI8 — podle netlistu, PCB a gerberů desky STM. PH14 na J4 není. `FIRMWARE.md` opraveno.
 - [x] 14. 12.: `README.md` (stav v11, K_CAL = CLK_4, vstupy SMA, R19/R20 1 kΩ) a `ZAPOJENI.md` (C101 1 µF, vazba AC vstupu C přes C301, S4 U211 = HYS_D, zastaralé VDD − VSS) srovnány s netlistem.
-- [ ] Schéma: LCSC a sjednocení MPN (řádek výše) stále čeká, až bude KiCad zavřený (14. 12. večer byl otevřený).
+- [x] Schéma: LCSC a sjednocení MPN (řádek výše) stále čeká, až bude KiCad zavřený (14. 12. večer byl otevřený). *Hotovo 14. 12. večer.*
+- [ ] R192/R292 200k 0,1 % (C728585): LCSC sklad 0 (14. 12.) — před objednávkou PCBA ověřit, jinak náhrada se stejnými parametry (0603, 0,1 %, 25 ppm) nebo ruční osazení.
