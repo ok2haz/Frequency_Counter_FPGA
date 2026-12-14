@@ -98,7 +98,12 @@ def snap(txt):
     d["reset_cause"] = gs(r"Reset:\s*([^\n\r]+)")
     d["heap_min"]    = gi(r"heap[^\n]*?min[^\d]*(\d+)")
     d["crc"]         = gi(r"CRC(?:\s*err|\s*chyb)?[:\s]+(\d+)")
-    d["seq_diry"]    = gi(r"diry\s+(\d+)")
+    # 2026-12-14: drive r"diry\s+(\d+)" chytal PRVNI vyskyt = 1PPS diry (radek GPSDO je ve `status` driv nez SEQ FPGA)
+    d["seq_diry"]    = gi(r"SEQ FPGA:\s*diry\s+(\d+)")
+    d["pps_diry"]    = gi(r"1PPS prijato[^\n]*?diry\s+(\d+)")
+    d["dl_err"]      = gi(r"DATALOG[^\n]*?err:(\d+)")
+    d["gps_drop"]    = gi(r"GPS UART: fronta zahozeno\s+(\d+)")   # od CM7 v0.45.53
+    d["gpsdo_lock"]  = bool(re.search(r"GPSDO: LOCK", txt))
     d["i2c_err"]     = gi(r"0x48\s+err\s+(\d+)")
     d["i2c_rade"]    = gi(r"v rade\s+(\d+)")
     d["ltdc"]        = gi(r"podteceni[^\d]*(\d+)")
@@ -145,7 +150,7 @@ def judge(b0, prev, cur, heap_floor):
         elif dl > 0:
             out.append(("INFO", "LTDC podteceni +%d (celkem %d, load membenche)" % (dl, cur["ltdc"])))
     # --- POZOR: sledovat ---
-    if cur.get("heap_min") is not None and cur["heap_min"] < heap_floor - 1024:
+    if cur.get("heap_min") is not None and heap_floor < 10 ** 9 and cur["heap_min"] < heap_floor - 1024:
         out.append(("POZOR", "heap_min nove minimum %d (bylo %d) = mozny unik/fragmentace"
                     % (cur["heap_min"], heap_floor)))
     if cur.get("i2c_rade") and cur["i2c_rade"] > 20:
@@ -155,7 +160,14 @@ def judge(b0, prev, cur, heap_floor):
         if prev.get(k) is not None and cur.get(k) is not None and cur[k] != prev[k]:
             out.append(("INFO", "%s %s -> %s" % (label, prev[k], cur[k])))
     chg("crc", "FPGA CRC err")
-    chg("seq_diry", "SEQ diry (fpgaloop)")
+    chg("seq_diry", "SEQ FPGA diry (fpgaloop)")
+    chg("pps_diry", "1PPS diry")
+    # ztraty dat (2026-12-14, #412/#413): drive je verdikt nevidel
+    for k, label in (("dl_err", "DATALOG err (zahozeny zaznam)"), ("gps_drop", "GPS fronta zahozeno B")):
+        if prev.get(k) is not None and cur.get(k) is not None and cur[k] > prev[k]:
+            out.append(("VADA", "%s %s -> %s" % (label, prev[k], cur[k])))
+    if b0.get("gpsdo_lock") and prev.get("gpsdo_lock") and not cur.get("gpsdo_lock"):
+        out.append(("POZOR", "GPSDO opustilo LOCK"))
     chg("i2c_err", "I2C4 err total")
     return out
 
@@ -237,7 +249,7 @@ UART_BRUTAL = [
     ("fpgaloop",  1500, 12000),
     ("tap 3",      300,  3000),
     ("view 6",     300,  3000),
-    ("membench",  2000, 60000),
+    ("freq",       300,  4000),   # 2026-12-14: druhy membench pryc (opotrebeni W25Q scratch, ~1100 erase/2 h)
     ("screen main",300,  4000),
     ("sdramlog",   800,  6000),
     ("view 0",     300,  3000),
@@ -282,6 +294,11 @@ def selftest():
     assert c["crash"] and not b["crash"]
     assert c["cm4_absent"] and not b["cm4_absent"]
     assert keylines(good), "keylines prazdne"
+    g2 = good + "DATALOG W25Q ON 10/20 rec seq:10 err:0 skip:0\nGPS UART: fronta zahozeno 0 B | ORE 0 FE 0 NE 0\n"
+    b2 = snap(g2); c2 = snap(g2.replace("err:0", "err:3").replace("zahozeno 0 B", "zahozeno 9 B"))
+    assert b2["dl_err"] == 0 and c2["dl_err"] == 3 and c2["gps_drop"] == 9, (b2, c2)
+    assert sum(1 for k, _ in judge(b2, b2, c2, b2["heap_min"]) if k == "VADA") == 2
+    assert snap(good)["seq_diry"] == 0
     j = judge(b, b, c, b["heap_min"])
     kinds = [k for k, _ in j]
     assert "VADA" in kinds, j
@@ -331,13 +348,18 @@ def main():
     prev = {}
     heap_floor = 10 ** 9
     if not a.no_uart:
-        s0 = uart("status", 3000, 10000)
-        base = snap(s0)
+        # 2026-12-14: prvni dotaz obcas vrati prazdno (baseline = None, falesne [POZOR] heap) -> opakovat
+        for _ in range(4):
+            s0 = uart("status", 3000, 10000)
+            base = snap(s0)
+            if base.get("heap_min") is not None:
+                break
+            time.sleep(2)
         prev = dict(base)
         if base.get("heap_min") is not None:
             heap_floor = base["heap_min"]
         log("baseline: " + repr({k: base[k] for k in
-             ("reset_cause", "heap_min", "crc", "seq_diry", "i2c_err", "ltdc")}))
+             ("reset_cause", "heap_min", "crc", "seq_diry", "pps_diry", "dl_err", "gps_drop", "i2c_err", "ltdc")}))
 
     threads = []
     if not a.no_web:

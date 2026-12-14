@@ -1,7 +1,7 @@
 <#
   cold_start_auto.ps1 - automaticky scenar studeneho startu (M3b). Spustit PRED zapnutim desky.
   1) ceka na /api/state a na COM port, 2) hned po naběhnuti `status;tdc;sensors` (BEZ `tdc cal` = boot kalibrace c. 1),
-  3) pri uptime >= 60 s a si5356_status != 0: UART `si5356` (re-init) + znovu status, 4) pri uptime ~150 s znovu `status;tdc`.
+  3) pri uptime >= 60 s a si5356_status != 0: UART `si5356 init` (re-init; do v0.45.52 `si5356`) + znovu status, 4) pri uptime ~150 s znovu `status;tdc`.
   Vse do <Out> (surovy text s casovymi znackami). ASCII only.
 #>
 param(
@@ -67,7 +67,7 @@ if ($s) {
   Log ("uptime=" + $s.uptime_s + " si5356_status=" + $s.si5356_status + " seq_meas=" + $s.seq_meas + " freq_hz=" + $s.freq_hz)
   if ([int]$s.si5356_status -ne 0) {
     Log "Si5356 NEZAMCENY po 60 s -> UART si5356 (re-init)"
-    Uart "si5356" 6000
+    Uart "si5356 init" 6000
     Start-Sleep -Seconds 5
     $s2 = State
     if ($s2) { Log ("PO RE-INITU: uptime=" + $s2.uptime_s + " si5356_status=" + $s2.si5356_status + " seq_meas=" + $s2.seq_meas + " freq_hz=" + $s2.freq_hz) }

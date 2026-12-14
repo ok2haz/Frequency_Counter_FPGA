@@ -42,6 +42,7 @@
 #include "app_gpsdo.h"    /* app_gpsdo_btnreg_stats — diagnostika fokusu */
 #include "encoder.h"        /* enc — diagnostika rotacniho encoderu */
 #include "membench.h"       /* membench_service — benchmark pameti (okno PAMETI) */
+#include "quadspi.h"        /* hqspi -- `qspi presc` (test chybovosti cteni W25Q) */
 #include "sdram_log.h"      /* datova cache mereni v SDRAM — prikaz `sdramlog` */
 #include "screens/screen_main.h"   /* screen_main_selftest — UART "selftest" */
 #include "version.h"        /* FW_VERSION_FULL — UART "version" (== displej) */
@@ -485,6 +486,7 @@ static void uart_lin_cal(unsigned sec, int keep, int spolu)
 		       3u + 2u * (unsigned)c, (unsigned long)f, (unsigned)mh, keep ? " (beze zmeny, `keep`)" : "", tb);
 	}
 	int good = 0;
+	g_tdc_recal_hold = 1u;                               /* #411: behem sberu bez teplotni rekalibrace TDC */
 	if (spolu) {
 		uart_lin_collect(sec, tuc[0], tuc[1]);
 		for (int c = 0; c < 2; c++) good += uart_lin_eval(c);
@@ -506,6 +508,7 @@ static void uart_lin_cal(unsigned sec, int keep, int spolu)
 			uart_lin_gen_wait(o, fo, mo, true);
 		}
 	}
+	g_tdc_recal_hold = 0u;
 	if (!keep || !spolu) for (int c = 0; c < 2; c++) si5356_gen_request_frac((unsigned)c, sv_f[c], sv_m[c], sv_on[c] != 0u);
 	/* t375b: tabulka zmerena pri jednom nastaveni generatoru intervalu A->B pri jinem NEPOMOHLA (sigma 232 -> 234 ps, 194 ->
 	 * 183 ps); chyba kanalu B se mezi nastavenimi meni a presluch mezi retezci zavisi na vzajemne fazi A-B (t376). Od v0.45.42
@@ -2639,6 +2642,10 @@ void UartTask_run(void *argument)
 					   * mutex uvnitr; UartTask NENI hlidan watchdogem, takze smi cekat. */
 					  printf("DATALOG: mazu cely log, cekej...\n");
 					  printf("DATALOG: erase %s\n", datalog_erase_all() ? "OK" : "FAIL");
+				  } else if (strcmp(arg, "scan") == 0) {
+					  datalog_scan_report();
+				  } else if (strcmp(arg, "verify") == 0) {
+				  	  datalog_verify_report();
 				  } else if (strncmp(arg, "csv", 3) == 0) {
 					  /* Export CELEHO logu do konzole jako CSV (#46) — doplnek k SD
 					   * exportu pro beh BEZ karty. Volitelne `datalog csv <N>` =
@@ -3153,7 +3160,26 @@ void UartTask_run(void *argument)
 			  	}
 			  }
 			  else if (strcmp(RxBuffer, "si5356") == 0) {
-				  /* Re-init Si5356A (aplikuje register map) + vypise status. */
+				  /* #414 (v0.45.53): JEN cteni stavu. Drive `si5356` delal re-init (shodi hodiny FPGA),
+				   * prestoze vypada jako dotaz a CLAUDE.md ho radil mezi „zdarma" nastroje. */
+				  uint8_t st = 0u, sk = 0u;
+				  bool ok_st = false, ok_sk = false;
+				  if (osMutexAcquire(i2c1MutexHandle, 300) == osOK) {
+					  ok_st = si5356_read_status(&hi2c1, &st);
+					  ok_sk = si5356_read_sticky(&hi2c1, &sk);
+					  osMutexRelease(i2c1MutexHandle);
+					  if (!ok_st) printf("Si5356A: status218 necten (NACK / I2C1 chyba)\n");
+					  else printf("Si5356A: status218=0x%02X%s%s%s%s | sticky247=%s0x%02X | re-init: `si5356 init`\n",
+					              st, (st & 0x01) ? " SYS_CAL" : "", (st & 0x04) ? " LOS_XTAL(bez krystalu, ok)" : "",
+					              (st & 0x08) ? " LOS_CLKIN!" : "", (st & 0x10) ? " PLL_LOL!" : "",
+					              ok_sk ? "" : "necten ", sk);
+				  } else {
+					  printf("Si5356A: I2C1 busy\n");
+				  }
+			  }
+			  else if (strcmp(RxBuffer, "si5356 init") == 0) {
+				  /* Re-init Si5356A (aplikuje register map) + vypise status. ⚠️ Hodiny FPGA vypadnou
+				   * (`FPGA HODINY vypadku` +2), TDC se po ustaleni prekalibruje. */
 				  if (osMutexAcquire(i2c1MutexHandle, 300) == osOK) {
 					  /* #295 (v0.45.31): nastaveni okna GENERATOR se zachova (holy si5356_init ho vracel na REGMAP a syscfg
 					   * to ulozil do flash) -- tataz funkce jako automaticka re-inicializace si5356_lock_watch */
@@ -3865,6 +3891,19 @@ void UartTask_run(void *argument)
 						     (st.active != prev) ? "OK" : "NE");
 					  osMutexRelease(qspiMutexHandle);
 				  }
+			  }
+			  else if (strncmp(RxBuffer, "qspi presc", 10) == 0) {
+			  	  /* 2026-12-14: test chybovosti cteni W25Q pri jinem taktu (`datalog verify`). SCK = 240 MHz / (presc + 1).
+			  	   * Plati do resetu nebo do dalsiho `w25q_init` (membench, qspitest). Jen cteni nastaveni, flash se nemeni. */
+			  	  uint32_t pv = uart_num(&RxBuffer[10 + (RxBuffer[10] == ' ')], 0xFFu, 255u);
+			  	  if (pv == 0xFFu || pv < 2u) { printf("QSPI: presc %lu (SCK %lu MHz); nastav `qspi presc <2..255>`\n", (unsigned long)hqspi.Init.ClockPrescaler, (unsigned long)(240u / (hqspi.Init.ClockPrescaler + 1u))); }
+			  	  else if (osMutexAcquire(qspiMutexHandle, QSPI_CMD_LOCK_MS) != osOK) { printf("QSPI: sbernice zaneprazdnena\n"); }
+			  	  else {
+			  		  hqspi.Init.ClockPrescaler = pv;
+			  		  const bool qi = (HAL_QSPI_Init(&hqspi) == HAL_OK);
+			  		  osMutexRelease(qspiMutexHandle);
+			  		  printf("QSPI: presc %lu -> SCK %lu MHz, init %s\n", (unsigned long)pv, (unsigned long)(240u / (pv + 1u)), qi ? "OK" : "SELHAL");
+			  	  }
 			  }
 			  else if (strcmp(RxBuffer, "qspispeed") == 0) {
 				  /* Propustnost cteni pri aktualni SCK (60 MHz quad). Zapise 64 KB pattern
@@ -4845,6 +4884,12 @@ void UartTask_run(void *argument)
 					  	  /* Pritomnost hosta (STATUS #298): vysila se jen pro otevreny port; zahozene NEJSTARSI = ring pretekl, kdyz host chybel. */
 					  	  printf("KONZOLE: host %s (DTR %u), zahozeno nejstarsich %lu B\n", usb_console_host_open() ? "pritomen" : "NEPRITOMEN",
 					  	         (unsigned)usb_console_dtr(), (unsigned long)usb_console_tx_overwritten());
+					  	  {   /* #413 (v0.45.53): ztraty na lince GPS od startu -- drive videt jen v `errlog` */
+					  	      extern volatile uint32_t g_uart1_ore, g_uart1_fe, g_uart1_ne, g_gps_rx_drop;
+					  	      printf("GPS UART: fronta zahozeno %lu B | ORE %lu FE %lu NE %lu%s\n", (unsigned long)g_gps_rx_drop,
+					  	             (unsigned long)g_uart1_ore, (unsigned long)g_uart1_fe, (unsigned long)g_uart1_ne,
+					  	             g_gps_rx_drop ? "  <== defaultTask nestihal, NMEA/TIM-TP ztraceny" : "");
+					  	  }
 					  	/* Dosazena konfigurace IWDG + stav pipaku. Obojí je „tiche
 					  	 * selhani, o kterem se jinak nedozvis" (audit F-0104/F-0111):
 					  	 * neprosla propagace PR/RLR znamena watchdog 0,5 s misto 4 s,

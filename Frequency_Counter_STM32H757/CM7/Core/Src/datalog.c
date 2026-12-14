@@ -24,6 +24,7 @@
 #include "calib.h"      /* g_calib.vbat_corr_mv: log drzi SUROVE napeti na pinu VBAT, korekce na baterii se pricita pri cteni (STATUS #322) */
 #include "si5356.h"   /* SI5356_LOS_CLKIN/PLL_LOL — priznak neplatne reference */
 #include "errlog.h"    /* udalosti: chyba zapisu, zmena nastaveni */
+#include "quadspi.h"   /* hqspi.Init.ClockPrescaler (datalog verify) */
 #include "cmsis_os2.h"
 #include "stm32h7xx_hal.h"
 #include <stdio.h>
@@ -48,6 +49,14 @@ static uint32_t s_errors;
 /* Odebrany, ale jeste nezapsany zaznam (flash byla obsazena). Jen defaultTask. */
 static datalog_rec_t s_pend;
 static bool     s_pend_valid;
+/* Sken hlavy pri bootu (find_head): bloky zachranene opakovanim, necitelne, s vadnym CRC (ne 0xFF). */
+static uint32_t s_boot_retry_ok, s_boot_rdfail, s_boot_badcrc;
+/* Prvnich par vadnych cteni pri bootu (blok, cas, 8 B) -- `datalog scan` je porovna se ctenim za behu. */
+#define DL_BOOT_BAD_N 6u
+static uint32_t s_boot_bad_blk[DL_BOOT_BAD_N], s_boot_bad_ms[DL_BOOT_BAD_N];
+static uint8_t  s_boot_bad_b[DL_BOOT_BAD_N][DATALOG_REC_SIZE];
+static uint32_t s_boot_bad_buf;   /* adresa bufferu `b` (stack defaultTasku) */
+static uint32_t s_boot_bad_n, s_boot_scan_ms0, s_boot_scan_ms1;
 static bool     s_wrapped;
 static uint32_t s_next_ms;             /* HAL_GetTick kdy vzorkovat priste */
 /* Kolikrat se plan musel posunout od teda, protoze tik nebezel vic nez periodu
@@ -309,6 +318,39 @@ const datalog_backend_t datalog_backend_w25q = {
     .erase_size = W25Q_SECTOR_SIZE, .capacity = W25Q_DATALOG_SIZE,  /* jen 1/3 DATA regionu, viz w25q_map.h */
 };
 
+/* ── Robustni cteni jednoho zaznamu (2026-12-14, v0.45.53) ────────────────────
+ * 🔴 MERENO: v okne ~2 ms kolem 1,3 s po startu cte linka QSPI IO1 (PD12) obcas 1
+ * misto 0 (bit 1 nebo 5 bajtu = oba nese IO1 v quad rezimu; `datalog scan` porovnal
+ * 6 vadnych bootovych cteni s dnesnim ctenim: vzdy jediny bit 0->1). Sken hlavy to
+ * bral jako konec dat -> hlava doprostred platneho bloku -> dalsi zapisy programovaly
+ * PRES nesmazanou flash (AND staryho a noveho zaznamu) = ~4700 trvale vadnych zaznamu
+ * v blocich 1852-2147. Proto: opakovat s odstupem (okno ruseni je kratke) a 0xFF
+ * (smazano) odlisit od vadneho zaznamu.
+ * Vraci 1 = platny, 0 = smazany (vse 0xFF), -1 = vadny (ne 0xFF, CRC nesedi ani po
+ * opakovani), -2 = cteni selhalo. Ocekava drzeny QSPI mutex. */
+static uint32_t s_rd_retry_ok, s_rd_bad, s_rd_fail, s_nonblank_skip;
+
+static bool rec_erased(const uint8_t *b)
+{
+    for (unsigned k = 0; k < DATALOG_REC_SIZE; k++) if (b[k] != 0xFFu) return false;
+    return true;
+}
+
+static int read_rec_robust(uint32_t off, uint8_t *b, datalog_rec_t *r)
+{
+    bool any_rd = false;
+    for (int t = 0; t < 5; t++) {
+        if (t) osDelay(2);                       /* preckat kratke okno ruseni */
+        if (!s_be->read(off, b, DATALOG_REC_SIZE)) continue;
+        any_rd = true;
+        if (unpack_rec(b, r)) { if (t) s_rd_retry_ok++; return 1; }
+        if (rec_erased(b)) return 0;             /* 0->1 bitflip z 0xFF nic neudela */
+    }
+    if (!any_rd) { s_rd_fail++; return -2; }
+    s_rd_bad++;
+    return -1;
+}
+
 /* ── Hledani pozice zapisu po bootu ───────────────────────────────────────────
  * Blok, ktery ma v PRVNIM zaznamu nejvyssi seq, je nejnovejsi (seq roste
  * monotonne pres cely region). V nem se pak linearne najde prvni volny slot.
@@ -325,6 +367,8 @@ static void find_head(void)
     uint32_t rpb  = RECS_PER_BLOCK(s_be);
     if (rpb == 0) rpb = s_be->capacity / DATALOG_REC_SIZE;   /* SD: jeden "blok" = cely region */
 
+    s_boot_retry_ok = 0u; s_boot_rdfail = 0u; s_boot_badcrc = 0u; s_boot_bad_n = 0u;
+    s_boot_scan_ms0 = HAL_GetTick();
     uint32_t best_blk = 0, best_seq = 0;
     uint32_t blk_with_data = 0;         /* kolik bloku ma platny prvni zaznam (viz wrap nize) */
     bool found = false;
@@ -337,8 +381,19 @@ static void find_head(void)
          * pri 10 s/zaznam) a stav logu byl cely mimo. */
         uint8_t b[DATALOG_REC_SIZE];
         datalog_rec_t probe;
-        if (!s_be->read(i * s_be->erase_size, b, DATALOG_REC_SIZE)) continue;
-        if (!unpack_rec(b, &probe)) continue;    /* prazdny NEBO poskozeny -> preskoc */
+        /* 🔴 2026-12-14 (v0.45.53): sken pri bootu obcas nepocital ~100 bloku, ktere `datalog scan` za behu cte
+         * bez chyby (5036 bloku s daty, boot jich nasel ~4933) -> `s_count` o 13 184 mensi nez `seq` a nejstarsi
+         * historie byla po restartu neviditelna. Prechodne selhani cteni / CRC se proto zkusi znovu (3x) a pocita. */
+        const uint32_t rr0 = s_rd_retry_ok;
+        int rr = read_rec_robust(i * s_be->erase_size, b, &probe);
+        if (rr != 1 && s_boot_bad_n < DL_BOOT_BAD_N && rr != 0) {
+            s_boot_bad_blk[s_boot_bad_n] = i; s_boot_bad_ms[s_boot_bad_n] = HAL_GetTick();
+            memcpy(s_boot_bad_b[s_boot_bad_n], b, DATALOG_REC_SIZE); s_boot_bad_n++; s_boot_bad_buf = (uint32_t)(uintptr_t)b;
+        }
+        if (rr == 1 && s_rd_retry_ok != rr0) s_boot_retry_ok++;
+        if (rr == -2) s_boot_rdfail++;
+        if (rr == -1) s_boot_badcrc++;
+        if (rr != 1) continue;                   /* prazdny NEBO poskozeny -> preskoc */
         uint32_t seq = probe.seq;
         blk_with_data++;
         if (!found || seq > best_seq) { found = true; best_seq = seq; best_blk = i; }
@@ -351,6 +406,7 @@ static void find_head(void)
         if ((i & 511u) == 511u) osDelay(1);
     }
 
+    s_boot_scan_ms1 = HAL_GetTick();
     if (!found) {                       /* prazdne uloziste */
         s_head = 0; s_seq = 0; s_count = 0; s_wrapped = false;
         return;
@@ -366,15 +422,20 @@ static void find_head(void)
      * ale ani platny zaznam). Poskozeny/neplatny slot se ted bere jako HRANICE
      * hlavy stejne jako prazdny — dalsi realny zapis ho proste prepise spravnymi
      * daty (samo-opravne), takze zadne zvlastni osetreni netreba. */
+    /* 🔴 2026-12-14 (v0.45.53): hlava = PRVNI SMAZANY slot (vse 0xFF), ne prvni slot, ktery neprosel CRC.
+     * Drive vadny (nebo jen spatne prectenty -- viz read_rec_robust) zaznam ukoncil sken, hlava skoncila
+     * uprostred dat a zapisy sly pres nesmazanou flash. Vadny slot se ted preskoci (zustava v logu jako
+     * dira, ctenari ho odmitnou CRC) a `seq` je MAXIMUM platnych, aby rada nikdy necouvla. */
     uint32_t base = best_blk * s_be->erase_size;
     uint32_t used = rpb;                /* default: blok je plny */
     uint32_t last = best_seq;
     for (uint32_t k = 0; k < rpb; k++) {
         uint8_t b[DATALOG_REC_SIZE];
         datalog_rec_t probe;
-        if (!s_be->read(base + k * DATALOG_REC_SIZE, b, DATALOG_REC_SIZE)) { used = k; break; }
-        if (!unpack_rec(b, &probe)) { used = k; break; }   /* prazdny NEBO poskozeny -> hranice */
-        last = probe.seq;
+        int rr = read_rec_robust(base + k * DATALOG_REC_SIZE, b, &probe);
+        if (rr == 0) { used = k; break; }        /* prvni smazany slot = hlava */
+        if (rr == 1 && probe.seq > last) last = probe.seq;
+        /* rr -1/-2: slot NENI volny (neni prokazatelne 0xFF) -> pokracovat */
     }
     s_seq  = last;
     s_head = base + used * DATALOG_REC_SIZE;
@@ -561,12 +622,32 @@ static bool write_rec(const datalog_rec_t *r)
         if (s_be->erase == NULL || !s_be->erase(s_head)) return false;
         if (s_head == 0 && s_seq != 0) s_wrapped = true;   /* obeh dokola */
     }
+    /* 🔴 2026-12-14 (v0.45.53): NIKDY neprogramovat pres nesmazany slot (NOR umi jen 1->0, vysledek by byl
+     * AND staryho a noveho zaznamu = dva znicene zaznamy). Mimo cerstve smazany zacatek bloku se slot
+     * nejdriv precte; neni-li 0xFF, preskoci se (pocita `nonblank`) a zkusi se dalsi. */
     uint8_t b[DATALOG_REC_SIZE];
-    pack_rec(b, r);
+    for (uint32_t guard = 0; s_be->erase_size && (s_head % s_be->erase_size) != 0u; guard++) {
+        datalog_rec_t tmp;
+        if (guard >= RECS_PER_BLOCK(s_be)) return false;
+        int rr = read_rec_robust(s_head, b, &tmp);
+        if (rr == 0) break;                      /* volny -> zapsat sem */
+        if (rr == -2) return false;              /* cteni selhalo -> zkusit priste */
+        s_nonblank_skip++;
+        s_head = (s_head + DATALOG_REC_SIZE) % s_be->capacity;
+        if (rr == 1 && tmp.seq > s_seq) s_seq = tmp.seq;
+        if ((s_head % s_be->erase_size) == 0u) {     /* dojeli jsme na novy blok -> smazat jako obvykle */
+            if (s_be->erase == NULL || !s_be->erase(s_head)) return false;
+            if (s_head == 0 && s_seq != 0) s_wrapped = true;
+            break;
+        }
+    }
+    datalog_rec_t w = *r;
+    if (w.seq <= s_seq) w.seq = s_seq + 1u;      /* preskok mohl najit vyssi seq -> rada nesmi couvnout */
+    pack_rec(b, &w);
     if (!s_be->write(s_head, b, DATALOG_REC_SIZE)) return false;
 
     s_head = (s_head + DATALOG_REC_SIZE) % s_be->capacity;
-    s_seq  = r->seq;
+    s_seq  = w.seq;
     uint32_t cap_rec = s_be->capacity / DATALOG_REC_SIZE;
     if (s_count < cap_rec) s_count++;
     return true;
@@ -756,6 +837,109 @@ void datalog_format_status(char *buf, int buflen)
              (unsigned long)s_count, (unsigned long)(be->capacity / DATALOG_REC_SIZE),
              (unsigned long)s_seq, (unsigned long)s_errors, (unsigned long)s_skipped,
              s_wrapped ? " WRAP" : "");
+}
+
+/* Diagnostika poctu zaznamu po bootu (2026-12-14): `find_head` pocita jen bloky,
+ * jejichz PRVNI zaznam projde CRC. Tady se kazdy blok rozdeli podle prvniho
+ * a druheho zaznamu a ohlasi se skoky seq mezi sousednimi bloky (cekano +rpb).
+ * Jen cteni; vola UartTask (neni pod watchdogem), mutex se pousti po kazdem bloku. */
+void datalog_scan_report(void)
+{
+    const datalog_backend_t *be = s_be;
+    if (!s_ready || be == NULL || be->erase_size == 0u) { printf("DATALOG scan: nedostupne\n"); return; }
+    const uint32_t nblk = be->capacity / be->erase_size;
+    const uint32_t rpb  = RECS_PER_BLOCK(be);
+    uint32_t ok1 = 0, bad1_ok2 = 0, empty = 0, rdfail = 0, jumps = 0, shown = 0;
+    uint32_t prev_seq = 0; bool have_prev = false;
+    for (uint32_t i = 0; i < nblk; i++) {
+        uint8_t b[2u * DATALOG_REC_SIZE];
+        datalog_rec_t r0, r1;
+        if (osMutexAcquire(qspiMutexHandle, DL_LOCK_READ_MS) != osOK) { rdfail++; continue; }
+        bool rd = be->read(i * be->erase_size, b, sizeof b);
+        osMutexRelease(qspiMutexHandle);
+        if (!rd) { rdfail++; continue; }
+        bool v0 = unpack_rec(b, &r0), v1 = unpack_rec(b + DATALOG_REC_SIZE, &r1);
+        if (v0) ok1++;
+        else if (v1) {
+            bad1_ok2++;
+            if (shown < 12u) { printf("  blok %lu: 1. zaznam vadny, 2. seq %lu\n", (unsigned long)i, (unsigned long)r1.seq); shown++; }
+        } else {
+            bool erased = true;
+            for (unsigned k = 0; k < DATALOG_REC_SIZE; k++) if (b[k] != 0xFFu) { erased = false; break; }
+            if (erased) empty++;
+            else if (shown < 12u) { printf("  blok %lu: 1. i 2. zaznam vadny (ne 0xFF)\n", (unsigned long)i); shown++; }
+        }
+        uint32_t s = v0 ? r0.seq : (v1 ? r1.seq - 1u : 0u);
+        if (s != 0u) {
+            if (have_prev && s != prev_seq + rpb && jumps < 12u)
+                printf("  skok seq u bloku %lu: %lu -> %lu (cekano +%lu)\n", (unsigned long)i,
+                       (unsigned long)prev_seq, (unsigned long)s, (unsigned long)rpb);
+            if (have_prev && s != prev_seq + rpb) jumps++;
+            prev_seq = s; have_prev = true;
+        }
+        if ((i & 63u) == 63u) osDelay(1);
+    }
+    printf("DATALOG scan: bloku %lu | 1. zaznam OK %lu | 1. vadny, 2. OK %lu | prazdne %lu | cteni selhalo %lu | skoku seq %lu\n",
+           (unsigned long)nblk, (unsigned long)ok1, (unsigned long)bad1_ok2, (unsigned long)empty,
+           (unsigned long)rdfail, (unsigned long)jumps);
+    printf("DATALOG scan: sken pri bootu %lu..%lu ms od startu | robustni cteni: zachraneno %lu, vadnych %lu, selhalo %lu | preskoceno nesmazanych slotu %lu\n",
+           (unsigned long)s_boot_scan_ms0, (unsigned long)s_boot_scan_ms1, (unsigned long)s_rd_retry_ok,
+           (unsigned long)s_rd_bad, (unsigned long)s_rd_fail, (unsigned long)s_nonblank_skip);
+    for (uint32_t k = 0; k < s_boot_bad_n; k++) {
+        uint8_t now[DATALOG_REC_SIZE] = {0};
+        bool rd = false;
+        if (osMutexAcquire(qspiMutexHandle, DL_LOCK_READ_MS) == osOK) {
+            rd = s_be->read(s_boot_bad_blk[k] * s_be->erase_size, now, DATALOG_REC_SIZE);
+            osMutexRelease(qspiMutexHandle);
+        }
+        const uint8_t *q = s_boot_bad_b[k];
+        printf("  boot vadny blok %lu @%lu ms (buf 0x%08lX)%s, lisi se:", (unsigned long)s_boot_bad_blk[k],
+               (unsigned long)s_boot_bad_ms[k], (unsigned long)s_boot_bad_buf, rd ? "" : " [cteni ted selhalo]");
+        unsigned nd = 0;
+        for (unsigned j = 0; j < DATALOG_REC_SIZE; j++)
+            if (q[j] != now[j]) { printf(" [%u]%02X/%02X", j, q[j], now[j]); nd++; }
+        printf(nd ? "  (boot/ted)\n" : " nic -- stejna data, jiny verdikt\n");
+    }
+    printf("DATALOG scan: s_count %lu, s_seq %lu, rozdil %ld | sken pri bootu: zachraneno opakovanim %lu, necitelne %lu, vadne CRC %lu\n",
+           (unsigned long)s_count, (unsigned long)s_seq, (long)(s_seq - s_count),
+           (unsigned long)s_boot_retry_ok, (unsigned long)s_boot_rdfail, (unsigned long)s_boot_badcrc);
+}
+
+/* UART `datalog verify`: precte CELY log po blocich (jen cteni) a spocita zaznamy s vadnym CRC, ktere nejsou
+ * prazdne 0xFF. Meri chybovost cteni QSPI (2026-12-14: `datalog scan` nasel nahodne vadne prvni zaznamy, ktere
+ * pri dalsim cteni byly v poradku). Pouziva `s_bulk` pod QSPI mutexem jako `datalog_read_bulk`. */
+void datalog_verify_report(void)
+{
+    const datalog_backend_t *be = s_be;
+    if (!s_ready || be == NULL || be->erase_size == 0u) { printf("DATALOG verify: nedostupne\n"); return; }
+    const uint32_t nblk = be->capacity / be->erase_size;
+    const uint32_t chunk = sizeof s_bulk;
+    uint32_t ok = 0, bad = 0, empty = 0, rdfail = 0, shown = 0;
+    const uint32_t t0 = HAL_GetTick();
+    for (uint32_t i = 0; i < nblk; i++) {
+        for (uint32_t off = 0; off < be->erase_size; off += chunk) {
+            if (osMutexAcquire(qspiMutexHandle, DL_LOCK_READ_MS) != osOK) { rdfail++; continue; }
+            bool rd = be->read(i * be->erase_size + off, s_bulk, chunk);
+            uint32_t nb = 0, ne = 0, no = 0;
+            if (rd) {
+                for (uint32_t k = 0; k + DATALOG_REC_SIZE <= chunk; k += DATALOG_REC_SIZE) {
+                    datalog_rec_t r;
+                    if (unpack_rec(&s_bulk[k], &r)) { no++; continue; }
+                    bool ff = true;
+                    for (unsigned j = 0; j < DATALOG_REC_SIZE; j++) if (s_bulk[k + j] != 0xFFu) { ff = false; break; }
+                    if (ff) ne++; else nb++;
+                }
+            }
+            osMutexRelease(qspiMutexHandle);
+            if (!rd) { rdfail++; continue; }
+            ok += no; empty += ne; bad += nb;
+            if (nb && shown < 8u) { printf("  blok %lu +%lu: vadnych %lu\n", (unsigned long)i, (unsigned long)off, (unsigned long)nb); shown++; }
+        }
+        if ((i & 31u) == 31u) osDelay(1);
+    }
+    printf("DATALOG verify: zaznamu OK %lu, vadne CRC %lu, prazdne %lu, cteni selhalo %lu | %lu ms, QSPI presc %lu\n",
+           (unsigned long)ok, (unsigned long)bad, (unsigned long)empty, (unsigned long)rdfail,
+           (unsigned long)(HAL_GetTick() - t0), (unsigned long)hqspi.Init.ClockPrescaler);
 }
 
 bool datalog_erase_all(void)

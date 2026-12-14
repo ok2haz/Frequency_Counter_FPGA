@@ -33,6 +33,10 @@
 /* TDC_RECAL_DELTA_C (prah driftu, 3 °C) je ve freertos_shared.h -- cte ho i pilulka CAL v hlavicce. */
 #define TDC_RECAL_MIN_MS    30000u    /* min. odstup dvou rekalibraci (proti thrashingu na prahu) */
 volatile uint32_t g_tdc_recal_count = 0;   /* kolik teplotnich rekalibraci probehlo (status) */
+/* #411 (v0.45.53): po dobu `fpga lin cal` se teplotni rekalibrace ODKLADA (2026-12-07 deska se behem sberu ohrala
+ * o 3 C, rekalibrace zneplatnila tabulku A a znehodnotila sber B). Reference teploty se nemeni, takze po skonceni
+ * sberu rekalibrace probehne, kdyz je drift porad >= prah (a `status` pak rekne, ze je tabulka zastarala). */
+volatile uint8_t  g_tdc_recal_hold = 0u;
 volatile int16_t  g_tdc_cal_temp_c10 = 0;  /* teplota posledni kalibrace, ×10 °C (status) */
 /* v0.45.51 (STATUS #410): kalibrace TDC, kterou FPGA udela sama po zapnuti / po vypadku hodin (L-0146: 168 ms stabilnich
  * hodin), je POSKOZENA -- Si5356 se po `si5356_init` (start STM) jeste ustaluje. Zmereno 2026-12-06 pri 35 °C: po zapnuti
@@ -290,7 +294,7 @@ void StartFpgaTask(void *argument)
         /* uplynuly cas (bez znamenka) misto `now >= next`: to po preteceni HAL_GetTick (49,7 d) rekalibraci zablokovalo
          * nebo pustilo predcasne (validace auditu dat 2026-11-03, P1 bod 2) */
         float d = t - tdc_cal_t; if (d < 0.0f) d = -d;
-        if (d >= TDC_RECAL_DELTA_C && fpga_freq_tdc_cal_start()) {
+        if (d >= TDC_RECAL_DELTA_C && !g_tdc_recal_hold && fpga_freq_tdc_cal_start()) {
           /* bez %f (nano.specs) -> teploty jako cele.desetiny */
           int o0 = (int)tdc_cal_t, o1 = (int)((tdc_cal_t - (float)o0) * 10.0f);
           int n0 = (int)t,         n1 = (int)((t - (float)n0) * 10.0f);

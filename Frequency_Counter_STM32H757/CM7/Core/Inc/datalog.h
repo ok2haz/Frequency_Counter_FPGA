@@ -337,6 +337,13 @@ uint32_t datalog_read_bulk(uint32_t from_newest, datalog_rec_t *out,
 /** Jednoradkovy stav: "DATALOG W25Q ON 1234/2043136 rec seq:1234 err:0". */
 void datalog_format_status(char *buf, int buflen);
 
+/** UART `datalog scan`: projde bloky (jen cteni) a vypise, proc se pocet zaznamu
+ *  po bootu lisi od seq (bloky s vadnym 1. zaznamem, skoky seq). */
+void datalog_scan_report(void);
+
+/** UART `datalog verify`: precte cely log a spocita zaznamy s vadnym CRC (chybovost cteni QSPI). */
+void datalog_verify_report(void);
+
 /** ⚠️ DESTRUKTIVNI: smaze cely log (erase vsech bloku) a zacne od nuly.
  *  Blokujici (radove sekundy pro velky region) -> volat jen z UART/UI akce. */
 bool datalog_erase_all(void);

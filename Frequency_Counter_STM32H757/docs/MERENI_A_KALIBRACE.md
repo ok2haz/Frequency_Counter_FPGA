@@ -3054,3 +3054,36 @@ Flash CM7 přes SWD (`-v -rst`, verify OK), SW reset, ST-LINK připojený; **bez
 Verdikt skriptu PASS (`[POZOR]` heap = známý artefakt výchozího stavu). Po resetu STM `FPGA HODINY vypadku` 3 → 5
 (re-init Si5356 při startu STM, viz #414). ⬜ Zbývá power-cyklus bez sondy (CLAUDE.md 4b).
 Log: `scratchpad/stress/soak_brutal_v05252.log`.
+
+### 2026-12-14 ~21:00–21:40 — DATALOG: počet záznamů po restartu nesedí → QSPI IO1 bitflipy (#415, #416), CM7 v0.45.53
+
+**Otázka:** proč po každém restartu `DATALOG … N rec` neodpovídá `seq` (rozdíl 384 ráno, 7 936 a 13 184 večer,
+pokaždé jiný, `seq` po restartu dokonce couvl 644 519 → 644 490)?
+
+**Měření (jen čtení, nové UART příkazy):**
+
+| krok | výsledek |
+|---|---|
+| `datalog scan` za běhu (1. záznam každého z 5 445 bloků) | 5 036 OK, 0 vadných, 409 prázdných — boot sken jich přitom 50–140 odmítl |
+| boot sken s opakováním (3×, hned) | „zachráněno opakováním" 51 / 72 / 52, ale 39 / 72 / 56 zůstalo vadných |
+| uložené vadné boot čtení vs. čtení za běhu (6 bloků) | vždy **jediný bit 0→1**, bit 1 nebo bit 5 (`7A/78`, `E2/E0`, `A4/84` …) = oba nese **IO1 (PD12)** v quad módu; okno 1 315–1 317 ms po startu |
+| `datalog verify` (celý log, 645 k záznamů) × 2 při SCK 60, 40, 30 MHz (`qspi presc 3/5/7`) | vadné CRC **4 691–4 694** ve všech šesti bězích, stejné bloky (1852–2147, běhy 21–56 záznamů) → trvale vadná data ve flash, takt nehraje roli; za běhu kolísá ±3 = vzácné bitflipy i mimo boot |
+
+**Příčina:** vnitřní sken bloku hlavy bral první vadně PŘEČTENÝ záznam jako konec dat → hlava uprostřed bloku →
+další zápisy programovaly přes nesmazanou NOR flash (AND starého a nového) → trvale zničené záznamy a couvající
+`seq`. Každý restart s bitflipem v bloku hlavy přidal další (25 v bloku hlavy jen z dnešních flashů).
+
+**Oprava v0.45.53:** `read_rec_robust` (5× s odstupem 2 ms, rozliší 0xFF / platný / vadný), hlava = první SMAZANÝ
+slot, `seq` = maximum platných, `write_rec` před zápisem ověří 0xFF a nesmazaný slot přeskočí.
+
+**Ověření po flashi (SW reset, sonda připojena):** `s_count` 644 543 = `seq` 644 543 (rozdíl 0), při bootu
+zachráněno 133 čtení, 0 vadných prvních záznamů; 5× `datalog verify` během zápisu: prázdných ubývá po jednom
+(52 416 → 52 412), vadných zůstává 4 713–4 716 (staré škody + ±2 bitflipy čtení). Sken hlavy trvá 300 ms (dřív 64 ms).
+⬜ power-cyklus; ⬜ HW příčina bitflipů na IO1 (#416).
+
+**Soak „brutal" 15 min s v0.45.53 (21:04–21:19, upravený `soak.py`: baseline čte správně, hlídá `DATALOG err`,
+`GPS UART zahozeno`, 1PPS díry; jen jeden `membench` za cyklus):** VERDIKT PASS, 0 vad. UART 530 příkazů / 0 chyb,
+HTTP ok 14 135 / 503 2 856 (odmítnutá spojení při přetížení ve stejném poměru jako dřív), SSE 24 948 řádků,
+SCPI 14 219 / 27. Datalog `err` 0, GPS fronta 0 B, 1PPS díry 0, heap 19 312 B beze změny, LTDC podtečení +456
+(load membenche). Jednou `FPGA CRC err 0 -> 1` (INFO, za 30 min v0.45.52 bylo 0 — sledovat).
+Log: `scratchpad/fw/soak_v05453.log`.

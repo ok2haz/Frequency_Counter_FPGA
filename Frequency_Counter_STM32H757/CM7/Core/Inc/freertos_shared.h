@@ -381,6 +381,7 @@ uint32_t RunTimeStats_GetCount(void);
 
 /* Teplotni rekalibrace TDC (freertos_task_fpga.c) — pro radek `status`. */
 extern volatile uint32_t g_tdc_recal_count;   /* pocet teplotnich rekalibraci TDC */
+extern volatile uint8_t  g_tdc_recal_hold;    /* #411: 1 = teplotni rekalibrace odlozena (bezi `fpga lin cal`) */
 extern volatile int16_t  g_tdc_cal_temp_c10;  /* teplota posledni kalibrace, ×10 °C */
 extern volatile uint32_t g_tdc_bootcal_count; /* v0.45.51 (#410): kalibraci TDC po ustaleni hodin (start STM / vypadek hodin) */
 /* Prah driftu FPGA teploty pro rekalibraci TDC [°C]. Jediny zdroj: cte ho rekalibrace (freertos_task_fpga.c)
