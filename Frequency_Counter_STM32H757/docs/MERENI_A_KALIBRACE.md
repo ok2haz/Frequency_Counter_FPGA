@@ -2975,3 +2975,58 @@ To je přesně žádoucí chování a přímý důkaz, že cesta zavírání spo
 
 **Závěr:** ani brutální 2h přetlak firmware nezlomil. Jediný rostoucí reálný signál zůstává SPI CRC pod `fpgaloop`
 (~2/h, zotaveno). Log: `scratchpad/soak_brutal_20261213.log`.
+
+### 2026-12-14 10:33→12:33 — SOAK „brutal" 2 h (opakování), CM7 v0.45.51, FPGA FW 0x050D
+
+Stejný nástroj a parametry (`soak.py --brutal`, 12 HTTP + 4 SSE + 3 `/api/log` + SCPI + UART smyčka). Start
+cca 13 min po zapnutí (OCXO se ohříval).
+
+**Výsledek — PASS, 0 vad.** Jediné `[POZOR]` (heap_min „nové minimum") je artefakt skriptu: výchozí stav se
+nenačetl, porovnával se s 1e9.
+
+| veličina | hodnota za 2 h |
+|---|---|
+| reset / crash / stall / CM4 absent | žádný (uptime 1146 → 8023 s souvisle) |
+| heap_min | 21 104 B konstantní |
+| CPU ve vzorcích | 9–75 % |
+| UART příkazů | 4 007, 0 chyb |
+| HTTP | OK 95 643, err 1 481 609, 503 29 146 |
+| SSE | 160 405 řádků, 808 reconnect |
+| SCPI 5025 | OK 110 528, err 203 |
+| FPGA CRC err | 0 → 5 (SPI ERR 7, vše izolované) |
+| LTDC podtečení FIFO | 0 → 3 821 (87 ‰ flipů, při `membench`, STATUS #200) |
+| DATALOG W25Q `err` | 4 → 36 (13. 12. za běh 36 → 74) — zahozené záznamy, viz níže |
+| TMP117 err | 0 → 2 (v řadě 0) |
+
+Před testem už stály (nejsou od zátěže): `HODINY 100M vypadku 1`, `chyba koherence 1`, `chybnych epoch 2`.
+GPSDO na konci LOCK. Log: `scratchpad/stress/soak_brutal_20261214.log`.
+
+Po testu přečten `errlog`:
+
+- [ ] **DATALOG pod zátěží ztrácí záznamy**: `errlog` hlásí „flash zaneprazdnena" (chyb 8 → 32) = `qspiMutex`
+  nezískán do `DL_LOCK_TICK_MS` = 10 ms (`datalog.c:605`) a vzorek se zahodí. Za 10:39→12:33 zapsáno 656
+  záznamů + 32 chyb ≈ 4,6 % ztráta. Držitel mutexu viz přehodnocení níže.
+- [ ] **Fronta GPS přetéká pod zátěží**: `errlog` „fronta GPS plna, zahozeno bajtu" do 178 708 B
+  (poslední záznam up=6375 s). Dopad na TIM-TP / sawtooth korekci a na GPSDO neověřen.
+
+**Přehodnocení 2026-12-14 (`errlog dump 200` + `status`, cca 5 h po testu):**
+
+- V klidu nic neroste: datalog `err` 36, LTDC 3821, CRC 5, TMP117 2, 1PPS `diry` 240, poslední záznam
+  o frontě GPS up=6375 s. Ztráty jsou jen pod zátěží.
+- Datalog: flash drží **`membench`** (`bench_w25q`, erase+zápis+čtení scratch pod `qspiMutex`, sekundy),
+  ne `/api/log` (ten čte ve stejné úloze jako `datalog_tick`). V běhu cca 570× `membench`, tj. řádově
+  1100 erase cyklů na scratch sektor za běh (opotřebení NOR).
+- 1PPS `diry` 240 ≈ SEQ díry: vznikají při `fpgaloop` (drží SPI). Diagnostický příkaz, bez opravy.
+- **Oprava dřívějšího zápisu:** GPS běží na **9600 Bd** (`gps.c:575` přepisuje 115200 z CubeMX), 256 B tedy
+  vystačí na 266 ms, ne 22 ms. K přetečení musí defaultTask stát déle. Podle kódu (neměřeno) to dělá
+  `ipc_datalog_service`: `datalog_read_back` čeká na `qspiMutex` až `DL_LOCK_READ_MS` = 500 ms na záznam,
+  až 128 záznamů na volání, zatímco flash drží `membench`.
+- `errlog` z předchozího bootu (39h soak 11.–13. 12.) ukazuje stejné ztráty GPS (cca 3,5 MB) — tehdejší
+  verdikt „0 vad" je nezachytil. `soak.py` neposuzuje GPS frontu, datalog `err` ani 1PPS díry.
+
+**Opraveno v kódu 2026-12-14 (přeloženo, ⬜ neověřeno na HW, nenahráno):** fronta GPS 256 → 2048 B (~2,1 s);
+datalog záznam při obsazené flash čeká a zapíše se později (`err` jen když čeká celou periodu). Build
+Release CM7 0 varování, audit 103/0/2, `.text` +64 B.
+
+- [ ] `ipc_datalog_service` neblokovat na obsazené flash (čtení s timeoutem 0 a pokračovat příště). Zdržení
+  delší než ~2 s by frontu GPS přetečlo i po zvětšení.

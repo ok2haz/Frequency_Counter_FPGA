@@ -619,7 +619,9 @@ const osThreadAttr_t DacTask_attributes = {
   .stack_size = 256 * 4,
   .priority = (osPriority_t) osPriorityAboveNormal,
 };
-/* GpsRxQueue: USART1 RX (ISR) -> defaultTask drain. 256 B ~= 266 ms @ 9600.
+/* GpsRxQueue: USART1 RX (ISR) -> defaultTask drain. 2048 B ~= 2,1 s @ 9600.
+ * 256 B (266 ms) nestacilo: pod zatezi se defaultTask zdrzi dele a bajty GPS se
+ * zahazovaly (errlog "fronta GPS plna", brutal soak 2026-12-14, STATUS #413).
  * GPS NMEA parsujeme v idle defaultTask (NE vlastni task) — heap (15 KB) uz
  * nepojme 6. task; defaultTask stejne jen idloval. */
 osMessageQueueId_t GpsRxQueueHandle;
@@ -698,7 +700,7 @@ void MX_FREERTOS_Init(void) {
   UartRxQueueHandle = osMessageQueueNew (64, sizeof(uint8_t), &UartRxQueue_attributes);
 
   /* USER CODE BEGIN RTOS_QUEUES */
-  GpsRxQueueHandle = osMessageQueueNew(256, sizeof(uint8_t), &GpsRxQueue_attributes);
+  GpsRxQueueHandle = osMessageQueueNew(2048, sizeof(uint8_t), &GpsRxQueue_attributes);
   /* USER CODE END RTOS_QUEUES */
 
   /* Create the thread(s) */
@@ -782,7 +784,7 @@ void StartDefaultTask(void *argument)
   for(;;)
   {
     /* Drain GPS RX fronty (ISR -> GpsRxQueue) a krmeni NMEA parseru. Non-blocking
-     * get; pri 9600 ~5 B/5ms, fronta 256 B ma velkou rezervu. */
+     * get; pri 9600 ~10 B/10 ms, fronta 2048 B pokryje zdrzeni smycky do ~2 s. */
     uint8_t gc;
     while (osMessageQueueGet(GpsRxQueueHandle, &gc, NULL, 0) == osOK) {
       gps_feed_char((char)gc);
@@ -852,7 +854,7 @@ void StartDefaultTask(void *argument)
     }
     usb_console_tx_pump();   /* dopumpuj CDC TX ring (ocasek po USBD_BUSY by jinak
                               * cekal az na dalsi printf); prazdny ring = okamzity return */
-    osDelay(10);   /* 100 Hz: GPS drain (9600 bd ~10 B/tick, fronta 256 hl.) + rtc + usb pump */
+    osDelay(10);   /* 100 Hz: GPS drain (9600 bd ~10 B/tick, fronta 2048 hl.) + rtc + usb pump */
   }
   /* USER CODE END StartDefaultTask */
 }

@@ -45,6 +45,9 @@ static uint32_t s_head;                /* offset dalsiho zapisu [B] */
 static uint32_t s_seq;                 /* seq posledniho zapsaneho (0 = zadny) */
 static uint32_t s_count;               /* pocet platnych zaznamu (strop = capacity_rec) */
 static uint32_t s_errors;
+/* Odebrany, ale jeste nezapsany zaznam (flash byla obsazena). Jen defaultTask. */
+static datalog_rec_t s_pend;
+static bool     s_pend_valid;
 static bool     s_wrapped;
 static uint32_t s_next_ms;             /* HAL_GetTick kdy vzorkovat priste */
 /* Kolikrat se plan musel posunout od teda, protoze tik nebezel vic nez periodu
@@ -569,11 +572,32 @@ static bool write_rec(const datalog_rec_t *r)
     return true;
 }
 
+/* Zapise cekajici zaznam, pokud se podari ziskat flash; jinak ho necha cekat na
+ * dalsi tik. `seq` se prideluje az tady, aby rada zustala souvisla. */
+static void pend_write(uint32_t lock_ms)
+{
+    if (osMutexAcquire(qspiMutexHandle, lock_ms) != osOK) return;
+    s_pend.seq = s_seq + 1u;
+    bool ok = write_rec(&s_pend);
+    osMutexRelease(qspiMutexHandle);
+    s_pend_valid = false;
+    if (!ok) {
+        s_errors++;
+        (void)errlog_put(ERRLOG_K_STORAGE, 2u, s_errors, s_seq, "zapis");
+    }
+}
+
 void datalog_tick(void)
 {
     /* F-0172: vypnuty log svuj akumulator mereni prubezne VYPRAZDNUJE — jinak by
      * prvni zaznam po zapnuti zprumeroval celou dobu vypnuti. */
-    if (!s_ready || !s_enabled) { (void)fpga_acc_take(FPGA_ACC_DATALOG, NULL, NULL); return; }
+    if (!s_ready || !s_enabled) {
+        s_pend_valid = false;
+        (void)fpga_acc_take(FPGA_ACC_DATALOG, NULL, NULL);
+        return;
+    }
+    /* Opakovany pokus bez cekani — smycka defaultTasku se sem vrati za ~10 ms. */
+    if (s_pend_valid) pend_write(0u);
     if ((int32_t)(HAL_GetTick() - s_next_ms) < 0) return;
     /* >> PLAN SE PRI VELKEM ZPOZDENI RESETUJE, NEDOHANI SE (audit F-0102).
      * `s_next_ms += perioda` je spravne pro male zpozdeni — drzi to kadenci bez
@@ -596,23 +620,17 @@ void datalog_tick(void)
         }
     }
 
-    datalog_rec_t r;
-    sample(&r);
-    r.seq = s_seq + 1u;
-
-    /* Kratky timeout: pri obsazene flash (calib_save / syscfg / UART qspitest)
-     * vzorek zahodime a jedeme dal — defaultTask nesmi zdrzet watchdog. */
-    if (osMutexAcquire(qspiMutexHandle, DL_LOCK_TICK_MS) != osOK) {
+    /* Pri obsazene flash (`membench` ji drzi sekundy, dale calib_save / syscfg /
+     * qspitest) zaznam POCKA v `s_pend` a zapise se pozdeji; kratky timeout, aby
+     * defaultTask nezdrzel watchdog. Ztraci se az tehdy, kdyz flash zustane
+     * obsazena celou periodu a prijde dalsi vzorek. */
+    if (s_pend_valid) {
         s_errors++;
         (void)errlog_put(ERRLOG_K_STORAGE, 1u, s_errors, 0u, "busy");
-        return;
     }
-    bool ok = write_rec(&r);
-    osMutexRelease(qspiMutexHandle);
-    if (!ok) {
-        s_errors++;
-        (void)errlog_put(ERRLOG_K_STORAGE, 2u, s_errors, s_seq, "zapis");
-    }
+    sample(&s_pend);
+    s_pend_valid = true;
+    pend_write(DL_LOCK_TICK_MS);
 }
 
 void datalog_set_enabled(bool en) { s_enabled = en; }
@@ -739,7 +757,7 @@ bool datalog_erase_all(void)
             if (!s_be->erase(off)) { ok = false; break; }
         }
     }
-    if (ok) { s_head = 0; s_seq = 0; s_count = 0; s_wrapped = false; s_errors = 0; }
+    if (ok) { s_head = 0; s_seq = 0; s_count = 0; s_wrapped = false; s_errors = 0; s_pend_valid = false; }
     osMutexRelease(qspiMutexHandle);
     return ok;
 }
