@@ -324,6 +324,9 @@
  * SET_CONFIG 0x09 skladany z parovani a hran (bit2 = A invertovany, FPGA FW 0x050D, CAPS bit26); invertovany B smi mit
  * predelicku (P 1 se vynucuje jen pri B z pinu A). IPC beze zmeny. */
 /* v0.45.34 (2026-11-27) = korekce sirky pulzu zvlast pro hranu A (`fpga pw corr <high_ps> <low_ps>`, nepersistuje se). */
+/* v0.45.52 (2026-12-14, STATUS #412, #413) = pod zatezi (brutal soak) se neztraci data: zaznam datalogu pri obsazene flash
+ * pocka v RAM a zapise se pozdeji; fronta GPS 256 -> 2048 B; cteni historie pro web (`ipc_datalog_service`) na obsazenou
+ * flash neceka (drive az 500 ms na zaznam -> defaultTask stal, fronta GPS pretekala). IPC beze zmeny -> staci CM7. */
 /* v0.45.51 (2026-12-06, STATUS #410, L-0330) = kalibrace TDC po USTALENI hodin: FPGA kalibruje samo po zapnuti / po vypadku
  * hodin, kdy se Si5356 jeste ustaluje (koncovy bin A 64-108 ps proti 0,1 ps z `tdc cal` pri teze teplote). STM po 10 s
  * stabilnich hodin (link, hodiny OK, obe tabulky) spusti jednu `tdc cal`, znovu po narustu poctu vypadku hodin; `status`
@@ -371,7 +374,7 @@
 #define FW_NAME          "gpsdo-ui"
 #define FW_VERSION_MAJOR 0
 #define FW_VERSION_MINOR 45
-#define FW_VERSION_PATCH 51
+#define FW_VERSION_PATCH 52
 /* retezec se ODVOZUJE z cisel (v0.39.1 hlasil "v0.39.0", protoze se zvysilo jen PATCH) */
 #define FW_VER_S_(x)     #x
 #define FW_VER_S(x)      FW_VER_S_(x)

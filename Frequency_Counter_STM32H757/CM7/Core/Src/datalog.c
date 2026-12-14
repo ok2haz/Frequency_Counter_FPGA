@@ -656,21 +656,32 @@ void datalog_get_status(datalog_status_t *out)
     out->wrapped      = s_wrapped;
 }
 
-bool datalog_read_back(uint32_t from_newest, datalog_rec_t *out)
+/* 1 = precteno, 0 = zaznam neni / poskozeny, -1 = flash obsazena (nic necteno). */
+static int read_back_lock(uint32_t from_newest, datalog_rec_t *out, uint32_t lock_ms)
 {
     const datalog_backend_t *be = s_be;
-    if (!s_ready || be == NULL || out == NULL || from_newest >= s_count) return false;
+    if (!s_ready || be == NULL || out == NULL || from_newest >= s_count) return 0;
     /* s_head ukazuje ZA posledni zapsany -> zpet o (from_newest+1) zaznamu. */
     uint32_t back = (from_newest + 1u) * DATALOG_REC_SIZE;
     uint32_t off  = (s_head + be->capacity - (back % be->capacity)) % be->capacity;
 
     uint8_t b[DATALOG_REC_SIZE];
-    if (osMutexAcquire(qspiMutexHandle, DL_LOCK_READ_MS) != osOK) return false;
+    if (osMutexAcquire(qspiMutexHandle, lock_ms) != osOK) return -1;
     bool ok = be->read(off, b, DATALOG_REC_SIZE);
     osMutexRelease(qspiMutexHandle);
-    if (!(ok && unpack_rec(b, out))) return false;
+    if (!(ok && unpack_rec(b, out))) return 0;
     vbat_pin_to_batt(out);
-    return true;
+    return 1;
+}
+
+bool datalog_read_back(uint32_t from_newest, datalog_rec_t *out)
+{
+    return read_back_lock(from_newest, out, DL_LOCK_READ_MS) > 0;
+}
+
+int datalog_read_back_try(uint32_t from_newest, datalog_rec_t *out)
+{
+    return read_back_lock(from_newest, out, 0u);
 }
 
 /* ── Bulk cteni (STATUS #142) ─────────────────────────────────────────────────

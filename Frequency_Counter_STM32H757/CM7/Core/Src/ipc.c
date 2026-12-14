@@ -505,8 +505,14 @@ void ipc_datalog_service(void)
         int endofdata = (idx >= s_records);
         if (!endofdata) {
             datalog_rec_t r;
+            /* 🔴 NA OBSAZENOU FLASH SE NECEKA (#413, brutal soak 2026-12-14). Drive
+             * `datalog_read_back` cekal az 500 ms NA ZAZNAM, az 128 zaznamu na volani,
+             * zatimco flash drzel `membench` sekundy -> defaultTask stal a fronta GPS
+             * pretekla (178 kB zahozeno). Ted se tentyz zaznam zkusi v dalsim tiku. */
+            int rr = datalog_read_back_try(idx, &r);
+            if (rr < 0) return;                      /* flash obsazena -> pokracuj priste */
             budget--;                                /* i neuspesne cteni stoji cas */
-            if (datalog_read_back(idx, &r)) {
+            if (rr > 0) {
                 s_scanned++;
                 if (!s_have_first) { s_first = r; s_have_first = 1u; }
                 if (r.freq_x100000 != 0u) {          /* 0 = tehdy nebyl FPGA link */

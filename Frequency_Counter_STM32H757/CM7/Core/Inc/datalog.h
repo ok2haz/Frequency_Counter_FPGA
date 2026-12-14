@@ -307,6 +307,10 @@ void datalog_get_status(datalog_status_t *out);
  *  32 B dat je jen ~7 us; rezie je 25x vetsi nez prenos). */
 bool datalog_read_back(uint32_t from_newest, datalog_rec_t *out);
 
+/** Jako `datalog_read_back`, ale na QSPI mutex NECEKA (pro defaultTask, #413).
+ *  1 = precteno, 0 = zaznam neni / poskozeny, -1 = flash obsazena, zkus pozdeji. */
+int datalog_read_back_try(uint32_t from_newest, datalog_rec_t *out);
+
 /** Strop davky pro `datalog_read_bulk` (scratch buffer v `.bss`, 64*32 = 2 kB). */
 #define DATALOG_BULK_MAX   64u
 

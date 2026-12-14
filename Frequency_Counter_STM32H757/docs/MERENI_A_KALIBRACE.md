@@ -3030,3 +3030,27 @@ Release CM7 0 varování, audit 103/0/2, `.text` +64 B.
 
 - [ ] `ipc_datalog_service` neblokovat na obsazené flash (čtení s timeoutem 0 a pokračovat příště). Zdržení
   delší než ~2 s by frontu GPS přetečlo i po zvětšení.
+
+**Výpadek hodin FPGA před testem (rozbor 14. 12. večer, STATUS #414):** `/api/errlog` s časy: 10:20:07 power-on, 10:20:17
+auto re-init Si5356 před 1. zámkem (0x1C → 0x1C), 10:20:22 a 10:20:29 další power-on. `vypadku 1` a `chyba koherence 1`
+pocházejí z této rozjezdové sekvence, za 9,5 h provozu nepřibyly. 19:57 jsem omylem spustil UART `si5356`, který provádí
+re-init: `vypadku` 1 → 3, `zamitnuto oken hodiny` 1 → 2, sticky SYS_CAL, TDC se překalibroval (cal #6, rezerva OK), GPSDO
+zůstalo LOCK. Měření kolem 19:57 jsou podezřelá.
+
+### 2026-12-14 20:01→20:32 — ověření v0.45.52 (#412, #413): SOAK „brutal" 30 min, FPGA FW 0x050D
+
+Flash CM7 přes SWD (`-v -rst`, verify OK), SW reset, ST-LINK připojený; **bez power-cyklu**. Stejná zátěž jako dopoledne
+(`tools/soak.py --brutal`, 61× `membench`).
+
+| veličina | dopoledne v0.45.51, prvních 30 min | v0.45.52, 30 min |
+|---|---|---|
+| errlog „fronta GPS plna" | 4 záznamy, 34 391 B zahozeno | **0** |
+| errlog „flash zaneprazdnena" / datalog `err` | 7 | **0** (`err:0`, seq +162 = bez mezery) |
+| heap_min | 21 104 B | 19 312 B konstantní (−1 792 B = větší fronta GPS) |
+| reset / CM4 / UART chyby | žádné / alive / 0 | žádné / alive / 0 (989 příkazů) |
+| FPGA CRC err, TMP117 err, 1PPS díry | — | 0, 0, 0 |
+| LTDC podtečení | — | 793 (≈ 90 ‰ při `membench`, STATUS #200) |
+
+Verdikt skriptu PASS (`[POZOR]` heap = známý artefakt výchozího stavu). Po resetu STM `FPGA HODINY vypadku` 3 → 5
+(re-init Si5356 při startu STM, viz #414). ⬜ Zbývá power-cyklus bez sondy (CLAUDE.md 4b).
+Log: `scratchpad/stress/soak_brutal_v05252.log`.
