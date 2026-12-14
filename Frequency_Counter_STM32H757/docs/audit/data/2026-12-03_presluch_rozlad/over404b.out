@@ -1,0 +1,89 @@
+== 0) cekam, az UartTask odpovida 09:59:47
+gpsdo-ui v0.45.43
+== stav po frontě 10:01:39
+GEN CLK2/3: 10000000,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+GEN CLK4/5: 10000000,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+GEN CLK6/7: 200000000,000 Hz ZAP  stav OK
+  TDC KALIBRACE (STM): OK | behu 4, selhani 0, opakovani zapisu 0 | posledni 25 ms, 512 adres/kanal | zdroj A RO, B RO
+  KOREKCE FAZE (#369): ZAP | A plati | B plati
+FPGA linearita casovani: korekce ZAP, tabulka A ano, B ano, z kalibrace TDC A #4, B #4 (ted #4), opraveno udalosti 0
+  v0.45.39: plati A ano, B ano (jen pri teze kalibraci TDC) | opraveno segmentu kmitoctu A 1420, B 1419
+GEN CLK2/3: 10000000,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+GEN CLK4/5: 10000000,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+GEN CLK6/7: 200000000,000 Hz ZAP  stav OK
+== 2) fpga lin cal 10:02:13
+===== > fpga lin cal
+fpga lin cal
+FPGA lin: kanal A = generator CLK2/3 10000000,041 Hz, perioda 163839.9993 jednotek T/16384
+FPGA lin: kanal B = generator CLK4/5 10000000,041 Hz, perioda 163839.9993 jednotek T/16384
+FPGA lin: kanal A samostatne, CLK4/5 vypnut (presluch z kanalu B se do tabulky nedostane)
+FPGA lin: sber 300 s...
+  kanal A: znacek 12000 (nejmene v dilu 51), sum uvnitr dilu 84.5 ps, chyba podle faze spicka-spicka 205.0 ps (rms 51.3 ps), drift 1.7 ps / 1e9 hran -> platna
+  kanal A ze segmentu: segmentu 12000 (nejmene v dilu 81), rozptyl uvnitr dilu 79.2 ps, spicka-spicka 234.0 ps (rms 50.7 ps), drift 2.2 ps / 1e9 hran -> TABULKA NASTAVENA (prednost pred udalostmi)
+FPGA lin: kanal B samostatne, CLK2/3 vypnut (presluch z kanalu A se do tabulky nedostane)
+FPGA lin: sber 300 s...
+  kanal B: znacek 11997 (nejmene v dilu 18), sum uvnitr dilu 0.0 ps, chyba podle faze spicka-spicka 0.0 ps (rms 0.0 ps), drift 0.0 ps / 1e9 hran -> ODMITNUTO (malo dat: v nekterem dilu < 20 znacek, prodluz `fpga lin cal <s>`)
+  kanal B ze segmentu: segmentu 11993 (nejmene v dilu 91), rozptyl uvnitr dilu 84.4 ps, spicka-spicka 292.0 ps (rms 69.0 ps), drift 0.6 ps / 1e9 hran -> TABULKA NASTAVENA (prednost pred udalostmi)
+FPGA lin: po kanalech, generator vracen; tabulek nastaveno 2, korekce ZAP (zapnuto automaticky)
+FPGA linearita casovani: korekce ZAP, tabulka A ano, B ano, z kalibrace TDC A #4, B #4 (ted #4), opraveno udalosti 23997
+  v0.45.39: plati A ano, B ano (jen pri teze kalibraci TDC) | opraveno segmentu kmitoctu A 69, B 69
+  kanal A: chyba podle faze taktu -96 .. +137 ps (spicka-spicka 233 ps, rms 50.6 ps)
+  kanal B: chyba podle faze taktu -146 .. +146 ps (spicka-spicka 292 ps, rms 69.1 ps)
+  TDC KALIBRACE (STM): OK | behu 4, selhani 0, opakovani zapisu 0 | posledni 25 ms, 512 adres/kanal | zdroj A RO, B RO
+  KOREKCE FAZE (#369): ZAP | A plati | B plati
+FPGA linearita casovani: korekce ZAP, tabulka A ano, B ano, z kalibrace TDC A #4, B #4 (ted #4), opraveno udalosti 23997
+  v0.45.39: plati A ano, B ano (jen pri teze kalibraci TDC) | opraveno segmentu kmitoctu A 1939, B 1939
+== 3) s korekci 10:13:22
+== 4) tdc cal 10:19:29
+TDC: rezerva retezu A 24 tapu, B 28 tapu z 268 (OK >= 15, POZOR >= 8), za koncem A 0 B 0 ud.
+TDC: zdravy stav = nejvetsi bin < ~200 ps (~2 % periody). Obri bin (1,4 ns u A, 4,8 ns u B ve FW <= 0x040F)
+     = hrany, ktere spoustec videl o takt pozdeji a spadly za konec retezu (viz docs/audit/2026-10-07_tdc-vlastni-reference.md)
+  TDC KALIBRACE (STM): OK | behu 6, selhani 0, opakovani zapisu 0 | posledni 25 ms, 512 adres/kanal | zdroj A RO, B RO
+  KOREKCE FAZE (#369): ZAP | A NEPLATNA (TDC znovu kalibrovano) | B NEPLATNA (TDC znovu kalibrovano)  <== spust `fpga lin cal` (kabely CLK_2 -> A, CLK_4 -> B)
+FPGA linearita casovani: korekce ZAP, tabulka A ano, B ano, z kalibrace TDC A #4, B #4 (ted #6)  <== TDC se mezitim kalibrovalo, tabulka NEPLATI (zmer znovu), opraveno udalosti 23997
+  v0.45.39: plati A ne, B ne (jen pri teze kalibraci TDC) | opraveno segmentu kmitoctu A 0, B 0
+== 5) L-0325: CLK4 vyp, sber jen A (keep) 10:19:44
+===== > fpga lin cal 300 keep
+fpga lin cal 300 keep
+FPGA lin: kanal A = generator CLK2/3 10000000,041 Hz (beze zmeny, `keep`), perioda 163839.9993 jednotek T/16384
+FPGA lin: kanal B = generator CLK4/5 10000000,041 Hz (beze zmeny, `keep`), perioda 0.0000 jednotek T/16384
+FPGA lin: kanal A samostatne, CLK4/5 vypnut (presluch z kanalu B se do tabulky nedostane)
+FPGA lin: sber 300 s...
+  kanal A: znacek 12000 (nejmene v dilu 69), sum uvnitr dilu 84.4 ps, chyba podle faze spicka-spicka 106.0 ps (rms 28.1 ps), drift -0.5 ps / 1e9 hran -> platna
+  kanal A ze segmentu: segmentu 12000 (nejmene v dilu 0), rozptyl uvnitr dilu 0.0 ps, spicka-spicka 0.0 ps (rms 0.0 ps), drift 0.0 ps / 1e9 hran -> neplatna, plati tabulka z udalosti
+FPGA lin: kanal B bez generatoru, preskakuji
+FPGA lin: po kanalech, generator beze zmeny; tabulek nastaveno 1, korekce ZAP (zapnuto automaticky)
+FPGA linearita casovani: korekce ZAP, tabulka A ano, B ano, z kalibrace TDC A #6, B #4 (ted #6)  <== TDC se mezitim kalibrovalo, tabulka NEPLATI (zmer znovu), opraveno udalosti 23997
+  v0.45.39: plati A ano, B ne (jen pri teze kalibraci TDC) | opraveno segmentu kmitoctu A 70, B 0
+  kanal A: chyba podle faze taktu -50 .. +56 ps (spicka-spicka 106 ps, rms 28.1 ps)
+  kanal B: chyba podle faze taktu -146 .. +146 ps (spicka-spicka 292 ps, rms 69.1 ps)
+  TDC KALIBRACE (STM): OK | behu 6, selhani 0, opakovani zapisu 0 | posledni 25 ms, 512 adres/kanal | zdroj A RO, B RO
+  KOREKCE FAZE (#369): ZAP | A plati | B NEPLATNA (TDC znovu kalibrovano)  <== spust `fpga lin cal` (kabely CLK_2 -> A, CLK_4 -> B)
+FPGA linearita casovani: korekce ZAP, tabulka A ano, B ano, z kalibrace TDC A #6, B #4 (ted #6)  <== TDC se mezitim kalibrovalo, tabulka NEPLATI (zmer znovu), opraveno udalosti 23997
+  v0.45.39: plati A ano, B ne (jen pri teze kalibraci TDC) | opraveno segmentu kmitoctu A 1964, B 0
+== 6) CLK4 zpet, zaverecny sber 10:25:52
+===== > fpga lin cal
+fpga lin cal
+FPGA lin: kanal A = generator CLK2/3 10000000,041 Hz, perioda 163839.9993 jednotek T/16384
+FPGA lin: kanal B = generator CLK4/5 10000000,041 Hz, perioda 163839.9993 jednotek T/16384
+FPGA lin: kanal A samostatne, CLK4/5 vypnut (presluch z kanalu B se do tabulky nedostane)
+FPGA lin: sber 300 s...
+  kanal A: znacek 12000 (nejmene v dilu 57), sum uvnitr dilu 86.7 ps, chyba podle faze spicka-spicka 109.0 ps (rms 28.3 ps), drift 1.6 ps / 1e9 hran -> platna
+  kanal A ze segmentu: segmentu 12000 (nejmene v dilu 0), rozptyl uvnitr dilu 0.0 ps, spicka-spicka 0.0 ps (rms 0.0 ps), drift 0.0 ps / 1e9 hran -> neplatna, plati tabulka z udalosti
+FPGA lin: kanal B samostatne, CLK2/3 vypnut (presluch z kanalu A se do tabulky nedostane)
+FPGA lin: sber 300 s...
+  kanal B: znacek 11997 (nejmene v dilu 112), sum uvnitr dilu 1567419628.5 ps, chyba podle faze spicka-spicka 39999.0 ps (rms 19999.4 ps), drift 54693733.8 ps / 1e9 hran -> ODMITNUTO (sum > 300 ps: neni generator na vstupu?)
+  kanal B ze segmentu: segmentu 11993 (nejmene v dilu 80), rozptyl uvnitr dilu 82.5 ps, spicka-spicka 168.0 ps (rms 46.0 ps), drift 1.1 ps / 1e9 hran -> TABULKA NASTAVENA (prednost pred udalostmi)
+FPGA lin: po kanalech, generator vracen; tabulek nastaveno 2, korekce ZAP (zapnuto automaticky)
+FPGA linearita casovani: korekce ZAP, tabulka A ano, B ano, z kalibrace TDC A #6, B #6 (ted #6), opraveno udalosti 35997
+  v0.45.39: plati A ano, B ano (jen pri teze kalibraci TDC) | opraveno segmentu kmitoctu A 74, B 74
+  kanal A: chyba podle faze taktu -52 .. +57 ps (spicka-spicka 109 ps, rms 28.4 ps)
+  kanal B: chyba podle faze taktu -98 .. +70 ps (spicka-spicka 168 ps, rms 46.0 ps)
+  TDC KALIBRACE (STM): OK | behu 6, selhani 0, opakovani zapisu 0 | posledni 25 ms, 512 adres/kanal | zdroj A RO, B RO
+  KOREKCE FAZE (#369): ZAP | A plati | B plati
+FPGA linearita casovani: korekce ZAP, tabulka A ano, B ano, z kalibrace TDC A #6, B #6 (ted #6), opraveno udalosti 35997
+  v0.45.39: plati A ano, B ano (jen pri teze kalibraci TDC) | opraveno segmentu kmitoctu A 1965, B 1964
+GEN CLK2/3: 10000000,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+GEN CLK4/5: 10000000,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+GEN CLK6/7: 200000000,000 Hz ZAP  stav OK
+== hotovo 10:37:13

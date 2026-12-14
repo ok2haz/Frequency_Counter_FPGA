@@ -1,0 +1,26 @@
+scpi SENS:FREQ:CHAN?
+0
+  TDC: teplot. rekal 0x (cal pri 35.6 C) | spike-reject 0 oken (obri bin)
+  TDC KALIBRACE (STM): OK | behu 2, selhani 0, opakovani zapisu 0 | posledni 25 ms, 512 adres/kanal | zdroj A RO, B RO
+== d1Hz start 06:04:53 1796360693
+GEN CLK2/3: 10000000,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+GEN CLK4/5: 10000001,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+== d1Hz hotovo 06:35:01 1796362501
+== d1_1Hz start 06:35:16 1796362516
+GEN CLK2/3: 10000000,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+GEN CLK4/5: 10000001,141 Hz ZAP  stav OK (zlomek Hz se neuklada)
+== d1_1Hz hotovo 07:05:23 1796364323
+== d2Hz start 07:05:38 1796364338
+GEN CLK2/3: 10000000,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+GEN CLK4/5: 10000002,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+== d2Hz hotovo 07:35:46 1796366146
+== d3Hz start 07:36:00 1796366160
+GEN CLK2/3: 10000000,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+GEN CLK4/5: 10000003,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+== d3Hz hotovo 08:06:08 1796367968
+GEN CLK2/3: 10000000,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+GEN CLK4/5: 10000000,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+SEQ FPGA: diry 0 (zmeskano 0 mereni), preruseni 110 (245 oken: posun mrizky, gen, ...), resync 3
+  TDC: teplot. rekal 0x (cal pri 35.6 C) | spike-reject 0 oken (obri bin)
+  TDC KALIBRACE (STM): OK | behu 2, selhani 0, opakovani zapisu 0 | posledni 25 ms, 512 adres/kanal | zdroj A RO, B RO
+08:06

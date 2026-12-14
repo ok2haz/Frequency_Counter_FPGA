@@ -1,0 +1,17 @@
+== cekam na konzoli 06:51:06
+== konzole zije 06:52:17
+k00      up      8s | 0x4A ? C 0x48 ? C 0x49 ? C | A ? | B ? | rezerva ?
+k00b     up     18s | 0x4A 23.50 C 0x48 22.83 C 0x49 23.53 C | A kodu 169 max 157 ps konec   5667 =   54.0 ps | B kodu 176 max 242 ps konec    674 =    6.4 ps | rezerva A 0 tapu, B 0 tapu
+k01      up    282s | 0x4A 29.89 C 0x48 24.48 C 0x49 39.59 C | A kodu 171 max 146 ps konec    586 =    5.6 ps | B kodu 173 max 238 ps konec      0 =    0.0 ps | rezerva A 0 tapu, B 2 tapu
+k02      up    581s | 0x4A 32.88 C 0x48 25.78 C 0x49 43.84 C | A kodu 171 max 146 ps konec    279 =    2.7 ps | B kodu 173 max 227 ps konec      0 =    0.0 ps | rezerva A 0 tapu, B 2 tapu
+k03      up    880s | 0x4A 33.98 C 0x48 26.43 C 0x49 44.89 C | A kodu 172 max 145 ps konec    208 =    2.0 ps | B kodu 173 max 226 ps konec      0 =    0.0 ps | rezerva A 0 tapu, B 2 tapu
+k04      up   1180s | 0x4A 34.44 C 0x48 26.67 C 0x49 45.20 C | A kodu 172 max 143 ps konec    190 =    1.8 ps | B kodu 174 max 293 ps konec      0 =    0.0 ps | rezerva A 0 tapu, B 2 tapu
+k05      up   1479s | 0x4A 34.60 C 0x48 26.86 C 0x49 45.28 C | A kodu 172 max 162 ps konec    139 =    1.3 ps | B kodu 173 max 223 ps konec      0 =    0.0 ps | rezerva A 0 tapu, B 2 tapu
+k06      up   1778s | 0x4A 34.70 C 0x48 26.99 C 0x49 45.41 C | A kodu 171 max 166 ps konec    110 =    1.0 ps | B kodu 173 max 243 ps konec      0 =    0.0 ps | rezerva A 0 tapu, B 2 tapu
+k07      up   2077s | 0x4A 34.74 C 0x48 27.11 C 0x49 45.48 C | A kodu 173 max 167 ps konec    129 =    1.2 ps | B kodu 173 max 242 ps konec      0 =    0.0 ps | rezerva A 0 tapu, B 2 tapu
+k08      up   2376s | 0x4A 34.76 C 0x48 27.11 C 0x49 45.50 C | A kodu 171 max 161 ps konec    133 =    1.3 ps | B kodu 173 max 214 ps konec      0 =    0.0 ps | rezerva A 0 tapu, B 2 tapu
+k09      up   2675s | 0x4A 34.78 C 0x48 27.14 C 0x49 45.53 C | A kodu 173 max 139 ps konec    115 =    1.1 ps | B kodu 173 max 257 ps konec      0 =    0.0 ps | rezerva A 0 tapu, B 2 tapu
+k10      up   2974s | 0x4A 34.85 C 0x48 27.17 C 0x49 45.53 C | A kodu 171 max 163 ps konec    132 =    1.3 ps | B kodu 173 max 250 ps konec      0 =    0.0 ps | rezerva A 0 tapu, B 2 tapu
+k11      up   3273s | 0x4A 34.75 C 0x48 27.17 C 0x49 45.58 C | A kodu 172 max 166 ps konec     91 =    0.9 ps | B kodu 173 max 211 ps konec      0 =    0.0 ps | rezerva A 0 tapu, B 2 tapu
+k12      up   3572s | 0x4A 34.88 C 0x48 27.28 C 0x49 45.57 C | A kodu 172 max 161 ps konec     98 =    0.9 ps | B kodu 173 max 261 ps konec      0 =    0.0 ps | rezerva A 0 tapu, B 2 tapu
+== hotovo 07:52:20; korekce faze po rekalibraci TDC NEPLATI -> `fpga lin cal`

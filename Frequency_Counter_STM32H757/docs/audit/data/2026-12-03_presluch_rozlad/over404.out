@@ -1,0 +1,22 @@
+== 1) bez korekce 09:44:40
+  TDC KALIBRACE (STM): OK | behu 4, selhani 0, opakovani zapisu 0 | posledni 25 ms, 512 adres/kanal | zdroj A RO, B RO
+  KOREKCE FAZE (#369): vyp | A bez tabulky | B bez tabulky (`fpga lin cal`)
+FPGA linearita casovani: korekce vyp, tabulka A ne, B ne, z kalibrace TDC A #0, B #0 (ted #4), opraveno udalosti 0
+  v0.45.39: plati A ne, B ne (jen pri teze kalibraci TDC) | opraveno segmentu kmitoctu A 0, B 0
+== 2) fpga lin cal 09:50:55
+===== > fpga lin cal
+fpga lin cal
+FPGA lin: kanal A = generator CLK2/3 10000000,041 Hz, perioda 163839.9993 jednotek T/16384
+FPGA lin: kanal B = generator CLK4/5 10000000,041 Hz, perioda 163839.9993 jednotek T/16384
+FPGA lin: kanal A samostatne, CLK4/5 vypnut (presluch z kanalu B se do tabulky nedostane)
+FPGA lin: sber 300 s...
+== 3) s korekci 09:51:19
+== 4) tdc cal 09:57:26
+===== > tdc cal
+(zadna odpoved)
+== 5) L-0325: CLK4 vyp, sber jen A (keep) 09:57:40
+===== > fpga lin cal 300 keep
+(zadna odpoved)
+== 6) CLK4 zpet, zaverecny sber 09:58:15
+===== > fpga lin cal
+== hotovo 09:58:50

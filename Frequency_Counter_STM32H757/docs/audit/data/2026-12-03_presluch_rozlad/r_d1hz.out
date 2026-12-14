@@ -1,0 +1,6 @@
+A rms 465.7 ps | autokorelace lag1..8: -0.97 +0.96 -0.97 +0.98 -0.97 +0.96 -0.97 +0.98
+  podil vykonu v pasmu 0,25/okno +-0,01: 0.9 %
+  4 nejsilnejsi cary [1/okno]: 0.4999 0.4998 0.4997 0.4995
+B rms 422.0 ps | autokorelace lag1..8: -0.88 +0.79 -0.85 +0.92 -0.83 +0.76 -0.83 +0.88
+  podil vykonu v pasmu 0,25/okno +-0,01: 3.8 %
+  4 nejsilnejsi cary [1/okno]: 0.4999 0.4998 0.4795 0.4796

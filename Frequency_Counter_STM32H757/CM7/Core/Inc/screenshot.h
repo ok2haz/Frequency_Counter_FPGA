@@ -12,8 +12,9 @@
  * chunk+pump+osDelay (best-effort), při zahlcení ringu může zahodit. Vyžaduje
  * USB CDC konzoli (`USE_USB_CDC_CONSOLE=1`). Příjem na PC: uložit binárně do
  * `.bmp` (např. `cat /dev/ttyACM0 > shot.bmp` po odeslání příkazu).
+ * @return 0 = odesláno celé, -1 = bez front bufferu, -2 = přerušeno, host ~300 ms nečetl (F-0307; snímek je neúplný).
  */
-void screenshot_emit_bmp(void);
+int screenshot_emit_bmp(void);
 
 /* ── Uložení na SD kartu (doporučená cesta, 2026-08-15) ──────────────────────
  * Řeší tři slabiny USB varianty najednou:
@@ -26,3 +27,8 @@ void screenshot_emit_bmp(void);
  * který není hlídaný watchdogem. Kartu si namountuje sám, když je potřeba.
  * @return 0 = OK (jméno v `name_out`), <0 = chyba (viz `sd_export_state_str()`). */
 int screenshot_save_sd(char *name_out, unsigned name_sz);
+
+/* Jako výše, ale pod PŘESNÝM jménem `name` (8.3, např. "V07.BMP") — existující
+ * soubor se PŘEPÍŠE. Používá `screenshot all` (export všech oken, freertos_task_uart.c).
+ * @return 0 = OK, <0 = chyba (stejné kódy jako `screenshot_save_sd`). */
+int screenshot_save_sd_named(const char *name);

@@ -1,0 +1,108 @@
+  v0.45.39: plati A ano, B ano (jen pri teze kalibraci TDC) | opraveno segmentu kmitoctu A 262120, B 262119
+== konfig 1 kA 41 kB 42
+GEN CLK2/3: 10000000,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+GEN CLK4/5: 10000000,042 Hz ZAP  stav OK (zlomek Hz se neuklada)
+kotva 1796273993.115894600   intervalu 448: stredni 0.000000018310 s, sigma 413.0 ps, min 0.000000017596 s, max 0.000000019078 s
+ev 1796274006.054671000
+kotva 1796274024.901293900   intervalu 446: stredni 0.000000015222 s, sigma 309.9 ps, min 0.000000014418 s, max 0.000000015794 s
+== hodina 1 start 06:00:31 1796274031
+== hodina 1 hotovo 07:00:36 1796277636
+kotva 1796277647.566466800   intervalu 448: stredni 0.000000053416 s, sigma 460.5 ps, min 0.000000052584 s, max 0.000000054282 s
+ev 1796277660.456830900
+== konfig 2 kA 43 kB 44
+GEN CLK2/3: 10000000,043 Hz ZAP  stav OK (zlomek Hz se neuklada)
+GEN CLK4/5: 10000000,044 Hz ZAP  stav OK (zlomek Hz se neuklada)
+kotva 1796277694.113165700   intervalu 446: stredni 0.000000056874 s, sigma 401.0 ps, min 0.000000056091 s, max 0.000000057541 s
+ev 1796277706.980678000
+kotva 1796277725.897253300   intervalu 448: stredni 0.000000053715 s, sigma 285.8 ps, min 0.000000053108 s, max 0.000000054375 s
+== hodina 2 start 07:02:12 1796277732
+== hodina 2 hotovo 08:02:17 1796281337
+kotva 1796281348.569251200   intervalu 446: stredni 0.000000091687 s, sigma 374.1 ps, min 0.000000090886 s, max 0.000000092332 s
+ev 1796281361.526038900
+== konfig 3 kA 47 kB 48
+GEN CLK2/3: 10000000,047 Hz ZAP  stav OK (zlomek Hz se neuklada)
+GEN CLK4/5: 10000000,048 Hz ZAP  stav OK (zlomek Hz se neuklada)
+kotva 1796281395.558539600   intervalu 444: stredni 0.000000081797 s, sigma 443.4 ps, min 0.000000081055 s, max 0.000000082576 s
+ev 1796281408.422538300
+kotva 1796281427.258469900   intervalu 446: stredni 0.000000078491 s, sigma 361.5 ps, min 0.000000077751 s, max 0.000000079336 s
+== hodina 3 start 08:03:53 1796281433
+== hodina 3 hotovo 09:03:58 1796285038
+kotva 1796285049.895608700   intervalu 446: stredni 0.000000015660 s, sigma 352.4 ps, min 0.000000014851 s, max 0.000000016357 s
+ev 1796285062.799164200
+== konfig 4 kA 53 kB 54
+GEN CLK2/3: 10000000,053 Hz ZAP  stav OK (zlomek Hz se neuklada)
+GEN CLK4/5: 10000000,054 Hz ZAP  stav OK (zlomek Hz se neuklada)
+kotva 1796285096.741092100   intervalu 446: stredni 0.000000022154 s, sigma 288.5 ps, min 0.000000021485 s, max 0.000000022775 s
+ev 1796285109.602214300
+kotva 1796285128.447495800   intervalu 446: stredni 0.000000018832 s, sigma 387.9 ps, min 0.000000018104 s, max 0.000000019583 s
+== hodina 4 start 09:05:35 1796285135
+== hodina 4 hotovo 10:05:39 1796288739
+kotva 1796288751.218207900   intervalu 448: stredni 0.000000056881 s, sigma 397.1 ps, min 0.000000056302 s, max 0.000000057760 s
+ev 1796288764.094613800
+== konfig 5 kA 37 kB 38
+GEN CLK2/3: 10000000,037 Hz ZAP  stav OK (zlomek Hz se neuklada)
+GEN CLK4/5: 10000000,038 Hz ZAP  stav OK (zlomek Hz se neuklada)
+kotva 1796288798.085017700   intervalu 444: stredni 0.000000042602 s, sigma 280.1 ps, min 0.000000042060 s, max 0.000000043333 s
+ev 1796288810.959433600
+kotva 1796288829.847586300   intervalu 448: stredni 0.000000039545 s, sigma 225.1 ps, min 0.000000039077 s, max 0.000000039938 s
+== hodina 5 start 10:07:16 1796288836
+== hodina 5 hotovo 11:07:21 1796292441
+kotva 1796292452.439293800   intervalu 446: stredni 0.000000077149 s, sigma 359.7 ps, min 0.000000076275 s, max 0.000000077822 s
+ev 1796292465.363543600
+== konfig 6 kA 41 kB 42
+GEN CLK2/3: 10000000,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+GEN CLK4/5: 10000000,042 Hz ZAP  stav OK (zlomek Hz se neuklada)
+kotva 1796292499.130133400   intervalu 446: stredni 0.000000085366 s, sigma 254.3 ps, min 0.000000084837 s, max 0.000000085908 s
+ev 1796292511.937374800
+kotva 1796292530.779964000   intervalu 448: stredni 0.000000082208 s, sigma 347.2 ps, min 0.000000081592 s, max 0.000000083010 s
+== hodina 6 start 11:08:57 1796292537
+== hodina 6 hotovo 12:09:02 1796296142
+kotva 1796296153.385447500   intervalu 446: stredni 0.000000019279 s, sigma 253.9 ps, min 0.000000018774 s, max 0.000000019883 s
+ev 1796296166.357806400
+== konfig 7 kA 43 kB 44
+GEN CLK2/3: 10000000,043 Hz ZAP  stav OK (zlomek Hz se neuklada)
+GEN CLK4/5: 10000000,044 Hz ZAP  stav OK (zlomek Hz se neuklada)
+kotva 1796296200.216637800   intervalu 448: stredni 0.000000023018 s, sigma 235.8 ps, min 0.000000022604 s, max 0.000000023605 s
+ev 1796296213.061013000
+kotva 1796296231.924220400   intervalu 446: stredni 0.000000019747 s, sigma 409.9 ps, min 0.000000019037 s, max 0.000000020806 s
+== hodina 7 start 12:10:38 1796296238
+== hodina 7 hotovo 13:10:43 1796299843
+kotva 1796299854.626041200   intervalu 446: stredni 0.000000057581 s, sigma 273.6 ps, min 0.000000057021 s, max 0.000000058138 s
+ev 1796299867.450361000
+== konfig 8 kA 47 kB 48
+GEN CLK2/3: 10000000,047 Hz ZAP  stav OK (zlomek Hz se neuklada)
+GEN CLK4/5: 10000000,048 Hz ZAP  stav OK (zlomek Hz se neuklada)
+kotva 1796299901.110740800   intervalu 446: stredni 0.000000047965 s, sigma 197.2 ps, min 0.000000047525 s, max 0.000000048356 s
+ev 1796299914.005381900
+kotva 1796299932.791332500   intervalu 448: stredni 0.000000044849 s, sigma 384.1 ps, min 0.000000044097 s, max 0.000000045585 s
+== hodina 8 start 13:12:19 1796299939
+== hodina 8 hotovo 14:12:24 1796303544
+kotva 1796303555.411612000   intervalu 450: stredni 0.000000082740 s, sigma 404.5 ps, min 0.000000082052 s, max 0.000000083748 s
+ev 1796303568.389391200
+== konfig 9 kA 53 kB 54
+GEN CLK2/3: 10000000,053 Hz ZAP  stav OK (zlomek Hz se neuklada)
+GEN CLK4/5: 10000000,054 Hz ZAP  stav OK (zlomek Hz se neuklada)
+kotva 1796303602.129957600   intervalu 446: stredni 0.000000089135 s, sigma 319.2 ps, min 0.000000088602 s, max 0.000000089771 s
+ev 1796303615.040984700
+kotva 1796303633.893561200   intervalu 446: stredni 0.000000085943 s, sigma 299.9 ps, min 0.000000085253 s, max 0.000000086791 s
+== hodina 9 start 14:14:00 1796303640
+== hodina 9 hotovo 15:14:05 1796307245
+kotva 1796307256.490151800   intervalu 444: stredni 0.000000023133 s, sigma 307.2 ps, min 0.000000022435 s, max 0.000000023790 s
+ev 1796307269.392535300
+== konfig 10 kA 37 kB 38
+GEN CLK2/3: 10000000,037 Hz ZAP  stav OK (zlomek Hz se neuklada)
+GEN CLK4/5: 10000000,038 Hz ZAP  stav OK (zlomek Hz se neuklada)
+kotva 1796307303.075335400   intervalu 446: stredni 0.000000004306 s, sigma 327.0 ps, min 0.000000003672 s, max 0.000000004900 s
+ev 1796307315.945459200
+kotva 1796307334.840019600   intervalu 446: stredni 0.000000001292 s, sigma 320.3 ps, min 0.000000000643 s, max 0.000000001868 s
+== hodina 10 start 15:15:41 1796307341
+== hodina 10 hotovo 16:15:46 1796310946
+kotva 1796310957.384195600   intervalu 446: stredni 0.000000039233 s, sigma 424.6 ps, min 0.000000038478 s, max 0.000000040121 s
+ev 1796310970.282402200
+SEQ FPGA: diry 0 (zmeskano 0 mereni), preruseni 50 (119 oken: posun mrizky, gen, ...), resync 1
+  TDC: teplot. rekal 0x (cal pri 35.6 C) | spike-reject 0 oken (obri bin)
+  TDC KALIBRACE (STM): OK | behu 2, selhani 0, opakovani zapisu 0 | posledni 25 ms, 512 adres/kanal | zdroj A RO, B RO
+  v0.45.39: plati A ano, B ano (jen pri teze kalibraci TDC) | opraveno segmentu kmitoctu A 211, B 210
+16:16
+
+[exited with code 0]

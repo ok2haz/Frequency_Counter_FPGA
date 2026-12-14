@@ -1,0 +1,27 @@
+== 0) cekam na UartTask 14:38:03
+gpsdo-ui v0.45.47
+== CLK2 10000000.041 Hz 14:38:49
+VAROVANI: prio 7  TEPLOTA NEUSTALENA  - OCXO se zahr¡v , presnost sn¡zena  (celkem 1)
+  ZAZNEJ S REFERENCI (#406, pasmo 0.15-8.0 Hz): | A 10000000.041 Hz: 0.041 Hz od 1 x 10 MHz | B 10000000.041 Hz: 0.041 Hz od 1 x 10 MHz
+== CLK2 10000001 Hz 14:39:05
+VAROVANI: prio 7  TEPLOTA NEUSTALENA  - OCXO se zahr¡v , presnost sn¡zena  (celkem 2)
+  ZAZNEJ S REFERENCI (#406, pasmo 0.15-8.0 Hz): | A 10000001.000 Hz: 1.000 Hz od 1 x 10 MHz POZOR | B 10000000.043 Hz: 0.043 Hz od 1 x 10 MHz  <== presnost okna snizena (130-220 ps), viz MERENI 2026-12-04
+== CLK2 10000005 Hz 14:39:21
+VAROVANI: prio 7  TEPLOTA NEUSTALENA  - OCXO se zahr¡v , presnost sn¡zena  (celkem 2)
+  ZAZNEJ S REFERENCI (#406, pasmo 0.15-8.0 Hz): | A 10000004.998 Hz: 4.998 Hz od 1 x 10 MHz POZOR | B 10000000.040 Hz: 0.040 Hz od 1 x 10 MHz  <== presnost okna snizena (130-220 ps), viz MERENI 2026-12-04
+== CLK2 10000020 Hz 14:39:37
+VAROVANI: prio 7  TEPLOTA NEUSTALENA  - OCXO se zahr¡v , presnost sn¡zena  (celkem 1)
+  ZAZNEJ S REFERENCI (#406, pasmo 0.15-8.0 Hz): | A 10000020.000 Hz: 20.000 Hz od 1 x 10 MHz | B 10000000.039 Hz: 0.039 Hz od 1 x 10 MHz
+== CLK2 5000000.5 Hz 14:39:53
+VAROVANI: prio 7  TEPLOTA NEUSTALENA  - OCXO se zahr¡v , presnost sn¡zena  (celkem 2)
+  ZAZNEJ S REFERENCI (#406, pasmo 0.15-8.0 Hz): | A 5000000.501 Hz: 1.001 Hz (n x f) od 10 MHz, n 2 POZOR | B 10000000.058 Hz: 0.058 Hz od 1 x 10 MHz  <== presnost okna snizena (130-220 ps), viz MERENI 2026-12-04
+== CLK2 12500000 Hz 14:40:09
+VAROVANI: prio 7  TEPLOTA NEUSTALENA  - OCXO se zahr¡v , presnost sn¡zena  (celkem 1)
+  ZAZNEJ S REFERENCI (#406, pasmo 0.15-8.0 Hz): | A 12500000.001 Hz: 2500000.001 Hz od 1 x 10 MHz | B 10000000.047 Hz: 0.047 Hz od 1 x 10 MHz
+== CLK2 10000000.041 Hz 14:40:25
+VAROVANI: prio 7  TEPLOTA NEUSTALENA  - OCXO se zahr¡v , presnost sn¡zena  (celkem 1)
+  ZAZNEJ S REFERENCI (#406, pasmo 0.15-8.0 Hz): | A 10000000.042 Hz: 0.042 Hz od 1 x 10 MHz | B 10000000.040 Hz: 0.040 Hz od 1 x 10 MHz
+GEN CLK2/3: 10000000,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+GEN CLK4/5: 10000000,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+GEN CLK6/7: 200000000,000 Hz ZAP  stav OK
+== hotovo 14:40:33

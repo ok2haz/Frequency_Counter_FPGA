@@ -1,0 +1,23 @@
+== jenB1Hz start 08:14:48
+GEN CLK2/3: 10000000,041 Hz VYP  stav OK (zlomek Hz se neuklada)
+GEN CLK4/5: 10000001,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+== jenB1Hz hotovo 08:20:58
+== jenB3Hz start 08:21:16
+GEN CLK2/3: 10000000,041 Hz VYP  stav OK (zlomek Hz se neuklada)
+GEN CLK4/5: 10000003,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+== jenB3Hz hotovo 08:27:26
+== jenA1Hz start 08:27:44
+GEN CLK2/3: 10000001,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+GEN CLK4/5: 10000003,041 Hz VYP  stav OK (zlomek Hz se neuklada)
+== jenA1Hz hotovo 08:33:54
+== jenA2Hz start 08:34:12
+GEN CLK2/3: 10000002,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+GEN CLK4/5: 10000003,041 Hz VYP  stav OK (zlomek Hz se neuklada)
+== jenA2Hz hotovo 08:40:22
+scpi SENS:FREQ:CHAN?
+0
+GEN CLK2/3: 10000000,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+GEN CLK4/5: 10000000,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+  TDC: teplot. rekal 0x (cal pri 35.6 C) | spike-reject 18 oken (obri bin)
+  TDC KALIBRACE (STM): OK | behu 2, selhani 0, opakovani zapisu 0 | posledni 25 ms, 512 adres/kanal | zdroj A RO, B RO
+08:40

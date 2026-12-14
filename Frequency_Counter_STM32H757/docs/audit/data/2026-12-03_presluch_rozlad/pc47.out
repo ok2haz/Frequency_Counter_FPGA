@@ -1,0 +1,56 @@
+== 0) po power-cyklu 16:15:48
+RUNNING gpsdo-ui v0.45.47  uptime 41s
+Reset: power-on
+CM4: alive (IPC heartbeat), stall x0
+  ETH(CM4): init OK, PHY ID 0x0007C131 (LAN8742A)
+  SCPI(CM4): selftest PASS
+  HTTP(CM4): selftest PASS
+  TX(CM4): odeslano 119, zahozeno 0
+VAROVANI: prio 7  TEPLOTA NEUSTALENA  - OCXO se zahr¡v , presnost sn¡zena  (celkem 1)
+DISPLEJ: bring-up OK
+I2C4: SCL=1 SDA=1 idle | TMP117 0x48 err 0 (v rade 0)
+  FPGA BUILD: 2026-10-24 13:58:50 UTC git 0000000
+  KOREKCE FAZE (#369): vyp | A bez tabulky | B bez tabulky (`fpga lin cal`)
+  ZAZNEJ S REFERENCI (#406, pasmo 0.15-8.0 Hz): | A 10000000.000 Hz: 0.000 Hz od 1 x 10 MHz | B bez mereni
+SELFTEST: 16/16 PASS
+FPGA v3 selftest: PASS (radek 0), 122489 us
+GEN CLK2/3: 10000000,000 Hz ZAP  stav OK
+GEN CLK4/5: 10000000,000 Hz ZAP  stav OK
+GEN CLK6/7: 200000000,000 Hz ZAP  stav OK
+== 1) fpga lin cal 16:16:27
+===== > fpga lin cal
+fpga lin cal
+FPGA lin: kanal A = generator CLK2/3 10000000,041 Hz, perioda 163839.9993 jednotek T/16384
+FPGA lin: kanal B = generator CLK4/5 10000000,041 Hz, perioda 163839.9993 jednotek T/16384
+FPGA lin: kanal A samostatne, CLK4/5 vypnut (presluch z kanalu B se do tabulky nedostane)
+FPGA lin: sber 300 s...
+  kanal A: znacek 12000 (nejmene v dilu 61, doplneno dilu 1), sum uvnitr dilu 83.5 ps, chyba podle faze spicka-spicka 369.0 ps (rms 103.9 ps), drift 3.4 ps / 1e9 hran -> platna
+    diag A udalosti: skoku odchylky > 40 ns 0, faze neurcitelna 0
+  kanal A ze segmentu: segmentu 12000 (nejmene v dilu 49, doplneno dilu 0), rozptyl uvnitr dilu 79.4 ps, spicka-spicka 372.0 ps (rms 107.2 ps), drift 3.0 ps / 1e9 hran -> TABULKA NASTAVENA (prednost pred udalostmi)
+    diag A segmenty: skoku odchylky > 40 ns 0, faze neurcitelna 0
+FPGA lin: kanal B samostatne, CLK2/3 vypnut (presluch z kanalu A se do tabulky nedostane)
+FPGA lin: sber 300 s...
+  kanal B: znacek 11993 (nejmene v dilu 83, doplneno dilu 0), sum uvnitr dilu 90.7 ps, chyba podle faze spicka-spicka 183.0 ps (rms 47.7 ps), drift 3.1 ps / 1e9 hran -> platna
+    diag B udalosti: skoku odchylky > 40 ns 0, faze neurcitelna 0
+  kanal B ze segmentu: segmentu 11993 (nejmene v dilu 85, doplneno dilu 0), rozptyl uvnitr dilu 83.3 ps, spicka-spicka 179.0 ps (rms 47.3 ps), drift -2.3 ps / 1e9 hran -> TABULKA NASTAVENA (prednost pred udalostmi)
+    diag B segmenty: skoku odchylky > 40 ns 0, faze neurcitelna 0
+FPGA lin: po kanalech, generator vracen; tabulek nastaveno 2, korekce ZAP (zapnuto automaticky)
+FPGA linearita casovani: korekce ZAP, tabulka A ano, B ano, z kalibrace TDC A #2, B #2 (ted #2), opraveno udalosti 0
+  v0.45.39: plati A ano, B ano (jen pri teze kalibraci TDC) | opraveno segmentu kmitoctu A 0, B 0
+  kanal A: chyba podle faze taktu -213 .. +159 ps (spicka-spicka 372 ps, rms 107.2 ps)
+  kanal B: chyba podle faze taktu -95 .. +85 ps (spicka-spicka 180 ps, rms 47.3 ps)
+VAROVANI: prio 7  TEPLOTA NEUSTALENA  - OCXO se zahr¡v , presnost sn¡zena  (celkem 1)
+  TDC KALIBRACE (STM): OK | behu 2, selhani 0, opakovani zapisu 0 | posledni 25 ms, 512 adres/kanal | zdroj A RO, B RO
+  KOREKCE FAZE (#369): ZAP | A plati | B plati
+  ZAZNEJ S REFERENCI (#406, pasmo 0.15-8.0 Hz): | A 10000000.040 Hz: 0.040 Hz od 1 x 10 MHz | B 10000000.041 Hz: 0.041 Hz od 1 x 10 MHz
+== 2) mereni s korekci 6 min 16:27:33
+noc_logs/ab_20261205_pc47/po  A: sigma okna 27.8 ps (n 1436, vyrazeno 4)
+noc_logs/ab_20261205_pc47/po  B: sigma okna 71.7 ps (n 1436, vyrazeno 0)
+VAROVANI: zadne
+  TDC KALIBRACE (STM): OK | behu 2, selhani 0, opakovani zapisu 0 | posledni 25 ms, 512 adres/kanal | zdroj A RO, B RO
+  KOREKCE FAZE (#369): ZAP | A plati | B plati
+  ZAZNEJ S REFERENCI (#406, pasmo 0.15-8.0 Hz): | A 10000000.042 Hz: 0.042 Hz od 1 x 10 MHz | B 10000000.040 Hz: 0.040 Hz od 1 x 10 MHz
+GEN CLK2/3: 10000000,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+GEN CLK4/5: 10000000,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+GEN CLK6/7: 200000000,000 Hz ZAP  stav OK
+== hotovo 16:33:49

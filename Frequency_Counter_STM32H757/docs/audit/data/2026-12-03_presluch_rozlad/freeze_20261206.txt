@@ -1,0 +1,77 @@
+12:16:12  #1  0x4A 17.30 C  | A 20.3 ps OK, B 4.4 ps OK (POZOR >= 100, KRITICKE >= 200 ps)
+12:16:23  #1  0x4A 17.83 C  | A 21.2 ps OK, B 3.9 ps OK (POZOR >= 100, KRITICKE >= 200 ps)
+12:16:32  #2  0x4A 18.25 C  | A 16.1 ps OK, B 3.2 ps OK (POZOR >= 100, KRITICKE >= 200 ps)
+12:16:40  #3  0x4A 18.66 C  | A 12.7 ps OK, B 3.1 ps OK (POZOR >= 100, KRITICKE >= 200 ps)
+12:16:48  #4  0x4A 19.03 C  | A 15.5 ps OK, B 2.6 ps OK (POZOR >= 100, KRITICKE >= 200 ps)
+12:16:56  #5  0x4A 19.48 C  | A 12.8 ps OK, B 2.3 ps OK (POZOR >= 100, KRITICKE >= 200 ps)
+12:17:04  #6  0x4A 19.83 C  | A 11.2 ps OK, B 1.8 ps OK (POZOR >= 100, KRITICKE >= 200 ps)
+12:17:18  #1  0x4A 20.46 C  | A 12.0 ps OK, B 1.5 ps OK (POZOR >= 100, KRITICKE >= 200 ps)
+12:17:26  #2  0x4A 20.84 C  | A 11.1 ps OK, B 1.0 ps OK (POZOR >= 100, KRITICKE >= 200 ps)
+12:17:34  #3  0x4A 21.21 C  | A 9.3 ps OK, B 0.9 ps OK (POZOR >= 100, KRITICKE >= 200 ps),
+12:17:42  #4  0x4A 21.48 C  | A 10.8 ps OK, B 0.8 ps OK (POZOR >= 100, KRITICKE >= 200 ps)
+12:17:51  #5  0x4A 21.77 C  | A 10.8 ps OK, B 0.6 ps OK (POZOR >= 100, KRITICKE >= 200 ps)
+12:17:59  #6  0x4A 22.04 C  | A 8.4 ps OK, B 0.5 ps OK (POZOR >= 100, KRITICKE >= 200 ps),
+12:18:07  #7  0x4A 22.34 C  | A 5.7 ps OK, B 0.2 ps OK (POZOR >= 100, KRITICKE >= 200 ps),
+12:18:15  #8  0x4A 22.61 C  | A 81.8 ps OK, B 1.3 ps OK (POZOR >= 100, KRITICKE >= 200 ps)
+12:18:23  #9  0x4A 22.85 C  | A 162.2 ps POZOR, B 49.2 ps OK (POZOR >= 100, KRITICKE >= 20
+A 162.2 ps, B 49.2 ps (rezerva A 0, B 0 tapu z 268, za konce
+A 162.2 ps, B 246.5 ps (rezerva A 0, B 0 tapu z 268, za konc
+12:18:32  #10  0x4A 22.96 C  | A 130.6 ps POZOR, B 390.7 ps KRITICKE (POZOR >= 100, KRITICK
+12:18:41  #11  0x4A 22.82 C  | A 138.1 ps POZOR, B 85.0 ps OK (POZOR >= 100, KRITICKE >= 20
+A 138.1 ps, B 85.0 ps (rezerva A 0, B 0 tapu z 268, za konce
+12:18:49  #12  0x4A 22.41 C  | A 71.2 ps OK, B 85.0 ps OK (POZOR >= 100, KRITICKE >= 200 ps
+A 71.2 ps, B 85.0 ps (rezerva A 0, B 0 tapu z 268, za koncem
+12:18:57  #13  0x4A 21.96 C  | A 76.4 ps OK, B 65.1 ps OK (POZOR >= 100, KRITICKE >= 200 ps
+12:19:06  #14  0x4A 21.60 C  | A 151.2 ps, B 39.8 ps (rezerva A 0, B 0 tapu z 268, za konce
+A 151.2 ps POZOR, B 530.9 ps KRITICKE (POZOR >= 100, KRITICK
+A 151.2 ps, B 530.9 ps (rezerva A 0, B 0 tapu z 268, za konc
+12:19:14  #15  0x4A 21.23 C  | A 131.7 ps POZOR, B 433.5 ps KRITICKE (POZOR >= 100, KRITICK
+12:19:22  #16  0x4A 20.78 C  | A 157.6 ps POZOR, B 194.3 ps POZOR (POZOR >= 100, KRITICKE >
+A 157.6 ps, B 194.3 ps (rezerva A 0, B 0 tapu z 268, za konc
+12:19:31  #17  0x4A 20.11 C  | A 222.6 ps, B 194.3 ps (rezerva A 0, B 0 tapu z 268, za konc
+A 222.6 ps KRITICKE, B 555.1 ps KRITICKE (POZOR >= 100, KRIT
+12:19:39  #18  0x4A 19.57 C  | A 279.5 ps KRITICKE, B 657.1 ps KRITICKE (POZOR >= 100, KRIT
+12:19:48  #19  0x4A 19.06 C  | A 235.7 ps KRITICKE, B 621.8 ps KRITICKE (POZOR >= 100, KRIT
+12:19:56  #20  0x4A 18.53 C  | A 192.2 ps POZOR, B 573.6 ps KRITICKE (POZOR >= 100, KRITICK
+12:20:05  #21  0x4A 17.83 C  | A 212.7 ps KRITICKE, B 522.4 ps KRITICKE (POZOR >= 100, KRIT
+12:20:13  #22  0x4A 17.13 C  | A 169.8 ps POZOR, B 304.5 ps KRITICKE (POZOR >= 100, KRITICK
+12:20:23  #23  0x4A 16.48 C  | A 122.5 ps POZOR, B 83.0 ps OK (POZOR >= 100, KRITICKE >= 20
+A 122.5 ps, B 83.0 ps (rezerva A 0, B 0 tapu z 268, za konce
+12:20:31  #24  0x4A 16.02 C  | A 77.3 ps, B 83.0 ps (rezerva A 0, B 0 tapu z 268, za koncem
+A 77.3 ps OK, B 83.0 ps OK (POZOR >= 100, KRITICKE >= 200 ps
+12:20:40  #25  0x4A 15.83 C  | A 75.7 ps OK, B 63.7 ps OK (POZOR >= 100, KRITICKE >= 200 ps
+12:20:48  #26  0x4A 15.78 C  | A 87.6 ps OK, B 59.0 ps OK (POZOR >= 100, KRITICKE >= 200 ps
+12:20:56  #27  0x4A 15.86 C  | A 77.7 ps OK, B 48.7 ps OK (POZOR >= 100, KRITICKE >= 200 ps
+12:21:04  #28  0x4A 16.09 C  | A 56.5 ps OK, B 37.6 ps OK (POZOR >= 100, KRITICKE >= 200 ps
+12:21:12  #29  0x4A 16.35 C  | A 54.7 ps OK, B 32.2 ps OK (POZOR >= 100, KRITICKE >= 200 ps
+12:21:21  #30  0x4A 16.72 C  | A 46.4 ps OK, B 25.2 ps OK (POZOR >= 100, KRITICKE >= 200 ps
+12:21:29  #31  0x4A 17.07 C  | A 38.7 ps OK, B 17.1 ps OK (POZOR >= 100, KRITICKE >= 200 ps
+12:21:37  #32  0x4A 17.48 C  | A 37.4 ps OK, B 15.5 ps OK (POZOR >= 100, KRITICKE >= 200 ps
+12:21:45  #33  0x4A 17.91 C  | A 31.2 ps OK, B 12.0 ps OK (POZOR >= 100, KRITICKE >= 200 ps
+12:21:53  #34  0x4A 18.34 C  | A 26.4 ps OK, B 7.8 ps OK (POZOR >= 100, KRITICKE >= 200 ps)
+12:22:01  #35  0x4A 18.74 C  | A 29.5 ps OK, B 7.4 ps OK (POZOR >= 100, KRITICKE >= 200 ps)
+12:22:09  #36  0x4A 19.14 C  | A 20.5 ps OK, B 6.2 ps OK (POZOR >= 100, KRITICKE >= 200 ps)
+12:22:18  #37  0x4A 19.59 C  | A 19.1 ps OK, B 5.3 ps OK (POZOR >= 100, KRITICKE >= 200 ps)
+12:22:26  #38  0x4A 19.98 C  | A 22.4 ps OK, B 4.2 ps OK (POZOR >= 100, KRITICKE >= 200 ps)
+12:22:34  #39  0x4A 20.41 C  | A 22.0 ps OK, B 3.9 ps OK (POZOR >= 100, KRITICKE >= 200 ps)
+12:22:42  #40  0x4A 20.75 C  | A 20.4 ps OK, B 3.8 ps OK (POZOR >= 100, KRITICKE >= 200 ps)
+12:22:51  #41  0x4A 21.13 C  | A 16.9 ps OK, B 3.7 ps OK (POZOR >= 100, KRITICKE >= 200 ps)
+12:22:59  #42  0x4A 21.56 C  | A 12.6 ps OK, B 3.3 ps OK (POZOR >= 100, KRITICKE >= 200 ps)
+12:23:07  #43  0x4A 21.90 C  | A 11.9 ps OK, B 2.7 ps OK (POZOR >= 100, KRITICKE >= 200 ps)
+12:23:15  #44  0x4A 22.28 C  | A 11.2 ps OK, B 1.9 ps OK (POZOR >= 100, KRITICKE >= 200 ps)
+12:23:23  #45  0x4A 22.60 C  | A 13.9 ps OK, B 1.8 ps OK (POZOR >= 100, KRITICKE >= 200 ps)
+12:23:31  #46  0x4A 22.91 C  | A 3.2 ps OK, B 1.5 ps OK (POZOR >= 100, KRITICKE >= 200 ps),
+12:23:40  #47  0x4A 23.27 C  | A 13.0 ps OK, B 1.5 ps OK (POZOR >= 100, KRITICKE >= 200 ps)
+12:23:48  #48  0x4A 23.56 C  | A 13.1 ps OK, B 1.8 ps OK (POZOR >= 100, KRITICKE >= 200 ps)
+12:23:56  #49  0x4A 23.87 C  | A 11.1 ps OK, B 1.5 ps OK (POZOR >= 100, KRITICKE >= 200 ps)
+12:24:05  #50  0x4A 24.16 C  | A 10.5 ps OK, B 1.2 ps OK (POZOR >= 100, KRITICKE >= 200 ps)
+12:24:13  #51  0x4A 24.40 C  | A 8.7 ps OK, B 0.8 ps OK (POZOR >= 100, KRITICKE >= 200 ps),
+12:24:21  #52  0x4A 24.70 C  | A 9.9 ps OK, B 0.7 ps OK (POZOR >= 100, KRITICKE >= 200 ps),
+12:24:29  #53  0x4A 24.97 C  | A 8.6 ps OK, B 0.3 ps OK (POZOR >= 100, KRITICKE >= 200 ps),
+12:24:37  #54  0x4A 25.21 C  | A 6.7 ps OK, B 0.2 ps OK (POZOR >= 100, KRITICKE >= 200 ps),
+12:24:45  #55  0x4A 25.46 C  | A 6.0 ps OK, B 0.1 ps OK (POZOR >= 100, KRITICKE >= 200 ps),
+12:24:53  #56  0x4A 25.75 C  | A 5.9 ps OK, B 0.1 ps OK (POZOR >= 100, KRITICKE >= 200 ps),
+12:25:02  #57  0x4A 25.98 C  | A 5.0 ps OK, B 0.0 ps OK (POZOR >= 100, KRITICKE >= 200 ps),
+12:25:11  #58  0x4A 26.25 C  | A 6.6 ps OK, B 0.0 ps OK (POZOR >= 100, KRITICKE >= 200 ps),
+12:25:19  #59  0x4A 26.46 C  | A 6.4 ps OK, B 0.0 ps OK (POZOR >= 100, KRITICKE >= 200 ps),
+12:25:27  #60  0x4A 26.68 C  | A 3.9 ps OK, B 0.0 ps OK (POZOR >= 100, KRITICKE >= 200 ps),

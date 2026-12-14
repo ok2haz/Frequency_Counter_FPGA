@@ -1,0 +1,55 @@
+== B20: nahrani 18:32:26
+nahrani preskoceno (provedeno v popredi)
+FPGA v3 selftest: PASS (radek 0), 123531 us
+FPGA DIAG: koherence 100/10 MHz platne (posl. epocha OK, od nahrani bez chyby), chybnych epoch 0 | bubliny okna P 0 S 1 | znacky pri CS P 0 S 0
+TDC A: kodu 149/512 (nejvyssi 243), nejvetsi bin 26604 = 253 ps (2.5 % periody), za koncem retezu 0, max tap 240
+TDC B: kodu 148/512 (nejvyssi 253), nejvetsi bin 23704 = 226 ps (2.2 % periody), za koncem retezu 0, max tap 248
+TDC: rezerva retezu A 25 tapu, B 15 tapu z 268 (OK >= 15, POZOR >= 8), za koncem A 0 B 0 ud.
+GPSDO: LOCK (ZAMCENO) | 8022 s | y -0.039 ppb | faze -10 ns | TIE -11 ns | kod 24973.77 | K 3.85e-11 | tau 1000 s
+GPSDO: 1PPS prijato 8255, odmitnuto 2, diry 0, roztrzena cteni 0 | FLL okno 128 s | sawtooth -q (rozptyl ns2: bez 205 / +q 817 / -q 1, rozhodnuti 128)
+GPSDO: kvalita GNSS OK | fix 3D, druzic 11, HDOP 0.7 | meze: 3D, druzic >= 5, HDOP <= 2.5 (navrat 6 / 2.0 po 30 s) | poklesu 0
+GPSDO: nejistota reference 0.029 ppb (zmereno) | ADEV faze 29 ppt | sklon faze 47 ppt | drift kodu 27 ppt/h | prochazka kodu 71 ppt/sqrt(h) | pred vstupem do stavu 33 ppt (zmereno)
+GPSDO: 1PPS prvni videna hrana: PSEQ 0, 0.000 ms od startu FPGA, dalsi za 1143.782 ms
+GPSDO: start FPGA (PSEQ 1->2): zmereno 1, falesna 1. hrana 0 | odchylka od mrizky 100 ms +0 us
+GPSDO: tau min. 100 s (aktualne 1000 s) | sum 1PPS HDEV(10 s) 114 e-12 | HDEV faze e-12: 10:114 20:90 50:65 100:43 200:37 500:19 1000:30 2000:18
+GPSDO: (dolni mez: prebytek nad bilym sumem 1PPS muze byt OCXO i putovani casu GPS)
+  SPI ERR: chyb 116 (CRC b0 0, CRC b1-3 0, MAGIC/VER 116, LEN 0), serii 3 (izolovanych 0, nejdelsi 56) | `spi err`
+  FPGA BUILD: 2026-10-24 05:10:54 UTC git 0000000
+  KOREKCE FAZE (#369): ZAP | A NEPLATNA (TDC znovu kalibrovano) | B NEPLATNA (TDC znovu kalibrovano)  <== spust `fpga lin cal` (kabely CLK_2 -> A, CLK_4 -> B)
+  REGR MEZ: aktualne 50.00 ppb (adaptivni) | sum odectu 1PPS 2.89 ns (za behu)
+== lin cal 18:33:46
+  kanal A: znacek 12000 (nejmene v dilu 63, doplneno dilu 0), sum uvnitr dilu 228.3 ps, chyba podle faze spicka-spicka 296.0 ps (rms 73.6 ps), drift 25.9 ps / 1e9 hran -> platna
+  kanal A ze segmentu: segmentu 12000 (nejmene v dilu 93, doplneno dilu 0), rozptyl uvnitr dilu 107.9 ps, spicka-spicka 273.0 ps (rms 72.0 ps), drift 10.6 ps / 1e9 hran -> TABULKA NASTAVENA (prednost pred udalostmi)
+  kanal B: znacek 11993 (nejmene v dilu 38, doplneno dilu 0), sum uvnitr dilu 101.2 ps, chyba podle faze spicka-spicka 276.0 ps (rms 74.5 ps), drift -1.1 ps / 1e9 hran -> platna
+  kanal B ze segmentu: segmentu 11993 (nejmene v dilu 95, doplneno dilu 0), rozptyl uvnitr dilu 85.7 ps, spicka-spicka 259.0 ps (rms 73.2 ps), drift 1.4 ps / 1e9 hran -> TABULKA NASTAVENA (prednost pred udalostmi)
+FPGA lin: po kanalech, generator vracen; tabulek nastaveno 2, korekce ZAP (zapnuto automaticky)
+  kanal A: chyba podle faze taktu -127 .. +146 ps (spicka-spicka 273 ps, rms 71.9 ps)
+  kanal B: chyba podle faze taktu -123 .. +135 ps (spicka-spicka 258 ps, rms 73.2 ps)
+-- AB
+noc_logs/xt367_B20/AB  A: sigma okna 40.4 ps (n 1176, vyrazeno 1)
+noc_logs/xt367_B20/AB  B: sigma okna 80.2 ps (n 1176, vyrazeno 1)
+-- ROT
+noc_logs/xt367_B20/ROT  A: sigma okna 72.1 ps (n 1176, vyrazeno 0)
+noc_logs/xt367_B20/ROT  B: sigma okna 127.2 ps (n 1176, vyrazeno 0)
+-- Aoff
+noc_logs/xt367_B20/Aoff  A: bez dat
+noc_logs/xt367_B20/Aoff  B: sigma okna 20.7 ps (n 1176, vyrazeno 8)
+-- Boff
+noc_logs/xt367_B20/Boff  A: sigma okna 43.2 ps (n 1173, vyrazeno 0)
+noc_logs/xt367_B20/Boff  B: bez dat
+GPSDO: LOCK (ZAMCENO) | 9961 s | y +0.088 ppb | faze -25 ns | TIE -20 ns | kod 24975.64 | K 3.85e-11 | tau 1000 s
+GPSDO: 1PPS prijato 10194, odmitnuto 2, diry 0, roztrzena cteni 0 | FLL okno 128 s | sawtooth -q (rozptyl ns2: bez 248 / +q 982 / -q 1, rozhodnuti 159)
+GPSDO: kvalita GNSS OK | fix 3D, druzic 9, HDOP 0.9 | meze: 3D, druzic >= 5, HDOP <= 2.5 (navrat 6 / 2.0 po 30 s) | poklesu 0
+GPSDO: nejistota reference 0.028 ppb (zmereno) | ADEV faze 28 ppt | sklon faze 11 ppt | drift kodu 15 ppt/h | prochazka kodu 94 ppt/sqrt(h) | pred vstupem do stavu 33 ppt (zmereno)
+GPSDO: 1PPS prvni videna hrana: PSEQ 0, 0.000 ms od startu FPGA, dalsi za 1143.782 ms
+GPSDO: start FPGA (PSEQ 1->2): zmereno 1, falesna 1. hrana 0 | odchylka od mrizky 100 ms +0 us
+GPSDO: tau min. 100 s (aktualne 1000 s) | sum 1PPS HDEV(10 s) 103 e-12 | HDEV faze e-12: 10:103 20:92 50:76 100:48 200:40 500:16 1000:23 2000:29
+GPSDO: (dolni mez: prebytek nad bilym sumem 1PPS muze byt OCXO i putovani casu GPS)
+  SPI ERR: chyb 116 (CRC b0 0, CRC b1-3 0, MAGIC/VER 116, LEN 0), serii 3 (izolovanych 0, nejdelsi 56) | `spi err`
+  FPGA BUILD: 2026-10-24 05:10:54 UTC git 0000000
+  KOREKCE FAZE (#369): ZAP | A plati | B plati
+  REGR MEZ: aktualne 50.00 ppb (adaptivni) | sum odectu 1PPS 2.89 ns (za behu)
+GEN CLK2/3: 10000000,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+GEN CLK4/5: 10000000,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+GEN CLK6/7: 200000000,000 Hz ZAP  stav OK
+== B20 hotovo 19:05:51

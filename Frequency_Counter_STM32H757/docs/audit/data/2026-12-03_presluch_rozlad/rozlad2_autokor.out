@@ -1,0 +1,28 @@
+== d1Hz
+A rms 407.5 ps | autokorelace lag1..8: -0.97 +0.96 -0.97 +0.97 -0.97 +0.96 -0.97 +0.97
+  podil vykonu v pasmu 0,25/okno +-0,01: 0.2 %
+  4 nejsilnejsi cary [1/okno]: 0.5000 0.2500 0.4875 0.2950
+B rms 458.3 ps | autokorelace lag1..8: -0.90 +0.82 -0.88 +0.94 -0.86 +0.81 -0.86 +0.90
+  podil vykonu v pasmu 0,25/okno +-0,01: 1.7 %
+  4 nejsilnejsi cary [1/okno]: 0.5000 0.4795 0.2500 0.2603
+== d1_1Hz
+A rms 433.0 ps | autokorelace lag1..8: -0.86 +0.69 -0.54 +0.31 -0.02 -0.29 +0.57 -0.74
+  podil vykonu v pasmu 0,25/okno +-0,01: 0.2 %
+  4 nejsilnejsi cary [1/okno]: 0.4500 0.4499 0.2751 0.4502
+B rms 392.6 ps | autokorelace lag1..8: -0.81 +0.58 -0.42 +0.21 +0.03 -0.34 +0.64 -0.69
+  podil vykonu v pasmu 0,25/okno +-0,01: 0.5 %
+  4 nejsilnejsi cary [1/okno]: 0.4500 0.4296 0.4294 0.4499
+== d2Hz
+A rms 201.8 ps | autokorelace lag1..8: -0.86 +0.88 -0.91 +0.86 -0.90 +0.86 -0.90 +0.88
+  podil vykonu v pasmu 0,25/okno +-0,01: 0.1 %
+  4 nejsilnejsi cary [1/okno]: 0.5000 0.1024 0.4875 0.2050
+B rms 217.9 ps | autokorelace lag1..8: -0.45 +0.90 -0.38 +0.80 -0.38 +0.75 -0.44 +0.75
+  podil vykonu v pasmu 0,25/okno +-0,01: 0.0 %
+  4 nejsilnejsi cary [1/okno]: 0.5000 0.4897 0.0205 0.4898
+== d3Hz
+A rms 146.2 ps | autokorelace lag1..8: -0.08 -0.69 -0.11 +0.86 -0.07 -0.68 -0.10 +0.84
+  podil vykonu v pasmu 0,25/okno +-0,01: 77.0 %
+  4 nejsilnejsi cary [1/okno]: 0.2500 0.2501 0.4999 0.2498
+B rms 192.3 ps | autokorelace lag1..8: +0.02 -0.83 -0.09 +0.72 +0.14 -0.70 -0.20 +0.80
+  podil vykonu v pasmu 0,25/okno +-0,01: 40.5 %
+  4 nejsilnejsi cary [1/okno]: 0.2500 0.2397 0.2398 0.2395

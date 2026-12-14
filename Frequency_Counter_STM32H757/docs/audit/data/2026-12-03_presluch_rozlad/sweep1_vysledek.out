@@ -1,0 +1,16 @@
+konfig   k     oken      rms   robust  diff/v2 median Hz
+jenA0_2Hz A     1405     61.7     35.6     52.6  10000000.241080
+jenA0_5Hz A     1435    114.7     56.3    127.0  10000000.541120
+jenA5Hz  A     1435     40.9     51.9     42.1  10000005.041001
+jenA10Hz A     1436      4.9      4.4      5.3  10000010.040998
+jenA0_5Hz_lo A     1436    126.9     89.0    141.5  10000000.540600
+jenA2Hz_lo A     1436    155.9    134.9    164.2  10000002.040760
+jenA5Hz_lo A     1436     41.3     49.0     42.7  10000005.041001
+konfig   k      oken prumer mHz median mHz    sem mHz
+jenA0_2Hz A      1435      -0.01       0.08       0.07
+jenA0_5Hz A      1435      -0.01       0.12       0.12
+jenA5Hz  A      1435       0.00       0.00       0.04
+jenA10Hz A      1436      -0.00      -0.00       0.01
+jenA0_5Hz_lo A      1436      -0.00      -0.40       0.13
+jenA2Hz_lo A      1436       0.05      -0.24       0.16
+jenA5Hz_lo A      1436      -0.01       0.00       0.04

@@ -1,0 +1,41 @@
+=== errlog PRED ZACATKEM (total 5898) ===
+21:09:57  up 0  k=1  power-  duvod=power-, bring-up krok 0
+21:09:51  up 0  k=1  power-  duvod=power-, bring-up krok 0
+20:47:12  up 0  k=2  240000  HardFault 240000
+20:47:12  up 0  k=1  SW res  duvod=SW res, bring-up krok 0
+20:08:49  up 0  k=1  power-  duvod=power-, bring-up krok 0
+20:08:40  up 0  k=1  power-  duvod=power-, bring-up krok 0
+20:08:29  up 0  k=2  240000  HardFault 240000
+20:08:29  up 0  k=1  SW res  duvod=SW res, bring-up krok 0
+16:01:25  up 2519  k=6  signal  ztrata signalu, CRC chyb celkem=0
+15:19:28  up 0  k=1  power-  duvod=power-, bring-up krok 0
+15:19:08  up 0  k=2  240000  HardFault 240000
+15:19:08  up 0  k=1  SW res  duvod=SW res, bring-up krok 0
+
+=== errlog PO KONCI (total 5898, pred: 5898) ===
+21:09:57  up 0  k=1  power-  duvod=power-, bring-up krok 0
+21:09:51  up 0  k=1  power-  duvod=power-, bring-up krok 0
+20:47:12  up 0  k=2  240000  HardFault 240000
+20:47:12  up 0  k=1  SW res  duvod=SW res, bring-up krok 0
+20:08:49  up 0  k=1  power-  duvod=power-, bring-up krok 0
+20:08:40  up 0  k=1  power-  duvod=power-, bring-up krok 0
+20:08:29  up 0  k=2  240000  HardFault 240000
+20:08:29  up 0  k=1  SW res  duvod=SW res, bring-up krok 0
+16:01:25  up 2519  k=6  signal  ztrata signalu, CRC chyb celkem=0
+15:19:28  up 0  k=1  power-  duvod=power-, bring-up krok 0
+15:19:08  up 0  k=2  240000  HardFault 240000
+15:19:08  up 0  k=1  SW res  duvod=SW res, bring-up krok 0
+
+=== errlog PO KONCI (total 5898, pred: 5898) ===
+21:09:57  up 0  k=1  power-  duvod=power-, bring-up krok 0
+21:09:51  up 0  k=1  power-  duvod=power-, bring-up krok 0
+20:47:12  up 0  k=2  240000  HardFault 240000
+20:47:12  up 0  k=1  SW res  duvod=SW res, bring-up krok 0
+20:08:49  up 0  k=1  power-  duvod=power-, bring-up krok 0
+20:08:40  up 0  k=1  power-  duvod=power-, bring-up krok 0
+20:08:29  up 0  k=2  240000  HardFault 240000
+20:08:29  up 0  k=1  SW res  duvod=SW res, bring-up krok 0
+16:01:25  up 2519  k=6  signal  ztrata signalu, CRC chyb celkem=0
+15:19:28  up 0  k=1  power-  duvod=power-, bring-up krok 0
+15:19:08  up 0  k=2  240000  HardFault 240000
+15:19:08  up 0  k=1  SW res  duvod=SW res, bring-up krok 0

@@ -1,0 +1,71 @@
+== cekam na konzoli 20:13:08
+== status 20:13:41
+RUNNING gpsdo-ui v0.45.47  uptime 56s
+Reset: power-on
+CM4: alive (IPC heartbeat), stall x0
+  ETH(CM4): init OK, PHY ID 0x0007C131 (LAN8742A)
+  SCPI(CM4): selftest PASS
+  HTTP(CM4): selftest PASS
+  TX(CM4): odeslano 152, zahozeno 0
+VAROVANI: prio 7  TEPLOTA NEUSTALENA  - OCXO se zahr¡v , presnost sn¡zena  (celkem 1)
+GPSDO: FLL | 16 s | y +1.328 ppb | faze +0 ns | TIE +0 ns | kod 24943.50 | K 3.85e-11 | tau 1000 s
+GPSDO: 1PPS prijato 17, odmitnuto 0, diry 0, roztrzena cteni 0 | FLL okno 32 s | sawtooth bez dat TIM-TP (rozptyl ns2: bez 0 / +q 0 / -q 0, rozhodnuti 0)
+GPSDO: kvalita GNSS OK | fix 3D, druzic 10, HDOP 0.9 | meze: 3D, druzic >= 5, HDOP <= 2.5 (navrat 6 / 2.0 po 30 s) | poklesu 0
+GPSDO: nejistota reference 1.334 ppb (zmereno) | ADEV faze -- | sklon faze -- | drift kodu -- | prochazka kodu -- | pred vstupem do stavu --
+GPSDO: 1PPS prvni videna hrana: PSEQ 0, 0.000 ms od startu FPGA, dalsi za 1143.423 ms
+GPSDO: start FPGA (PSEQ 1->2): interval nezmeren (STM nevidelo PSEQ 1 a 2 za sebou) -> bez vlivu na smycku
+GPSDO: tau min. -- (malo dat: 0 bodu LOCK po 10 s od zamceni/zmeny tau, potreba 180 = 30 min)
+DISPLEJ: bring-up OK
+LTDC: podteceni FIFO 0 / 690 flipu = 0 na 1000  (v poradku)
+SEQ FPGA: diry 0 (zmeskano 0 mereni), preruseni 1 (1 oken: posun mrizky, gen, ...), resync 0
+NAPAJENI/HODINY: OK SYSCLK 480 MHz HCLK 240 MHz WRHIGHFREQ=3
+I2C4: SCL=1 SDA=1 idle | TMP117 0x48 err 0 (v rade 0)
+FPGA: link OK, CRC err 0
+  FPGA FW:0x050D CAPS:0x7E32 CLK:0x01 REGR:neni (`regr` = detail)
+  FPGA BUILD: 2026-10-24 13:58:50 UTC git 0000000
+  FPGA HODINY 100M: OK, vypadku 0
+  FPGA SAMOKONTROLA: zamitnuto oken: citani 0, hodiny 0, delka okna 0 | posledni rozdil 0
+  TDC: cal A:1 B:1 busy:0 fail:0 | retez kratky A:0 B:0 | okno 250000 us (`tdc` = detail)
+  TDC: teplot. rekal 0x (cal pri 34.4 C) | spike-reject 0 oken (obri bin)
+  TDC REZERVA: A 0 tapu (0.0 %) KRITICKE | B 2 tapu (0.7 %) KRITICKE | z 268 tapu, za koncem A 6124 B 0 ud. (cal #1)  <== retez TDC temer/uz kratky (`tdc`, rekalibrace)
+  TDC KALIBRACE (STM): OK | behu 2, selhani 0, opakovani zapisu 0 | posledni 25 ms, 512 adres/kanal | zdroj A RO, B RO
+  TDC HISTOGRAM: spatny soucet 0, z toho novy sber 0
+  KOREKCE FAZE (#369): vyp | A bez tabulky | B bez tabulky (`fpga lin cal`)
+  TDC SUM ZNACKY: A -- (koherentni signal, segmentu 0) | B -- (malo dat, segmentu 0) | pouzito konstanta 105 ps
+SELFTEST: 16/16 PASS
+FPGA v3 selftest: PASS (radek 0), 123813 us
+FPGA DIAG: koherence 100/10 MHz platne (posl. epocha OK, od nahrani bez chyby), chybnych epoch 0 | bubliny okna P 0 S 0 | znacky pri CS P 0 S 0
+TDC A: kodu 172/512 (nejvyssi 511), nejvetsi bin 16002 = 152 ps (1.5 % periody), za koncem retezu 6124, max tap 264
+TDC B: kodu 173/512 (nejvyssi 266), nejvetsi bin 23830 = 227 ps (2.2 % periody), za koncem retezu 0, max tap 264
+TDC: konfigurace 268 tapu, kazdy ALU (jemne) vzorky, nabezna hrana hodin
+TDC A: maxtap 264 vs nejvyssi kod 511 -> teplomer cisty (retez tam fyzicky konci; oprava = delsi/jiny P&R retezu)
+TDC B: maxtap 264 vs nejvyssi kod 266 -> teplomer cisty (retez tam fyzicky konci; oprava = delsi/jiny P&R retezu)
+TDC: status 0x03 (cal A:1 B:1 fail:0 busy:0, retez kratky A:0 B:0)
+TDC: rezerva retezu A 0 tapu, B 2 tapu z 268 (OK >= 15, POZOR >= 8), za koncem A 6124 B 0 ud.
+TDC: zdravy stav = nejvetsi bin < ~200 ps (~2 % periody). Obri bin (1,4 ns u A, 4,8 ns u B ve FW <= 0x040F)
+===== > spi err
+spi err
+SPI ERR: transakci 1579, chyb 0 = CRC bloku 0: 0, CRC bloku 1-3: 0, MAGIC/VER: 0, LEN: 0 | CRC podle bloku 0:0 1:0 2:0 3:0
+SPI ERR: serii 0 (izolovanych 0, nejdelsi 0) | transakce max 1575 us, odstup max 76 ms | nejkratsi odstup 40 ms
+SPI ERR: pulzy na CS zahozene filtrem FPGA (16 taktu 100 MHz = 160 ns): aktivni 1-2 taktu 0, 3-4: 0, 5-8: 0, 9+: 0 | v klidu 0 (saturuji na 255)
+SPI ERR: pouziti: spi err [reset|dump|inject <blok> <n>] | spi poll [ms]
+== 1PPS po 60 s 20:14:09
+  437 182 100000000 0 1 -2500 0 -2
+  438 183 99999999 12288 1 -2500 0 -3
+  439 184 100000000 8192 1 -2500 0 -2
+  440 185 100000000 6144 1 -1250 0 -2
+  441 186 100000000 2048 1 -2500 0 -2
+  442 187 100000000 0 1 -1250 0 -2
+  443 188 99999999 12288 1 -2500 0 -3
+  444 189 100000000 8192 1 -2500 0 -2
+  445 190 100000000 6144 1 -1250 0 -2
+  446 191 100000000 2048 1 -2500 0 -2
+  447 192 100000002 0 1 18750 0 -2
+GPSDO: FLL | 103 s | y -1.406 ppb | faze +0 ns | TIE +0 ns | kod 24980.03 | K 3.85e-11 | tau 1000 s
+GPSDO: 1PPS prijato 104, odmitnuto 0, diry 0, roztrzena cteni 0 | FLL okno 64 s | sawtooth -q (rozptyl ns2: bez 51 / +q 209 / -q 2, rozhodnuti 1)
+GPSDO: kvalita GNSS OK | fix 3D, druzic 10, HDOP 0.9 | meze: 3D, druzic >= 5, HDOP <= 2.5 (navrat 6 / 2.0 po 30 s) | poklesu 0
+GPSDO: nejistota reference 1.408 ppb (zmereno) | ADEV faze -- | sklon faze -- | drift kodu -- | prochazka kodu -- | pred vstupem do stavu --
+GPSDO: 1PPS prvni videna hrana: PSEQ 0, 0.000 ms od startu FPGA, dalsi za 1143.423 ms
+GPSDO: start FPGA (PSEQ 1->2): interval nezmeren (STM nevidelo PSEQ 1 a 2 za sebou) -> bez vlivu na smycku
+GPSDO: tau min. -- (malo dat: 0 bodu LOCK po 10 s od zamceni/zmeny tau, potreba 180 = 30 min)
+== hotovo 20:15:13
