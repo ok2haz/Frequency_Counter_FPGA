@@ -89,8 +89,8 @@ static int apply_hysteresis(im_t *m)
         int sh = 4 * ch;
         if (!m->use_prescaled[ch])
             v |= (uint8_t)(hys_bits(m->hys[ch]) << sh);
-        else if (ch == IM_CH_A && m->hys[ch] != IM_HYS_0)
-            v |= 0x08u;                    /* HYS_C = S4 (3,5 mV); kanal D zadne nema */
+        else if (m->hys[ch] != IM_HYS_0)
+            v |= (uint8_t)(0x08u << sh);   /* HYS_C (GPB3), HYS_D (GPB7) = S4, 3,5 mV */
     }
     m->u602b = v;
     return exp602(m);

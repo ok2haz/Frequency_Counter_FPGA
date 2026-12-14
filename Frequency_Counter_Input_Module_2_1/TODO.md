@@ -11,7 +11,7 @@ Stav k 24. 11. 2026, návrh verze 5. Co se udělá, odškrtnout a dopsat datum a
 
 ## Změřit na dnešních deskách, než se kreslí modul
 
-- [ ] Úroveň Si5356 CLK_2 do 50 Ω (útlum v cestě K_CAL je navržený na odhad 1,65 V š-š).
+- [x] Úroveň Si5356 CLK_4 (J6, `gen 4`; dřívější „CLK_2“ bylo chybně) do 50 Ω (útlum v cestě K_CAL je navržený na odhad 1,65 V š-š). **Změřeno 14. 12. (HMO1002, 1 MHz): bez zakončení Vpp 3,7 V / RMS 2,3 V, do 50 Ω Vpp 1,72 V / RMS 1,12 V → amplituda 3,25 V / 1,58 V, výstupní odpor ≈ 53 Ω (model v `kcal.py` 53 Ω). Útlum beze změny.**
 - [ ] I2C2 a linky GPIO na J4 desky STM s pull-upy na přípravku (souběh s bývalými analogovými piny).
 - [ ] Typ konektoru a kabelu J4–J601 a proud kontaktů 19, 20 (modul bere 0,28 / 0,38 A při 12 V).
 
@@ -204,3 +204,7 @@ Měřeno nástrojem `kbtools.checks_schstyle` (pravidla STY, báze `KiCAD_AI_che
 - [ ] OPA140AIDBVR (U102, U202): v katalogu JLC sklad 0 — koupit u DigiKey/Mouser (ruční osazení) nebo počkat.
 - [ ] Ovladač `firmware/input_module.c`: zapojit do STM32 (I2C2 v .ioc), doplnit sweep, kalibraci, EEPROM, SCPI; ověřit na HW.
 - [ ] Schéma (až bude KiCad zavřený): doplnit LCSC (SMA C3174425, U.FL C88373), sjednotit MPN u R107/R207, R186/R286, R192/R292 na Yageo.
+- [x] Kritická validace celku (14. 12.): `firmware/input_module.c` nezapínal hysterezi kanálu D (`HYS_D` = U602 GPB7 → U211.8). Opraveno, přeloží se; na HW neověřeno.
+- [ ] `PARAMETRY.md` je zastaralý (verze 9: vstup C do kanálu B, MC100EP33, ADL5513, R172 33 ohm) — přepsat na v11, ať se podle něj nerozhoduje.
+- [ ] Deska FPGA má konektor J4 „Input_board“ s jiným zapojením (I2C sdílené s obvody desky FPGA, bez RESET/INT/ALERT). Modul patří do J4 desky STM — popsat na DPS / v `OZIVENI.md`.
+- [x] Oprava 14. 12. (platí místo řádku „Mapa J4 ověřena“): J4.7 = **PC6** (RESET expandérů), J4.8 = **PC7** (EXP_INT), J4.9 = PI8 — podle netlistu, PCB a gerberů desky STM. PH14 na J4 není. `FIRMWARE.md` opraveno.

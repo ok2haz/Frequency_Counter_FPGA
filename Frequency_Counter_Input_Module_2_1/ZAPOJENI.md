@@ -206,7 +206,7 @@ RTADJ 18 kΩ (R333; DS tab. 4, 50–900 MHz, od 1,8 GHz 8 kΩ), vstup INHI přes
 Ss složku a pomalý průběh A, B měří prahový sweep
 (funguje i na DC), samostatný kanál ADC na to není potřeba.
 
-**K_CAL:** beze změny z v5: J105 SMA ← Si5356 CLK_2 → 10 nF → π 6 dB → dělič 3× 16,5 Ω → K106 a K206, vedení stejně dlouhá.
+**K_CAL:** beze změny z v5: J105 SMA ← Si5356 CLK_4 (J6 desky FPGA, `gen 4`) → 10 nF → π 6 dB → dělič 3× 16,5 Ω → K106 a K206, vedení stejně dlouhá.
 
 ## List 8: napájení
 

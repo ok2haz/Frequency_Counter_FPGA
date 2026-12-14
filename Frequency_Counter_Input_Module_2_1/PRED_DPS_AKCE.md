@@ -63,7 +63,7 @@ Kdo: **[ty]** = rozhodnutí, měření nebo nákup na tvé straně, **[já]** = 
 
 ## B. Měření na stávajících deskách [ty] (ř. 7, 9, 14–16)
 
-- [ ] **B1** Úroveň Si5356 CLK_2 do 50 Ω (š-š) → potvrdí útlum π článku v cestě K_CAL (navržen na odhad 1,65 V š-š).
+- [x] **B1** Úroveň Si5356 CLK_4 (J6 desky FPGA, `gen 4`) do 50 Ω (š-š), 1 MHz → potvrdí útlum π článku v cestě K_CAL (navržen na odhad 1,65 V š-š). **Změřeno 14. 12. (HMO1002, 1 MHz): bez zakončení Vpp 3,7 V / RMS 2,3 V, do 50 Ω Vpp 1,72 V / RMS 1,12 V → amplituda 3,25 V / 1,58 V, výstupní odpor ≈ 53 Ω (model v `kcal.py` 53 Ω). Útlum beze změny.**
 - [ ] **B2** I2C2 a linky GPIO na J4 desky STM s pull-upy na přípravku (souběh s bývalými analogovými piny).
 - [ ] **B3** Kabel J4–J601 a proud kontaktů 19, 20 (modul bere 0,28 / 0,38 A při 12 V).
 - [ ] **B4** Strop vstupního pinu FPGA nad 200 MHz (se 120 Ω i 1 kΩ) → podklad pro A6 (A/B nad 300 MHz).

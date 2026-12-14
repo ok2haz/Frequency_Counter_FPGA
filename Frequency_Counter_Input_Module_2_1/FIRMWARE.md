@@ -47,7 +47,7 @@ a `ZAPOJENI.md`. Zvlášť neplatí: bistabilní relé, pulzy SET/RST 30 ms, K10
 - **ADS1115**: AIN0 detektor A, AIN1 detektor B, AIN2 detektor C, AIN3 hlídání +5V3 (dělič 1 : 2).
 - **Filtr 97 kHz**: s filtrem povolit jen kmitočet/periodu (zpoždění RC), interval a korekci zpoždění zakázat.
 - **Slabý signál**: podle detektoru varovat, že přesnost jednorázového času je omezena jitterem.
-- **K_CAL**: vždy s 50 Ω a ×1; generátor Si5356 CLK_2 po dobu K_CAL obsadit a pak vrátit nastavení uživatele.
+- **K_CAL**: vždy s 50 Ω a ×1; generátor Si5356 CLK_4 po dobu K_CAL obsadit a pak vrátit nastavení uživatele.
 - **Vybraný vstup C (C_SEL = 1) / D (D_SEL = 1)** (audit 29. 11. N2): komparátor A / B zaparkovat — TH_A (TH_B) = +0,5 V a K106 (K206) na CAL bez signálu, aby A nekmital do rozpojeného kontaktu K107 a nepronikal přes jeho kapacitu do LMK00804B. Po návratu na A obnovit práh a K106.
 - **Nevybraný vstup C**: TH_C = +0,5 V, RST_C16 = 0 (aktivní L u SY89874U; bez přepínání na GHz vedle kanálu A); TH_C = +0,5 V i v EEPROM MCP4728.
 - **Detektor A, B**: v 50 Ω zobrazit dBm, v 1 MΩ V š-š; vždy zohlednit ÷10. ADS1115: AIN0 det. A, AIN1 det. B, AIN2 det. C, AIN3 +5V3.
@@ -148,7 +148,7 @@ a `INPut[n]:HYSTeresis:AUTO ON|OFF`; na displeji u prahu a hystereze značka „
 - **Nepoužité vývody expandérů:** po resetu jsou MCP23017 vstupy bez pull-upu (plavou). Při inicializaci nastavit U603 GPA1–GPA3
   a GPB0–GPB7 jako výstupy v log. 0 (IODIR = 0, OLAT = 0); od 28. 11. jen U603 GPB7 (DIV piny OLAT = 1, GPB0–3 jsou vstupy PG; viz mapa U603 výše).
   GPA7 a GPB7 jsou u MCP23017 jen výstupy (DS20001952); použité jsou jako výstupy (U602 GPA7 = REL_X1_B, GPB7 = HYS_D, U603 GPA7 = OE_OUT).
-- **J601 pin 9:** na dnešní desce STM (rev. 2.0, netlist KiCadu) je J4.9 **GND**, PI8 = /FLT USB-C platí až pro plánovanou rev. 2.1
+- **J601 pin 9:** v netlistu i gerberech desky STM je J4.9 síť **PI8** (oprava 14. 12.; dřívější „GND“ neplatí), PI8 = /FLT USB-C platí pro rev. 2.1
   (STATUS #387). Modul pin 9 nepřipojuje, takže je to bezpečné pro obě revize; firmware na něm nic nečeká.
 - **OE LMK00804B:** pull-down zesílen na 4,7 kΩ (vnitřní pull-up 51 kΩ, IIL až 150 µA): bez zápisu `OE_OUT` = 1 jsou výstupy
   spolehlivě v Hi-Z.
@@ -202,8 +202,8 @@ Nic z toho zatím není v kódu. Dnešní stav: SCPI `INPut[n]:` vrací −241 (
 
 | Pin J4 | Síť | Směr | Funkce |
 |---|---|---|---|
-| 7 | TIM3_CH2 | výstup | RESET̅ MCP23017 (klid H, pull-up na modulu) |
-| 8 | PH14 | vstup, EXTI sestupná | **EXP_INT** = INTB U603 (od 28. 11.): IOCON.ODR = 1 (otevřený kolektor; pull-up 10 kΩ R606 a 1 kΩ R626 na modulu), GPINTENB = 0x0F (PG_5V3…PG_B), INTCONB = 0 (přerušení při každé změně); v obsluze přečíst INTCAPB a GPIOB, tím se INT uvolní. PG se dál čte i periodicky (kontrola) |
+| 7 | PC6 (síť TIM3_CH1) | výstup | RESET̅ MCP23017 (klid H, pull-up na modulu) |
+| 8 | PC7 (síť TIM3_CH2) | vstup, EXTI sestupná | **EXP_INT** = INTB U603 (od 28. 11.): IOCON.ODR = 1 (otevřený kolektor; pull-up 10 kΩ R606 a 1 kΩ R626 na modulu), GPINTENB = 0x0F (PG_5V3…PG_B), INTCONB = 0 (přerušení při každé změně); v obsluze přečíst INTCAPB a GPIOB, tím se INT uvolní. PG se dál čte i periodicky (kontrola) |
 | 11 | PA6 | vstup, EXTI | ALERT/RDY ADS1115 (otevřený kolektor, pull-up na modulu) |
 | 9 | PI8 | — | nepoužívat (rev. 2.1: USB-C) |
 | 3–6, 12, 13, 16, 17, 18 | SPI3, ADC1_INP5, DAC1_OUT1 (PA4), USART2, +5V | — | od v11 **nepřipojeny** (modul tam nic nevede); PG zdrojů jsou v U603, LDAC MCP4728 je na GND |
@@ -261,7 +261,7 @@ Nic z toho zatím není v kódu. Dnešní stav: SCPI `INPut[n]:` vrací −241 (
 
 ## 9. Kalibrace přes K_CAL
 
-- Si5356 CLK_2 (dnešní `gen 2`) → J105. KCAL = 1, oba kanály stejně nastavené.
+- Si5356 CLK_4 (`gen 4`, J6 desky FPGA) → J105. KCAL = 1, oba kanály stejně nastavené.
 - **Nula A–B:** interval A→B pro každé nastavení, uložit posun.
 - **Matice zpoždění:** impedance × útlum × sklon × hystereze, vztaženo k referenční cestě.
 - **Kalibrace TDC přes vstupní cestu** (postup #347): kmitočet nesoudělný se 100 MHz (např. 11,603104 MHz jako `tdc cal gen`).
