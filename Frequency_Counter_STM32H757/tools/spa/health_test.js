@@ -7,10 +7,10 @@ function check(c, m) { if (c) console.log('  ok     ' + m); else { console.log('
 const body = `
   var out={};
   var ok={spi_ok:true,signal_lost:false,running:true,sim:false,warmup:false,sys_level:0,selftest:1,tdc_lvl_a:0,tdc_lvl_b:0,
-          gpsdo:{state:3,why:0},gps:{fix_mode:3,num_sat:9},ref_ppb_x100:40};
+          gpsdo:{state:'LOCK',why:0},gps:{fix_mode:3,num_sat:9},ref_ppb_x100:40};
   window.healthDraw(ok);
   out.scOk=byId['hSc'].textContent; out.liOk=byId['hLi'].innerHTML;
-  var bd=JSON.parse(JSON.stringify(ok)); bd.spi_ok=false; bd.gpsdo.state=4; bd.tdc_lvl_a=2; bd.gps.fix_mode=1;
+  var bd=JSON.parse(JSON.stringify(ok)); bd.spi_ok=false; bd.gpsdo.state='HOLD'; bd.tdc_lvl_a=2; bd.gps.fix_mode=1;
   window.healthDraw(bd);
   out.scBad=byId['hSc'].textContent; out.lvBad=byId['hSc'].getAttribute('data-l'); out.liBad=byId['hLi'].innerHTML; out.ev=byId['hEv'].innerHTML;
   out.ageTxt=byId['hAge'].textContent;

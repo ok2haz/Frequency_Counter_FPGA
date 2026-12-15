@@ -3764,17 +3764,17 @@ pollStab(); setInterval(function(){ pollStab(); drawStab(); if(zoom) drawZoom();
   function ev(txt,lvl){ evs.unshift({t:Date.now(),x:txt,l:lvl}); if(evs.length>40) evs.pop(); }
   function note(key,val,txt,lvl){ if(prev[key]!==undefined&&prev[key]!==val) ev(txt,lvl); prev[key]=val; }
   function reasons(s){
-    var r=[], g=s.gpsdo, gp=s.gps;
+    var r=[], g=s.gpsdo, gp=s.gps, gi=g?GS.indexOf(g.state):-1;   /* server posila stav JAKO TEXT (OFF/WAIT/FLL/LOCK/HOLD) */
     function add(l,x,sec){ r.push({l:l,x:x,s:sec}); }
     if(s.spi_ok===false) add(2,'Neni spojeni s FPGA (SPI)','sys');
     else if(s.signal_lost) add(1,'FPGA nehlasi vstupni signal','prehled');
     if(s.sim) add(1,'EMULACE (fpgasim), ne mereni','prehled');
     if(s.running===false) add(1,'Mereni je zastavene','prehled');
     if(g){
-      if(g.state===3) {}
-      else if(g.state===2) add(1,'Smycka GPSDO: rozbeh (FLL)','gpsdo');
-      else if(g.state===4) add(1,'Holdover: 1PPS chybi, drzi se posledni kod','gpsdo');
-      else add(1,'Smycka GPSDO '+GS[g.state||0]+(WHY[g.why]?' ('+WHY[g.why]+')':''),'gpsdo');
+      if(gi===3) {}
+      else if(gi===2) add(1,'Smycka GPSDO: rozbeh (FLL)','gpsdo');
+      else if(gi===4) add(1,'Holdover: 1PPS chybi, drzi se posledni kod','gpsdo');
+      else add(1,'Smycka GPSDO '+(g.state||'?')+(WHY[g.why]?' ('+WHY[g.why]+')':''),'gpsdo');
     }
     if(gp&&(gp.fix_mode<3)) add(gp.fix_mode<2?2:1,'GPS bez 3D fixu (druzic '+(gp.num_sat||0)+')','gps');
     var tl=Math.max(s.tdc_lvl_a||0,s.tdc_lvl_b||0);
@@ -3791,7 +3791,7 @@ pollStab(); setInterval(function(){ pollStab(); drawStab(); if(zoom) drawZoom();
     var lv=b?2:(w?1:0), e=document.getElementById('hSc');
     e.textContent=sc; e.setAttribute('data-l',lv);
     document.getElementById('hLi').innerHTML=r.length?r.map(function(x){return "<a href='#"+x.s+"' data-l='"+x.l+"'><i></i><span>"+esc(x.x)+"</span></a>";}).join(''):"<a href='#gpsdo' data-l='0'><i></i><span>Vse v poradku</span></a>";
-    var g=s.gpsdo||{}, st=(g.state===undefined)?-1:g.state;
+    var g=s.gpsdo||{}, st=GS.indexOf(g.state);
     var ref=(s.ref_ppb_x100!==undefined&&s.ref_ppb_x100!==null)?(s.ref_ppb_x100/100).toFixed(2)+' ppb':'--';
     document.getElementById('hAge').textContent='GPSDO '+(st>=0?GS[st]:'--')+' | ref. '+ref;
     /* zmeny stavu -> udalosti */
