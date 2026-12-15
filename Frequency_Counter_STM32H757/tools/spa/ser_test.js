@@ -28,7 +28,7 @@ function tail(k){ var a=H[k]; return a.slice(Math.max(0,a.length-win)); }
 function src(k){ return tail(k); }
 `;
 const code = pre
-  + grab('clean') + '\n' + grab('niceStep') + '\n' + grab('niceAxis') + '\n' + grab('span') + '\n'
+  + grab('clean') + '\n' + grab('niceStep') + '\n' + grab('niceAxis') + '\n' + grab('span') + grab('robSpan') + '\n'
   + 'function stats(a){return null;}\n'
   + grab('hidOn') + '\n' + grab('togSer') + '\n' + grab('spec') + '\n'
   + 'function legSync(){}\n'
