@@ -211,8 +211,34 @@ static int udp_out(const ipc_target_t *t, const char *data, unsigned n)
     return e == ERR_OK;
 }
 
+/* Kmitocet po kanalech: snapshot nese jen POSLEDNI ramec (A nebo B podle `channel_id`), pri mereni obou kanalu se strida. Proto se
+ * kazdy ramec zapise k svemu kanalu (cteni snapshotu ~50x/s se seqlockem) a sluzby pak publikuji `freq_a_hz` i `freq_b_hz`. */
+static int64_t  s_fv[2];                 /* kmitocet x 1e7 */
+static uint32_t s_fv_seq[2], s_fv_ms[2];
+static uint8_t  s_fv_ok[2];
+static void chan_track(void)
+{
+    static uint32_t s_t;
+    uint32_t now = HAL_GetTick();
+    if ((uint32_t)(now - s_t) < 20u) return;
+    s_t = now;
+    uint32_t q1 = g_ipc.snap.seq;
+    if ((q1 & 1u) || g_ipc.snap.magic != IPC_MAGIC) return;
+    IPC_DMB();
+    uint32_t sm = g_ipc.snap.seq_meas, valid = g_ipc.snap.sens_valid;
+    uint8_t ch = g_ipc.snap.channel_id;
+    double fh = g_ipc.snap.freq4_hz; uint64_t fx = g_ipc.snap.freq4_x100000, f2 = g_ipc.snap.freq16_x100000;
+    IPC_DMB();
+    if (g_ipc.snap.seq != q1 || ch > 1u || !(valid & IPC_V_FREQ)) return;
+    if (s_fv_ok[ch] && s_fv_seq[ch] == sm) return;
+    s_fv[ch] = (fh > 0.0) ? (int64_t)(fh * 1e7 + 0.5) : (int64_t)(fx * 100u);
+    s_fv_seq[ch] = sm; s_fv_ms[ch] = now; s_fv_ok[ch] = 1u;
+    /* druhy kanal ze SEKUNDARNIHO slotu ramce (`freq16_x100000`, jmeno historicke): plati jen s IPC_V_DIV16, 5 desetin */
+    if ((valid & IPC_V_DIV16) && f2 != 0u) { const unsigned o = 1u - ch; s_fv[o] = (int64_t)(f2 * 100u); s_fv_seq[o] = sm; s_fv_ms[o] = now; s_fv_ok[o] = 1u; }
+}
+
 typedef struct { const char *k; int64_t v; uint8_t dec; } metric_t;
-#define MET_N 14u
+#define MET_N 16u
 static unsigned collect(const ipc_snapshot_t *s, metric_t *m)
 {
     unsigned n = 0;
@@ -221,6 +247,8 @@ static unsigned collect(const ipc_snapshot_t *s, metric_t *m)
         int64_t f = (s->freq4_hz > 0.0) ? (int64_t)(s->freq4_hz * 1e7 + 0.5) : (int64_t)(s->freq4_x100000 * 100u);
         m[n++] = (metric_t){ "freq_hz", f, 7 };
     }
+    for (unsigned c = 0; c < 2u; c++)        /* posledni znamy kmitocet kazdeho kanalu (starsi nez 10 s se nevypisuje) */
+        if (s_fv_ok[c] && (uint32_t)(s_now - s_fv_ms[c]) < 10000u) m[n++] = (metric_t){ c ? "freq_b_hz" : "freq_a_hz", s_fv[c], 7 };
     if (v & IPC_V_T_OCXO)  m[n++] = (metric_t){ "t_ocxo", s->t_ocxo_c100, 2 };
     if (v & IPC_V_T_BOARD) m[n++] = (metric_t){ "t_board", s->t_board_c100, 2 };
     if (v & IPC_V_T_MCU)   m[n++] = (metric_t){ "t_mcu", s->t_mcu_c100, 2 };
@@ -298,7 +326,8 @@ static int mq_pub(const char *topic, const char *pay, unsigned plen, int retain)
 
 typedef struct { const char *key, *name, *unit, *dcl; } ha_t;
 static const ha_t HA[] = {
-    { "freq_hz",   "Kmitocet",        "Hz",  "frequency" },
+    { "freq_a_hz", "Kmitocet kanal A", "Hz",  "frequency" },
+    { "freq_b_hz", "Kmitocet kanal B", "Hz",  "frequency" },
     { "t_ocxo",    "Teplota OCXO",    "\xC2\xB0""C", "temperature" },
     { "t_board",   "Teplota desky",   "\xC2\xB0""C", "temperature" },
     { "vc_mv",     "OCXO Vc",         "mV",  "voltage" },
@@ -663,6 +692,7 @@ void netsvc_init(void)
 /* kazdou iteraci smycky: vystup konzole -> klient */
 void netsvc_poll(void)
 {
+    chan_track();
     if (s_tn == NULL || tn.stage != TN_SHELL) return;
     uint32_t t = g_ipc.con.tx_tail, h = g_ipc.con.tx_head;
     uint32_t avail = h - t;
