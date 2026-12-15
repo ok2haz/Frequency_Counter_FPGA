@@ -684,13 +684,6 @@ body[data-s=tabule] #t3{display:grid}
 <span><i class='k1'></i>linearni proklad (drift)</span></div>
 </div>
 
-<div class='card' id='cDual' data-sec='dual'>
-<div class='ttl'>[ DVOJKANAL ]<span class='r mono' id='stDual'>--</span></div>
-<div class='tab' id='tDual'></div>
-<div class='nrow' id='dualNote'></div>
-<div class='warnrow' id='dualWarn'></div>
-</div>
-
 <div class='card' id='cTemp' data-sec='sys'>
 <div class='ttl'>[ TEPLOTY ]<span class='zo'>klikni = detail</span><span class='r mono' id='stTemp'>--</span></div>
 <div class='cw' data-z='temp' style='--pl:56px'>
@@ -877,7 +870,7 @@ body[data-s=tabule] #t3{display:grid}
 
 <div class='cols'>
 <div class='card' id='cBig' data-sec='dual'>
-<div class='ttl'>[ VELKY KMITOCET ]<span class='r mono' id='bgSt'>--</span></div>
+<div class='ttl'>[ VELKY KMITOCET ]<span class='r mono' id='bgSt'>--</span><span class='mono' id='stDual' style='margin-left:10px;color:var(--dim)'>--</span></div>
 <div class='ctl' style='margin-bottom:10px'>
 <div class='grp'><span>REZIM</span><div class='seg' id='segBig'><button data-m='1'>JEDEN KANAL</button><button data-m='2'>DVOUKANAL</button></div></div>
 <div class='nrow' id='bgNote' style='align-self:center;margin:0'>Dvoukanalovy rezim zobrazi A i B vedle sebe a jejich rozdil; vyzaduje zapnute meceni obou kanalu (KANALY v ovladani).</div>
@@ -887,6 +880,9 @@ body[data-s=tabule] #t3{display:grid}
 <div class='bcol' id='bcolB'><div class='bk'>KANAL B</div><div class='bf mono' id='bfB' data-na='1'>--</div></div>
 </div>
 <div class='bdiff mono' id='bDiff'></div>
+<div class='tab' id='tDual'></div>
+<div class='nrow' id='dualNote'></div>
+<div class='warnrow' id='dualWarn'></div>
 </div>
 
 <div class='card' id='cDev' data-sec='mereni'>
