@@ -44,7 +44,7 @@ module.exports = function (jsPath, testBody) {
   const { document, byId } = makeEnv();
   const store = {};
   const localStorage = { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } };
-  const window = { addEventListener() {}, innerWidth: 1200, innerHeight: 800, matchMedia: () => ({ matches: false, addEventListener() {} }), location: { hash: '', search: '' } };
+  const window = { addEventListener() {}, scrollTo() {}, innerWidth: 1200, innerHeight: 800, matchMedia: () => ({ matches: false, addEventListener() {} }), location: { hash: '', search: '' } };
   const fetch = () => Promise.resolve({ ok: false, json: () => Promise.resolve(null), text: () => Promise.resolve('') });
   function EventSource() { this.close = () => {}; }
   const names = ['document', 'window', 'localStorage', 'fetch', 'EventSource', 'setInterval', 'setTimeout', 'clearInterval', 'clearTimeout',
