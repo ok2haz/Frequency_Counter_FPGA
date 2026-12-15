@@ -67,3 +67,12 @@ Overeno na desce po flashi obou bank: `/api/sys`, `/metrics`, IPC 33, stranka 20
 Nehotovo: MEAS:TINT?/PWID?, Si5356 generator, staticka IP, graf kalibrace TDC (IPC faze 4); MQTT+HA, Influx, NTP, relace, zaznam zapisu (faze 5);
 heatmapa, canvas, vlastni usporadani karet, mini grafy v hlavickach, kruhovy graf druzic, vodoznak min/max, plynule cislice, lazy-load detailu.
 Pozn.: commit 16ce228 omylem obsahuje i web soubory a IDE .settings (pridano `git add -A`).
+
+## Stav 2026-12-15 (odpoledne)
+
+- Zalozka DVOUKANAL hned za PREHLEDEM (jen karta Velky kmitocet, kmitocty A/B pod sebou pres celou radku, tabulka dvojkanalu uvnitr).
+- Allan vedle spektrogramu, mensi hlavni kmitocet, teploty s puvodnim sloupcem os.
+- Ovladani mereni (RUN/STOP, BRANA, VSTUP, KANALY) v hero pod kmitoctem; zbytek zustal v karte OVLADANI.
+- GPS: kruhovy graf souhvezdi; budik KVALITA GPSDO.
+- Chybi: heatmapa, mini grafy v hlavickach, vodoznak min/max, plynule cislice, drag karet, canvas; faze 4 (MEAS:TINT?/PWID?, Si5356, static IP, TDC graf), faze 5.
+- Vzhled stale nevidet v prohlizeci (rozsireni Chrome nepripojene).
