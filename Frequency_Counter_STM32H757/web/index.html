@@ -259,6 +259,18 @@ color:var(--dim);font:12px/1 ui-monospace,Consolas,monospace;
 letter-spacing:.14em;text-transform:uppercase;background:var(--pnl2)}
 
 /* ---- ovladani ---- */
+/* ovladani primo u kmitoctu: velke cile, vystredene */
+.ctl.hctl{justify-content:center;align-items:flex-end;gap:14px 22px;margin:6px 0 12px;padding:10px 8px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.hctl .grp{align-items:center}
+.hctl .seg button{min-height:44px;min-width:46px;padding:0 14px;font-size:14px}
+.hctl .seg button.run,.hctl .seg button.stop{min-width:68px;font-weight:600}
+.hctl .grp>span{font-size:12px}
+.hctl .seg{box-shadow:0 1px 0 var(--line)}
+.seg button:active{transform:translateY(1px)}
+.seg button{transition:background .15s,color .15s}
+.hero{padding-bottom:16px}
+@media(max-width:640px){.hctl{gap:10px 12px}.hctl .seg button{min-height:46px;padding:0 10px}}
+body[data-s=tabule] .hctl{display:none}
 .ctl{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-end}
 .grp{display:flex;flex-direction:column;gap:5px}
 .grp>span{font:11px/1 ui-monospace,Consolas,monospace;letter-spacing:.12em;color:var(--dim)}
@@ -601,6 +613,18 @@ body[data-s=tabule] #t3{display:grid}
 <span id='staleTag' class='staletag'>ZASTARALE - SPOJENI NEODPOVIDA</span></div>
 <div class='freq mono' id='freq' data-na='1'>--</div>
 <div class='why' id='why'></div>
+<div class='ctl hctl' id='hctl'>
+<div class='grp'><span>MERENI</span><div class='seg' id='segRun'>
+<button class='run' data-r='1'>RUN</button><button class='stop' data-r='0'>STOP</button></div></div>
+<div class='grp'><span>BRANA</span><div class='seg' id='segGate'>
+<button data-g='0'>0,05 s</button><button data-g='1'>0,1 s</button>
+<button data-g='2'>0,25 s</button><button data-g='3'>1 s</button>
+<button data-g='4'>10 s</button><button data-g='5'>100 s</button></div></div>
+<div class='grp'><span>VSTUP</span><div class='seg' id='segChan'>
+<button data-c='0'>A</button><button data-c='1'>B</button></div></div>
+<div class='grp'><span>KANALY</span><div class='seg' id='segDual'>
+<button data-k='0'>JEDEN</button><button data-k='1'>A + B</button></div></div>
+</div>
 <div class='hgrid'>
 <div><div class='k'>PERIODA</div><div class='v' id='mPer' data-na='1'>--</div></div>
 <div><div class='k'>KANAL B</div><div class='v' id='mF16' data-na='1'>--</div></div>
@@ -632,16 +656,6 @@ body[data-s=tabule] #t3{display:grid}
 <div class='card' data-sec='prehled'>
 <div class='ttl'>[ OVLADANI ]<span class='r' id='lastUpd'></span></div>
 <div class='ctl'>
-<div class='grp'><span>MERENI</span><div class='seg' id='segRun'>
-<button class='run' data-r='1'>RUN</button><button class='stop' data-r='0'>STOP</button></div></div>
-<div class='grp'><span>BRANA</span><div class='seg' id='segGate'>
-<button data-g='0'>0,05 s</button><button data-g='1'>0,1 s</button>
-<button data-g='2'>0,25 s</button><button data-g='3'>1 s</button>
-<button data-g='4'>10 s</button><button data-g='5'>100 s</button></div></div>
-<div class='grp'><span>VSTUP</span><div class='seg' id='segChan'>
-<button data-c='0'>A</button><button data-c='1'>B</button></div></div>
-<div class='grp'><span>KANALY</span><div class='seg' id='segDual'>
-<button data-k='0'>JEDEN</button><button data-k='1'>A + B</button></div></div>
 <div class='grp'><span>OKNO GRAFU</span><div class='seg' id='segWin'>
 <button data-w='60'>1 min</button><button data-w='300'>5 min</button>
 <button data-w='900'>15 min</button><button data-w='3600'>1 h</button>
