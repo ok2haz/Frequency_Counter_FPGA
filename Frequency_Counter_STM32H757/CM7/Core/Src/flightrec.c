@@ -463,7 +463,7 @@ bool flightrec_report(void)
 /* ⚠️ Musi ukazovat na POSLEDNI polozku `errlog_kind_t` — `errlog_put` podle
  * toho odmita neznamy druh a obe pole nize se tim dimenzuji. Pri pridani
  * druhu to sem nezapomen prenest (2026-09-25: F-0156 pridal UARTFATAL). */
-#define ERRLOG_KIND_MAX     ((uint8_t)ERRLOG_K_REFINIT)
+#define ERRLOG_KIND_MAX     ((uint8_t)ERRLOG_K_ITCM)
 
 static errlog_rec_t      s_el_ring[ERRLOG_RING_N];
 static volatile uint32_t s_el_head_i, s_el_tail_i;      /* index do RAM ringu */
@@ -564,6 +564,7 @@ const char *errlog_kind_name(uint8_t kind)
     case ERRLOG_K_UARTFATAL: return "GPS!";
     case ERRLOG_K_TDC:     return "TDC";
     case ERRLOG_K_REFINIT: return "REFRST";
+    case ERRLOG_K_ITCM:    return "ITCM";
     default:               return "?";
     }
 }
@@ -1050,6 +1051,12 @@ void errlog_fmt_detail(const errlog_rec_t *r, char *buf, size_t n)
         if (r->sub == 1u) snprintf(buf, n, "flash zaneprazdnena, chyb=%lu", (unsigned long)r->a);
         else              snprintf(buf, n, "zapis selhal, chyb=%lu, seq=%lu",
                                     (unsigned long)r->a, (unsigned long)r->b);
+        break;
+    case ERRLOG_K_ITCM:
+        snprintf(buf, n, "%s: zapis do ITCM na 0x%04lX = 0x%08lX, slov %u%s",
+                 (strcmp(tag, "TEST") == 0) ? "test" : "nulovy ukazatel",
+                 (unsigned long)r->a, (unsigned long)r->b, (unsigned)r->sub,
+                 (r->sub == 255u) ? "+" : "");
         break;
     case ERRLOG_K_GPIO:
         snprintf(buf, n, "pin %s ztratil konfiguraci, celkem oprav=%lu", tag, (unsigned long)r->a);

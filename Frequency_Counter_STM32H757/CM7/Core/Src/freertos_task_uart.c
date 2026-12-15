@@ -7,6 +7,7 @@
  */
 
 #include "gpio_guard.h"
+#include "itcm_guard.h"   /* UART "itcm [test]" + radek ve `status` */
 #include "FreeRTOS.h"
 #include "task.h"
 #include "main.h"
@@ -2150,7 +2151,7 @@ void UartTask_run(void *argument)
 					  printf("     ZADNA UDALOST — encoder klidny (nebo nezapojen: konektor J2)\r\n");
 				  }
 			  else if (strcmp(RxBuffer, "help") == 0) {
-				  printf("ping | screen main | clear | version | help | ui | freq | gps | gpsraw | gps glonass|ack|gnss gps|gnss multi|survey on|survey off|nav5 stationary|nav5 auto | rtc | adcraw | stats | status | sensors [reset] | temperature | beep [on|off|test] | spi [MHz|err|poll|pins|dma] | selftest | scpi [ipc] <cmd> | datalog [on|off|erase|dump|csv] | meas reset | meas gate [on|off] | meas outlier [on|off] | allan log | fpgasim [on|off|fault] | flightrec [test] | screenshot [sd|all] | view <n> | autocal | membench | sdramlog [dump N|reset] | stacktest | eth [clk] | enc | d2ddt [0..255] | bgcheck | fbdiff | tap <0-4> | sdrtr [n] | rpipe [0-2] | dac [probe|<kod>|mv <mV>] | gpsdo [on|off|tau|kdac|test] | ref [ext|int] | fpga v3|ev|ab [zero|clear]|pw [cal|clear]|raw\r\n");
+				  printf("ping | screen main | clear | version | help | ui | freq | gps | gpsraw | gps glonass|ack|gnss gps|gnss multi|survey on|survey off|nav5 stationary|nav5 auto | rtc | adcraw | stats | status | sensors [reset] | temperature | beep [on|off|test] | spi [MHz|err|poll|pins|dma] | selftest | scpi [ipc] <cmd> | datalog [on|off|erase|dump|csv] | meas reset | meas gate [on|off] | meas outlier [on|off] | allan log | fpgasim [on|off|fault] | flightrec [test] | screenshot [sd|all] | view <n> | autocal | membench | sdramlog [dump N|reset] | stacktest | eth [clk] | enc | d2ddt [0..255] | bgcheck | itcm [test] | fbdiff | tap <0-4> | sdrtr [n] | rpipe [0-2] | dac [probe|<kod>|mv <mV>] | gpsdo [on|off|tau|kdac|test] | ref [ext|int] | fpga v3|ev|ab [zero|clear]|pw [cal|clear]|raw\r\n");
 			  }
 			  else if (strcmp(RxBuffer, "selftest") == 0) {
 				  /* Ciste-logicke unit testy (zadny HW, zadny sdileny stav) — bezpecne za
@@ -4131,6 +4132,21 @@ void UartTask_run(void *argument)
 			   * ⚠️ Cte se po 32 bitech ze zarovnane adresy: `.sdram` je Device pamet, kde by
 			   * nezarovnany pristup byl UsageFault (audit F-0012).
 			   * ⚠️ Bezi v UartTasku, ktery watchdog nehlida — `osDelay(1000)` je tu bezpecny. */
+			  /* Kanarek v ITCM (itcm_guard.h): `itcm` = stav, `itcm test` = zapis pres nulovy ukazatel
+			   * na adresu 4 -> do 1 s ho ukaze `status` a zaznamnik chyb (tag TEST). */
+			  else if (strcmp(RxBuffer, "itcm") == 0 || strcmp(RxBuffer, "itcm test") == 0) {
+			  	if (RxBuffer[4] == ' ') {
+			  		if (itcm_guard_state() != ITCM_GUARD_ON) {
+			  			printf("itcm test: hlidac nebezi\r\n");
+			  		} else {
+			  			itcm_guard_inject();
+			  			printf("itcm test: zapsano 0xDEADBEEF na 0x00000004 (jako p->pole s p == NULL);"
+			  			       " do 1 s ho ukaze `itcm`, `status` a zaznamnik chyb (test)\r\n");
+			  		}
+			  	} else {
+			  		itcm_guard_print();
+			  	}
+			  }
 			  else if (strcmp(RxBuffer, "bgcheck") == 0) {
 			  	static uint32_t bgsum[BGCHK_BLOCKS];   /* .bss, ne stack (UartTask ma 4 kB) */
 			  	const uint32_t *bg = (const uint32_t *)(const void *)screen_main_bg();
@@ -4939,6 +4955,7 @@ void UartTask_run(void *argument)
 					  		printf("GPIO HLIDAC: 0 oprav (hlida %lu pinu na GPIOA/B/C/G)\n",
 					  		       (unsigned long)gpio_guard_pin_count());
 					  	}
+					  	itcm_guard_print();   /* zapisy pres nulovy ukazatel (kanarek v ITCM) */
 					  	/* Glow se pri prekroceni stropu masky NEKRESLI a mlci — citac
 					  	 * je jediny zpusob, jak to poznat (viz glow.c). */
 					  	if (g_prim_glow_skipped)

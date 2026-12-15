@@ -3788,9 +3788,9 @@ function exportCsv(){
 }
 
 var errFrom=0, ERRN=20;
-var EKNAME={1:'BOOT',2:'CRASH',3:'I2C',4:'UART',5:'SENZOR',6:'FPGA',7:'REF',8:'ULOZ',9:'GPIO',10:'SIT',11:'NASTAV',12:'GPS!',13:'TDC',14:'REFRST'};
+var EKNAME={1:'BOOT',2:'CRASH',3:'I2C',4:'UART',5:'SENZOR',6:'FPGA',7:'REF',8:'ULOZ',9:'GPIO',10:'SIT',11:'NASTAV',12:'GPS!',13:'TDC',14:'REFRST',15:'ITCM'};
 function ekName(k){ return EKNAME[k]||'?'; }
-function ekClass(k){ return k===2?'bad':((k===1||k===11)?'dim':'warn'); }
+function ekClass(k){ return (k===2||k===15)?'bad':((k===1||k===11)?'dim':'warn'); }
 function durBeh(s){
   s=Math.floor(s); var h=Math.floor(s/3600), m=Math.floor(s/60)%60, ss=s%60;
   if(h>0) return h+'h'+(m<10?'0':'')+m+'m';

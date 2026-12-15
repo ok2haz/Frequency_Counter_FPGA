@@ -38,6 +38,7 @@
 #include "alarm.h"            /* alarm_tick — zvukovy alarm (SIGNAL_LOST/GPS) */
 #include "gpsdo.h"            /* gpsdo_tick — smycka GPSDO (STATUS #305) */
 #include "gpio_guard.h"       /* hlidac konfigurace GPIOG (PG8 SDCLK, PG11/13 ETH TX) */
+#include "itcm_guard.h"       /* kanarek v ITCM: zapisy pres nulovy ukazatel */
 #include "watchdog.h"         /* watchdog_supervise — IWDG refresh dle heartbeatu */
 #include "fpga_freq.h"        /* fpga_freq_*_selftest — run_selftests() */
 #include "screens/screen_main.h"   /* screen_main_selftest — run_selftests() */
@@ -522,6 +523,105 @@ void gpio_guard_tick(void)
     gpio_cfg_unlock();
 }
 
+/* ── Kanarek v ITCM: hlidac zapisu pres nulovy ukazatel (popis v itcm_guard.h) ── */
+#define ITCM_GUARD_WORDS  (64u * 1024u / 4u)
+
+/* volatile: prekladac nesmi z konstanty 0 odvodit nulovy ukazatel. Pristup pres nej je v C
+ * nedefinovany a GCC by ho smel nahradit instrukci `udf` (pad) nebo ho vypustit. */
+static volatile uintptr_t s_itcm_base = D1_ITCMRAM_BASE;
+static uint8_t  s_itcm_state;          /* ITCM_GUARD_* */
+static volatile uint8_t s_itcm_test;   /* 1 = pristi nalez vyrobil `itcm test` (UartTask) */
+static uint32_t s_itcm_last_ms;
+
+volatile uint32_t g_itcm_hits;
+volatile uint32_t g_itcm_words;
+volatile uint32_t g_itcm_first_addr;
+volatile uint32_t g_itcm_first_val;
+volatile uint32_t g_itcm_first_up_s;
+volatile uint32_t g_itcm_last_addr;
+volatile uint32_t g_itcm_last_up_s;
+
+/* Vzor zavisly na adrese: zapis libovolne konstanty (0, 0xFFFFFFFF, ukazatel) se od nej skoro jiste
+ * lisi. Slovo 0 ma hodnotu 0x5A5AC3A5, takze je videt i zapis nuly na adresu 0. */
+static inline uint32_t itcm_pat(uint32_t i) { return 0x5A5AC3A5u ^ (i * 0x9E3779B1u); }
+
+uint8_t itcm_guard_state(void) { return s_itcm_state; }
+
+void itcm_guard_init(void)
+{
+    volatile uint32_t *p = (volatile uint32_t *)s_itcm_base;
+    if ((SCB->ITCMCR & SCB_ITCMCR_EN_Msk) == 0u) { s_itcm_state = ITCM_GUARD_FAIL; return; }
+    for (uint32_t i = 0; i < ITCM_GUARD_WORDS; i++) p[i] = itcm_pat(i);
+    __DSB();
+    for (uint32_t i = 0; i < ITCM_GUARD_WORDS; i++) {
+        if (p[i] != itcm_pat(i)) { s_itcm_state = ITCM_GUARD_FAIL; return; }
+    }
+    s_itcm_last_ms = HAL_GetTick();
+    s_itcm_state = ITCM_GUARD_ON;
+}
+
+void itcm_guard_tick(void)
+{
+    if (s_itcm_state != ITCM_GUARD_ON) return;
+    uint32_t now = HAL_GetTick();
+    if ((uint32_t)(now - s_itcm_last_ms) < 1000u) return;
+    s_itcm_last_ms = now;
+
+    volatile uint32_t *p = (volatile uint32_t *)s_itcm_base;
+    uint32_t bad = 0, lo = 0, val = 0;
+    for (uint32_t i = 0; i < ITCM_GUARD_WORDS; i++) {
+        uint32_t v = p[i], w = itcm_pat(i);
+        if (v == w) continue;
+        if (bad == 0u) { lo = i * 4u; val = v; }
+        bad++;
+        p[i] = w;                      /* obnovit, aby byl videt i pristi zapis */
+    }
+    if (bad == 0u) return;
+
+    uint32_t up = now / 1000u;
+    g_itcm_words += bad;
+    if (g_itcm_hits == 0u) { g_itcm_first_addr = lo; g_itcm_first_val = val; g_itcm_first_up_s = up; }
+    g_itcm_last_addr = lo;
+    g_itcm_last_up_s = up;
+    g_itcm_hits++;
+    /* Do TRVALE historie: zapis pres NULL muze predchazet padu, po resetu by RAM citac zmizel. */
+    (void)errlog_put(ERRLOG_K_ITCM, (uint8_t)(bad > 255u ? 255u : bad), lo, val,
+                     s_itcm_test ? "TEST" : "NULL");
+    s_itcm_test = 0u;
+}
+
+void itcm_guard_inject(void)
+{
+    s_itcm_test = 1u;
+    *(volatile uint32_t *)(s_itcm_base + 4u) = 0xDEADBEEFu;   /* = ((struct x *)NULL)->pole na offsetu 4 */
+}
+
+void itcm_guard_print(void)
+{
+    switch (s_itcm_state) {
+    case ITCM_GUARD_ON:
+        if (g_itcm_hits == 0u) {
+            /* Vypisovat i nulu: ticho by znamenalo "nevim", tohle "zkontrolovano a cisto". */
+            printf("ITCM KANAREK: 0 zapisu pres nulovy ukazatel (hlida 64 kB od adresy 0, 1x/s)\n");
+        } else {
+            printf("ITCM KANAREK: %lu zapisu, %lu slov <== zapis pres nulovy ukazatel\n",
+                   (unsigned long)g_itcm_hits, (unsigned long)g_itcm_words);
+            printf("    prvni 0x%04lX = 0x%08lX v %lu s, posledni 0x%04lX v %lu s (uptime)\n",
+                   (unsigned long)g_itcm_first_addr, (unsigned long)g_itcm_first_val,
+                   (unsigned long)g_itcm_first_up_s, (unsigned long)g_itcm_last_addr,
+                   (unsigned long)g_itcm_last_up_s);
+        }
+        break;
+    case ITCM_GUARD_FAIL:
+        printf("ITCM KANAREK: NEHLIDA - ITCM vypnuta nebo se vzor neprecetl (ITCMCR=0x%08lX)\n",
+               (unsigned long)SCB->ITCMCR);
+        break;
+    default:
+        printf("ITCM KANAREK: jeste nezapnut\n");
+        break;
+    }
+}
+
 volatile uint32_t g_crash_cfsr = 0;   /* SCB->CFSR z posledniho HardFaultu */
 volatile uint32_t g_crash_bfar = 0;   /* SCB->BFAR = adresa, ktera fault zpusobila */
 volatile uint32_t g_crash_lr   = 0;   /* stacknute LR = odkud se skocilo (caller) */
@@ -762,6 +862,7 @@ void StartDefaultTask(void *argument)
    * ktere log vznikl. */
   errlog_init();
   errlog_boot_record();
+  itcm_guard_init();    /* kanarek v ITCM; az po errlog_init, nalez se zapisuje do zaznamniku */
   /* 🔑 Start dobehl az sem, takze pripadny predchozi `Error_Handler` uz neni
    * aktualni: vynuluj jeho priznak, aby pristi HAL chyba zase smela zkusit
    * restart. Bez toho by se resetovalo jen JEDNOU ZA ZIVOT desky (BKP prezije
@@ -799,6 +900,7 @@ void StartDefaultTask(void *argument)
      * PG11 = ETH_TX_EN -> zadny odeslany ramec). Na port sahaji obe jadra
      * neatomickym read-modify-write; hlidac to opravi a spocita. Viz gpio_guard.c. */
     gpio_guard_tick();
+    itcm_guard_tick();           /* kanarek v ITCM: zapis pres nulovy ukazatel (throttle 1 s uvnitr) */
     datalog_tick();              /* zaznam stability do W25Q DATA (throttle 10 s uvnitr) */
     errlog_tick();               /* vyliti RAM ringu chyb do W25Q ERRLOG (kratky QSPI timeout) */
     flightrec_tick();            /* flight recorder: 1x/s do RAM (do flash az pri poruse) */

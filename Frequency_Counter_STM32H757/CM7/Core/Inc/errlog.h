@@ -77,6 +77,10 @@ typedef enum {
      * VLASTNI druh a ne `sub` pod `ERRLOG_K_REF`: REF zapisuje zmenu sticky registru a pri studenem startu prijde tesne pred
      * prvnim pokusem — se sdilenou prodlevou (60 s) by re-init nikdy nezapsal (F-0155, L-0085). */
     ERRLOG_K_REFINIT = 14u,
+    /* Kanarek v ITCM nasel zapis pres nulovy ukazatel (itcm_guard.h). `a` = nejnizsi poskozena adresa,
+     * `b` = hodnota, ktera tam byla, `sub` = pocet poskozenych slov (255 = 255 a vic), tag "NULL" nebo
+     * "TEST" (UART `itcm test`). */
+    ERRLOG_K_ITCM = 15u,
 } errlog_kind_t;
 
 /* Podtypy pro ERRLOG_K_CFG (pole `sub`). */
