@@ -76,7 +76,7 @@ border:1px solid var(--line);border-radius:4px;padding:16px 14px 13px;text-align
 box-shadow:var(--sh)}
 .hlbl{font:12px/1 ui-monospace,Consolas,monospace;letter-spacing:.24em;color:var(--dim)}
 .freq{font-family:ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums;
-font-size:clamp(34px,8vw,112px);font-weight:600;line-height:1.06;color:var(--acc);
+font-size:clamp(30px,7.4vw,84px);font-weight:600;line-height:1.06;color:var(--acc);
 margin:9px 0 4px;word-break:break-all}
 .freq[data-na]{color:var(--dim)}
 /* Emulace: vyrazny pruh u headline, aby se nedala zamenit za mereni. */
@@ -414,7 +414,7 @@ letter-spacing:.06em;border-bottom:2px solid transparent;min-height:40px;display
 .tabs a:hover{color:var(--ink)}
 .tabs a[aria-current=page]{color:var(--ink);border-bottom-color:var(--acc,#ff5a63)}
 .card[data-sec]{display:none}
-body[data-s=prehled] .card[data-sec=prehled],body[data-s=mereni] .card[data-sec=mereni],
+body[data-s=prehled] .card[data-sec=prehled],body[data-s=dual] .card[data-sec=dual],body[data-s=mereni] .card[data-sec=mereni],
 body[data-s=stab] .card[data-sec=stab],body[data-s=gpsdo] .card[data-sec=gpsdo],
 body[data-s=gps] .card[data-sec=gps],body[data-s=sys] .card[data-sec=sys],
 body[data-s=nast] .card[data-sec=nast],body[data-s=konz] .card[data-sec=konz]{display:block}
@@ -505,13 +505,13 @@ body[data-off] #offb{display:block}
 
 /* ---- velky kmitocet a dvoukanalovy rezim (karta MERENI) ---- */
 .bgrid{display:grid;grid-template-columns:1fr;gap:14px}
-body[data-bm='2'] .bgrid{grid-template-columns:1fr 1fr}
+body[data-bm='2'] .bgrid{grid-template-columns:1fr}
 @media(max-width:760px){body[data-bm='2'] .bgrid{grid-template-columns:1fr}}
 body:not([data-bm='2']) #bcolB{display:none}
 .bcol{background:var(--pnl2,var(--hd));border:1px solid var(--line);border-radius:8px;padding:14px 16px;text-align:center;overflow:hidden}
 .bk{font:12px/1 ui-monospace,Consolas,monospace;letter-spacing:.2em;color:var(--dim);margin-bottom:8px}
 .bf{font:600 clamp(26px,5.2vw,64px)/1.1 ui-monospace,Consolas,monospace;color:var(--acc);white-space:nowrap;text-shadow:0 0 18px var(--glow)}
-body[data-bm='2'] .bf{font-size:clamp(20px,3.4vw,44px)}
+body[data-bm='2'] .bf{font-size:clamp(24px,5.2vw,64px)}
 .bf[data-na]{color:var(--dim);text-shadow:none}
 .bf u{font-size:.34em;color:var(--ink2);margin-left:.3em;font-weight:400;text-decoration:none}
 .bdiff{text-align:center;margin-top:12px;font:15px ui-monospace,Consolas,monospace;color:var(--ink2)}
@@ -683,7 +683,7 @@ body[data-s=tabule] #t3{display:grid}
 <span><i class='k1'></i>linearni proklad (drift)</span></div>
 </div>
 
-<div class='card' id='cDual' data-sec='prehled'>
+<div class='card' id='cDual' data-sec='dual'>
 <div class='ttl'>[ DVOJKANAL ]<span class='r mono' id='stDual'>--</span></div>
 <div class='tab' id='tDual'></div>
 <div class='nrow' id='dualNote'></div>
@@ -692,7 +692,7 @@ body[data-s=tabule] #t3{display:grid}
 
 <div class='card' id='cTemp' data-sec='sys'>
 <div class='ttl'>[ TEPLOTY ]<span class='zo'>klikni = detail</span><span class='r mono' id='stTemp'>--</span></div>
-<div class='cw' data-z='temp'>
+<div class='cw' data-z='temp' style='--pl:56px'>
 <div class='pa'>
 <svg viewBox='0 0 100 100' preserveAspectRatio='none'>
 <g id='gyTemp'></g>
@@ -808,6 +808,19 @@ body[data-s=tabule] #t3{display:grid}
 <div class='warnrow' id='aWarn'></div>
 </div>
 
+<div class='card' id='cSpec' data-sec='stab'>
+<div class='ttl'>[ SPEKTROGRAM Df ]<span class='zo'>klikni = detail</span><span class='r mono' id='stSpec'>--</span></div>
+<div class='cw' data-z='spec'>
+<div class='pa'>
+<svg viewBox='0 0 100 100' preserveAspectRatio='none'><g id='specBars'></g></svg>
+<div class='yl' id='ylSp'></div>
+<div class='nod' id='nSpec'>ceka na mereni...</div>
+</div>
+</div>
+<div class='xl' id='xlSp'></div>
+<div class='warnrow' id='spWarn'></div>
+</div>
+
 <div class='card' data-sec='mereni'>
 <div class='ttl'>[ DRIFT A OFFSET ]<span class='r mono' id='stDrift'>--</span></div>
 <div class='big'><b id='dHead' data-na='1'>--</b><span>ZA DEN</span></div>
@@ -862,7 +875,7 @@ body[data-s=tabule] #t3{display:grid}
 </div>
 
 <div class='cols'>
-<div class='card' id='cBig' data-sec='mereni'>
+<div class='card' id='cBig' data-sec='dual'>
 <div class='ttl'>[ VELKY KMITOCET ]<span class='r mono' id='bgSt'>--</span></div>
 <div class='ctl' style='margin-bottom:10px'>
 <div class='grp'><span>REZIM</span><div class='seg' id='segBig'><button data-m='1'>JEDEN KANAL</button><button data-m='2'>DVOUKANAL</button></div></div>
@@ -889,18 +902,6 @@ body[data-s=tabule] #t3{display:grid}
 <div class='warnrow' id='dvWarn'></div>
 </div>
 
-<div class='card' id='cSpec' data-sec='stab'>
-<div class='ttl'>[ SPEKTROGRAM Df ]<span class='zo'>klikni = detail</span><span class='r mono' id='stSpec'>--</span></div>
-<div class='cw' data-z='spec'>
-<div class='pa'>
-<svg viewBox='0 0 100 100' preserveAspectRatio='none'><g id='specBars'></g></svg>
-<div class='yl' id='ylSp'></div>
-<div class='nod' id='nSpec'>ceka na mereni...</div>
-</div>
-</div>
-<div class='xl' id='xlSp'></div>
-<div class='warnrow' id='spWarn'></div>
-</div>
 </div>
 
 <div class='cols'>
@@ -3893,9 +3894,9 @@ pollStab(); setInterval(function(){ pollStab(); drawStab(); if(zoom) drawZoom();
 
 /* ---- sekce, zalozky, paleta (faze 2) ---- */
 (function(){
-  var SEC=[['prehled','PREHLED'],['mereni','MERENI'],['stab','STABILITA'],['gpsdo','GPSDO'],
+  var SEC=[['prehled','PREHLED'],['dual','DVOUKANAL'],['mereni','MERENI'],['stab','STABILITA'],['gpsdo','GPSDO'],
            ['gps','GPS'],['sys','SYSTEM'],['nast','NASTAVENI'],['konz','KONZOLE']];
-  var IC={"prehled": "<rect x='3' y='3' width='7' height='7' rx='1'/><rect x='14' y='3' width='7' height='7' rx='1'/><rect x='3' y='14' width='7' height='7' rx='1'/><rect x='14' y='14' width='7' height='7' rx='1'/>", "mereni": "<path d='M3 12h3l2-6 4 12 3-9 2 3h4'/>", "stab": "<path d='M3 20V4M3 20h18'/><path d='M6 8c3 0 3 8 6 8s3-5 6-5'/>", "gpsdo": "<circle cx='12' cy='12' r='8'/><path d='M12 7v5l3 2'/>", "gps": "<circle cx='12' cy='12' r='3'/><path d='M12 2v4M12 18v4M2 12h4M18 12h4'/><circle cx='12' cy='12' r='8'/>", "sys": "<rect x='4' y='4' width='16' height='16' rx='2'/><path d='M9 1v3M15 1v3M9 20v3M15 20v3M1 9h3M1 15h3M20 9h3M20 15h3'/>", "nast": "<path d='M4 7h10M18 7h2M4 17h2M10 17h10'/><circle cx='16' cy='7' r='2'/><circle cx='8' cy='17' r='2'/>", "konz": "<path d='M4 6l6 6-6 6M12 18h8'/>"};
+  var IC={"dual": "<rect x='3' y='4' width='18' height='7' rx='1'/><rect x='3' y='13' width='18' height='7' rx='1'/>", "prehled": "<rect x='3' y='3' width='7' height='7' rx='1'/><rect x='14' y='3' width='7' height='7' rx='1'/><rect x='3' y='14' width='7' height='7' rx='1'/><rect x='14' y='14' width='7' height='7' rx='1'/>", "mereni": "<path d='M3 12h3l2-6 4 12 3-9 2 3h4'/>", "stab": "<path d='M3 20V4M3 20h18'/><path d='M6 8c3 0 3 8 6 8s3-5 6-5'/>", "gpsdo": "<circle cx='12' cy='12' r='8'/><path d='M12 7v5l3 2'/>", "gps": "<circle cx='12' cy='12' r='3'/><path d='M12 2v4M12 18v4M2 12h4M18 12h4'/><circle cx='12' cy='12' r='8'/>", "sys": "<rect x='4' y='4' width='16' height='16' rx='2'/><path d='M9 1v3M15 1v3M9 20v3M15 20v3M1 9h3M1 15h3M20 9h3M20 15h3'/>", "nast": "<path d='M4 7h10M18 7h2M4 17h2M10 17h10'/><circle cx='16' cy='7' r='2'/><circle cx='8' cy='17' r='2'/>", "konz": "<path d='M4 6l6 6-6 6M12 18h8'/>"};
   var KEY='gw-sec', cur='prehled', i, tb=document.getElementById('tabs');
   tb.innerHTML=SEC.map(function(s,k){return "<a href='#"+s[0]+"' data-s='"+s[0]+"'><svg viewBox='0 0 24 24'>"+IC[s[0]]+"</svg><span class='k'>"+(k+1)+'</span>'+s[1]+'</a>';}).join('');
   function secOf(el){ var c=el.closest?el.closest('.card[data-sec]'):null; return c?c.getAttribute('data-sec'):null; }
