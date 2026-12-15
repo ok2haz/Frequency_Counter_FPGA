@@ -5,23 +5,38 @@ Doporučené pořadí vrstev: L1 signály + RF, L2 **souvislá zem**, L3 napáje
 
 ## Síťové třídy (jsou v `.kicad_pro`)
 
-| Třída | Šířka | Mezera | Sítě |
-|---|---|---|---|
-| RF50 | 0,30 mm **[ověřit]** | 0,15 mm | vstupy od SMA po komparátor, výstupy na J102/J202, U.FL, cesta CAL |
-| DIFF | 0,25 / mezera 0,20 mm **[ověřit]** | 0,15 mm | LMH7322 → K107/K207 → LMK00804B, LMH7322 → SY89874U → K107/K207 |
-| PWR | 0,50 mm | 0,15 mm | VBUS a všechny napájecí větve |
-| Default | 0,20 mm | 0,15 mm | ostatní |
+| Třída | track_width | diff_pair_width / gap | clearance | Cílová impedance | Sítě |
+|---|---|---|---|---|---|
+| RF50 | **0,30 mm** | — | 0,15 mm | 50 Ω single-ended | vstupy od SMA po komparátor, výstupy J102/J202, U.FL, CAL |
+| DIFF | 0,18 mm | **0,18 / 0,15 mm** | 0,15 mm | 100 Ω diferenciální | ECL páry LMH7322↔SY89874U, vstup LMK00804B |
+| PWR | 0,50 mm | — | 0,15 mm | — | VBUS a všechny napájecí větve |
+| Default | 0,20 mm | 0,20 / 0,25 mm | 0,15 mm | — | ostatní |
 
-**[ověřit]:** šířky spočítej v kalkulačce impedance JLC pro zvolenou skladbu (50 Ω jednoduché vedení, resp. 50 Ω
-každý vodič páru se zakončením 100 Ω). Zdroje na webu uvádějí pro 50 Ω mikropásek 0,30 až 0,35 mm.
-Mezera 0,15 mm je nutná kvůli ploškám TDFN MADL (rozteč 0,4 mm, mezera plošek 0,18 mm).
+### Šířky pro impedanci na JLC04161H-7628 (15. 12. 2026)
+
+Skladba **JLC04161H-7628** (4 vrstvy, 1,6 mm): vnější měď, prepreg **7628 ≈ 0,2104 mm** k L2 (souvislá zem), jádro
+1,065 mm, prepreg 7628 k L3, vnější měď. εr 7628 ≈ 4,4. **RF i diff vést na L1 (nebo L4) jako mikropásek přímo nad
+zemní plochou L2** (resp. L3) — pod vedením nesmí být mezera v zemi.
+
+- **50 Ω single-ended (RF50) → 0,30 mm.** Kalkulačky pro přesně tuto skladbu dávají 0,296 mm (indierf, 1 GHz,
+  s maskou) až 0,324 mm (JITX). 0,30 mm je uprostřed → nastaveno.
+- **100 Ω diferenciální (DIFF) → šířka 0,18 mm, mezera 0,15 mm** (těsně vázaný pár, mikropásek). JITX pro tuto skladbu
+  uvádí 100 Ω při 0,172 mm / 0,15 mm; zaokrouhleno na 0,18 mm (dál od min. výrobce). Mezera 0,15 mm = společné
+  minimum (i kvůli ploškám TDFN MADL, rozteč 0,4 mm).
+
+⚠️ **Před trasováním potvrdit v kalkulačce impedance přímo na webu JLCPCB** (publikuje skladbu a εr pro objednávku) —
+čísla výše jsou z kalkulaček třetích stran a mohou se o ~5–10 % lišit podle masky a tolerance. Pokud JLC vyjde jinak,
+přepsat `track_width`/`diff_pair_*` v `.kicad_pro`. Alternativa pro diff (volně vázaný pár): každý vodič 0,30 mm
+(50 Ω) s mezerou ≥ ~0,6 mm → ~100 Ω; robustnější na toleranci mezery, ale širší — zvážit podle místa.
 
 ### Přiřazení sítí do tříd (15. 12. 2026 — do `.kicad_pro`, `netclass_patterns`)
 
 Dřív byly třídy nadefinované, ale **bez přiřazení (0 patternů)** — všechny sítě by dostaly Default. Doplněno 26 patternů:
 
 - **PWR** (11 sítí): `+*` (+2V5, +3V3, +3V3_D, +3V3_ECL, +5V3, +5V_A, +5V_B), `-5V*` (−5V_A/B), `*VBUS*` (VBUS, VBUS_F). GND je plocha, do třídy nepatří.
-- **DIFF** (12 sítí): C16_P/N (A), D16_P/N (B) = K107/K207 → SY89874U; Q/~Q LMH7322 → SY89874U (U103B, U203B); CLK/nCLK vstup LMK00804B (U108, U208). ⚠️ Q/~Q a CLK/nCLK **nemají příponu _P/_N**, takže je interaktivní router dif. párů sám nespáruje (šířku/mezeru z třídy ale dostanou); párovat ručně nebo sítě přejmenovat.
+- **DIFF** (12 sítí): C16_P/N (A), D16_P/N (B) = K107/K207 → SY89874U; Q/~Q LMH7322 → SY89874U (U103B, U203B); vstup LMK00804B (U108, U208).
+  - **15. 12.: vstup LMK přejmenován na _P/_N** — `/Komparator A/A_LMKIN_P` + `_N` (dřív `Net-(U108-CLK)/nCLK`), totéž `B_LMKIN_*` (U208). Lokální sítě → lokální návěští, ověřeno netlistem (uzly beze změny), styl 0 varování. Patterny v `.kicad_pro` aktualizované.
+  - ⚠️ **Q/~Q (LMH7322 → SY89874U) zatím BEZ _P/_N** — jsou to **mezilistové** sítě (komparator ↔ vstup_c/d), lokální návěští by je rozdělilo. Přejmenovat v GUI jako C16/D16 (hierarchická návěští): otevři `komparator_a`, klikni na vodič U103 pin 20 (Q) → přidej hierarchické návěští `A_SY_P`, pin 19 (~Q) → `A_SY_N`; totéž na listu `vstup_c` u sheet-pinu a na sheet symbolu; obdobně `komparator_b`/`vstup_d` → `B_SY_P/N`. Pak doplnit patterny do DIFF. Interaktivní router dif. párů bez _P/_N nespáruje (šířku z třídy ale dostanou).
 - **RF50** (11 sítí): úseky **u konektorů** — vstupy J101/J201/J301/J401, výstupy J102/J202, CAL J105, U.FL J103/J104/J203/J204. ⚠️ **Jen segment u konektoru, ne celá cesta „SMA → komparátor".** Mezilehlé úseky (přes L101, BUF802, relé) zůstávají Default — při trasování je doplnit do RF50 (klik na síť → Net Class), nebo potvrdit, které úseky jsou skutečně impedančně řízené.
 
 Ověřeno (15. 12.): JSON platný, všechny patterny mají shodu, GND nikde.

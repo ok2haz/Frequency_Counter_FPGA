@@ -515,9 +515,9 @@
       {
         "bus_width": 12,
         "clearance": 0.15,
-        "diff_pair_gap": 0.2,
-        "diff_pair_via_gap": 0.25,
-        "diff_pair_width": 0.25,
+        "diff_pair_gap": 0.15,
+        "diff_pair_via_gap": 0.2,
+        "diff_pair_width": 0.18,
         "line_style": 0,
         "microvia_diameter": 0.3,
         "microvia_drill": 0.1,
@@ -525,7 +525,7 @@
         "pcb_color": "rgba(0, 0, 0, 0.000)",
         "priority": 1,
         "schematic_color": "rgba(0, 0, 0, 0.000)",
-        "track_width": 0.25,
+        "track_width": 0.18,
         "tuning_profile": "",
         "via_diameter": 0.6,
         "via_drill": 0.3,
@@ -622,19 +622,19 @@
       },
       {
         "netclass": "DIFF",
-        "pattern": "Net-(U108-CLK)"
+        "pattern": "/Komparator A/A_LMKIN_P"
       },
       {
         "netclass": "DIFF",
-        "pattern": "Net-(U108-nCLK)"
+        "pattern": "/Komparator A/A_LMKIN_N"
       },
       {
         "netclass": "DIFF",
-        "pattern": "Net-(U208-CLK)"
+        "pattern": "/Komparator B/B_LMKIN_P"
       },
       {
         "netclass": "DIFF",
-        "pattern": "Net-(U208-nCLK)"
+        "pattern": "/Komparator B/B_LMKIN_N"
       },
       {
         "netclass": "RF50",
