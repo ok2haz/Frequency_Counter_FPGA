@@ -454,6 +454,7 @@ bool flightrec_report(void)
 
 #include "errlog.h"
 #include "datalog.h"      /* datalog_crc16, datalog_now_unix */
+#include "netsvc.h"       /* v34: netsvc_evt_put -- udalosti pro syslog/MQTT na CM4 */
 
 #define ERRLOG_RING_N       16u
 #define ERRLOG_COOLDOWN_MS  60000u     /* max 1 zaznam na druh a minutu */
@@ -738,6 +739,14 @@ void errlog_tick(void)
         s_el_write_off += ERRLOG_REC_SIZE;
         if (s_el_write_off >= W25Q_ERRLOG_BASE + W25Q_ERRLOG_SIZE) s_el_write_off = W25Q_ERRLOG_BASE;
         s_el_tail_i = (s_el_tail_i + 1u) % ERRLOG_RING_N;
+        {   /* v34: tatez veta jako na webu a displeji (JEDEN zdroj pravdy) jde i na CM4 -> syslog a MQTT. Jediny zapisovatel ringu = tahle funkce. */
+            char det[IPC_EVT_TXT - 20];
+            errlog_fmt_detail(&r, det, sizeof det);
+            char txt[IPC_EVT_TXT];
+            snprintf(txt, sizeof txt, "%s: %s", errlog_kind_name(r.kind), det);
+            netsvc_evt_put(r.kind, (uint8_t)((r.kind == ERRLOG_K_CRASH || r.kind == ERRLOG_K_UARTFATAL || r.kind == ERRLOG_K_ITCM) ? 3u
+                                          : (r.kind == ERRLOG_K_BOOT || r.kind == ERRLOG_K_CFG) ? 5u : 4u), r.t_unix, txt);
+        }
     }
     osMutexRelease(qspiMutexHandle);
 }

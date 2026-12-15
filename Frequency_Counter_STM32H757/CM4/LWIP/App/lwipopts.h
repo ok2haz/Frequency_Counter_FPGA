@@ -77,7 +77,8 @@ a lot of data that needs to be copied, this should be set high. */
 
 /* MEMP_NUM_TCP_PCB: the number of simultaneously active TCP
    connections. */
-#define MEMP_NUM_TCP_PCB        10
+#define MEMP_NUM_TCP_PCB        14   /* http 5 + scpi 4 + webhook 1 + telnet 1 + MQTT 1 + rezerva na TIME_WAIT */
+#define MEMP_NUM_UDP_PCB        6    /* DHCP, mDNS, NTP, odesilani (influx/syslog) + rezerva */
 
 /* MEMP_NUM_TCP_SEG: the number of simultaneously queued TCP
    segments. */

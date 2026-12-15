@@ -292,6 +292,12 @@ uint32_t datalog_now_unix(void)
     return g_rtc_synced ? datalog_text_to_unix((const char *)g_rtc_text) : 0u;
 }
 
+/* UTC kalendar -> unix [s] (pro kotvu casu NTP v rtc.c; stejny vzorec jako `datalog_text_to_unix`). */
+uint32_t datalog_unix_from_ymdhms(int y, int mo, int d, int h, int mi, int s)
+{
+    return days_from_civil(y, mo, d) * 86400u + (uint32_t)(h * 3600 + mi * 60 + s);
+}
+
 /* ── W25Q backend ─────────────────────────────────────────────────────────── */
 
 /* Probe = plny w25q_init(), NE jen JEDEC: bez initu neni zapnute 4-byte

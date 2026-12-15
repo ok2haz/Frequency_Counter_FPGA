@@ -49,6 +49,8 @@
 #include "../../../CM7/Core/Inc/scpi.h"
 #include "../../../CM7/Core/Inc/meas_present.h"   /* MP_TDC_PS / MP_REF_PPB — servírují se v /api/state */
 #include "ipc_cm4.h"
+#include "netsvc.h"       /* v34: cerna skrinka CM4 (/api/bb) */
+#include "lwip_app.h"     /* lwip_app_ip -- LXI identifikace */
 #include "scpi_tcp.h"    /* scpi_tcp_stats - vytizeni poolu spojeni v /api/state (STATUS #307) */
 #include "../../../CM7/Core/Inc/gpsdo.h"          /* GPSDO_* stavy smycky (v24 blok g_ipc.gpsdo) -- jen konstanty */
 #include "main.h"          /* HAL_GetTick */
@@ -1405,6 +1407,108 @@ static void dispatch(http_conn_t *c, const http_req_t *r)
         size_t rn = scpi_process_ctx(&ctx, &src, line, c->bodybuf, sizeof c->bodybuf - 1u);
         if (rn > 0 && rn < sizeof(c->bodybuf) - 1u) { c->bodybuf[rn++] = '\n'; }
         queue_response(c, 200, "OK", "text/plain", c->bodybuf, rn);
+        return;
+    }
+    /* v34: LXI identifikace (LXI Device Specification, kap. Identification). MDNS sluzba `_lxi._tcp` na ni odkazuje; nastroje
+     * LXI Discovery Tool / Keysight Connection Expert ji cti. Jen cteni, bez autorizace (jako /api/state). */
+    if (strcmp(r->method, "GET") == 0 && strcmp(r->path, "/lxi/identification") == 0) {
+        jbuf_t j; jinit(&j, c->bodybuf, sizeof c->bodybuf);
+        const uint32_t ip = lwip_app_ip();
+        jputf(&j, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<LXIDevice xmlns=\"http://www.lxistandard.org/InstrumentIdentification/1.0\" "
+                  "xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" "
+                  "xsi:schemaLocation=\"http://www.lxistandard.org/InstrumentIdentification/1.0 http://" "www.lxistandard.org/schemas/InstrumentIdentification/1.0/LXIIdentification.xsd\">\n"
+                  "<Manufacturer>OK2HAZ</Manufacturer>\n<Model>GPSDO-FPGA citac</Model>\n<SerialNumber>0001</SerialNumber>\n"
+                  "<FirmwareRevision>");
+        for (size_t i = 0; i < sizeof g_ipc.ext.cm7_ver && g_ipc.ext.cm7_ver[i]; i++) {
+            char ch = g_ipc.ext.cm7_ver[i];
+            if (ch == '<' || ch == '>' || ch == '&' || (unsigned char)ch < 0x20u || (unsigned char)ch > 0x7Eu) ch = '_';
+            jputf(&j, "%c", ch);
+        }
+        jputf(&j, "</FirmwareRevision>\n<ManufacturerDescription>GPSDO a dvoukanalovy reciprocni citac</ManufacturerDescription>\n"
+                  "<HomepageURL>http://gpsdo.local/</HomepageURL>\n<DriverURL>http://gpsdo.local/</DriverURL>\n"
+                  "<IPAddress>%u.%u.%u.%u</IPAddress>\n<Interface InterfaceType=\"LXI\" IPType=\"IPv4\" xsi:type=\"NetworkInformation\">\n"
+                  "<InstrumentAddressString>TCPIP::%u.%u.%u.%u::5025::SOCKET</InstrumentAddressString>\n</Interface>\n"
+                  "<LXIVersion>1.5</LXIVersion>\n</LXIDevice>\n",
+              (unsigned)(ip & 255u), (unsigned)((ip >> 8) & 255u), (unsigned)((ip >> 16) & 255u), (unsigned)(ip >> 24),
+              (unsigned)(ip & 255u), (unsigned)((ip >> 8) & 255u), (unsigned)((ip >> 16) & 255u), (unsigned)(ip >> 24));
+        if (j.ovf) { queue_text(c, 503, "Service Unavailable", "buffer\n"); return; }
+        queue_response(c, 200, "OK", "text/xml", c->bodybuf, j.used);
+        return;
+    }
+    /* v34: stav sitovych sluzeb CM4 (bez tajemstvi: heslo MQTT/webu se nikdy nevraci). */
+    if (strcmp(r->method, "GET") == 0 && strcmp(r->path, "/api/net") == 0) {
+        const volatile ipc_netst_t *n = &g_ipc.netst;
+        jbuf_t j; jinit(&j, c->bodybuf, sizeof c->bodybuf);
+        jputf(&j, "{\"flags\":%u,\"dhcp\":%u,\"static_ok\":%u,\"ntp_offset_ms\":%d,\"telnet\":{\"on\":%u,\"sess\":%lu,\"authfail\":%lu},"
+                  "\"ntp\":{\"req\":%lu,\"ok\":%lu,\"synced\":%u},\"influx\":{\"ok\":%lu,\"err\":%lu,\"period\":%u},"
+                  "\"syslog\":{\"ok\":%lu,\"err\":%lu,\"evt\":%lu,\"drop\":%lu},\"mqtt\":{\"state\":%u,\"pub\":%lu,\"conn\":%lu,\"err\":%lu,\"period\":%u},"
+                  "\"bb\":{\"cur\":%u,\"prev\":%u,\"boot\":%u}}",
+              (unsigned)g_ipc.netcfg.flags, (unsigned)g_ipc.netcfg.dhcp, (unsigned)n->static_ok, (int)g_ipc.netcfg.ntp_offset_ms,
+              (unsigned)n->telnet_on, (unsigned long)n->telnet_sess, (unsigned long)n->telnet_authfail,
+              (unsigned long)n->ntp_req, (unsigned long)n->ntp_ok, (unsigned)g_ipc.tm.valid,
+              (unsigned long)n->influx_ok, (unsigned long)n->influx_err, (unsigned)g_ipc.netcfg.influx.period_s,
+              (unsigned long)n->syslog_ok, (unsigned long)n->syslog_err, (unsigned long)n->evt_taken, (unsigned long)g_ipc.evt.dropped,
+              (unsigned)n->mqtt_state, (unsigned long)n->mqtt_pub, (unsigned long)n->mqtt_conn, (unsigned long)n->mqtt_err,
+              (unsigned)g_ipc.netcfg.mqtt.period_s, (unsigned)n->bb_cur, (unsigned)n->bb_prev, netsvc_bb_boot(0));
+        if (j.ovf) { queue_text(c, 503, "Service Unavailable", "buffer\n"); return; }
+        queue_response(c, 200, "OK", "application/json", c->bodybuf, j.used);
+        return;
+    }
+    /* v34: cerna skrinka CM4 -- vzorky po 2 s, tento beh (set=cur) a predchozi beh pred resetem (set=prev), od nejnovejsiho.
+     * Radek = [up_s, unix, freq_hz, freq_mhz, t_ocxo_c100, t_board_c100, vc_mv, y_ppt, flags, sats, gpsdo_state, cpu7, cpu4, seq]. */
+    if (strcmp(r->method, "GET") == 0 && path_is(r->path, "/api/bb")) {
+        int set = (qparam(r->path, "set", 0) != 0) ? 1 : 0;
+        long n = qparam(r->path, "n", 32); if (n < 1) n = 1; if (n > 32) n = 32;
+        long from = qparam(r->path, "from", 0); if (from < 0) from = 0;
+        unsigned total = 0;
+        (void)netsvc_bb_get(set, 0, &total);
+        jbuf_t j; jinit(&j, c->bodybuf, sizeof c->bodybuf);
+        jputf(&j, "{\"set\":%d,\"boot\":%u,\"total\":%u,\"from\":%ld,\"period_s\":2,\"r\":[", set, netsvc_bb_boot(set), total, from);
+        long cnt = 0;
+        for (; cnt < n; cnt++) {
+            const bb_rec_t *b = (const bb_rec_t *)netsvc_bb_get(set, (unsigned)(from + cnt), NULL);
+            if (b == NULL) break;
+            jputf(&j, "%s[%lu,%lu,%lu,%u,%d,%d,%u,%d,%u,%u,%u,%u,%u,%u]", cnt ? "," : "", (unsigned long)b->up_s, (unsigned long)b->unix_s,
+                  (unsigned long)b->freq_hz, (unsigned)b->freq_mhz, (int)b->t_ocxo, (int)b->t_board, (unsigned)b->vc_mv, (int)b->y_ppt,
+                  (unsigned)b->flags, (unsigned)b->sats, (unsigned)b->state, (unsigned)b->cpu7, (unsigned)b->cpu4, (unsigned)b->seq_lo);
+        }
+        jputf(&j, "]}");
+        if (j.ovf) { queue_text(c, 503, "Service Unavailable", "buffer\n"); return; }
+        queue_response(c, 200, "OK", "application/json", c->bodybuf, j.used);
+        return;
+    }
+    /* v34: export historie CM4 jako CSV po strankach (chronologicky uvnitr stranky). Zdroj = pyramida v RAM CM4 (az 30 dni, hrube),
+     * ne datalog na W25Q. `step` [s] >= 10, `n` <= 48 radku, `from` [s] pred koncem historie; dalsi (starsi) stranka = from + n*step.
+     * 204 = za koncem historie. `hdr=0` vynecha zahlavi. Klient (SPA tlacitko, tools/export_csv.py) strany sklada. */
+    if (strcmp(r->method, "GET") == 0 && path_is(r->path, "/api/export.csv")) {
+        long step = qparam(r->path, "step", 60); if (step < 10) step = 10; if (step > 86400) step = 86400;
+        long n = qparam(r->path, "n", 48); if (n < 1) n = 1; if (n > 48) n = 48;
+        long from = qparam(r->path, "from", 0); if (from < 0) from = 0;
+        const uint32_t span = hp_span_s(&s_hp);
+        if ((uint32_t)from >= span) { queue_text(c, 204, "No Content", ""); return; }
+        long nmax = (long)((span - (uint32_t)from) / (uint32_t)step);
+        if (nmax < 1) { queue_text(c, 204, "No Content", ""); return; }
+        if (n > nmax) n = nmax;
+        static hp_pt_t hpx[48];
+        int hn = hp_query(&s_hp, (uint32_t)from, (uint32_t)step, (unsigned)n, hpx);
+        if (hn <= 0) { queue_text(c, 204, "No Content", ""); return; }
+        jbuf_t j; jinit(&j, c->bodybuf, sizeof c->bodybuf);
+        if (qparam(r->path, "hdr", 1) != 0) jputf(&j, "t_unix;freq_hz;freq_min_hz;freq_max_hz;t_ocxo_c;t_board_c;vc_mv;vbat_mv\n");
+        for (int i = hn - 1; i >= 0; i--) {                      /* hp_query vraci od nejnovejsiho, CSV chceme chronologicky */
+            char fb[24], lo[24], hi[24];
+            const double f = hp_get_f(&hpx[i]);
+            fmt_scpi_hz_d(f, fb, sizeof fb); fmt_scpi_hz_d(f + (double)hpx[i].dmin, lo, sizeof lo); fmt_scpi_hz_d(f + (double)hpx[i].dmax, hi, sizeof hi);
+            jputf(&j, "%lu;%s;%s;%s;", (unsigned long)hpx[i].t, fb, lo, hi);
+            const int16_t tt[2] = { hpx[i].to, hpx[i].tb };
+            for (int k = 0; k < 2; k++) {
+                if (tt[k] != HP_EMPTY16) { int ng = tt[k] < 0, v = ng ? -tt[k] : tt[k]; jputf(&j, "%s%d.%02d;", ng ? "-" : "", v / 100, v % 100); }
+                else jputf(&j, ";");
+            }
+            jputf(&j, "%u;", (unsigned)hpx[i].vc);
+            if (hpx[i].vbat) jputf(&j, "%u\n", (unsigned)hpx[i].vbat); else jputf(&j, "\n");
+        }
+        if (j.ovf) { queue_text(c, 503, "Service Unavailable", "stranka se nevesla, snizte n\n"); return; }
+        queue_response(c, 200, "OK", "text/csv; charset=utf-8", c->bodybuf, j.used);
         return;
     }
     /* v20: statistika stability z firmwaru (web kresli TYTEZ body jako displej). */

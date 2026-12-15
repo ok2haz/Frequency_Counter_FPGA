@@ -31,6 +31,11 @@ void lwip_app_process(void);
 #include "ipc_cm4.h"   /* ipc_snapshot_t */
 void lwip_app_push_tick(const ipc_snapshot_t *snap, uint32_t now);
 
+/** Nase IPv4 adresa v sitovem poradi bajtu (0 = zadna). */
+uint32_t lwip_app_ip(void);
+/** Staticka IP (en = 1; adresy v sitovem poradi bajtu) nebo zpet DHCP (en = 0). Idempotentni, volat opakovane z pomale smycky. */
+void lwip_app_set_static(int en, uint32_t ip, uint32_t mask, uint32_t gw);
+
 /* ⚠️ `lwip_app_has_ip()`/`lwip_app_ip()` odstraneny (revize 2026-08-26) — nikdo
  * je nevolal. Stav linky a IP tecou ven pres `ipc_cm4_set_net()` (viz .c). */
 

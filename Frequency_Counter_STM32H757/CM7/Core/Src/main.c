@@ -48,6 +48,7 @@
 #include "freertos_shared.h"  /* g_brightness — ulozeny jas z BKP */
 #include <string.h>        /* strncpy — g_reset_text */
 #include "usb_console.h"   /* prepinac konzole USART1 <-> USB CDC (USE_USB_CDC_CONSOLE) */
+#include "netsvc.h"        /* konzole pres sit (telnet na CM4): netsvc_con_tee */
 extern UART_HandleTypeDef huart1;
 extern I2C_HandleTypeDef hi2c4;
 extern DSI_HandleTypeDef hdsi;
@@ -745,6 +746,7 @@ extern osMutexId_t uartTxMutexHandle;
  * Prepina USE_USB_CDC_CONSOLE (usb_console.h) — vychozi 0 = USART1 jako dosud. */
 static HAL_StatusTypeDef console_send(uint8_t *buf, uint16_t n)
 {
+  netsvc_con_tee(buf, n);   /* kopie vystupu pro klienta telnetu (jen kdyz je relace prihlasena); neblokuje USB cestu */
 #if USE_USB_CDC_CONSOLE
   usb_console_tx(buf, n);
   return HAL_OK;

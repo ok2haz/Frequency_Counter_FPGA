@@ -23,6 +23,7 @@
 #include "ad5693.h"            /* g_dac_persist — kod DAC ladeni OCXO obnoveny po startu */
 #include "gps.h"              /* g_gps_cable_* — delka a rychlostni faktor anteniho koaxu */
 #include "si5356.h"           /* g_si_gen, si5356_gen_request — persist okna GENERATOR */
+#include "netsvc.h"           /* g_netsvc — persist sitovych sluzeb CM4 (v0.45.55) */
 #include <stdio.h>            /* snprintf v syscfg_storage_text */
 #include "cmsis_os2.h"         /* osMutexAcquire/Release — QSPI zamek */
 #include "FreeRTOS.h"          /* taskENTER_CRITICAL — atomicky commit g_meas_cfg (F-0197) */
@@ -166,7 +167,16 @@ typedef struct {
     uint8_t  push_ip[4];
     uint16_t push_port;
     char     push_path[APUSH_PATH_MAX];
+    /* v0.45.55: sitove sluzby CM4 (telnet, NTP, InfluxDB, syslog, MQTT). ZA koncem blobu v0.41.0..v0.45.54 (264 B): stary blob se cte dal
+     * se stejnym magicem a sluzby zustanou vypnute. Staticka IP (`net_*`) lezi uz drive v blobu. */
+    uint8_t      ns_flags;                /* IPC_NET_FL_* */
+    uint8_t      ns_pad;
+    int16_t      ns_ntp_off;              /* korekce NTP [ms] */
+    ipc_target_t ns_influx, ns_syslog, ns_mqtt;
+    char         ns_mqtt_user[16];
+    char         ns_mqtt_pass[16];
 } syscfg_blob_t;
+#define SYSCFG_BLOB_V3  264u   /* delka blobu v0.41.0 .. v0.45.54 (bez sitovych sluzeb) */
 #define SYSCFG_BLOB_V1  192u   /* delka blobu do v0.40.2 (bez generatoru) */
 #define SYSCFG_BLOB_V2  208u   /* delka blobu v0.40.3 .. v0.40.11 (bez webhooku) */
 
@@ -181,7 +191,8 @@ _Static_assert(sizeof(syscfg_blob_t) <= W25Q_STORE_MAX_BLOB,
                "syscfg blob se nevejde do jednoho sektoru W25Q (W25Q_STORE_MAX_BLOB)");
 /* `allan_dens` recykluje vycpavku (viz pole) — kdyby se layout posunul, stary blob
    by se cetl posunuty a magic se to nedozvi. Zmereno pred i po: 192 B, 184. */
-_Static_assert(sizeof(syscfg_blob_t) == 264u && offsetof(syscfg_blob_t, gen_hz) == SYSCFG_BLOB_V1 &&
+_Static_assert(sizeof(syscfg_blob_t) == 328u && offsetof(syscfg_blob_t, gen_hz) == SYSCFG_BLOB_V1 &&
+               offsetof(syscfg_blob_t, ns_flags) == SYSCFG_BLOB_V3 &&
                offsetof(syscfg_blob_t, push_en) == SYSCFG_BLOB_V2 &&
                offsetof(syscfg_blob_t, mirror_seq) == 184u &&
                offsetof(syscfg_blob_t, dac_code) == 182u &&
@@ -269,6 +280,13 @@ static void pack(syscfg_blob_t *b)
     b->push_port = g_apush_port;
     for (unsigned i = 0; i < APUSH_PATH_MAX; i++) b->push_path[i] = g_apush_path[i];
     b->push_path[APUSH_PATH_MAX - 1u] = '\0';
+    b->ns_flags   = g_netsvc.flags;
+    b->ns_ntp_off = g_netsvc.ntp_offset_ms;
+    b->ns_influx  = g_netsvc.influx;
+    b->ns_syslog  = g_netsvc.syslog;
+    b->ns_mqtt    = g_netsvc.mqtt;
+    memcpy(b->ns_mqtt_user, g_netsvc.mqtt_user, sizeof b->ns_mqtt_user);
+    memcpy(b->ns_mqtt_pass, g_netsvc.mqtt_pass, sizeof b->ns_mqtt_pass);
 }
 
 void syscfg_load(void)
@@ -300,11 +318,11 @@ void syscfg_load(void)
      * flash / stary magic znamena „nic ulozeno" (0 V), ale nedostupne uloziste
      * nesmi obnovu spustit s nulou (na rozdil od neexistujiciho kodu). */
     if (store_ok) {
-        if ((n == sizeof(b) || n == SYSCFG_BLOB_V2 || n == SYSCFG_BLOB_V1) && b.magic == SYSCFG_BLOB_MAGIC) g_dac_persist = b.dac_code;
+        if ((n == sizeof(b) || n == SYSCFG_BLOB_V3 || n == SYSCFG_BLOB_V2 || n == SYSCFG_BLOB_V1) && b.magic == SYSCFG_BLOB_MAGIC) g_dac_persist = b.dac_code;
         g_dac_persist_loaded = 1u;
     }
 
-    if ((n != sizeof(b) && n != SYSCFG_BLOB_V2 && n != SYSCFG_BLOB_V1) || b.magic != SYSCFG_BLOB_MAGIC) return;   /* prazdno/nova flash/stary magic */
+    if ((n != sizeof(b) && n != SYSCFG_BLOB_V3 && n != SYSCFG_BLOB_V2 && n != SYSCFG_BLOB_V1) || b.magic != SYSCFG_BLOB_MAGIC) return;   /* prazdno/nova flash/stary magic */
 
     /* GENERATOR: NENI v BKP -> aplikuj VZDY (jako fx/meas). Po startu ma cip vychozi mapu REGMAP (si5356_init v main),
      * zadost jen tam, kde se ulozene nastaveni lisi; zapis dela SensorsTask (vlastnik I2C1). Mimo rozsah = vychozi. */
@@ -319,7 +337,22 @@ void syscfg_load(void)
 
     /* Webhook alarmu (TODO #249): NENI v BKP -> aplikuj VZDY, ale jen z plneho blobu (starsi bloby ho nemaji = vypnuto).
      * Neplatna adresa/cesta (poskozeny blob) -> vypnuto, bez pokusu o odeslani. */
-    if (n == sizeof(b)) {
+    if (n == sizeof(b)) {   /* sitove sluzby CM4 (v0.45.55): jen z plneho blobu; neplatny cil (port 0, perioda mimo rozsah) -> vypnuto */
+        netsvc_cfg_t c;
+        memset(&c, 0, sizeof c);
+        c.flags = b.ns_flags & (IPC_NET_FL_TELNET | IPC_NET_FL_NTP | IPC_NET_FL_INFLUX | IPC_NET_FL_SYSLOG | IPC_NET_FL_MQTT);
+        c.ntp_offset_ms = (b.ns_ntp_off >= -2000 && b.ns_ntp_off <= 2000) ? b.ns_ntp_off : 0;
+        c.influx = b.ns_influx; c.syslog = b.ns_syslog; c.mqtt = b.ns_mqtt;
+        if (c.influx.port == 0u) c.flags &= (uint8_t)~IPC_NET_FL_INFLUX;
+        if (c.syslog.port == 0u) c.flags &= (uint8_t)~IPC_NET_FL_SYSLOG;
+        if (c.mqtt.port == 0u)   c.flags &= (uint8_t)~IPC_NET_FL_MQTT;
+        if (c.influx.period_s < 1u || c.influx.period_s > 3600u) c.influx.period_s = 10u;
+        if (c.mqtt.period_s < 1u || c.mqtt.period_s > 3600u)     c.mqtt.period_s = 10u;
+        memcpy(c.mqtt_user, b.ns_mqtt_user, sizeof c.mqtt_user); c.mqtt_user[sizeof c.mqtt_user - 1u] = '\0';
+        memcpy(c.mqtt_pass, b.ns_mqtt_pass, sizeof c.mqtt_pass); c.mqtt_pass[sizeof c.mqtt_pass - 1u] = '\0';
+        g_netsvc = c;
+    }
+    if (n == sizeof(b) || n == SYSCFG_BLOB_V3) {
         char ub[24 + APUSH_PATH_MAX];
         snprintf(ub, sizeof ub, "%u.%u.%u.%u:%u%s", (unsigned)b.push_ip[0], (unsigned)b.push_ip[1], (unsigned)b.push_ip[2],
                  (unsigned)b.push_ip[3], (unsigned)b.push_port, b.push_path);

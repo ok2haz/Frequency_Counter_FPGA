@@ -8,6 +8,7 @@
 
 #include "gpio_guard.h"
 #include "itcm_guard.h"   /* UART "itcm [test]" + radek ve `status` */
+#include "netsvc.h"       /* UART "net ..." + radky telnetove konzole (CM4) */
 #include "FreeRTOS.h"
 #include "task.h"
 #include "main.h"
@@ -1464,14 +1465,28 @@ void UartTask_run(void *argument)
 	   * (blokujici SD prace vyzadana z UI). S osWaitForever bezel service jen po
 	   * prijeti znaku z konzole -> tlacitka v okne SD karta jen pipla, ale nereagovala.
 	   * 50 ms = latence odezvy tlacitka; znak se stejne zpracuje hned, jak dorazi. */
-	  if (osMessageQueueGet(UartRxQueueHandle, &rxChar, NULL, 50u) == osOK) {		// cte zpravu - znak UartRxQueueHandle
+	  /* v34: radek od klienta telnetu (CM4) -- bere se jen kdyz uzivatel na USB prave nic nepise. Klient ma lokalni echo od CM4, proto se
+	   * echo Enteru nize pro tenhle radek netee do site; zbytek vystupu (odpoved prikazu) ano. */
+	  uint8_t net_line = 0u;
+	  osStatus_t rx_got = osErrorTimeout;
+	  if (RxIndex == 0u && netsvc_con_take_line(RxBuffer, RX_BUF_SIZE)) {
+		  RxIndex = (uint8_t)strlen(RxBuffer);
+		  rxChar = '\n';
+		  net_line = 1u;
+		  rx_got = osOK;
+	  } else {
+		  rx_got = osMessageQueueGet(UartRxQueueHandle, &rxChar, NULL, 50u);
+	  }
+	  if (rx_got == osOK) {		// cte zpravu - znak UartRxQueueHandle
 	      if (rxChar == '\b' || rxChar == 0x7F) {				// Vizuální smazání znaku v terminálu:
 	    	  if (RxIndex > 0) {
 	    		  RxIndex--;
 	    		  printf("\b \b");								// \b (zpět), mezera (přemazání), \b (zpět na novou pozici)
 	    	  }
 	      } else if (rxChar == '\r' || rxChar == '\n' ) {		// kdyz je Enter, bude zkoumat obsah zpravy
+	    	  if (net_line) netsvc_con_mute(1);
 	    	  printf("\n");									// Echo Enteru
+	    	  if (net_line) netsvc_con_mute(0);
 			  RxBuffer[RxIndex] = '\0';							// na konec zpravy da 0, aby fungovalo porovnavani funkci strcmp
 			  RxIndex = 0;
 
@@ -4134,6 +4149,10 @@ void UartTask_run(void *argument)
 			   * ⚠️ Bezi v UartTasku, ktery watchdog nehlida — `osDelay(1000)` je tu bezpecny. */
 			  /* Kanarek v ITCM (itcm_guard.h): `itcm` = stav, `itcm test` = zapis pres nulovy ukazatel
 			   * na adresu 4 -> do 1 s ho ukaze `status` a zaznamnik chyb (tag TEST). */
+			  /* Sitove sluzby CM4 (netsvc.h): telnet, NTP, InfluxDB, syslog, MQTT, staticka IP. */
+			  else if (strncmp(RxBuffer, "net", 3) == 0 && (RxBuffer[3] == '\0' || RxBuffer[3] == ' ')) {
+				  netsvc_uart_cmd(&RxBuffer[3]);
+			  }
 			  else if (strcmp(RxBuffer, "itcm") == 0 || strcmp(RxBuffer, "itcm test") == 0) {
 			  	if (RxBuffer[4] == ' ') {
 			  		if (itcm_guard_state() != ITCM_GUARD_ON) {
@@ -4956,6 +4975,7 @@ void UartTask_run(void *argument)
 					  		       (unsigned long)gpio_guard_pin_count());
 					  	}
 					  	itcm_guard_print();   /* zapisy pres nulovy ukazatel (kanarek v ITCM) */
+					  	netsvc_print_brief();   /* v34: sitove sluzby CM4 (podrobnosti `net`) */
 					  	/* Glow se pri prekroceni stropu masky NEKRESLI a mlci — citac
 					  	 * je jediny zpusob, jak to poznat (viz glow.c). */
 					  	if (g_prim_glow_skipped)

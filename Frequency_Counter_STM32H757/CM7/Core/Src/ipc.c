@@ -93,6 +93,12 @@ static void ipc_stamp(volatile ipc_shared_t *p)
     memset((void *)&p->gpsdo, 0, sizeof p->gpsdo);
     memset((void *)&p->push,  0, sizeof p->push);    /* v30: nastaveni se znovu publikuje ze syscfg, vysledky CM4 zacinaji od nuly */
     memset((void *)&p->raw,   0, sizeof p->raw);     /* v26: handshake, vynulovany = zadny pozadavek (jako log/errlog) */
+    /* v34: `netcfg`/`evt`/`tm` pise jen CM7, `con` obe jadra (vynulovany = zadna relace, CM4 `attached` potvrzuje kazdy tik).
+     * Blok `netst` vlastni CM4 a nuluje si ho sama -- stejne pravidlo jako u `cm4` (audit F-0017). */
+    memset((void *)&p->netcfg, 0, sizeof p->netcfg);
+    memset((void *)&p->con,   0, sizeof p->con);
+    memset((void *)&p->evt,   0, sizeof p->evt);
+    memset((void *)&p->tm,    0, sizeof p->tm);
     p->snap.magic   = IPC_MAGIC;
     p->snap.version = (uint16_t)IPC_VERSION;
     p->snap.size    = (uint16_t)sizeof(ipc_snapshot_t);
@@ -1133,3 +1139,350 @@ _Static_assert((int)SCPI_V_GPS     == (int)IPC_V_GPS,     "SCPI/IPC bit GPS se r
 /* ⚠️ `ipc_scpi_src_from_snap` se PRESTEHOVALA do `ipc_scpi.c` — je to cista funkce
  * (snapshot -> scpi_src_t) a linkuje se do OBOU jader, aby CM4 i testovaci cesta
  * `scpi ipc` na CM7 pouzivaly doslova tentyz kod a nemohly se rozejit. */
+
+
+/* ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ * v34 (2026-12-15): SITOVE SLUZBY CM4 -- strana CM7 (popis a API v netsvc.h)
+ * CM7 sluzby jen nastavuje a krmi daty; provozuje je CM4 (lwIP). Nastaveni jde seqlockem `netcfg`, vysledky se vraci v `netst`.
+ * ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
+#include "netsvc.h"
+#include "main.h"             /* HAL_GetTick, TIM5 */
+#include <stdio.h>
+#include <stdlib.h>
+
+netsvc_cfg_t g_netsvc = {
+    .flags = 0u, .ntp_offset_ms = 0,
+    .influx = { {0, 0, 0, 0}, 8089u, 10u },     /* InfluxDB UDP listener / Telegraf socket_listener (obvykle 8089) */
+    .syslog = { {0, 0, 0, 0}, 514u, 0u },
+    .mqtt   = { {0, 0, 0, 0}, 1883u, 10u },
+    .mqtt_user = "", .mqtt_pass = "",
+};
+
+extern osThreadId_t UartTaskHandle;                    /* freertos.c */
+
+/* Vychozi a hranice period [s]. */
+#define NETSVC_PERIOD_MIN   1u
+#define NETSVC_PERIOD_MAX   3600u
+
+void netsvc_init(void)
+{
+    /* TIM5: 32bitovy, 1 MHz (APB1 timer kernel 240 MHz, stejne jako TIM7 beeperu). Cte ho i CM4 (kotva casu pro NTP);
+     * TIM5 v `.ioc` neni pouzit. Zapnuti hodin na CM7 stoji jen tady -- CM4 si zapne svoje (C2) samo. */
+    __HAL_RCC_TIM5_CLK_ENABLE();
+    TIM5->CR1  = 0u;
+    TIM5->PSC  = 239u;
+    TIM5->ARR  = 0xFFFFFFFFu;
+    TIM5->EGR  = TIM_EGR_UG;
+    TIM5->CR1  = TIM_CR1_CEN;
+    g_ipc.tm.tim_ok = 1u;
+}
+
+/* ── nastaveni -> sdilena pamet ─────────────────────────────────────────────────────────────────────────────────────── */
+static void netcfg_publish(void)
+{
+    ipc_netcfg_t *n = (ipc_netcfg_t *)&g_ipc.netcfg;
+    g_ipc.netcfg.gen++; IPC_DMB();
+    n->dhcp  = g_net_dhcp ? 1u : 0u;
+    n->flags = g_netsvc.flags;
+    n->ntp_offset_ms = g_netsvc.ntp_offset_ms;
+    for (int i = 0; i < 4; i++) {
+        n->ip[i]   = (uint8_t)(g_net_ip   >> (24 - 8 * i));      /* g_net_* je v poradi hostu (192.168.1.100 = 0xC0A80164) */
+        n->mask[i] = (uint8_t)(g_net_mask >> (24 - 8 * i));
+        n->gw[i]   = (uint8_t)(g_net_gw   >> (24 - 8 * i));
+    }
+    memcpy(&n->influx, &g_netsvc.influx, sizeof n->influx);
+    memcpy(&n->syslog, &g_netsvc.syslog, sizeof n->syslog);
+    memcpy(&n->mqtt,   &g_netsvc.mqtt,   sizeof n->mqtt);
+    memcpy(n->mqtt_user, g_netsvc.mqtt_user, sizeof n->mqtt_user);
+    memcpy(n->mqtt_pass, g_netsvc.mqtt_pass, sizeof n->mqtt_pass);
+    IPC_DMB(); g_ipc.netcfg.gen++;
+}
+
+/* ── kotva casu pro NTP ─────────────────────────────────────────────────────────────────────────────────────────────── */
+static void tm_publish(void)
+{
+    uint32_t u = 0u, f = 0u, k = 0u;
+    int ok = rtc_time_anchor(&u, &f, &k);
+    datalog_status_t st;
+    datalog_get_status(&st);
+    g_ipc.tm.gen++; IPC_DMB();
+    g_ipc.tm.valid = ok ? 1u : 0u;
+    if (ok) { g_ipc.tm.unix_s = u; g_ipc.tm.frac_us = f; g_ipc.tm.tick_us = k; }
+    g_ipc.tm.log_records  = st.records;
+    g_ipc.tm.log_period_s = datalog_period_s();
+    IPC_DMB(); g_ipc.tm.gen++;
+}
+
+/* ── konzole pres sit ───────────────────────────────────────────────────────────────────────────────────────────────── */
+static volatile uint8_t s_con_mute;      /* 1 = vystup se netee (echo Enteru u radku, ktery uz klient vidi) */
+void netsvc_con_mute(int m) { s_con_mute = m ? 1u : 0u; }
+
+void netsvc_con_tee(const uint8_t *p, uint32_t n)
+{
+    if (!g_ipc.con.attached || s_con_mute) return;
+    const uint8_t from_uart = (osKernelGetState() == osKernelRunning) && (osThreadGetId() == UartTaskHandle);
+    uint32_t h = g_ipc.con.tx_head;
+    for (uint32_t i = 0; i < n; i++) {
+        if ((uint32_t)(h - g_ipc.con.tx_tail) >= IPC_CON_TX) {
+            g_ipc.con.tx_head = h;                         /* ukaz CM4, co uz je pripraveno, a pockej na uvolneni mista */
+            if (from_uart) {                               /* UartTask nema watchdog; ostatni tasky nikdy neceka */
+                for (uint32_t w = 0u; w < 40u && g_ipc.con.attached &&
+                                      (uint32_t)(h - g_ipc.con.tx_tail) >= IPC_CON_TX; w++) osDelay(1);
+            }
+            if ((uint32_t)(h - g_ipc.con.tx_tail) >= IPC_CON_TX) { g_ipc.con.tx_dropped++; continue; }
+        }
+        g_ipc.con.tx[h & (IPC_CON_TX - 1u)] = p[i];
+        h++;
+    }
+    IPC_DMB();
+    g_ipc.con.tx_head = h;
+}
+
+/* Prikazy, ktere po siti NEJDOU: nici hardware nebo data (viz CLAUDE.md "zakazano na desce") nebo shazuji sbernici/jadro. */
+int netsvc_cmd_denied(const char *line)
+{
+    static const char *const deny[] = { "i2cspeed", "stacktest", "qspitest", "storetest", "datalog erase", "si5356 init" };
+    for (unsigned i = 0; i < sizeof deny / sizeof deny[0]; i++) {
+        size_t l = strlen(deny[i]);
+        if (strncmp(line, deny[i], l) == 0 && (line[l] == '\0' || line[l] == ' ')) return 1;
+    }
+    return 0;
+}
+
+static char    s_cl[96];                 /* radek z klienta site, ceka na UartTask */
+static uint8_t s_cl_n, s_cl_ready;
+
+static void con_rx_pump(void)
+{
+    if (!g_ipc.con.attached) {           /* klient odpojen -> zahod, co po nem zbylo (radek by se provedl naslepo) */
+        g_ipc.con.rx_tail = g_ipc.con.rx_head;
+        s_cl_n = 0u; s_cl_ready = 0u;
+        return;
+    }
+    uint32_t tl = g_ipc.con.rx_tail;
+    while (!s_cl_ready && tl != g_ipc.con.rx_head) {
+        uint8_t b = g_ipc.con.rx[tl & (IPC_CON_RX - 1u)];
+        tl++;
+        if (b == '\n') {
+            s_cl[s_cl_n] = '\0';
+            if (s_cl_n > 0u) {
+                if (netsvc_cmd_denied(s_cl)) {
+                    static const char m[] = "ERR prikaz je po siti zakazan (jen USB)\r\n";
+                    netsvc_con_tee((const uint8_t *)m, (uint32_t)sizeof m - 1u);
+                } else {
+                    s_cl_ready = 1u;
+                }
+            }
+            if (!s_cl_ready) s_cl_n = 0u;
+        } else if (b != '\r' && s_cl_n < sizeof s_cl - 1u) {
+            s_cl[s_cl_n++] = (char)b;
+        }
+    }
+    IPC_DMB();
+    g_ipc.con.rx_tail = tl;
+}
+
+int netsvc_con_take_line(char *buf, size_t n)
+{
+    if (!s_cl_ready || n == 0u) return 0;
+    size_t l = s_cl_n;
+    if (l > n - 1u) l = n - 1u;
+    memcpy(buf, s_cl, l);
+    buf[l] = '\0';
+    s_cl_n = 0u; s_cl_ready = 0u;
+    return 1;
+}
+
+/* ── udalosti pro syslog a MQTT ─────────────────────────────────────────────────────────────────────────────────────── */
+void netsvc_evt_put(uint8_t kind, uint8_t sev, uint32_t t_unix, const char *text)
+{
+    uint32_t h = g_ipc.evt.head;
+    if ((uint32_t)(h - g_ipc.evt.tail) >= IPC_EVT_N) { g_ipc.evt.dropped++; return; }
+    volatile ipc_evt_rec_t *r = &g_ipc.evt.rec[h & (IPC_EVT_N - 1u)];
+    r->t_unix = t_unix;
+    r->kind = kind;
+    r->sev  = sev;
+    size_t i = 0;
+    for (; text[i] != '\0' && i < IPC_EVT_TXT - 1u; i++) r->text[i] = text[i];
+    r->text[i] = '\0';
+    IPC_DMB();
+    g_ipc.evt.head = h + 1u;
+}
+
+/* ── hlavni tik (defaultTask) ───────────────────────────────────────────────────────────────────────────────────────── */
+void netsvc_tick(void)
+{
+    static uint32_t s_tm_ms, s_cfg_ms;
+    const uint32_t now = HAL_GetTick();
+    if ((uint32_t)(now - s_tm_ms) >= 100u)  { s_tm_ms = now;  tm_publish(); }
+    if ((uint32_t)(now - s_cfg_ms) >= 500u) { s_cfg_ms = now; netcfg_publish(); }
+    con_rx_pump();
+}
+
+/* ── UART `net ...` ─────────────────────────────────────────────────────────────────────────────────────────────────── */
+static const char *skip_sp(const char *s) { while (*s == ' ') s++; return s; }
+
+/* a.b.c.d -> 4 oktety; vraci ukazatel za posledni cislici nebo NULL. */
+static const char *parse_ip4(const char *s, uint8_t ip[4])
+{
+    for (int i = 0; i < 4; i++) {
+        if (*s < '0' || *s > '9') return NULL;
+        unsigned v = 0;
+        int dg = 0;
+        while (*s >= '0' && *s <= '9') { v = v * 10u + (unsigned)(*s - '0'); s++; if (++dg > 3) return NULL; }
+        if (v > 255u) return NULL;
+        ip[i] = (uint8_t)v;
+        if (i < 3) { if (*s != '.') return NULL; s++; }
+    }
+    return s;
+}
+
+int netsvc_parse_target(const char *s, ipc_target_t *t, uint16_t defport)
+{
+    uint8_t ip[4];
+    const char *e = parse_ip4(s, ip);
+    if (e == NULL) return 0;
+    unsigned port = defport;
+    if (*e == ':') {
+        e++;
+        if (*e < '0' || *e > '9') return 0;
+        port = 0;
+        while (*e >= '0' && *e <= '9') { port = port * 10u + (unsigned)(*e - '0'); e++; if (port > 65535u) return 0; }
+        if (port == 0u) return 0;
+    }
+    if (*e != '\0' && *e != ' ') return 0;
+    memcpy(t->ip, ip, 4);
+    t->port = (uint16_t)port;
+    return 1;
+}
+
+static uint32_t ip4_host(const uint8_t ip[4]) { return ((uint32_t)ip[0] << 24) | ((uint32_t)ip[1] << 16) | ((uint32_t)ip[2] << 8) | ip[3]; }
+
+static void print_tgt(const char *name, uint8_t flag, const ipc_target_t *t, int period)
+{
+    printf("  %-7s %s -> %u.%u.%u.%u:%u", name, (g_netsvc.flags & flag) ? "ZAP" : "VYP",
+           (unsigned)t->ip[0], (unsigned)t->ip[1], (unsigned)t->ip[2], (unsigned)t->ip[3], (unsigned)t->port);
+    if (period) printf(", perioda %u s", (unsigned)t->period_s);
+    printf("\n");
+}
+
+void netsvc_print_status(void)
+{
+    const ipc_netst_t *s = (const ipc_netst_t *)&g_ipc.netst;
+    printf("SIT SLUZBY (CM4): IP %s", g_net_dhcp ? "DHCP" : "staticka");
+    if (!g_net_dhcp)
+        printf(" %lu.%lu.%lu.%lu / %lu.%lu.%lu.%lu gw %lu.%lu.%lu.%lu (%s)",
+               (unsigned long)(g_net_ip >> 24), (unsigned long)((g_net_ip >> 16) & 255u), (unsigned long)((g_net_ip >> 8) & 255u), (unsigned long)(g_net_ip & 255u),
+               (unsigned long)(g_net_mask >> 24), (unsigned long)((g_net_mask >> 16) & 255u), (unsigned long)((g_net_mask >> 8) & 255u), (unsigned long)(g_net_mask & 255u),
+               (unsigned long)(g_net_gw >> 24), (unsigned long)((g_net_gw >> 16) & 255u), (unsigned long)((g_net_gw >> 8) & 255u), (unsigned long)(g_net_gw & 255u),
+               s->static_ok ? "uplatnena" : "CEKA na CM4");
+    printf("\n");
+    printf("  telnet  %s (TCP 23, vyzaduje povolene vzdalene ovladani %s), relace %s, prihlaseni %lu, chybne heslo %lu, zahozeno vystupu %lu B\n",
+           (g_netsvc.flags & IPC_NET_FL_TELNET) ? "ZAP" : "VYP", g_web_ctrl_en ? "-- ano" : "-- ZAKAZANO, telnet nepusti nikoho",
+           s->telnet_on ? "PRIHLASENA" : "zadna", (unsigned long)s->telnet_sess, (unsigned long)s->telnet_authfail,
+           (unsigned long)g_ipc.con.tx_dropped);
+    printf("  NTP     %s (UDP 123), korekce %d ms, dotazu %lu, odpovedi %lu, RTC %s, TIM5 %s\n",
+           (g_netsvc.flags & IPC_NET_FL_NTP) ? "ZAP" : "VYP", (int)g_netsvc.ntp_offset_ms,
+           (unsigned long)s->ntp_req, (unsigned long)s->ntp_ok,
+           g_ipc.tm.valid ? "srovnane z GPS" : "NESROVNANE", g_ipc.tm.tim_ok ? "bezi" : "stoji");
+    print_tgt("influx", IPC_NET_FL_INFLUX, &g_netsvc.influx, 1);
+    printf("          odeslano %lu, chyb %lu\n", (unsigned long)s->influx_ok, (unsigned long)s->influx_err);
+    print_tgt("syslog", IPC_NET_FL_SYSLOG, &g_netsvc.syslog, 0);
+    printf("          odeslano %lu, chyb %lu, udalosti prevzato %lu, zahozeno %lu\n", (unsigned long)s->syslog_ok,
+           (unsigned long)s->syslog_err, (unsigned long)s->evt_taken, (unsigned long)g_ipc.evt.dropped);
+    print_tgt("mqtt", IPC_NET_FL_MQTT, &g_netsvc.mqtt, 1);
+    printf("          uzivatel \"%s\", heslo %s, stav %s, zprav %lu, pripojeni %lu, chyb %lu\n", g_netsvc.mqtt_user,
+           g_netsvc.mqtt_pass[0] ? "nastaveno" : "zadne",
+           (s->mqtt_state == 2u) ? "PRIPOJENO" : (s->mqtt_state == 1u) ? "pripojuje" : (s->mqtt_state == 3u) ? "CHYBA" : "vypnuto",
+           (unsigned long)s->mqtt_pub, (unsigned long)s->mqtt_conn, (unsigned long)s->mqtt_err);
+    printf("  cerna skrinka CM4: %u vzorku v tomto behu, %u z predchoziho behu\n", (unsigned)s->bb_cur, (unsigned)s->bb_prev);
+}
+
+/* Jednoradkovy souhrn pro `status`. */
+void netsvc_print_brief(void)
+{
+    const ipc_netst_t *s = (const ipc_netst_t *)&g_ipc.netst;
+    printf("SIT SLUZBY: telnet %s%s, NTP %s (%lu/%lu), influx %s (%lu/%lu), syslog %s (%lu), mqtt %s | `net` = podrobnosti\n",
+           (g_netsvc.flags & IPC_NET_FL_TELNET) ? "ZAP" : "VYP", s->telnet_on ? " (relace)" : "",
+           (g_netsvc.flags & IPC_NET_FL_NTP) ? "ZAP" : "VYP", (unsigned long)s->ntp_ok, (unsigned long)s->ntp_req,
+           (g_netsvc.flags & IPC_NET_FL_INFLUX) ? "ZAP" : "VYP", (unsigned long)s->influx_ok, (unsigned long)s->influx_err,
+           (g_netsvc.flags & IPC_NET_FL_SYSLOG) ? "ZAP" : "VYP", (unsigned long)s->syslog_ok,
+           (g_netsvc.flags & IPC_NET_FL_MQTT) ? ((s->mqtt_state == 2u) ? "PRIPOJENO" : "ZAP") : "VYP");
+}
+
+/* net <sluzba> <ip[:port]> | on | off | period <s>; vraci 1 = zpracovano. */
+static int svc_arg(uint8_t flag, ipc_target_t *t, uint16_t defport, int has_period, const char *a)
+{
+    if (strcmp(a, "on") == 0)  { g_netsvc.flags |= flag; return 1; }
+    if (strcmp(a, "off") == 0) { g_netsvc.flags = (uint8_t)(g_netsvc.flags & ~flag); return 1; }
+    if (has_period && strncmp(a, "period ", 7) == 0) {
+        long v = strtol(skip_sp(a + 7), NULL, 10);
+        if (v < (long)NETSVC_PERIOD_MIN || v > (long)NETSVC_PERIOD_MAX) { printf("NET: perioda %u..%u s\n", NETSVC_PERIOD_MIN, NETSVC_PERIOD_MAX); return 1; }
+        t->period_s = (uint16_t)v;
+        return 1;
+    }
+    if (a[0] >= '0' && a[0] <= '9') {
+        if (!netsvc_parse_target(a, t, defport)) { printf("NET: adresa ve tvaru a.b.c.d[:port]\n"); return 1; }
+        return 1;
+    }
+    return 0;
+}
+
+void netsvc_uart_cmd(const char *args)
+{
+    const char *a = skip_sp(args);
+    int changed = 1;
+    if (a[0] == '\0') {
+        netsvc_print_status();
+        printf("pouziti: net dhcp | static <ip> <maska> <brana> | telnet on|off | ntp on|off|offset <ms> | influx|syslog|mqtt <ip[:port]>|on|off"
+               "|period <s> | mqtt user <jmeno> | mqtt pass <heslo>\n");
+        return;
+    }
+    if (strcmp(a, "dhcp") == 0) {
+        g_net_dhcp = 1u;
+    } else if (strncmp(a, "static ", 7) == 0) {
+        uint8_t ip[4], mk[4], gw[4];
+        const char *p = skip_sp(a + 7);
+        p = parse_ip4(p, ip);
+        if (p) p = parse_ip4(skip_sp(p), mk);
+        if (p) p = parse_ip4(skip_sp(p), gw);
+        if (p == NULL || ip4_host(ip) == 0u) { printf("NET: net static <ip> <maska> <brana>, napr. net static 192.168.1.50 255.255.255.0 192.168.1.1\n"); return; }
+        g_net_ip = ip4_host(ip); g_net_mask = ip4_host(mk); g_net_gw = ip4_host(gw);
+        g_net_dhcp = 0u;
+    } else if (strncmp(a, "telnet ", 7) == 0) {
+        const char *v = skip_sp(a + 7);
+        if (strcmp(v, "on") == 0)       g_netsvc.flags |= IPC_NET_FL_TELNET;
+        else if (strcmp(v, "off") == 0) g_netsvc.flags = (uint8_t)(g_netsvc.flags & ~IPC_NET_FL_TELNET);
+        else { printf("NET: net telnet on|off\n"); return; }
+    } else if (strncmp(a, "ntp ", 4) == 0) {
+        const char *v = skip_sp(a + 4);
+        if (strcmp(v, "on") == 0)       g_netsvc.flags |= IPC_NET_FL_NTP;
+        else if (strcmp(v, "off") == 0) g_netsvc.flags = (uint8_t)(g_netsvc.flags & ~IPC_NET_FL_NTP);
+        else if (strncmp(v, "offset ", 7) == 0) {
+            long o = strtol(skip_sp(v + 7), NULL, 10);
+            if (o < -2000 || o > 2000) { printf("NET: korekce -2000..2000 ms\n"); return; }
+            g_netsvc.ntp_offset_ms = (int16_t)o;
+        } else { printf("NET: net ntp on|off|offset <ms>\n"); return; }
+    } else if (strncmp(a, "influx ", 7) == 0) {
+        if (!svc_arg(IPC_NET_FL_INFLUX, &g_netsvc.influx, 8089u, 1, skip_sp(a + 7))) { printf("NET: net influx <ip[:port]>|on|off|period <s>\n"); return; }
+    } else if (strncmp(a, "syslog ", 7) == 0) {
+        if (!svc_arg(IPC_NET_FL_SYSLOG, &g_netsvc.syslog, 514u, 0, skip_sp(a + 7))) { printf("NET: net syslog <ip[:port]>|on|off\n"); return; }
+    } else if (strncmp(a, "mqtt user", 9) == 0 && (a[9] == ' ' || a[9] == '\0')) {
+        const char *v = skip_sp(a + 9);
+        if (strlen(v) >= sizeof g_netsvc.mqtt_user) { printf("NET: jmeno nejvyse %u znaku\n", (unsigned)sizeof g_netsvc.mqtt_user - 1u); return; }
+        memset(g_netsvc.mqtt_user, 0, sizeof g_netsvc.mqtt_user);
+        strcpy(g_netsvc.mqtt_user, v);                    /* prazdne = bez prihlaseni */
+    } else if (strncmp(a, "mqtt pass", 9) == 0 && (a[9] == ' ' || a[9] == '\0')) {
+        const char *v = skip_sp(a + 9);
+        if (strlen(v) >= sizeof g_netsvc.mqtt_pass) { printf("NET: heslo nejvyse %u znaku\n", (unsigned)sizeof g_netsvc.mqtt_pass - 1u); return; }
+        memset(g_netsvc.mqtt_pass, 0, sizeof g_netsvc.mqtt_pass);
+        strcpy(g_netsvc.mqtt_pass, v);
+    } else if (strncmp(a, "mqtt ", 5) == 0) {
+        if (!svc_arg(IPC_NET_FL_MQTT, &g_netsvc.mqtt, 1883u, 1, skip_sp(a + 5))) { printf("NET: net mqtt <ip[:port]>|on|off|period <s>|user <jmeno>|pass <heslo>\n"); return; }
+    } else {
+        printf("NET: neznamy podprikaz (`net` vypise napovedu)\n");
+        return;
+    }
+    if (changed) g_sys_cfg_dirty = 1;
+    netsvc_print_status();
+}

@@ -28,6 +28,8 @@
 #include <stdio.h>
 #include <string.h>
 #include "bootled.h"
+#include "netsvc.h"          /* rtc_time_anchor -- kotva UTC pro NTP na CM4 */
+#include "datalog.h"         /* datalog_unix_from_ymdhms */
 
 #define RTC_RESYNC_MS   600000u   /* re-sync z GPS kazdych 10 min (drift LSE ~ppm) */
 #define RTC_TICK_MS       1000u   /* throttle rtc_app_tick: max 1x/s */
@@ -560,6 +562,31 @@ static void rtc_try_sync(void)
    * Bez tohohle by dalsi okno namerilo skok jako obri "drift". */
   s_lse_have_ref = 0;
   s_lse_sec_prev = 0xFFu;
+}
+
+/* Kotva UTC pro NTP server na CM4 (v34): UTC okamzik z RTC + hodnota volne bezeciho TIM5 (1 MHz) ve stejnem okamziku.
+ * CM4 pri dotazu precte TIM5 a pricte uplynuly cas od kotvy, takze presnost nezavisi na tom, jak casto se kotva obnovuje.
+ * Rozliseni je dane RTC (1/256 s = 3,9 ms, prediv 127/255) a fazi NMEA vuci sekunde UTC (viz `rtc_phase_ms`, desitky az stovky ms) --
+ * proto je NTP stratum 1 jen "GPS discipline, presnost ~desitky ms" a konstantni zpozdeni jde vyrovnat `net ntp offset <ms>`.
+ * ⚠️ Volat VYHRADNE z defaultTasku (vlastni RTC registry); `HAL_RTC_GetTime` MUSI predchazet `GetDate`. Kriticka sekce drzi dvojici
+ * (TIM5, RTC) pohromade -- preruseni mezi nimi by posunulo kotvu o delku preruseni. */
+int rtc_time_anchor(uint32_t *unix_s, uint32_t *frac_us, uint32_t *tick_us)
+{
+  if (!g_rtc_synced) return 0;
+  RTC_TimeTypeDef t = {0};
+  RTC_DateTypeDef d = {0};
+  taskENTER_CRITICAL();
+  const uint32_t k = TIM5->CNT;
+  const HAL_StatusTypeDef a = HAL_RTC_GetTime(&hrtc, &t, RTC_FORMAT_BIN);
+  const HAL_StatusTypeDef b = HAL_RTC_GetDate(&hrtc, &d, RTC_FORMAT_BIN);
+  taskEXIT_CRITICAL();
+  if (a != HAL_OK || b != HAL_OK) return 0;
+  const uint32_t sf = t.SecondFraction ? t.SecondFraction : 255u;       /* SubSeconds odpocitava DOLU od SecondFraction */
+  const uint32_t frac = (uint32_t)(((uint64_t)(sf - t.SubSeconds) * 1000000u) / (sf + 1u));
+  *unix_s = datalog_unix_from_ymdhms(2000 + d.Year, d.Month, d.Date, t.Hours, t.Minutes, t.Seconds);
+  *frac_us = frac;
+  *tick_us = k;
+  return 1;
 }
 
 void rtc_app_tick(void)

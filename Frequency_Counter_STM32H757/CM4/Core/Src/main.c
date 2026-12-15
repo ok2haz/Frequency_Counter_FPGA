@@ -33,6 +33,7 @@
  * nejdriv ve slozce souboru se #include, takze cesta funguje bez ohledu
  * na tu -I. */
 #include "../../../CM7/Core/Inc/scpi.h"      /* scpi_selftest — dukaz, ze SCPI jadro na CM4 skutecne BEZI (W2) */
+#include "netsvc.h"    /* v34: sitove sluzby CM4 */
 #include "httpd_min.h" /* httpd_min_selftest — dukaz pro HTTP parser (W4) */
 /* USER CODE END Includes */
 
@@ -239,6 +240,7 @@ int main(void)
    * linky pres IPC. Bezpecne i kdyz ETH nenabehlo: rozhrani zustane "down" a modul
    * jen tise tika (viz degradace v lwip_app.c). */
   lwip_app_init();
+  netsvc_init();   /* v34: telnet/NTP/UDP/MQTT/cerna skrinka (nuluje blok netst) */
   /* ⚠️⚠️ IWDG2 ZAMERNE VYPNUTY (zmereno na HW 2026-08-13) ─────────────────────
    * Reset scope IWDG2 je **SYSTEM-WIDE, ne per-core**. Overeno primo: docasna
    * CM4, ktera po 20 s prestala krmit watchdog, shodila CELY pristroj —
@@ -294,6 +296,7 @@ int main(void)
 	   * 🔴 Driv tu stalo "obnov watchdog CM4", coz tvrdilo obranu, ktera neexistuje. */
 	  iwdg2_kick();
 	  lwip_app_process(); /* prijate ramce + lwIP timery (DHCP/ARP/TCP) + stav linky */
+	  netsvc_poll();      /* v34: most konzole (telnet) */
 	  httpd_min_poll();   /* v12: dokonci odlozene /api/log + push SSE (throttle ~20 Hz uvnitr) */
 
 	  /* ── POMALA CAST: ~5 Hz ───────────────────────────────────────────────── */
@@ -309,6 +312,7 @@ int main(void)
 		  cm4_gps  = (cm4_have && (snap.flags & IPC_F_GPS_VALID)) ? 1u : 0u;
 		  ipc_cm4_heartbeat(cm4_pct, now / 1000u);   /* posledni zmerena vlastni zatez [%] */
 		  httpd_min_hist_feed(cm4_have ? &snap : NULL, now);   /* historie v RAM CM4 pro /api/log (TODO #251) */
+		  netsvc_slow(cm4_have ? &snap : NULL, now, cm4_pct);   /* v34: telnet/NTP/influx/syslog/MQTT/cerna skrinka */
 		  lwip_app_push_tick(cm4_have ? &snap : NULL, now);   /* webhook alarmu (TODO #249) + hlidac CM7 (#250); NULL = CM7 nepublikuje */
 		  /* ⚠️ PHY ID se pri STUDENEM startu nemusi precist: LAN8742A jeste bezi
 		   * vlastni power-on reset, MDIO mlci a cteni vrati same jednicky

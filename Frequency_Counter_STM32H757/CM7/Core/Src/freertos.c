@@ -49,6 +49,7 @@
 #include "setup.h"            /* setup_selftest — sanitizace sestavy */
 #include "autocal.h"          /* autocal_selftest — verdikt self-checku */
 #include "ipc_shared.h"       /* ipc_init/publish/service/selftest — IPC CM7<->CM4 (#19/#20) */
+#include "netsvc.h"          /* v34: sitove sluzby CM4 (telnet, NTP, influx, syslog, mqtt) */
 #include "membench.h"         /* membench_selftest — vzory benchmarku pameti */
 #include "phase_noise.h"      /* pn_selftest — FFT fazovy sum L(f) (#45) */
 #include "sdram_log.h"        /* sdram_log_selftest — indexovani datove cache */
@@ -875,6 +876,7 @@ void StartDefaultTask(void *argument)
   PWR->CR1 |= PWR_CR1_DBP;
   RTC->BKP10R = 0u;
   ipc_init();   /* orazitkuj IPC snapshot v SRAM4 (magic/verze) — CM4 ho po bootu overi (#19/#20) */
+  netsvc_init();   /* v34: TIM5 (1 MHz, sdileny s CM4 jako zdroj casu pro NTP) */
   /* Blok `cm4` vlastni CM4 a nuluje si ho SAMA (`ipc_cm4_init`) — `ipc_init` uz na
    * nej nesaha, jinak by jednorazovy zapis CM4 tise smazal (audit F-0017).
    * Vyjimka je jediny pripad, kdy je DOLOZENE, ze CM4 publikovat nebude: vyprsel
@@ -907,6 +909,7 @@ void StartDefaultTask(void *argument)
     sd_export_tick();            /* SD: detekce karty + auto-unmount (LEVNY; mount/export = UartTask) */
     alarm_tick();     /* zvukovy alarm: hrana OK->SIGNAL_LOST / ztrata GPS locku (respektuje mute) */
     ipc_publish();    /* CM7 -> CM4 snapshot do SRAM4 (seqlock, event-driven uvnitr) (#19/#20) */
+    netsvc_tick();    /* v34: kotva casu pro NTP, nastaveni sitovych sluzeb, radky z telnetu */
     ipc_service();    /* zpracuj pripadne prikazy z CM4 (cmd ring) */
     ipc_datalog_service();  /* v12: obsluz pripadny pozadavek CM4 na dlouhou historii z W25Q (#6) */
     ipc_errlog_service();   /* v17: obsluz pripadny pozadavek CM4 na trvaly zaznamnik chyb z W25Q */

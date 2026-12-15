@@ -59,7 +59,7 @@ static inline uint8_t ipc_uicfg_norm(uint8_t c)
     return c;
 }
 
-#define IPC_VERSION  33u          /* v2: plna sada senzoru+kalibrace; v3 (2026-08-09): Math/limit
+#define IPC_VERSION  34u          /* v2: plna sada senzoru+kalibrace; v3 (2026-08-09): Math/limit
                                        cfg mirror ve snapshotu + IPC_CMD_CFG_SET (config sync CM4<->CM7);
                                        v4 (2026-08-13): sens_valid (maska platnosti) + t_fpga_c100;
                                        v5 (2026-08-22, F1): stav ETH linky/IP v ipc_cm4_status_t;
@@ -173,7 +173,11 @@ static inline uint8_t ipc_uicfg_norm(uint8_t c)
                                        IPC_GATE_N 5 -> 6, `scpi_gate_s` tabulka; layout `ui_cfg` beze zmeny (3b index), meni se VYZNAM indexu 3..5 ->
                                        CM4 (validuje branu, web) musi byt ze stejne verze. ⚠️⚠️ Flashnout OBE banky.
                                        v32 (2026-11-22, STATUS #392): `ipc_gpsdo_t` 48 -> 56 B (`vc10_uv`, `vc10_n`: prumer Vc za 10 s
-                                       po 1 uV pro web/logger); blok lezi ZA `cm4`, `raw` a `push` se posouvaji. ⚠️⚠️ Flashnout OBE banky. */
+                                       po 1 uV pro web/logger); blok lezi ZA `cm4`, `raw` a `push` se posouvaji. ⚠️⚠️ Flashnout OBE banky.
+                                       v33 (2026-12-15): blok `ext` (verze a zatizeni tasku, /api/sys, /metrics).
+                                       v34 (2026-12-15): bloky `netcfg`, `netst`, `con`, `evt`, `tm` NA KONCI (sitove sluzby CM4:
+                                       telnet konzole, NTP, InfluxDB, syslog, MQTT, staticka IP, export CSV); layout pred `cm4` beze zmeny.
+                                       ⚠️⚠️ Flashnout OBE banky. */
 
 /* ── Maska platnosti hodnot ve snapshotu (`sens_valid`) ──────────────────────
  * ⚠️ Bitove pozice jsou ZAMERNE SHODNE s `SCPI_V_*` (scpi.h), aby CM4 SCPI
@@ -731,6 +735,109 @@ typedef struct {
 } ipc_ext_t;
 _Static_assert(sizeof(ipc_ext_t) == 24u + 40u + 4u + 24u + 4u + 8u * 16u, "ipc_ext_t zmenil layout");
 
+/* ── v34 (2026-12-15): sitove sluzby CM4 (telnet konzole, NTP, InfluxDB, syslog, MQTT), staticka IP, cas pro NTP, udalosti pro
+ * syslog/MQTT a rozsireni exportu. Vsechny bloky jsou NA KONCI `ipc_shared_t` (layout pred `cm4` beze zmeny). Kazde pole ma
+ * JEDINEHO zapisovatele; nastaveni (CM7 -> CM4) jde pres seqlock `gen`, vysledky (CM4 -> CM7) jsou jednotliva slova bez zamku. */
+
+/* Cil odesilani (InfluxDB / syslog / MQTT): IPv4 v poradi bajtu site (bajt 0 = prvni oktet), port, perioda [s]. */
+typedef struct {
+    uint8_t  ip[4];
+    uint16_t port;
+    uint16_t period_s;              /* InfluxDB / MQTT: perioda stavu; syslog ji nepouziva */
+} ipc_target_t;
+_Static_assert(sizeof(ipc_target_t) == 8u, "ipc_target_t zmenil layout");
+
+#define IPC_NET_FL_TELNET  0x01u    /* konzole na TCP 23 (jen s povolenym vzdalenym ovladanim, viz web_ctrl_en) */
+#define IPC_NET_FL_NTP     0x02u    /* NTP server na UDP 123 */
+#define IPC_NET_FL_INFLUX  0x04u    /* InfluxDB line protocol pres UDP */
+#define IPC_NET_FL_SYSLOG  0x08u    /* syslog (RFC 3164) pres UDP */
+#define IPC_NET_FL_MQTT    0x10u    /* MQTT publikace (Home Assistant autodiscovery) */
+
+typedef struct {
+    volatile uint32_t gen;           /* seqlock nastaveni (CM7), liche = zapis */
+    uint8_t  dhcp;                   /* 1 = DHCP, 0 = staticka adresa nize */
+    uint8_t  flags;                  /* IPC_NET_FL_* */
+    int16_t  ntp_offset_ms;          /* korekce NTP casu [ms] (konstantni zpozdeni NMEA vuci sekunde UTC) */
+    uint8_t  ip[4];                  /* staticka IP / maska / brana (poradi bajtu site) */
+    uint8_t  mask[4];
+    uint8_t  gw[4];
+    ipc_target_t influx;
+    ipc_target_t syslog;
+    ipc_target_t mqtt;
+    char     mqtt_user[16];
+    char     mqtt_pass[16];
+} ipc_netcfg_t;
+_Static_assert(sizeof(ipc_netcfg_t) == 76u && offsetof(ipc_netcfg_t, influx) == 20u && offsetof(ipc_netcfg_t, mqtt_user) == 44u,
+               "ipc_netcfg_t zmenil layout");
+
+typedef struct {                     /* CM4 -> CM7: pocitadla a stav sluzeb (kazde pole jediny zapisovatel = CM4) */
+    volatile uint32_t influx_ok, influx_err;
+    volatile uint32_t syslog_ok, syslog_err;
+    volatile uint32_t mqtt_pub, mqtt_conn, mqtt_err;
+    volatile uint32_t ntp_req, ntp_ok;
+    volatile uint32_t telnet_sess, telnet_authfail;
+    volatile uint32_t evt_taken;
+    volatile uint16_t bb_cur, bb_prev;      /* cerna skrinka: vzorku v aktualnim behu / z predchoziho behu */
+    volatile uint8_t  mqtt_state;           /* 0 vypnuto, 1 pripojuje, 2 pripojeno, 3 chyba */
+    volatile uint8_t  telnet_on;            /* 1 = je prihlasena relace */
+    volatile uint8_t  static_ok;            /* 1 = staticka konfigurace uplatnena */
+    volatile uint8_t  _pad;
+} ipc_netst_t;
+_Static_assert(sizeof(ipc_netst_t) == 56u, "ipc_netst_t zmenil layout");
+
+/* Konzole pres sit: dva kruhove buffery (SPSC), delky mocniny 2. tx = vystup konzole CM7 -> klient, rx = radky klient -> CM7.
+ * `attached` nastavuje CM4, kdyz je relace prihlasena; jen pak CM7 kopiruje vystup printf do `tx` (jinak by plnil ring zbytecne). */
+#define IPC_CON_TX 8192u
+#define IPC_CON_RX 256u
+_Static_assert((IPC_CON_TX & (IPC_CON_TX - 1u)) == 0u && (IPC_CON_RX & (IPC_CON_RX - 1u)) == 0u,
+               "IPC_CON_TX/RX musi byt mocnina 2 -- ring se indexuje maskou");
+typedef struct {
+    volatile uint32_t tx_head;       /* CM7 pise, CM4 cte (ukazatele rostou, index = x & (IPC_CON_TX - 1)) */
+    volatile uint32_t tx_tail;
+    volatile uint32_t rx_head;       /* CM4 pise, CM7 cte */
+    volatile uint32_t rx_tail;
+    volatile uint32_t tx_dropped;    /* CM7: zahozeno bajtu vystupu (plny ring) */
+    volatile uint8_t  attached;      /* CM4 -> CM7 */
+    volatile uint8_t  _pad[3];
+    uint8_t  tx[IPC_CON_TX];
+    uint8_t  rx[IPC_CON_RX];
+} ipc_con_t;
+
+/* Udalosti CM7 -> CM4 pro syslog a MQTT (hotova veta z `errlog_fmt_detail`, stejne jako web /api/errlog). Ring SPSC:
+ * zapisuje defaultTask (`errlog_tick`), cte CM4. Plny ring zahazuje nove udalosti (pocita `dropped`). */
+#define IPC_EVT_N   8u               /* mocnina 2 */
+#define IPC_EVT_TXT 88u
+typedef struct {
+    uint32_t t_unix;                 /* 0 = RTC nesynchronizovano */
+    uint8_t  kind;                   /* ERRLOG_K_* */
+    uint8_t  sev;                    /* syslog zavaznost 0..7 */
+    uint16_t _pad;
+    char     text[IPC_EVT_TXT];
+} ipc_evt_rec_t;
+_Static_assert(sizeof(ipc_evt_rec_t) == 96u, "ipc_evt_rec_t zmenil layout");
+typedef struct {
+    volatile uint32_t head, tail;
+    volatile uint32_t dropped;
+    uint32_t _pad;
+    ipc_evt_rec_t rec[IPC_EVT_N];
+} ipc_evt_t;
+
+/* Cas pro NTP a export: UTC okamzik (`unix_s` + `frac_us`) vazany na cislo volne bezeciho 32bitoveho citace TIM5 (1 MHz,
+ * oba jadra ho ctou). CM4 pri dotazu precte `TIM5->CNT` a pricte uplynuly cas od kotvy; kotva se obnovuje 10x/s. */
+typedef struct {
+    volatile uint32_t gen;           /* seqlock (CM7) */
+    uint32_t unix_s;                 /* UTC [s] v okamziku kotvy */
+    uint32_t frac_us;                /* zlomek sekundy [us] 0..999999 */
+    uint32_t tick_us;                /* TIM5->CNT v okamziku kotvy */
+    uint8_t  valid;                  /* 1 = kotva plati (RTC srovnane z GPS) */
+    uint8_t  tim_ok;                 /* 1 = TIM5 bezi (CM7 ho zapnul) */
+    uint8_t  _pad[2];
+    uint32_t log_records;            /* pocet zaznamu datalogu (CM4 z nej urci rozsah exportu CSV) */
+    uint16_t log_period_s;           /* perioda zaznamu datalogu [s] */
+    uint16_t _pad2;
+} ipc_time_t;
+_Static_assert(sizeof(ipc_time_t) == 28u, "ipc_time_t zmenil layout");
+
 /* ── Cela sdilena struktura (musi se vejit do 64 KB SRAM4). */
 typedef struct {
     ipc_snapshot_t   snap;         /* CM7 -> CM4 */
@@ -745,6 +852,11 @@ typedef struct {
     ipc_raw_xfer_t   raw;          /* CM4 <-> CM7 (v26, surova mereni ze sdram_log, web /api/raw) -- za `gpsdo`, layout pred `cm4` beze zmeny */
     ipc_push_t       push;         /* CM7 <-> CM4 (v30, webhook alarmu, TODO #249) -- NA KONCI */
     ipc_ext_t        ext;          /* CM7 -> CM4 (+ cm4_ver CM4 -> CM7) (v33, verze a zatizeni tasku, web /api/sys) -- NA KONCI */
+    ipc_netcfg_t     netcfg;       /* CM7 -> CM4 (v34, nastaveni sitovych sluzeb a staticke IP) -- NA KONCI */
+    ipc_netst_t      netst;        /* CM4 -> CM7 (v34, vysledky a pocitadla sluzeb) */
+    ipc_con_t        con;          /* CM7 <-> CM4 (v34, konzole pres sit: kruhove buffery) */
+    ipc_evt_t        evt;          /* CM7 -> CM4 (v34, udalosti pro syslog a MQTT) */
+    ipc_time_t       tm;           /* CM7 -> CM4 (v34, kotva UTC pro NTP + parametry datalogu pro export) */
 } ipc_shared_t;
 
 _Static_assert(sizeof(ipc_shared_t) <= 65536, "IPC struktura se nevejde do SRAM4 (64 KB)");

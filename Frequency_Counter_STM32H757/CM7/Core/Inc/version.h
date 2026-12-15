@@ -324,6 +324,8 @@
  * SET_CONFIG 0x09 skladany z parovani a hran (bit2 = A invertovany, FPGA FW 0x050D, CAPS bit26); invertovany B smi mit
  * predelicku (P 1 se vynucuje jen pri B z pinu A). IPC beze zmeny. */
 /* v0.45.34 (2026-11-27) = korekce sirky pulzu zvlast pro hranu A (`fpga pw corr <high_ps> <low_ps>`, nepersistuje se). */
+/* v0.45.55 (2026-12-15) = SITOVE SLUZBY CM4 (IPC v34): telnet konzole TCP 23, NTP server UDP 123, InfluxDB + syslog pres UDP, MQTT s
+ * Home Assistant autodiscovery, staticka IP, cerna skrinka CM4 (UART `net`). Flashnout OBE banky. */
 /* v0.45.54 (2026-12-15, STATUS #320) = kanarek v ITCM: hlidac zapisu pres nulovy ukazatel (itcm_guard.h). ITCM se pri
  * startu vyplni vzorem, 1x/s se kontroluje; nalez = `status` radek `ITCM KANAREK`, zaznamnik chyb druh ITCM (15).
  * UART `itcm [test]`. IPC beze zmeny (web: jen nazev noveho druhu v karte chyb). */
@@ -382,7 +384,7 @@
 #define FW_NAME          "gpsdo-ui"
 #define FW_VERSION_MAJOR 0
 #define FW_VERSION_MINOR 45
-#define FW_VERSION_PATCH 54
+#define FW_VERSION_PATCH 55
 /* retezec se ODVOZUJE z cisel (v0.39.1 hlasil "v0.39.0", protoze se zvysilo jen PATCH) */
 #define FW_VER_S_(x)     #x
 #define FW_VER_S(x)      FW_VER_S_(x)

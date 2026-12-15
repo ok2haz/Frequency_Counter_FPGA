@@ -1041,6 +1041,15 @@ body[data-s=tabule] #t3{display:grid}
 <div class='nrow'>Zatizeni = podil procesoru za posledni ~1 s. Volny zasobnik v slovech (4 B); pod 64 slov je to nebezpecne.</div>
 </div>
 
+<div class='card' id='cNet' data-sec='sys'>
+<div class='ttl'>[ SITOVE SLUZBY A EXPORT ]<span class='r mono' id='nsSt'>--</span></div>
+<div class='kv' id='nsKv'><b>SLUZBY</b><span>--</span></div>
+<div class='nrow'>Nastaveni na pristroji (USB konzole): net telnet|ntp|influx|syslog|mqtt, net static|dhcp. Telnet je nesifrovany a vyzaduje povolene vzdalene ovladani.</div>
+<div class='ttl' style='margin-top:12px'>[ EXPORT CSV ]<span class='r mono' id='exSt'>--</span></div>
+<div class='seg' id='exBtn'><button data-h='24'>24 H</button><button data-h='168'>7 DNI</button><button data-h='720'>30 DNI</button><button data-b='0'>CERNA SKRINKA</button><button data-b='1'>PRED RESETEM</button></div>
+<div class='nrow'>Historie z pameti CM4 (hruby krok podle delky okna, strednik jako oddelovac). Cerna skrinka = poslednich ~6 min po 2 s; &quot;pred resetem&quot; prezije reset, ne vypnuti napajeni.</div>
+</div>
+
 <div class='card' id='cRef' data-sec='gpsdo'>
 <div class='ttl'>[ REFERENCE Si5356 ]<span class='r mono' id='stRef2'>--</span></div>
 <div class='tab' id='tRef2'></div>
@@ -4242,6 +4251,66 @@ pollStab(); setInterval(function(){ pollStab(); drawStab(); if(zoom) drawZoom();
       document.getElementById('vrTasks').innerHTML=h;
     }).catch(function(){});
   }
+  poll(); setInterval(poll,5000);
+})();
+
+
+/* ---- sitove sluzby, export CSV, cerna skrinka (/api/net, /api/export.csv, /api/bb) ---- */
+(function(){
+  function dl(name,text){ var a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['\ufeff'+text],{type:'text/csv'})); a.download=name; document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },1000); }
+  function st(t){ document.getElementById('exSt').textContent=t; }
+  function poll(){
+    fetch('/api/net').then(function(r){ return r.ok?r.json():null; }).then(function(d){
+      if(!d) return;
+      var f=d.flags, on=function(m){ return (f&m)?'ZAP':'VYP'; };
+      var mq=['VYP','pripojuje','PRIPOJENO','CHYBA'][d.mqtt.state]||'--';
+      document.getElementById('nsKv').innerHTML='<b>IP</b><span>'+(d.dhcp?'DHCP':(d.static_ok?'staticka':'staticka (ceka)'))+'</span>'
+        +'<b>TELNET</b><span>'+on(1)+(d.telnet.on?' (relace)':'')+', prihlaseni '+d.telnet.sess+', chybne heslo '+d.telnet.authfail+'</span>'
+        +'<b>NTP</b><span>'+on(2)+', odpovedi '+d.ntp.ok+'/'+d.ntp.req+(d.ntp.synced?'':' (RTC nesrovnane)')+', korekce '+d.ntp_offset_ms+' ms</span>'
+        +'<b>INFLUXDB</b><span>'+on(4)+', odeslano '+d.influx.ok+', chyb '+d.influx.err+'</span>'
+        +'<b>SYSLOG</b><span>'+on(8)+', odeslano '+d.syslog.ok+', chyb '+d.syslog.err+', zahozeno '+d.syslog.drop+'</span>'
+        +'<b>MQTT</b><span>'+on(16)+' / '+mq+', zprav '+d.mqtt.pub+', chyb '+d.mqtt.err+'</span>'
+        +'<b>CERNA SKRINKA</b><span>tento beh '+d.bb.cur+' vzorku, predchozi '+d.bb.prev+'</span>';
+      document.getElementById('nsSt').textContent=(f&31)?'aktivni':'vypnuto';
+    }).catch(function(){});
+  }
+  function exportHist(hours){
+    var step=hours<=24?60:(hours<=168?600:1800), n=48, from=0, rows=[], hdr='', guard=0;
+    function next(){
+      if(guard++>400){ finish(); return; }
+      st('stahuji '+Math.round(from/3600)+' h ...');
+      fetch('/api/export.csv?step='+step+'&n='+n+'&from='+from+'&hdr=0').then(function(r){
+        if(r.status===204){ finish(); return null; }
+        if(!r.ok) throw new Error('HTTP '+r.status);
+        return r.text();
+      }).then(function(t){ if(t===null||t===undefined) return; rows.unshift(t); from+=n*step; if(from>hours*3600){ finish(); } else next(); })
+      .catch(function(e){ st('chyba: '+e.message); });
+    }
+    function finish(){
+      if(!rows.length){ st('zadna data (historie CM4 je prazdna)'); return; }
+      dl('gpsdo_historie_'+hours+'h.csv','t_unix;freq_hz;freq_min_hz;freq_max_hz;t_ocxo_c;t_board_c;vc_mv;vbat_mv\n'+rows.join(''));
+      st('hotovo'); }
+    next();
+  }
+  function exportBb(set){
+    var from=0, rows=[], tot=0;
+    function next(){
+      fetch('/api/bb?set='+set+'&n=32&from='+from).then(function(r){ return r.ok?r.json():null; }).then(function(d){
+        if(!d||!d.r.length){ finish(); return; }
+        tot=d.total; rows=d.r.concat(rows); from+=d.r.length; st('stahuji '+from+'/'+d.total); if(from>=d.total) finish(); else next();
+      }).catch(function(e){ st('chyba: '+e.message); });
+    }
+    function finish(){
+      if(!rows.length){ st(set?'predchozi beh: zadna data':'zadna data'); return; }
+      var out='up_s;t_unix;freq_hz;freq_mhz;t_ocxo_c;t_board_c;vc_mv;y_ppt;flags;sats;gpsdo_stav;cpu_cm7;cpu_cm4;seq\n';
+      rows.forEach(function(r){ r=r.slice(); r[4]=(r[4]/100).toFixed(2); r[5]=(r[5]/100).toFixed(2); out+=r.join(';')+'\n'; });
+      dl('gpsdo_cerna_skrinka_'+(set?'predchozi':'tento')+'_beh.csv',out); st('hotovo ('+rows.length+' vzorku)'); }
+    next();
+  }
+  var b=document.getElementById('exBtn');
+  if(b) b.addEventListener('click',function(e){ var t=e.target; if(!t.getAttribute) return;
+    var h=t.getAttribute('data-h'), bb=t.getAttribute('data-b');
+    if(h) exportHist(+h); else if(bb!==null) exportBb(+bb); });
   poll(); setInterval(poll,5000);
 })();
 

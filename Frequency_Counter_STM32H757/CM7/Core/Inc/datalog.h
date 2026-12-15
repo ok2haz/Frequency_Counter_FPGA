@@ -364,6 +364,9 @@ void datalog_erase_service(void);
  *  ⚠️ Cte `g_rtc_text`/`g_rtc_synced` (pise defaultTask) -> volat jen z defaultTasku. */
 uint32_t datalog_now_unix(void);
 
+/** UTC kalendar -> unix [s]. Cista funkce (bez zavislosti na RTC); y = plny rok, mo 1..12. */
+uint32_t datalog_unix_from_ymdhms(int y, int mo, int d, int h, int mi, int s);
+
 /* CRC-16/CCITT-FALSE (0x1021/0xFFFF) — vystavena, aby `errlog` nemusel delat
  * ctvrtou kopii tehoz polynomu. */
 uint16_t datalog_crc16(const uint8_t *d, uint32_t n);

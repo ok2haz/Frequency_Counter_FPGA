@@ -29,6 +29,7 @@
 #include "lwip/igmp.h"
 #include "netif/etharp.h"
 #include <string.h>
+#include <stdio.h>
 
 #include "ethernetif.h"
 #include "eth.h"        /* heth — vlastni ho generovany eth.c */
@@ -70,31 +71,67 @@ static uint32_t s_pub_ip   = 0xFFFFFFFFu;
 static struct udp_pcb *s_mdns;
 static uint8_t s_mdns_joined;
 
-/* Porovna QNAME v dotazu s "gpsdo"+"local"+root. `q` ukazuje na zacatek QNAME,
- * `end` je konec paketu. Vraci ukazatel ZA QNAME (na QTYPE) nebo NULL pri neshode.
- * Nepodporuje kompresi (0xC0) v dotazu — dotazy ji nepouzivaji. */
-static const uint8_t *mdns_match_name(const uint8_t *q, const uint8_t *end)
+/* ── v34: DNS-SD (RFC 6763) -- sluzby `_http._tcp`, `_lxi._tcp` (LXI discovery) a `_scpi-raw._tcp`, instance "GPSDO". ─────────────
+ * Odpovida na PTR dotaz po typu sluzby (+ SRV/TXT/A jako dodatecne zaznamy), na SRV/TXT dotaz po instanci, na A dotaz po
+ * `gpsdo.local` a na vycet typu `_services._dns-sd._udp.local`. Zpracuje se jen PRVNI otazka v paketu (Bonjour/Avahi/Windows posilaji
+ * jednu na paket). Bez kompresi jmen v odpovedi a bez probingu (viz hlavicka bloku mDNS vyse: best-effort). */
+typedef struct { const char *type; uint16_t port; const char *txt[4]; } md_svc_t;
+static const md_svc_t MD_SVC[3] = {
+    { "_http._tcp",      80,   { "path=/", NULL } },
+    { "_lxi._tcp",       80,   { "txtvers=1", "Manufacturer=OK2HAZ", "Model=GPSDO-FPGA", "path=/lxi/identification" } },
+    { "_scpi-raw._tcp",  5025, { "txtvers=1", NULL } },
+};
+#define MD_INST "gpsdo"
+static uint8_t s_md_tx[480];
+
+/* teckovane jmeno -> label format; vraci novy ukazatel zapisu */
+static uint8_t *md_w_name(uint8_t *o, const char *dotted)
 {
-    static const char *lab[2] = { MDNS_HOST, "local" };
-    for (int i = 0; i < 2; i++) {
-        if (q >= end) return NULL;
-        size_t ln = strlen(lab[i]);
-        if ((size_t)*q != ln) return NULL;                 /* jina delka labelu */
-        q++;
-        if (q + ln > end) return NULL;
-        for (size_t k = 0; k < ln; k++) {
-            char c = (char)q[k];
-            if (c >= 'A' && c <= 'Z') c = (char)(c - 'A' + 'a');   /* case-insensitive */
-            if (c != lab[i][k]) return NULL;
-        }
-        q += ln;
+    while (*dotted) {
+        const char *e = dotted;
+        while (*e && *e != '.') e++;
+        *o++ = (uint8_t)(e - dotted);
+        memcpy(o, dotted, (size_t)(e - dotted)); o += e - dotted;
+        dotted = (*e == '.') ? e + 1 : e;
     }
-    if (q >= end || *q != 0) return NULL;                  /* root label (0) */
-    return q + 1;
+    *o++ = 0;
+    return o;
+}
+static uint8_t *md_w16(uint8_t *o, uint16_t v) { *o++ = (uint8_t)(v >> 8); *o++ = (uint8_t)v; return o; }
+/* zaznam: jmeno, typ, trida IN + cache-flush, TTL 120 s; vraci ukazatel na RDLENGTH (doplni md_end_rr) */
+static uint8_t *md_rr(uint8_t *o, const char *name, uint16_t type, int flush)
+{
+    o = md_w_name(o, name); o = md_w16(o, type); o = md_w16(o, (uint16_t)(flush ? 0x8001u : 0x0001u));
+    *o++ = 0; *o++ = 0; *o++ = 0; *o++ = 120;
+    return o;   /* RDLENGTH (2 B) nasleduje, viz md_rdata */
+}
+static uint8_t *md_rdata_begin(uint8_t *o, uint8_t **len_at) { *len_at = o; return o + 2; }
+static void     md_rdata_end(uint8_t *len_at, uint8_t *o) { uint16_t n = (uint16_t)(o - len_at - 2); len_at[0] = (uint8_t)(n >> 8); len_at[1] = (uint8_t)n; }
+static void md_inst_name(char *out, size_t cap, const md_svc_t *sv) { snprintf(out, cap, "%s.%s.local", MD_INST, sv->type); }
+
+static uint8_t *md_add_a(uint8_t *o, uint32_t ip)
+{
+    uint8_t *la; o = md_rr(o, MDNS_HOST ".local", 1, 1); o = md_rdata_begin(o, &la);
+    memcpy(o, &ip, 4); o += 4; md_rdata_end(la, o); return o;
+}
+static uint8_t *md_add_srv_txt(uint8_t *o, const md_svc_t *sv, int want_srv, int want_txt, unsigned *cnt)
+{
+    char inst[48]; uint8_t *la; md_inst_name(inst, sizeof inst, sv);
+    if (want_srv) {
+        o = md_rr(o, inst, 33, 1); o = md_rdata_begin(o, &la);
+        o = md_w16(o, 0); o = md_w16(o, 0); o = md_w16(o, sv->port); o = md_w_name(o, MDNS_HOST ".local"); md_rdata_end(la, o); (*cnt)++;
+    }
+    if (want_txt) {
+        o = md_rr(o, inst, 16, 1); o = md_rdata_begin(o, &la);
+        unsigned nt = 0;
+        for (unsigned i = 0; i < 4 && sv->txt[i]; i++) { size_t l = strlen(sv->txt[i]); *o++ = (uint8_t)l; memcpy(o, sv->txt[i], l); o += l; nt++; }
+        if (nt == 0) *o++ = 0;
+        md_rdata_end(la, o); (*cnt)++;
+    }
+    return o;
 }
 
-static void mdns_recv(void *arg, struct udp_pcb *pcb, struct pbuf *p,
-                      const ip_addr_t *addr, u16_t port)
+static void mdns_recv(void *arg, struct udp_pcb *pcb, struct pbuf *p, const ip_addr_t *addr, u16_t port)
 {
     (void)arg; (void)addr; (void)port;
     if (p == NULL) return;
@@ -103,65 +140,81 @@ static void mdns_recv(void *arg, struct udp_pcb *pcb, struct pbuf *p,
     pbuf_copy_partial(p, buf, n, 0);
     pbuf_free(p);
     if (n < 12) return;
+    if ((buf[2] << 8 | buf[3]) & 0x8000) return;                /* odpoved, ne dotaz */
+    if (((buf[4] << 8) | buf[5]) == 0) return;
 
-    uint16_t flags = (uint16_t)((buf[2] << 8) | buf[3]);
-    if (flags & 0x8000u) return;                            /* je to odpoved, ne dotaz */
-    uint16_t qd = (uint16_t)((buf[4] << 8) | buf[5]);
-    if (qd == 0) return;
-
+    /* prvni otazka: QNAME -> maly dotted retezec */
+    char name[64]; size_t nl = 0;
     const uint8_t *q = buf + 12, *end = buf + n;
-    const uint8_t *after = mdns_match_name(q, end);
-    if (after == NULL || after + 4 > end) return;
-    uint16_t qtype = (uint16_t)((after[0] << 8) | after[1]);
-    if (qtype != 1 && qtype != 255) return;                 /* jen A nebo ANY */
-    /* >> QCLASS SE CTE (audit F-0061). Driv se overoval jen QTYPE, prestoze
-     * `after + 4 > end` uz misto na QCLASS vyhradilo — odpovidalo se tedy i na dotaz
-     * s jinou tridou nez IN. Nejvyssi bit je QU (unicast-response request, RFC 6762
-     * §5.4), takze se maskuje. */
-    uint16_t qclass = (uint16_t)(((after[2] << 8) | after[3]) & 0x7FFFu);
-    if (qclass != 1u && qclass != 255u) return;             /* jen IN nebo ANY */
+    for (;;) {
+        if (q >= end) return;
+        uint8_t l = *q++;
+        if (l == 0) break;
+        if (l & 0xC0u) return;                                  /* komprese v dotazu: nepodporujeme */
+        if (q + l > end || nl + l + 2 >= sizeof name) return;
+        if (nl) name[nl++] = '.';
+        for (uint8_t k = 0; k < l; k++) { char c = (char)q[k]; if (c >= 'A' && c <= 'Z') c = (char)(c - 'A' + 'a'); name[nl++] = c; }
+        q += l;
+    }
+    name[nl] = '\0';
+    if (q + 4 > end) return;
+    uint16_t qtype = (uint16_t)((q[0] << 8) | q[1]);
+    uint16_t qclass = (uint16_t)(((q[2] << 8) | q[3]) & 0x7FFFu);
+    if (qclass != 1u && qclass != 255u) return;
 
-    /* >> OMEZENI TEMPA (audit F-0061). Bez nej mohl kdokoli na LAN dotazy na 5353
-     * rozesilat odpovedi do multicast skupiny (zesileni ~2x). Reflexni utok na treti
-     * stranu z toho nesel — odpovida se na MULTICAST, ne na odesilatele — ale zatezovat
-     * sit vlastnimi pakety v tempu cizich dotazu je zbytecne.
-     * ⚠️ 250 ms je kompromis: prohlizec pri hledani `gpsdo.local` posle 2-3 dotazy
-     * rychle za sebou a na prvni se odpovi hned, takze se to na pouzitelnosti neprojevi.
-     * ⚠️ Plna konformita s RFC 6762 (probing, detekce konfliktu jmena, nahodny rozptyl)
-     * je vlastni projekt a vedome se nedela — modul je v hlavicce oznaceny jako
-     * best-effort. */
+    /* strop tempa: 250 ms (F-0061) */
     {
         static uint32_t s_mdns_next_ms;
         uint32_t now = HAL_GetTick();
         if (s_mdns_next_ms != 0u && (int32_t)(now - s_mdns_next_ms) < 0) return;
         s_mdns_next_ms = now + 250u;
-        if (s_mdns_next_ms == 0u) s_mdns_next_ms = 1u;       /* 0 znamena "jeste nikdy" */
+        if (s_mdns_next_ms == 0u) s_mdns_next_ms = 1u;
     }
+    uint32_t ip = netif_ip4_addr(&s_netif)->addr;
+    if (ip == 0u) return;
 
-    uint32_t ip = netif_ip4_addr(&s_netif)->addr;           /* sitove poradi bajtu */
-    if (ip == 0u) return;                                   /* jeste nemame IP */
-
-    /* Sestav odpoved: hlavicka + 1 answer (A). */
-    uint8_t r[64]; size_t o = 0;
-    r[o++]=0; r[o++]=0;                    /* id = 0 (mDNS) */
-    r[o++]=0x84; r[o++]=0x00;              /* flags: response + authoritative */
-    r[o++]=0; r[o++]=0;                    /* qdcount = 0 */
-    r[o++]=0; r[o++]=1;                    /* ancount = 1 */
-    r[o++]=0; r[o++]=0;                    /* nscount */
-    r[o++]=0; r[o++]=0;                    /* arcount */
-    /* Answer name: gpsdo.local. */
-    r[o++]=(uint8_t)strlen(MDNS_HOST); memcpy(&r[o], MDNS_HOST, strlen(MDNS_HOST)); o+=strlen(MDNS_HOST);
-    r[o++]=5; memcpy(&r[o], "local", 5); o+=5;
-    r[o++]=0;
-    r[o++]=0; r[o++]=1;                    /* TYPE A */
-    r[o++]=0x80; r[o++]=1;                 /* CLASS IN + cache-flush */
-    r[o++]=0; r[o++]=0; r[o++]=0; r[o++]=120;   /* TTL 120 s */
-    r[o++]=0; r[o++]=4;                    /* RDLENGTH */
-    memcpy(&r[o], &ip, 4); o+=4;           /* RDATA = IP (uz sitove poradi) */
-
-    struct pbuf *out = pbuf_alloc(PBUF_TRANSPORT, (u16_t)o, PBUF_RAM);
+    uint8_t *o = s_md_tx + 12, *la;
+    unsigned an = 0, ar = 0;
+    const int any = (qtype == 255u);
+    if (strcmp(name, MDNS_HOST ".local") == 0) {
+        if (qtype != 1u && !any) return;
+        o = md_add_a(o, ip); an = 1;
+    } else if (strcmp(name, "_services._dns-sd._udp.local") == 0) {
+        if (qtype != 12u && !any) return;
+        for (unsigned i = 0; i < 3; i++) {
+            char t[40]; snprintf(t, sizeof t, "%s.local", MD_SVC[i].type);
+            o = md_rr(o, "_services._dns-sd._udp.local", 12, 0); o = md_rdata_begin(o, &la); o = md_w_name(o, t); md_rdata_end(la, o); an++;
+        }
+    } else {
+        int hit = -1, is_type = 0;
+        for (unsigned i = 0; i < 3 && hit < 0; i++) {
+            char t[48];
+            snprintf(t, sizeof t, "%s.local", MD_SVC[i].type);
+            if (strcmp(name, t) == 0) { hit = (int)i; is_type = 1; break; }
+            snprintf(t, sizeof t, "%s.%s.local", MD_INST, MD_SVC[i].type);
+            if (strcmp(name, t) == 0) { hit = (int)i; break; }
+        }
+        if (hit < 0) return;
+        const md_svc_t *sv = &MD_SVC[hit];
+        if (is_type) {
+            if (qtype != 12u && !any) return;
+            char inst[48]; md_inst_name(inst, sizeof inst, sv);
+            char t[40]; snprintf(t, sizeof t, "%s.local", sv->type);
+            o = md_rr(o, t, 12, 0); o = md_rdata_begin(o, &la); o = md_w_name(o, inst); md_rdata_end(la, o); an = 1;
+            o = md_add_srv_txt(o, sv, 1, 1, &ar);
+            o = md_add_a(o, ip); ar++;
+        } else {
+            if (qtype != 33u && qtype != 16u && !any) return;
+            o = md_add_srv_txt(o, sv, qtype == 33u || any, qtype == 16u || any, &an);
+            o = md_add_a(o, ip); ar++;
+        }
+    }
+    memset(s_md_tx, 0, 12);
+    s_md_tx[2] = 0x84;                                           /* odpoved + autoritativni */
+    s_md_tx[7] = (uint8_t)an; s_md_tx[11] = (uint8_t)ar;
+    struct pbuf *out = pbuf_alloc(PBUF_TRANSPORT, (u16_t)(o - s_md_tx), PBUF_RAM);
     if (out == NULL) return;
-    memcpy(out->payload, r, o);
+    memcpy(out->payload, s_md_tx, (size_t)(o - s_md_tx));
     ip_addr_t mc; IP_ADDR4(&mc, 224, 0, 0, 251);
     (void)udp_sendto(pcb, out, &mc, 5353);
     pbuf_free(out);
@@ -179,9 +232,31 @@ static void mdns_join(void)
 /* ── Callback zmeny linky: DHCP se startuje AZ pri UP a zastavuje pri DOWN.
  * Bez toho by DHCP klient posilal DISCOVER do odpojeneho kabelu a po pripojeni
  * cekal na svuj backoff (lwIP zvedá interval az na desitky sekund). */
+static uint8_t s_use_static;
+static ip4_addr_t s_st_ip, s_st_mask, s_st_gw;
+
+uint32_t lwip_app_ip(void) { return s_if_ok ? netif_ip4_addr(&s_netif)->addr : 0u; }
+
+void lwip_app_set_static(int en, uint32_t ip, uint32_t mask, uint32_t gw)
+{
+    if (!s_if_ok) return;
+    if (en) {
+        if (s_use_static && s_st_ip.addr == ip && s_st_mask.addr == mask && s_st_gw.addr == gw) return;
+        s_st_ip.addr = ip; s_st_mask.addr = mask; s_st_gw.addr = gw;
+        s_use_static = 1u;
+        dhcp_stop(&s_netif);
+        if (netif_is_link_up(&s_netif)) netif_set_addr(&s_netif, &s_st_ip, &s_st_mask, &s_st_gw);
+    } else if (s_use_static) {
+        s_use_static = 0u;
+        netif_set_addr(&s_netif, IP4_ADDR_ANY4, IP4_ADDR_ANY4, IP4_ADDR_ANY4);
+        if (netif_is_link_up(&s_netif)) dhcp_start(&s_netif);
+    }
+}
+
 static void link_changed(struct netif *netif)
 {
     if (netif_is_link_up(netif)) {
+        if (s_use_static) netif_set_addr(netif, &s_st_ip, &s_st_mask, &s_st_gw); else
         dhcp_start(netif);
         mdns_join();            /* v12: (re)vstup do multicast skupiny pro `gpsdo.local` */
     } else {
@@ -242,7 +317,7 @@ void lwip_app_init(void)
      * kabel v pri startu, je link uz UP — a callback se tim padem NEspusti.
      * Dorovnej to rucne, jinak by DHCP nikdy nezacalo. */
     if (netif_is_link_up(&s_netif)) {
-        dhcp_start(&s_netif);
+        if (!s_use_static) dhcp_start(&s_netif);
         mdns_join();
     }
     s_link_next_ms = HAL_GetTick() + LINK_CHECK_MS;
