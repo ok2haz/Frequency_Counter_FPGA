@@ -465,6 +465,7 @@ body[data-off] #offb{display:block}
 .hc{--bg:#000;--pnl:#000;--ink:#fff;--ink2:#e6e6e6;--dim:#cfcfcf;--line:#888;--line2:#bbb;--acc:#ffd000}
 
 /* ---- GPS: ctvercovy sky plot + souhrn souhvezdi (2026-12-15) ---- */
+.dnrow{display:flex;gap:14px;align-items:center;margin-bottom:6px}.dnl{display:flex;flex-direction:column;gap:3px;font:12px ui-monospace,Consolas,monospace}.dnl i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
 .gpsx{display:grid;grid-template-columns:minmax(260px,420px) 1fr;gap:18px;margin-top:12px;align-items:start}
 @media(max-width:760px){.gpsx{grid-template-columns:1fr}}
 .sky{margin-top:0}
@@ -3634,7 +3635,12 @@ function skSummary(d){
   function colr(v){ return v>=40?'var(--ok)':(v>=25?'var(--warn)':'var(--bad)'); }
   for(i=0;i<4;i++){ if(!cnt[i]) continue; var m=use[i]?sum[i]/use[i]:0;
     h+='<div class=cg><b>'+'GREC'.charAt(i)+'</b><div class=tr><i style="width:'+Math.min(100,m*100/55).toFixed(0)+'%;background:'+colr(m)+'"></i></div><em>'+cnt[i]+' / '+m.toFixed(0)+'</em></div>'; }
-  h="<h4>SOUHVEZDI (pocet / prumer C/N0 dBHz)</h4>"+h+"<h4>NEJSILNEJSI DRUZICE</h4>";
+  var tot=cnt[0]+cnt[1]+cnt[2]+cnt[3], dn='', off=0, C=2*Math.PI*30;
+  for(i=0;i<4;i++){ if(!cnt[i]) continue; var ln=C*cnt[i]/tot;
+    dn+="<circle cx=40 cy=40 r=30 fill=none stroke-width=12 stroke='var(--c"+i+")' stroke-dasharray='"+ln.toFixed(1)+" "+(C-ln).toFixed(1)+"' stroke-dashoffset='"+(-off).toFixed(1)+"' transform='rotate(-90 40 40)'/>"; off+=ln; }
+  var dg="<div class=dnrow><svg viewBox='0 0 80 80' width=96 height=96>"+dn+"<text x=40 y=45 text-anchor=middle font-size=18 fill='var(--ink)'>"+tot+"</text></svg><div class=dnl>"
+    +[0,1,2,3].filter(function(k){return cnt[k];}).map(function(k){return "<span><i style='background:var(--c"+k+")'></i>"+NM[k]+' '+cnt[k]+"</span>";}).join('')+"</div></div>";
+  h="<h4>PODIL SOUHVEZDI</h4>"+dg+"<h4>SOUHVEZDI (pocet / prumer C/N0 dBHz)</h4>"+h+"<h4>NEJSILNEJSI DRUZICE</h4>";
   var top=d.s.slice().sort(function(a,b){return b[3]-a[3];}).slice(0,8);
   for(i=0;i<top.length;i++){ s=top[i];
     h+='<div class=sat><b>'+'GREC'.charAt(s[4]||0)+s[0]+'</b><div class=tr><i style="width:'+Math.min(100,s[3]*100/55).toFixed(0)+'%;background:'+colr(s[3])+'"></i></div><span>'+s[3]+' dB '+s[1]+'&deg;</span></div>'; }
