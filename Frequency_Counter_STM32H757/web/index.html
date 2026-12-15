@@ -451,6 +451,10 @@ body[data-s=tabule] #tabx{display:block}
 .tip[data-on]{display:block}
 
 #cHold input,#cHold select{width:120px;padding:6px 8px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:4px;font:13px ui-monospace,Consolas,monospace}
+
+#offb{display:none;position:fixed;left:0;right:0;top:0;z-index:40;background:var(--bad,#c0392b);color:#fff;text-align:center;padding:7px;font:13px ui-monospace,Consolas,monospace}
+body[data-off] #offb{display:block}
+.hc{--bg:#000;--pnl:#000;--ink:#fff;--ink2:#e6e6e6;--dim:#cfcfcf;--line:#888;--line2:#bbb;--acc:#ffd000}
 </style></head><body><div class='wrap'>
 
 <svg class='defs' aria-hidden='true'><defs>
@@ -3926,6 +3930,25 @@ pollStab(); setInterval(function(){ pollStab(); drawStab(); if(zoom) drawZoom();
     if(k==='r') clickSel("#segRun button[data-r='"+(LAST.running?0:1)+"']");
     else if(k==='g') clickSel("#segGate button[data-g='"+(((LAST.set_gate_idx||0)+1)%6)+"']");
     else if(k==='c') clickSel("#segChan button[data-c='"+(LAST.set_chan?0:1)+"']");
+  });
+})();
+
+/* ---- pruh "odpojeno" pri stare odpovedi a kontrastni tema (dokonceni faze 2) ---- */
+(function(){
+  var b=document.createElement('div'); b.id='offb'; document.body.appendChild(b);
+  var last=Date.now(), _r=render;
+  render=function(s){ last=Date.now(); document.body.removeAttribute('data-off'); _r(s); };
+  setInterval(function(){
+    var a=(Date.now()-last)/1000;
+    if(a>8){ b.textContent='PRISTROJ NEODPOVIDA - posledni data pred '+Math.round(a)+' s'; document.body.setAttribute('data-off','1'); }
+  },2000);
+  /* klavesa H = kontrastni tema, pamatuje se */
+  function hc(on){ if(on) document.documentElement.classList.add('hc'); else document.documentElement.classList.remove('hc'); try{ localStorage.setItem('gw-hc',on?'1':'0'); }catch(e){} }
+  try{ if(localStorage.getItem('gw-hc')==='1') hc(true); }catch(e){}
+  document.addEventListener('keydown',function(e){
+    var tag=(e.target&&e.target.tagName)||'';
+    if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||e.ctrlKey||e.altKey||e.metaKey) return;
+    if(e.key==='h'||e.key==='H') hc(!document.documentElement.classList.contains('hc'));
   });
 })();
 </script></body></html>
