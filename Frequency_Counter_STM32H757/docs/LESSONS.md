@@ -7038,3 +7038,16 @@ bitstream 0x0420 (ab_test/) + Si5356 CLK0/1 zpet na 100 MHz (REGMAP z HEAD). Ved
 - **Commit:** `a1ba3d7` (v0.45.51)
 - **Stav:** aktivní; ✅ HW 2026-12-06 po flashi (reset STM, výpadek hodin 1): kalibrace po ustálení 1×, koncový bin A 0,4 ps
   (před opravou 108 ps); ⬜ po power-cyklu a za studena
+
+## L-0331 — Z CM4 nejde číst UID čipu (BusFault) a identifikátor zařízení se bere z MAC (v0.45.55)
+- **Datum:** 2026-12-15
+- **Oblast:** CM4 `netsvc.c`, sdílené periferie/adresní prostor dvoujádra
+- **Symptom:** po flashi CM4 s novými službami `status` hlásil `CM4: SILENT`, `CM4 CRASH: HardFault CFSR=0x8200` (PRECISERR + BFARVALID).
+- **Příčina:** `HAL_GetUIDw0()` čte `0x1FF1E800`; z domény CM4 tuto oblast sběrnice nepustí. Chyba vznikla až při prvním volání,
+  překlad ani audit ji nevidí.
+- **Oprava:** identifikátor (client id MQTT, topicy, unikátní id Home Assistantu) se skládá z posledních dvou bajtů MAC (`heth.Init.MACAddr`).
+- **Pravidlo:** na CM4 nesahej na adresy mimo SRAM/periferie, které už CM4 prokazatelně používá; nový přístup k systémové oblasti
+  (UID, flash OTP, option bytes) napřed ověř na desce, ne jen překladem. Po každém nahrání CM4 zkontroluj `status` (`CM4: alive`).
+- **Detekce:** `status` → `CM4 CRASH: HardFault`, `addr2line -e CM4/Release/H757_LED_CM4.elf <PC>`.
+- **Commit:** (v0.45.55)
+- **Stav:** opraveno; ✅ HW po flashi
