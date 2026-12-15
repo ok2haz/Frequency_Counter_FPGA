@@ -449,6 +449,8 @@ body[data-s=tabule] #tabx{display:block}
 .qm{display:inline-block;margin-left:8px;width:16px;height:16px;line-height:15px;text-align:center;border:1px solid var(--line2,var(--line));border-radius:50%;font:10px ui-monospace,Consolas,monospace;cursor:pointer;color:var(--mut,#8a97a8)}
 .tip{display:none;margin:0 0 8px;padding:8px 10px;background:var(--pnl2,var(--line));border-radius:5px;font:12px/1.5 system-ui,sans-serif;color:var(--ink)}
 .tip[data-on]{display:block}
+
+#cHold input,#cHold select{width:120px;padding:6px 8px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:4px;font:13px ui-monospace,Consolas,monospace}
 </style></head><body><div class='wrap'>
 
 <svg class='defs' aria-hidden='true'><defs>
@@ -850,6 +852,17 @@ body[data-s=tabule] #tabx{display:block}
 <div class='nrow' id='rfNote'></div>
 </div>
 
+<div class='card' id='cHold' data-sec='gpsdo'>
+<div class='ttl'>[ KALKULATOR HOLDOVERU ]<span class='r' id='hoRes'>--</span></div>
+<div class='ctl'>
+<div class='grp'><span>ODCHYLKA KMITOCTU [ppb]</span><input id='hoY' type='number' step='0.01' value='0.5'></div>
+<div class='grp'><span>STARNUTI [ppb/den]</span><input id='hoD' type='number' step='0.01' value='0.05'></div>
+<div class='grp'><span>FAZE NA ZACATKU [ns]</span><input id='hoX' type='number' step='1' value='0'></div>
+<div class='grp'><span>LIMIT CASU</span><select id='hoL'><option value='100'>100 ns</option><option value='1000' selected>1 us</option><option value='10000'>10 us</option><option value='100000'>100 us</option><option value='1000000'>1 ms</option></select></div>
+</div>
+<div class='nrow' id='hoNote'>Doba, za kterou se cas bez GPS rozejde o zvoleny limit: x(t) = x0 + y0 t + D t^2/2. Teplotni vliv a sum nejsou zahrnuty. Odchylku a starnuti zadej z mereni (karta GPSDO, kod DAC v case), ne z datasheetu.</div>
+</div>
+
 <div class='card' id='cRef' data-sec='gpsdo'>
 <div class='ttl'>[ REFERENCE Si5356 ]<span class='r mono' id='stRef2'>--</span></div>
 <div class='tab' id='tRef2'></div>
@@ -890,6 +903,7 @@ body[data-s=tabule] #tabx{display:block}
 
 <div class='card' id='cErr' data-sec='sys'>
 <div class='ttl'>[ CHYBY / LOG ]<span class='r mono' id='stErr'>--</span></div>
+<div class='ctl'><div class='grp'><span>FILTR</span><input id='errF' type='search' placeholder='druh nebo text...' autocomplete='off' style='min-width:220px;padding:6px 8px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:4px'></div></div>
 <div class='etab' id='errBody'></div>
 <div class='ctl' style='margin-top:9px'>
 <div class='grp'><span>&nbsp;</span><button class='btn' id='bErrNewer'>NOVEJSI</button></div>
@@ -3854,5 +3868,53 @@ pollStab(); setInterval(function(){ pollStab(); drawStab(); if(zoom) drawZoom();
     else if(e.key==='t'||e.key==='T'){ if(document.body.getAttribute('data-s')==='tabule') off(); else location.hash='#tabule'; }
   });
   if(location.hash==='#tabule') on();
+})();
+
+/* ---- klavesy R/G/C, filtr chyb, kalkulator holdoveru (dokonceni faze 2/3) ---- */
+(function(){
+  /* doba [s], za kterou |x(t)| dosahne limitu; y0 [ppb], D [ppb/den], x0 [ns], lim [ns]; Infinity = nikdy */
+  function holdCalc(y0,D,x0,lim){
+    var y=Math.abs(y0)*1e-9, d=Math.abs(D)*1e-9/86400, x=Math.abs(x0)*1e-9, L=lim*1e-9, r=L-x;
+    if(r<=0) return 0;
+    if(d===0) return y===0?Infinity:r/y;
+    return (-y+Math.sqrt(y*y+2*d*r))/d;
+  }
+  function human(s){
+    if(!isFinite(s)) return 'bez omezeni';
+    if(s<120) return s.toFixed(0)+' s';
+    if(s<7200) return (s/60).toFixed(1)+' min';
+    if(s<172800) return (s/3600).toFixed(1)+' h';
+    return (s/86400).toFixed(1)+' dne';
+  }
+  window.holdCalc=holdCalc;
+  function upd(){
+    var v=function(id){ return parseFloat(document.getElementById(id).value); };
+    var y=v('hoY'), d=v('hoD'), x=v('hoX'), l=v('hoL');
+    if(isNaN(y)||isNaN(d)||isNaN(x)||isNaN(l)){ document.getElementById('hoRes').textContent='--'; return; }
+    var s=holdCalc(y,d,x,l), e=document.getElementById('hoRes');
+    e.textContent='limit za '+human(s)+(isFinite(s)?(' | odchylka pak '+(Math.abs(y)+Math.abs(d)*s/86400).toFixed(2)+' ppb'):'');
+  }
+  ['hoY','hoD','hoX','hoL'].forEach(function(id){ var e=document.getElementById(id); if(e){ e.addEventListener('input',upd); e.addEventListener('change',upd); } });
+  upd();
+  /* filtr tabulky chyb */
+  function filt(){
+    var f=document.getElementById('errF'), q=(f&&f.value||'').toLowerCase();
+    var rows=document.querySelectorAll('#errBody .erow'); 
+    for(var i=0;i<rows.length;i++){ if(rows[i].hasAttribute('data-hd')) continue; rows[i].style.display=(!q||rows[i].textContent.toLowerCase().indexOf(q)>=0)?'':'none'; }
+  }
+  window.errFilt=filt;
+  var fe=document.getElementById('errF'); if(fe) fe.addEventListener('input',filt);
+  var _re=renderErrlog; renderErrlog=function(d){ _re(d); try{ filt(); }catch(e){} };
+  /* R = RUN/STOP, G = dalsi brana, C = druhy kanal (pres existujici tlacitka, tedy stejne kontroly povoleni) */
+  function clickSel(sel){ var b=document.querySelector(sel); if(b&&!b.disabled) b.click(); }
+  document.addEventListener('keydown',function(e){
+    var tag=(e.target&&e.target.tagName)||'';
+    if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||e.ctrlKey||e.altKey||e.metaKey) return;
+    if(typeof LAST==='undefined'||!LAST) return;
+    var k=e.key.toLowerCase();
+    if(k==='r') clickSel("#segRun button[data-r='"+(LAST.running?0:1)+"']");
+    else if(k==='g') clickSel("#segGate button[data-g='"+(((LAST.set_gate_idx||0)+1)%6)+"']");
+    else if(k==='c') clickSel("#segChan button[data-c='"+(LAST.set_chan?0:1)+"']");
+  });
 })();
 </script></body></html>
