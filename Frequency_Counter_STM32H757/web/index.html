@@ -536,6 +536,36 @@ body[data-bm='2'] .bf{font-size:clamp(24px,5.2vw,64px)}
 .card{contain:layout paint;transition:border-color .15s}
 .card:hover{box-shadow:var(--sh)}
 .tabs a{transition:color .15s,border-color .15s,background .15s}
+
+/* ---- zaverecna revize ergonomie (2026-12-15) ---- */
+/* tabulky: hodnota hned u popisku, nezalamuje se; poznamka za ni */
+.tab{grid-template-columns:max-content max-content 1fr;gap:4px 14px;font-size:13px}
+.tab span{white-space:nowrap}
+.tab i{text-align:left}
+@media (max-width:640px){.tab{grid-template-columns:auto 1fr}.tab span{text-align:right}
+  .seg{flex-wrap:wrap} .seg button{white-space:nowrap}
+  .ctl.hctl .seg button{min-width:44px;padding:0 6px;font-size:13px}
+  .ttl{flex-wrap:wrap;row-gap:3px}
+  .hero .hgrid{grid-template-columns:1fr 1fr}
+  .ttl .zo{display:none}}
+/* zamcene ovladani: vybrany stav musi zustat citelny */
+.seg button.on:disabled{opacity:.8}
+/* zamek a odezva prikazu primo pod ovladanim u kmitoctu */
+.hero .lock,.hero .msg{text-align:center;margin:4px 0 0;min-height:0}
+.hero .msg:empty,.hero .lock:empty{display:none}
+.hero .hgrid>.dup{display:none}
+.nogps{display:none!important}
+.hores{font-size:15px;color:var(--ink2);margin:4px 0 12px}
+.hores b{font-size:24px;color:var(--acc);font-weight:600}
+.hores small{display:block;font-size:12px;color:var(--dim);margin-top:2px}
+#vrTasks .erow{grid-template-columns:minmax(104px,1.3fr) 56px 1fr 0}
+.hero{position:relative}
+.hage{position:absolute;top:12px;right:14px;font-size:12px;color:var(--dim)}
+body[data-s=tabule] .hage{display:none}
+/* ovladani grafu v karte KMITOCET */
+.gctl{margin:2px 0 10px}
+/* kruhovy graf souhvezdi: pevna velikost (obecne pravidlo pro svg ho roztahovalo) */
+#skR .dnrow svg{width:96px;height:96px;flex:none}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .hsx{font:12px/1.5 ui-monospace,Consolas,monospace;color:var(--ink2);margin:4px 0 8px;max-width:46ch}
 .hsx b{color:var(--ink)}
@@ -609,6 +639,7 @@ body[data-s=tabule] #t3{display:grid}
 
 <div id='t3'><div><b>FAZOVA CHYBA</b><span id='t3x'>--</span></div><div><b>SMYCKA GPSDO</b><span id='t3s'>--</span></div></div>
 <div class='hero' id='hero'>
+<span class='hage mono' id='lastUpd'></span>
 <div class='hlbl'>KMITOCET<span id='simTag' class='simtag'>EMULACE (fpgasim) - NENI MERENI</span>
 <span id='staleTag' class='staletag'>ZASTARALE - SPOJENI NEODPOVIDA</span></div>
 <div class='freq mono' id='freq' data-na='1'>--</div>
@@ -625,37 +656,58 @@ body[data-s=tabule] #t3{display:grid}
 <div class='grp'><span>KANALY</span><div class='seg' id='segDual'>
 <button data-k='0'>JEDEN</button><button data-k='1'>A + B</button></div></div>
 </div>
+<div class='lock' id='lock'></div>
+<div class='msg' id='msg'></div>
 <div class='hgrid'>
 <div><div class='k'>PERIODA</div><div class='v' id='mPer' data-na='1'>--</div></div>
 <div><div class='k'>KANAL B</div><div class='v' id='mF16' data-na='1'>--</div></div>
-<div><div class='k'>BRANA NASTAV.</div><div class='v' id='mGset'>--</div></div>
+<div class='dup'><div class='k'>BRANA NASTAV.</div><div class='v' id='mGset'>--</div></div>
 <div><div class='k'>BRANA ZMERENA</div><div class='v' id='mGact' data-na='1'>--</div></div>
-<div><div class='k'>VSTUP</div><div class='v' id='mChan'>--</div></div>
+<div class='dup'><div class='k'>VSTUP</div><div class='v' id='mChan'>--</div></div>
 <div><div class='k'>DOBA BEHU</div><div class='v' id='mUp'>--</div></div>
 </div>
 </div>
 
-<div class='card' id='cGauge' data-sec='prehled'>
-<div class='ttl'>[ BUDIKY ]<span class='r mono' id='gaSt'></span></div>
-<div class='gauges' id='gaBox'></div>
+<div class='cols'>
+<div class='card' data-sec='sys'><div class='ttl'>[ TEPLOTY ]<span class='zo'>klikni = detail</span></div>
+<div id='gTemp' class='zoomable' data-z='temp'></div></div>
+<div class='card' data-sec='sys'><div class='ttl'>[ NAPAJENI ]<span class='zo'>klikni = detail</span></div>
+<div id='gPwr' class='zoomable' data-z='pwr'></div></div>
+<div class='card' data-sec='gps'><div class='ttl'>[ GPS ]<span class='zo'>klikni = detail</span>
+<span class='r mono' id='gHdop'>--</span></div>
+<div class='gpsx'>
+<div class='sky' data-z='gps'><svg viewBox='-108 -108 216 216' preserveAspectRatio='xMidYMid meet'>
+<circle class='skbg' r='94'/>
+<circle class='skc' r='92'/><circle class='skc' r='61'/><circle class='skc' r='31'/>
+<line class='skc' x1='-92' y1='0' x2='92' y2='0'/><line class='skc' x1='0' y1='-92' x2='0' y2='92'/>
+<line class='skc skd' x1='-65' y1='-65' x2='65' y2='65'/><line class='skc skd' x1='-65' y1='65' x2='65' y2='-65'/>
+<text class='skt' x='0' y='-97'>S</text><text class='skt' x='0' y='105'>J</text>
+<text class='skt' x='101' y='3'>V</text><text class='skt' x='-101' y='3'>Z</text>
+<text class='skt skl' x='3' y='-30'>60</text><text class='skt skl' x='3' y='-60'>30</text>
+<g id='skg'></g></svg>
+<div class='skh'>stred = zenit, barva = C/N0</div></div>
+<div class='skr' id='skR'><div class='nrow'>ceka na data druzic...</div></div>
+</div>
+<h4 class='gsub'>KVALITA PRIJMU</h4>
+<div class='gps zoomable' data-z='gps'>
+<div class='donut' id='dnut'><div><b id='dnN'>--</b><i>SAT</i></div></div>
+<div class='kv'>
+<b>FIX</b><span id='gFix'>--</span><b>CAS UTC</b><span id='gTime'>--</span>
+<b>POLOHA</b><span id='gPos'>--</span><b>VYSKA</b><span id='gAlt'>--</span>
+<b class='nogps'>REFERENCE</b><span class='nogps' id='gRef'>--</span><b class='nogps'>RF</b><span class='nogps' id='gRf'>--</span>
+</div>
+</div>
+<div class='row nogps' style='margin-top:9px'><div class='n'>RF</div>
+<div class='bar' id='bRf'><i style='width:0%'></i></div><div class='val' id='vRf'>--</div></div>
+
+</div>
 </div>
 
-<div class='card' id='cHealth' data-sec='prehled'>
-<div class='ttl'>[ STAV PRISTROJE ]<span class='r' id='hAge'></span></div>
-<div class='hlt'>
-<div class='hsc' id='hSc'>--</div>
-<div class='hsx' id='hSx'>skore zdravi</div>
-<div class='hli' id='hLi'></div>
-</div>
-<div class='hcap'>STAV SMYCKY GPSDO V CASE</div>
-<div class='hst' id='hSt'></div>
-<div class='hax'><span id='hAx0'>--</span><span class='hlg'><i style='background:#6b7280'></i>OFF <i style='background:#e0a83a'></i>WAIT <i style='background:#5aa0e0'></i>FLL <i style='background:#6fbf8f'></i>LOCK <i style='background:#e07878'></i>HOLD</span><span id='hAx1'>ted</span></div>
-<div class='hev' id='hEv'></div>
-</div>
+<div class='charts'>
 
-<div class='card' data-sec='prehled'>
-<div class='ttl'>[ OVLADANI ]<span class='r' id='lastUpd'></span></div>
-<div class='ctl'>
+<div class='card' id='cFreq' data-sec='prehled'>
+<div class='ttl'>[ KMITOCET ]<span class='zo'>klikni = detail</span><span class='r mono' id='stFreq'>--</span></div>
+<div class='ctl gctl'>
 <div class='grp'><span>OKNO GRAFU</span><div class='seg' id='segWin'>
 <button data-w='60'>1 min</button><button data-w='300'>5 min</button>
 <button data-w='900'>15 min</button><button data-w='3600'>1 h</button>
@@ -663,21 +715,8 @@ body[data-s=tabule] #t3{display:grid}
 <button data-w='604800'>7 dni</button>
 <button data-w='2592000'>30 dni</button></div></div>
 <div class='grp'><span>EXPORT</span><button class='btn' id='bCsv'>CSV</button></div>
-<div class='grp'><span>VZHLED</span><div class='seg' id='segTheme'>
-<button data-t='amber'>JANTAR</button><button data-t='blue'>MODRA</button>
-<button data-t='light'>SVETLA</button><button data-t='green'>FOSFOR</button><button data-t='paper'>PAPIR</button></div></div>
 <div class='grp'><span>POROVNANI</span><button class='btn' id='bFreeze'>ZMRAZIT</button></div>
 </div>
-<div class='lock' id='lock'></div>
-<div class='msg' id='msg'></div>
-<div class='nrow' id='frzNote'></div>
-<div class='warnrow' id='dlNote'></div>
-</div>
-
-<div class='charts'>
-
-<div class='card' id='cFreq' data-sec='prehled'>
-<div class='ttl'>[ KMITOCET ]<span class='zo'>klikni = detail</span><span class='r mono' id='stFreq'>--</span></div>
 <div class='cw' data-z='freq'>
 <div class='pa'>
 <svg viewBox='0 0 100 100' preserveAspectRatio='none'>
@@ -696,10 +735,12 @@ body[data-s=tabule] #t3{display:grid}
 </div>
 <div class='lg'><span><i class='k0'></i>odchylka od prumeru okna</span>
 <span><i class='k1'></i>linearni proklad (drift)</span></div>
+<div class='nrow' id='frzNote'></div>
+<div class='warnrow' id='dlNote'></div>
 </div>
 
 <div class='card' id='cTemp' data-sec='sys'>
-<div class='ttl'>[ TEPLOTY ]<span class='zo'>klikni = detail</span><span class='r mono' id='stTemp'>--</span></div>
+<div class='ttl'>[ TEPLOTY V CASE ]<span class='zo'>klikni = detail</span><span class='r mono' id='stTemp'>--</span></div>
 <div class='cw' data-z='temp' style='--pl:56px'>
 <div class='pa'>
 <svg viewBox='0 0 100 100' preserveAspectRatio='none'>
@@ -716,27 +757,6 @@ body[data-s=tabule] #t3{display:grid}
 </div>
 <div class='lg'><span data-g='temp' data-s='0'><i class='k0'></i>OCXO</span><span data-g='temp' data-s='1'><i class='k1'></i>deska</span>
 <span data-g='temp' data-s='2'><i class='k2'></i>MCU</span><span data-g='temp' data-s='3'><i class='k3'></i>FPGA</span><span class='hint'>klik na krivku = skryt / zobrazit</span></div>
-</div>
-
-<div class='card' data-sec='gpsdo'>
-<div class='ttl'>[ OCXO Vc ]<span class='zo'>klikni = detail</span><span class='r mono' id='stVc'>--</span></div>
-<div class='cw' data-z='vc' style='--pl:72px;--pr:50px'>
-<div class='pa'>
-<svg viewBox='0 0 100 100' preserveAspectRatio='none'>
-<g id='gyVc'></g>
-<line class='gv' x1='25' y1='0' x2='25' y2='100'/><line class='gv' x1='50' y1='0' x2='50' y2='100'/><line class='gv' x1='75' y1='0' x2='75' y2='100'/>
-<polygon class='ar f1' id='aVc'/><polyline class='ln s1' id='lVc'/><polyline class='ln s0' id='lVcD'/>
-</svg>
-<div class='yl' id='ylVc'></div>
-<div class='yl yr' id='yrVc'></div>
-<div class='xl' id='xlVc'></div>
-<div class='nod' id='nVc'>ceka na data...</div>
-<i class='eod' id='evc'></i>
-</div>
-</div>
-<div class='lg'><span data-g='vc' data-s='0'><i class='k1'></i>Vc namereno (ADC, EFC 0-4 V)</span><span data-g='vc' data-s='1'><i class='k0'></i>povel DAC</span><span class='mono' id='vcDac'>--</span>
-<span class='mono' id='vcRng' style='display:none;color:var(--warn)'></span>
-<span class='mono' id='vcGps'>GPSDO --</span><span class='hint'>klik na krivku = skryt / zobrazit</span></div>
 </div>
 
 <div class='card' id='cGp' data-sec='gpsdo'>
@@ -763,8 +783,29 @@ body[data-s=tabule] #t3{display:grid}
 <div class='lg'><span><i class='k3'></i>LOCK</span><span><i class='k2'></i>FLL</span><span><i class='k0'></i>HOLD</span><span><i class='kb'></i>WAIT/OFF</span></div>
 </div>
 
+<div class='card' data-sec='gpsdo'>
+<div class='ttl'>[ OCXO Vc ]<span class='zo'>klikni = detail</span><span class='r mono' id='stVc'>--</span></div>
+<div class='cw' data-z='vc' style='--pl:72px;--pr:50px'>
+<div class='pa'>
+<svg viewBox='0 0 100 100' preserveAspectRatio='none'>
+<g id='gyVc'></g>
+<line class='gv' x1='25' y1='0' x2='25' y2='100'/><line class='gv' x1='50' y1='0' x2='50' y2='100'/><line class='gv' x1='75' y1='0' x2='75' y2='100'/>
+<polygon class='ar f1' id='aVc'/><polyline class='ln s1' id='lVc'/><polyline class='ln s0' id='lVcD'/>
+</svg>
+<div class='yl' id='ylVc'></div>
+<div class='yl yr' id='yrVc'></div>
+<div class='xl' id='xlVc'></div>
+<div class='nod' id='nVc'>ceka na data...</div>
+<i class='eod' id='evc'></i>
+</div>
+</div>
+<div class='lg'><span data-g='vc' data-s='0'><i class='k1'></i>Vc namereno (ADC, EFC 0-4 V)</span><span data-g='vc' data-s='1'><i class='k0'></i>povel DAC</span><span class='mono' id='vcDac'>--</span>
+<span class='mono' id='vcRng' style='display:none;color:var(--warn)'></span>
+<span class='mono' id='vcGps'>GPSDO --</span><span class='hint'>klik na krivku = skryt / zobrazit</span></div>
+</div>
+
 <div class='card' id='cPwr' data-sec='sys'>
-<div class='ttl'>[ NAPAJENI ]<span class='zo'>klikni = detail</span><span class='r mono' id='stPwr'>--</span></div>
+<div class='ttl'>[ NAPAJENI V CASE ]<span class='zo'>klikni = detail</span><span class='r mono' id='stPwr'>--</span></div>
 <div class='cw' data-z='pwr'>
 <div class='pa'>
 <svg viewBox='0 0 100 100' preserveAspectRatio='none'>
@@ -783,6 +824,24 @@ body[data-s=tabule] #t3{display:grid}
 <span data-g='pwr' data-s='2'><i class='k1'></i>VREF</span><span data-g='pwr' data-s='3'><i class='k2'></i>VBAT</span><span class='hint'>klik na krivku = skryt / zobrazit</span></div>
 </div>
 
+</div>
+
+<div class='card' id='cHealth' data-sec='prehled'>
+<div class='ttl'>[ STAV PRISTROJE ]<span class='r' id='hAge'></span></div>
+<div class='hlt'>
+<div class='hsc' id='hSc'>--</div>
+<div class='hsx' id='hSx'>skore zdravi</div>
+<div class='hli' id='hLi'></div>
+</div>
+<div class='hcap'>STAV SMYCKY GPSDO V CASE</div>
+<div class='hst' id='hSt'></div>
+<div class='hax'><span id='hAx0'>--</span><span class='hlg'><i style='background:#6b7280'></i>OFF <i style='background:#e0a83a'></i>WAIT <i style='background:#5aa0e0'></i>FLL <i style='background:#6fbf8f'></i>LOCK <i style='background:#e07878'></i>HOLD</span><span id='hAx1'>ted</span></div>
+<div class='hev' id='hEv'></div>
+</div>
+
+<div class='card' id='cGauge' data-sec='prehled'>
+<div class='ttl'>[ BUDIKY ]<span class='r mono' id='gaSt'></span></div>
+<div class='gauges' id='gaBox'></div>
 </div>
 
 <div class='charts'>
@@ -827,17 +886,6 @@ body[data-s=tabule] #t3{display:grid}
 </div>
 <div class='xl' id='xlSp'></div>
 <div class='warnrow' id='spWarn'></div>
-</div>
-
-<div class='card' data-sec='mereni'>
-<div class='ttl'>[ DRIFT A OFFSET ]<span class='r mono' id='stDrift'>--</span></div>
-<div class='big'><b id='dHead' data-na='1'>--</b><span>ZA DEN</span></div>
-<div class='tab' id='tDrift'></div>
-<div class='ctl' style='margin-top:11px'>
-<div class='grp'><span>NOMINAL [Hz]</span><input id='nom' class='mono' placeholder='10000000'></div>
-<div class='grp'><span>&nbsp;</span><button class='btn' id='bNom'>= AKTUALNI</button></div>
-</div>
-<div class='warnrow' id='dWarn'></div>
 </div>
 
 </div>
@@ -886,8 +934,9 @@ body[data-s=tabule] #t3{display:grid}
 <div class='card' id='cBig' data-sec='dual'>
 <div class='ttl'>[ VELKY KMITOCET ]<span class='r mono' id='bgSt'>--</span><span class='mono' id='stDual' style='margin-left:10px;color:var(--dim)'>--</span></div>
 <div class='ctl' style='margin-bottom:10px'>
-<div class='grp'><span>REZIM</span><div class='seg' id='segBig'><button data-m='1'>JEDEN KANAL</button><button data-m='2'>DVOUKANAL</button></div></div>
-<div class='nrow' id='bgNote' style='align-self:center;margin:0'>Dvoukanalovy rezim zobrazi A i B vedle sebe a jejich rozdil; vyzaduje zapnute meceni obou kanalu (KANALY v ovladani).</div>
+<div class='grp'><span>ZOBRAZENI</span><div class='seg' id='segBig'><button data-m='1'>JEDEN KANAL</button><button data-m='2'>DVOUKANAL</button></div></div>
+<div class='grp'><span>MERENI KANALU</span><div class='seg' id='segDual2'><button data-k='0'>JEDEN</button><button data-k='1'>A + B</button></div></div>
+<div class='nrow' id='bgNote' style='align-self:center;margin:0'>DVOUKANAL ukaze A i B pod sebou a jejich rozdil. Aby B merilo, musi byt MERENI KANALU = A + B (jinak FPGA nemereny kanal potlaci).</div>
 </div>
 <div class='bgrid' id='bgGrid'>
 <div class='bcol'><div class='bk' id='bkA'>KANAL A</div><div class='bf mono' id='bfA' data-na='1'>--</div></div>
@@ -897,6 +946,17 @@ body[data-s=tabule] #t3{display:grid}
 <div class='tab' id='tDual'></div>
 <div class='nrow' id='dualNote'></div>
 <div class='warnrow' id='dualWarn'></div>
+</div>
+
+<div class='card' data-sec='mereni'>
+<div class='ttl'>[ DRIFT A OFFSET ]<span class='r mono' id='stDrift'>--</span></div>
+<div class='big'><b id='dHead' data-na='1'>--</b><span>ZA DEN</span></div>
+<div class='tab' id='tDrift'></div>
+<div class='ctl' style='margin-top:11px'>
+<div class='grp'><span>NOMINAL [Hz]</span><input id='nom' class='mono' placeholder='10000000'></div>
+<div class='grp'><span>&nbsp;</span><button class='btn' id='bNom'>= AKTUALNI</button></div>
+</div>
+<div class='warnrow' id='dWarn'></div>
 </div>
 
 <div class='card' id='cDev' data-sec='mereni'>
@@ -916,23 +976,6 @@ body[data-s=tabule] #t3{display:grid}
 </div>
 
 <div class='cols'>
-<div class='card' id='cGq' data-sec='gps'>
-<div class='ttl'>[ KVALITA GPS V CASE ]<span class='zo'>klikni = detail</span><span class='r mono' id='stGq'>--</span></div>
-<div class='cw' data-z='gq'>
-<div class='pa'>
-<svg viewBox='0 0 100 100' preserveAspectRatio='none'>
-<g id='gyGq'></g>
-<polyline class='ln s3' id='lSat'/><polyline class='ln s1' id='lHdop'/>
-</svg>
-<div class='yl' id='ylGq'></div>
-<div class='xl' id='xlGq'></div>
-<div class='nod' id='nGq'>ceka na GPS...</div>
-</div>
-</div>
-<div class='lg'><span><i class='k3'></i>druzice</span><span><i class='k1'></i>HDOP</span></div>
-<div class='warnrow' id='gqWarn'></div>
-</div>
-
 <div class='card' id='cPn' data-sec='stab'>
 <div class='ttl'>[ FAZOVY SUM L(f) ]<span class='zo'>klikni = detail</span><span class='r mono' id='stPn'>--</span></div>
 <div class='big'><b id='pnHead' data-na='1'>--</b><span>dBc/Hz</span></div>
@@ -952,52 +995,6 @@ body[data-s=tabule] #t3{display:grid}
 <div class='warnrow' id='pnWarn'></div>
 </div>
 
-<div class='card' id='cTfom' data-sec='gpsdo'>
-<div class='ttl'>[ HOLDOVER / TFOM ]<span class='r mono' id='stTf'>--</span></div>
-<div class='big'><b id='tfHead' data-na='1'>--</b><span id='tfLbl'></span></div>
-<div class='cone'><svg viewBox='0 0 100 40' preserveAspectRatio='none'>
-<line class='g' x1='0' x2='100' y1='20' y2='20' />
-<polygon id='cnFill' points='' />
-<polyline class='ln' id='cnTop' points='' /><polyline class='ln' id='cnBot' points='' />
-</svg><span class='cl'>drift OCXO</span><span class='cr' id='cnLbl'>+1 h</span></div>
-<div class='tab' id='tTf'></div>
-<div class='warnrow' id='tfWarn'></div>
-</div>
-</div>
-
-<div class='cols'>
-<div class='card' data-sec='sys'><div class='ttl'>[ TEPLOTY ]<span class='zo'>klikni = detail</span></div>
-<div id='gTemp' class='zoomable' data-z='temp'></div></div>
-<div class='card' data-sec='sys'><div class='ttl'>[ NAPAJENI ]<span class='zo'>klikni = detail</span></div>
-<div id='gPwr' class='zoomable' data-z='pwr'></div></div>
-<div class='card' data-sec='gps'><div class='ttl'>[ GPS ]<span class='zo'>klikni = detail</span>
-<span class='r mono' id='gHdop'>--</span></div>
-<div class='gpsx'>
-<div class='sky' data-z='gps'><svg viewBox='-108 -108 216 216' preserveAspectRatio='xMidYMid meet'>
-<circle class='skbg' r='94'/>
-<circle class='skc' r='92'/><circle class='skc' r='61'/><circle class='skc' r='31'/>
-<line class='skc' x1='-92' y1='0' x2='92' y2='0'/><line class='skc' x1='0' y1='-92' x2='0' y2='92'/>
-<line class='skc skd' x1='-65' y1='-65' x2='65' y2='65'/><line class='skc skd' x1='-65' y1='65' x2='65' y2='-65'/>
-<text class='skt' x='0' y='-97'>S</text><text class='skt' x='0' y='105'>J</text>
-<text class='skt' x='101' y='3'>V</text><text class='skt' x='-101' y='3'>Z</text>
-<text class='skt skl' x='3' y='-30'>60</text><text class='skt skl' x='3' y='-60'>30</text>
-<g id='skg'></g></svg>
-<div class='skh'>stred = zenit, barva = C/N0</div></div>
-<div class='skr' id='skR'><div class='nrow'>ceka na data druzic...</div></div>
-</div>
-<h4 class='gsub'>KVALITA PRIJMU</h4>
-<div class='gps zoomable' data-z='gps'>
-<div class='donut' id='dnut'><div><b id='dnN'>--</b><i>SAT</i></div></div>
-<div class='kv'>
-<b>FIX</b><span id='gFix'>--</span><b>CAS UTC</b><span id='gTime'>--</span>
-<b>POLOHA</b><span id='gPos'>--</span><b>VYSKA</b><span id='gAlt'>--</span>
-<b>REFERENCE</b><span id='gRef'>--</span><b>RF</b><span id='gRf'>--</span>
-</div>
-</div>
-<div class='row' style='margin-top:9px'><div class='n'>RF</div>
-<div class='bar' id='bRf'><i style='width:0%'></i></div><div class='val' id='vRf'>--</div></div>
-
-</div>
 </div>
 
 <div class='cols'>
@@ -1013,8 +1010,21 @@ body[data-s=tabule] #t3{display:grid}
 <div class='nrow' id='rfNote'></div>
 </div>
 
+<div class='card' id='cTfom' data-sec='gpsdo'>
+<div class='ttl'>[ HOLDOVER / TFOM ]<span class='r mono' id='stTf'>--</span></div>
+<div class='big'><b id='tfHead' data-na='1'>--</b><span id='tfLbl'></span></div>
+<div class='cone'><svg viewBox='0 0 100 40' preserveAspectRatio='none'>
+<line class='g' x1='0' x2='100' y1='20' y2='20' />
+<polygon id='cnFill' points='' />
+<polyline class='ln' id='cnTop' points='' /><polyline class='ln' id='cnBot' points='' />
+</svg><span class='cl'>drift OCXO</span><span class='cr' id='cnLbl'>+1 h</span></div>
+<div class='tab' id='tTf'></div>
+<div class='warnrow' id='tfWarn'></div>
+</div>
+
 <div class='card' id='cHold' data-sec='gpsdo'>
-<div class='ttl'>[ KALKULATOR HOLDOVERU ]<span class='r' id='hoRes'>--</span></div>
+<div class='ttl'>[ KALKULATOR HOLDOVERU ]</div>
+<div class='hores mono' id='hoRes'>--</div>
 <div class='ctl'>
 <div class='grp'><span>ODCHYLKA KMITOCTU [ppb]</span><input id='hoY' type='number' step='0.01' value='0.5'></div>
 <div class='grp'><span>STARNUTI [ppb/den]</span><input id='hoD' type='number' step='0.01' value='0.05'></div>
@@ -1050,8 +1060,25 @@ body[data-s=tabule] #t3{display:grid}
 <div class='ctl' style='margin-top:9px'><div class='grp'><span>LIMIT LO [Hz]</span><input id='mLo' class='mono' style='width:120px'></div>
 <div class='grp'><span>LIMIT HI [Hz]</span><input id='mHi' class='mono' style='width:120px'></div>
 <div class='grp'><span>&nbsp;</span><button class='btn' id='bLim'>LIMITY --</button></div></div>
+<div class='lock' id='lockM'></div>
 <div class='msg' id='mmsg'></div></div>
 
+<div class='card' id='cGq' data-sec='gps'>
+<div class='ttl'>[ KVALITA GPS V CASE ]<span class='zo'>klikni = detail</span><span class='r mono' id='stGq'>--</span></div>
+<div class='cw' data-z='gq'>
+<div class='pa'>
+<svg viewBox='0 0 100 100' preserveAspectRatio='none'>
+<g id='gyGq'></g>
+<polyline class='ln s3' id='lSat'/><polyline class='ln s1' id='lHdop'/>
+</svg>
+<div class='yl' id='ylGq'></div>
+<div class='xl' id='xlGq'></div>
+<div class='nod' id='nGq'>ceka na GPS...</div>
+</div>
+</div>
+<div class='lg'><span><i class='k3'></i>druzice</span><span><i class='k1'></i>HDOP</span></div>
+<div class='warnrow' id='gqWarn'></div>
+</div>
 <div class='card' data-sec='gps'><div class='ttl'>[ CAS (RTC / UTC) ]</div>
 <div class='ctl'><div class='grp'><span>DATUM (RRRR,MM,DD)</span><input id='rD' class='mono' style='width:150px' placeholder='2026,08,24'></div></div>
 <div class='ctl' style='margin-top:9px'><div class='grp'><span>CAS (HH,MM,SS)</span><input id='rT' class='mono' style='width:150px' placeholder='12,00,00'></div>
@@ -1083,13 +1110,16 @@ body[data-s=tabule] #t3{display:grid}
 <div class='card' id='cLook' data-sec='nast'>
 <div class='ttl'>[ ZOBRAZENI ]<span class='r mono' id='lkSt'></span></div>
 <div class='ctl'>
+<div class='grp'><span>VZHLED</span><div class='seg' id='segTheme'>
+<button data-t='amber'>JANTAR</button><button data-t='blue'>MODRA</button>
+<button data-t='light'>SVETLA</button><button data-t='green'>FOSFOR</button><button data-t='paper'>PAPIR</button></div></div>
 <div class='grp'><span>PISMO</span><div class='seg' id='segFs'><button data-v='0.9'>A-</button><button data-v='1'>A</button><button data-v='1.15'>A+</button><button data-v='1.3'>A++</button></div></div>
 <div class='grp'><span>HUSTOTA</span><div class='seg' id='segDn'><button data-v='c'>KOMPAKTNI</button><button data-v='v'>VOLNA</button></div></div>
 <div class='grp'><span>TEMA PODLE CASU</span><div class='seg' id='segAt'><button data-v='0'>VYP</button><button data-v='1'>ZAP</button></div></div>
 <div class='grp'><span>BARVOSLEPOST</span><div class='seg' id='segCb'><button data-v='0'>VYP</button><button data-v='1'>ZAP</button></div></div>
 <div class='grp'><span>ANIMACE</span><div class='seg' id='segAn'><button data-v='1'>ZAP</button><button data-v='0'>VYP</button></div></div>
 </div>
-<div class='nrow'>Nastaveni se pamatuje v tomto prohlizeci. Tema podle casu: svetle 7-18 h, jinak tmave (ruzny vzhled si zvolis v karte VZHLED; PAPIR = e-ink styl).</div>
+<div class='nrow'>Nastaveni se pamatuje v tomto prohlizeci. Tema podle casu: svetle 7-18 h, jinak tmave (VZHLED = barevne schema, PAPIR = e-ink styl; klavesa H = kontrastni).</div>
 </div>
 
 <div class='card' data-sec='nast'>
@@ -1099,6 +1129,7 @@ body[data-s=tabule] #t3{display:grid}
 <div class='grp'><span>HESLO</span><input id='p' type='password'></div>
 <div class='grp'><span>&nbsp;</span><button class='btn' id='bLogin'>PRIHLASIT</button></div>
 </div>
+<div class='nrow'>Zapis z webu (RUN/STOP, brana, MATH, cas...) vyzaduje: na pristroji Nastaveni &gt; SIT &gt; PRISTUP povolit ovladani a sem zadat heslo, ktere tam pristroj ukazuje.</div>
 <div class='msg' id='amsg'></div>
 </div>
 
@@ -2551,8 +2582,9 @@ function render(s){
   segset('segGate','data-g',s.set_gate_idx);
   segset('segChan','data-c',s.set_chan);
   segset('segDual','data-k',s.dual?1:0);
-  var dis=!s.web_ctrl_en, bs=document.querySelectorAll('#segRun button,#segGate button,#segChan button,#segDual button');
-  for(var i=0;i<bs.length;i++) bs[i].disabled=dis;
+  segset('segDual2','data-k',s.dual?1:0);
+  var dis=!s.web_ctrl_en, bs=document.querySelectorAll('#segRun button,#segGate button,#segChan button,#segDual button,#segDual2 button');
+  for(var i=0;i<bs.length;i++){ bs[i].disabled=dis; bs[i].title=dis?'Ovladani je na pristroji zakazane':''; }
   $('lock').textContent=dis?'Ovladani je na pristroji ZAKAZANE. Povol ho v Nastaveni > SIT > PRISTUP.':'';
 
   /* v12 (#1): stav ovladani MATH/LIMITY/CAS + zamek dle web_ctrl_en. */
@@ -2561,7 +2593,8 @@ function render(s){
   $('bMath').textContent='MATH '+(mathEn?'ZAP':'VYP');
   $('bLim').textContent='LIMITY '+(limEn?'ZAP':'VYP');
   var cb=document.querySelectorAll('#bMath,#bNull,#bNullOff,#bLim,#bRtc,#mM,#mB,#mLo,#mHi,#rD,#rT');
-  for(var k=0;k<cb.length;k++) cb[k].disabled=dis;
+  for(var k=0;k<cb.length;k++){ cb[k].disabled=dis; cb[k].title=dis?'Ovladani je na pristroji zakazane':''; }
+  $('lockM').textContent=$('lock').textContent;
   $('vVerdict').textContent=(nullEn?'NULL ':'')+(mathEn?'MATH ':'')+(limEn?'LIMITY':'')||'vypnuto';
   renderStg(s);
 
@@ -3008,6 +3041,9 @@ function drawMath(s){
    pri CHAN = B byly A a B prohozene (displej to resi fpga_meas_freq_ch, web dosud ne). */
 function chAB(s){
   var p=(s&&s.freq_hz!==undefined)?s.freq_hz:null, q=(s&&s.freq16_hz!==undefined)?s.freq16_hz:null;
+  /* 0 Hz neni mereni, ale prazdna pozice (kanal se nemeri) -> null, jinak by hero ukazoval
+     "KANAL B 0 Hz" a dvojkanal rozdil B-A = -10 MHz. */
+  if(!(p>0)) p=null; if(!(q>0)) q=null;
   return (s&&s.channel===1)?{a:q,b:p}:{a:p,b:q};
 }
 function drawDual(s){
@@ -3036,10 +3072,8 @@ function drawDual(s){
   $('dualNote').textContent='CH A a CH B jsou dva symetricke vstupy (dva TDC kanaly FPGA, spolecne hodiny 100 MHz). Je-li na obou tentyz signal,'
     +' rozdil B-A je kontrola mereni; pri ruznych signalech je to jen rozdil dvou mereni. Rozsah dnes do ~30 MHz bez deliciho clenu;'
     +' vstupni modul DC-200 MHz / 1,1 GHz (preddelic /10) se teprve stavi.';
-  /* v0.45.23: bez prepinace KANALY = A + B FPGA mereny kanal rozlisuje: nemereny kanal potlaci (ochrana proti presluchu,
-     snizuje sum znacky mereneho), takze radek druheho kanalu je prazdny / nepresny. Prepinac to rekne pristroji. */
-  if(s&&s.dual!==undefined&&!s.dual)
-    $('dualNote').textContent+=' Pozor: prepinac KANALY je na JEDEN - FPGA nemereny kanal potlacuje (ochrana proti presluchu); pro oba kanaly najednou zvol A + B v ovladani.';
+  /* v0.45.23: bez MERENI KANALU = A + B FPGA nemereny kanal potlaci (ochrana proti presluchu); vysvetluje to
+     poznamka bgNote u prepinace v teze karte, proto se tu neopakuje. */
 }
 
 /* -- LINKA FPGA / CITAC ------------------------------------------------------
@@ -3416,7 +3450,7 @@ function drawTfom(){
   var t=tfomOf(valid,fm,ns,hd,hold,warm);
   setv('tfHead',String(t.lvl)); $('tfLbl').textContent=t.lab;
   drawCone(t);
-  $('stTf').textContent=(t.lvl<=2?'dobry':(t.lvl<=6?'zhorseny':'bez locku'));
+  $('stTf').textContent=(t.lvl<=2?'dobry':(t.lvl<=6?'zhorseny':(warm?'OCXO se zahriva':(hold?'holdover':'spatny'))));
   var h='';
   h+='<b>STAV</b><span>'+t.lab+'</span><i>TFOM '+t.lvl+'</i>';
   h+='<b>FIX</b><span>'+(valid?(fm>=3?'3D':'2D'):'ne')+'</span><i>'+ns+' sat</i>';
@@ -3819,7 +3853,8 @@ wire('segTheme','data-t',function(v){ theme=v; themeApply(); saveUi(); });
 wire('segRun','data-r',function(v){ cmd(v==='1'?'INIT':'ABOR'); });
 wire('segGate','data-g',function(v){ cmd('SENS:FREQ:GATE '+GATE[+v]); });
 wire('segChan','data-c',function(v){ cmd('SENS:FREQ:CHAN '+v); });
-wire('segDual','data-k',function(v){ cmd('SENS:FREQ:DUAL '+v); });   /* v0.45.23: merit OBA kanaly (jinak FPGA nemereny kanal potlaci) */
+wire('segDual','data-k',function(v){ cmd('SENS:FREQ:DUAL '+v); });
+wire('segDual2','data-k',function(v){ cmd('SENS:FREQ:DUAL '+v); });   /* v0.45.23: merit OBA kanaly (jinak FPGA nemereny kanal potlaci) */
 wire('segWin','data-w',function(v){ var w=+v; segset('segWin','data-w',w);
   if(w!==(dlWin>0?dlWin:win)) freezeDrop('zmenilo se okno grafu');
   if(w>3600){ dlWin=w; fetchLog(w); }
@@ -4112,7 +4147,7 @@ pollStab(); setInterval(function(){ pollStab(); drawStab(); if(zoom) drawZoom();
     var y=v('hoY'), d=v('hoD'), x=v('hoX'), l=v('hoL');
     if(isNaN(y)||isNaN(d)||isNaN(x)||isNaN(l)){ document.getElementById('hoRes').textContent='--'; return; }
     var s=holdCalc(y,d,x,l), e=document.getElementById('hoRes');
-    e.textContent='limit za '+human(s)+(isFinite(s)?(' | odchylka pak '+(Math.abs(y)+Math.abs(d)*s/86400).toFixed(2)+' ppb'):'');
+    e.innerHTML='<b>'+human(s)+'</b> do limitu'+(isFinite(s)?('<small>odchylka kmitoctu v te dobe '+(Math.abs(y)+Math.abs(d)*s/86400).toFixed(2)+' ppb</small>'):'');
   }
   ['hoY','hoD','hoX','hoL'].forEach(function(id){ var e=document.getElementById(id); if(e){ e.addEventListener('input',upd); e.addEventListener('change',upd); } });
   upd();
@@ -4230,10 +4265,11 @@ pollStab(); setInterval(function(){ pollStab(); drawStab(); if(zoom) drawZoom();
   /* budik: oblouk 240 stupnu, hodnota barevne podle zon */
   function arc(a0,a1,r){ function pt(a){ var rad=(a-90)*Math.PI/180; return (60+r*Math.cos(rad)).toFixed(1)+' '+(62+r*Math.sin(rad)).toFixed(1); }
     return 'M '+pt(a0)+' A '+r+' '+r+' 0 '+((a1-a0)>180?1:0)+' 1 '+pt(a1); }
-  function gauge(name,val,min,max,lo,hi,unit,dec){
+  function gauge(name,val,min,max,lo,hi,unit,dec,fc){
     var ok=(val!==null&&val!==undefined&&isFinite(val)), f=ok?Math.max(0,Math.min(1,(val-min)/(max-min))):0;
     var col=!ok?'var(--dim)':((val<lo||val>hi)?'var(--bad)':'var(--ok)');
     if(ok&&((val>=lo&&val<lo+(hi-lo)*0.1)||(val<=hi&&val>hi-(hi-lo)*0.1))) col='var(--warn)';
+    if(ok&&fc) col=fc;
     var a0=-120, a1=a0+240*f;
     return "<div class=gau><svg viewBox='0 0 120 100'><path class=gt d='"+arc(-120,120,46)+"'/>"
       +(ok&&f>0.001?"<path class=gv style='stroke:"+col+"' d='"+arc(a0,a1,46)+"'/>":'')
@@ -4248,7 +4284,8 @@ pollStab(); setInterval(function(){ pollStab(); drawStab(); if(zoom) drawZoom();
         +gauge('LADICI NAPETI Vc',(s.vc_mv===null||s.vc_mv===undefined)?null:s.vc_mv/1000,0,4,0.3,3.7,'V',3)
         +gauge('RF UROVEN',s.rf_dbm,-80,10,-60,0,'dBm',1)
         +gauge('REZERVA DAC',cd===null?null:cd/655.35,0,100,10,90,'% rozsahu',1)
-        +gauge('KVALITA GPSDO',(function(){var h=document.getElementById('hSc'),v=h?parseFloat(h.textContent):NaN;return isFinite(v)?v:null;})(),0,100,70,100,'/100',0);
+        +(function(){var h=document.getElementById('hSc'),v=h?parseFloat(h.textContent):NaN,l=h?h.getAttribute('data-l'):null;
+          return gauge('KVALITA GPSDO',isFinite(v)?v:null,0,100,0,100,'/100',0,l==='2'?'var(--bad)':(l==='1'?'var(--warn)':'var(--ok)'));})();
       document.getElementById('gaSt').textContent='zelena = uvnitr pasma';
       var g=s.gpsdo||{};
       document.getElementById('t3x').textContent=(g.xr_ns!==undefined&&g.xr_ns!==null)?(g.xr_ns+' ns'):'--';
