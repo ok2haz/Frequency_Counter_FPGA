@@ -76,3 +76,15 @@ Pozn.: commit 16ce228 omylem obsahuje i web soubory a IDE .settings (pridano `gi
 - GPS: kruhovy graf souhvezdi; budik KVALITA GPSDO.
 - Chybi: heatmapa, mini grafy v hlavickach, vodoznak min/max, plynule cislice, drag karet, canvas; faze 4 (MEAS:TINT?/PWID?, Si5356, static IP, TDC graf), faze 5.
 - Vzhled stale nevidet v prohlizeci (rozsireni Chrome nepripojene).
+
+## Zaverecna revize ergonomie (2026-12-15 vecer)
+
+- Vzhled poprve overen snimky: headless Edge nad deskou 10.0.0.106 (desktop 1400 px, mobil 390 px pres
+  CDP Emulation.setDeviceMetricsOverride, svetle tema). Pozor: `msedge --screenshot` fotí hned po nacteni
+  a animace/prechody zamrzne (karty vypadaji vybledle, vybrana tlacitka bez barvy) -> fotit s
+  `--force-prefers-reduced-motion`; okno headless Edge ma minimalne ~490 px, mobil jen pres emulaci.
+- Poradi karet po zalozkach: PREHLED kmitocet+ovladani, graf, stav, budiky | DVOUKANAL velky kmitocet |
+  MERENI statistika/nejistota/histogram, drift+odchylka, math | STABILITA allan+spektrogram, fazovy sum |
+  GPSDO smycka+Vc, holdover/kalkulator/reference | GPS konstelace, kvalita v case + cas |
+  SYSTEM aktualni hodnoty, grafy v case, linka/RF/verze/stav, log | NASTAVENI zobrazeni (vc. vzhledu), pristup.
+- Na 390 px zadna zalozka nepretika (kontrola scrollWidth == clientWidth).
