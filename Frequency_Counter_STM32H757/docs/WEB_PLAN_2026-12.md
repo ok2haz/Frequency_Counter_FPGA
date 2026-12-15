@@ -58,3 +58,12 @@ robustni skala grafu kmitoctu (percentily), vetsi pismo a hodnoty, GPS ctvercovy
 zalozky s ikonami a znackou zdravi, bohatsi grafika karet (`e476ee3`).
 Zbyva: faze 3 (MDEV/HDEV v detailu, sdilena grafova komponenta, Allan z /api/raw, model sumu, f(T), stari OCXO, mapa
 prekazek), faze 4 (IPC bump, flash obou bank), faze 5 (MQTT, Influx, NTP, relace, zaznam zapisu), kresleni jen aktivni sekce, jedno SSE.
+
+## Stav (2026-12-15, vecer) -- obe banky nahrane (IPC v33), SPA 83,5 kB gzip, browser neoveren
+Hotovo navic: IPC v33 blok `ext` (verze CM7/CM4/bitstream, CPU+zasobnik tasku) -> `/api/sys`, karta VERZE A ZATIZENI, metriky tasku;
+velky kmitocet + dvoukanal v MERENI (`big_test`); 4. vzhled FOSFOR, 5. PAPIR; karta ZOBRAZENI (pismo A-/A++, hustota,
+tema podle casu, barvoslepost, animace); budiky (OCXO, Vc, RF, rezerva DAC); tri velka cisla v tabuli; citelnejsi STAV PRISTROJE.
+Overeno na desce po flashi obou bank: `/api/sys`, `/metrics`, IPC 33, stranka 200 gzip. Nezkouseno v prohlizeci.
+Nehotovo: MEAS:TINT?/PWID?, Si5356 generator, staticka IP, graf kalibrace TDC (IPC faze 4); MQTT+HA, Influx, NTP, relace, zaznam zapisu (faze 5);
+heatmapa, canvas, vlastni usporadani karet, mini grafy v hlavickach, kruhovy graf druzic, vodoznak min/max, plynule cislice, lazy-load detailu.
+Pozn.: commit 16ce228 omylem obsahuje i web soubory a IDE .settings (pridano `git add -A`).

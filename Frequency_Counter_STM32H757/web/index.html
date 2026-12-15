@@ -526,6 +526,50 @@ body[data-bm='2'] .bf{font-size:clamp(20px,3.4vw,44px)}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .hsx{font:12px/1.5 ui-monospace,Consolas,monospace;color:var(--ink2);margin:4px 0 8px;max-width:46ch}
 .hsx b{color:var(--ink)}
+.hsc{font-size:54px;min-width:130px}
+.hsc::after{content:' /100';font-size:15px;color:var(--dim);font-weight:400}
+.hst{height:34px;border-radius:5px;margin-top:2px}
+.hst span{min-width:2px}
+.hcap{font:11px ui-monospace,Consolas,monospace;letter-spacing:.14em;color:var(--dim);margin-top:6px}
+.hax{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font:12px ui-monospace,Consolas,monospace;color:var(--ink2);margin-top:6px}
+.hlg i{display:inline-block;width:11px;height:11px;border-radius:3px;margin:0 4px 0 10px;vertical-align:-1px}
+.hev{font-size:13px}
+
+/* ---- budiky, zobrazeni, papir (2026-12-15) ---- */
+.gauges{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.gau{text-align:center}
+.gau svg{width:100%;max-width:190px;height:auto}
+.gau .gt{fill:none;stroke:var(--track);stroke-width:10;stroke-linecap:round}
+.gau .gv{fill:none;stroke-width:10;stroke-linecap:round}
+.gau text{fill:var(--ink);font:600 20px ui-monospace,Consolas,monospace;text-anchor:middle}
+.gau .gl{fill:var(--dim);font:11px ui-monospace,Consolas,monospace}
+.gau .gn{font:12px ui-monospace,Consolas,monospace;color:var(--dim);letter-spacing:.1em}
+
+body[data-dn=c] .card{padding-bottom:7px}
+body[data-dn=c] .ttl{margin-bottom:7px;padding:5px 13px}
+body[data-dn=v] .card{padding-bottom:20px}
+body[data-dn=v] .ttl{margin-bottom:16px;padding:11px 13px}
+body[data-an='0'] *{animation:none!important;transition:none!important}
+body:not([data-an='0']) .card[data-sec]{animation:cin .22s ease-out}
+@keyframes cin{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+body[data-cb='1'] .ln.s1{stroke-dasharray:7 3}
+body[data-cb='1'] .ln.s2{stroke-dasharray:2 3}
+body[data-cb='1'] .ln.s3{stroke-dasharray:10 3 2 3}
+.freq[data-oot]{color:var(--warn)}
+:root[data-t='paper']{
+--bg:#f4f1ea; --pnl:#fffdf8; --pnl2:#faf7f0; --line:#bdb7a8; --line2:#8f897a;
+--ink:#111; --ink2:#333; --dim:#666;
+--acc:#111; --ok:#1f6b2a; --warn:#8a5a00; --bad:#a01818;
+--c0:#111; --c1:#1f5fa8; --c2:#8a3fa0; --c3:#1f6b2a;
+--track:#ddd8cb; --glow:transparent; --hd:#ebe6da; --sh:none;
+}
+:root[data-t='paper'] .card,:root[data-t='paper'] .ttl,:root[data-t='paper'] .hero,:root[data-t='paper'] .tabs a{background-image:none;text-shadow:none}
+:root[data-t='paper'] .tabs a[aria-current=page]{color:#fff;box-shadow:none}
+body[data-s=tabule] #t3{display:grid}
+#t3{display:none;grid-template-columns:1fr 1fr;gap:14px;padding:0 14px 20px;max-width:1200px;margin:0 auto}
+#t3 div{background:var(--pnl);border:1px solid var(--line);border-radius:10px;padding:18px;text-align:center}
+#t3 b{display:block;font:12px ui-monospace,Consolas,monospace;letter-spacing:.2em;color:var(--dim);font-weight:400;margin-bottom:8px}
+#t3 span{font:600 clamp(28px,6vw,72px)/1.1 ui-monospace,Consolas,monospace;color:var(--acc)}
 </style></head><body><div class='wrap'>
 
 <svg class='defs' aria-hidden='true'><defs>
@@ -550,6 +594,7 @@ body[data-bm='2'] .bf{font-size:clamp(20px,3.4vw,44px)}
 
 <div class='alarm' id='alarm'></div>
 
+<div id='t3'><div><b>FAZOVA CHYBA</b><span id='t3x'>--</span></div><div><b>SMYCKA GPSDO</b><span id='t3s'>--</span></div></div>
 <div class='hero' id='hero'>
 <div class='hlbl'>KMITOCET<span id='simTag' class='simtag'>EMULACE (fpgasim) - NENI MERENI</span>
 <span id='staleTag' class='staletag'>ZASTARALE - SPOJENI NEODPOVIDA</span></div>
@@ -565,6 +610,11 @@ body[data-bm='2'] .bf{font-size:clamp(20px,3.4vw,44px)}
 </div>
 </div>
 
+<div class='card' id='cGauge' data-sec='prehled'>
+<div class='ttl'>[ BUDIKY ]<span class='r mono' id='gaSt'></span></div>
+<div class='gauges' id='gaBox'></div>
+</div>
+
 <div class='card' id='cHealth' data-sec='prehled'>
 <div class='ttl'>[ STAV PRISTROJE ]<span class='r' id='hAge'></span></div>
 <div class='hlt'>
@@ -572,7 +622,9 @@ body[data-bm='2'] .bf{font-size:clamp(20px,3.4vw,44px)}
 <div class='hsx' id='hSx'>skore zdravi</div>
 <div class='hli' id='hLi'></div>
 </div>
+<div class='hcap'>STAV SMYCKY GPSDO V CASE</div>
 <div class='hst' id='hSt'></div>
+<div class='hax'><span id='hAx0'>--</span><span class='hlg'><i style='background:#6b7280'></i>OFF <i style='background:#e0a83a'></i>WAIT <i style='background:#5aa0e0'></i>FLL <i style='background:#6fbf8f'></i>LOCK <i style='background:#e07878'></i>HOLD</span><span id='hAx1'>ted</span></div>
 <div class='hev' id='hEv'></div>
 </div>
 
@@ -598,7 +650,7 @@ body[data-bm='2'] .bf{font-size:clamp(20px,3.4vw,44px)}
 <div class='grp'><span>EXPORT</span><button class='btn' id='bCsv'>CSV</button></div>
 <div class='grp'><span>VZHLED</span><div class='seg' id='segTheme'>
 <button data-t='amber'>JANTAR</button><button data-t='blue'>MODRA</button>
-<button data-t='light'>SVETLA</button><button data-t='green'>FOSFOR</button></div></div>
+<button data-t='light'>SVETLA</button><button data-t='green'>FOSFOR</button><button data-t='paper'>PAPIR</button></div></div>
 <div class='grp'><span>POROVNANI</span><button class='btn' id='bFreeze'>ZMRAZIT</button></div>
 </div>
 <div class='lock' id='lock'></div>
@@ -1016,6 +1068,18 @@ body[data-bm='2'] .bf{font-size:clamp(20px,3.4vw,44px)}
 <div class='nrow' id='errNote'>Nejnovejsi udalosti nahore. NOVEJSI/STARSI strankuji po 20.</div>
 </div>
 
+<div class='card' id='cLook' data-sec='nast'>
+<div class='ttl'>[ ZOBRAZENI ]<span class='r mono' id='lkSt'></span></div>
+<div class='ctl'>
+<div class='grp'><span>PISMO</span><div class='seg' id='segFs'><button data-v='0.9'>A-</button><button data-v='1'>A</button><button data-v='1.15'>A+</button><button data-v='1.3'>A++</button></div></div>
+<div class='grp'><span>HUSTOTA</span><div class='seg' id='segDn'><button data-v='c'>KOMPAKTNI</button><button data-v='v'>VOLNA</button></div></div>
+<div class='grp'><span>TEMA PODLE CASU</span><div class='seg' id='segAt'><button data-v='0'>VYP</button><button data-v='1'>ZAP</button></div></div>
+<div class='grp'><span>BARVOSLEPOST</span><div class='seg' id='segCb'><button data-v='0'>VYP</button><button data-v='1'>ZAP</button></div></div>
+<div class='grp'><span>ANIMACE</span><div class='seg' id='segAn'><button data-v='1'>ZAP</button><button data-v='0'>VYP</button></div></div>
+</div>
+<div class='nrow'>Nastaveni se pamatuje v tomto prohlizeci. Tema podle casu: svetle 7-18 h, jinak tmave (ruzny vzhled si zvolis v karte VZHLED; PAPIR = e-ink styl).</div>
+</div>
+
 <div class='card' data-sec='nast'>
 <div class='ttl'>[ PRISTUP ]</div>
 <div class='ctl'>
@@ -1147,8 +1211,8 @@ function freezeDrop(why){
   say('msg','zmrazene porovnani zruseno: '+why,'');
 }
 /* == Paleta ================================================================ */
-var THEMES=['amber','blue','light','green'];
-var THN={amber:'JANTAR',blue:'MODRA',light:'SVETLA',green:'FOSFOR'};
+var THEMES=['amber','blue','light','green','paper'];
+var THN={amber:'JANTAR',blue:'MODRA',light:'SVETLA',green:'FOSFOR',paper:'PAPIR'};
 var theme='amber';
 /* JEDINE misto, ktere vzhled uplatnuje (audit F-0084). Drive existovaly dve
    nezavisle cesty - tlacitko v hlavicce (`setTheme`, klic `gt`) a segmentovy
@@ -3959,6 +4023,7 @@ pollStab(); setInterval(function(){ pollStab(); drawStab(); if(zoom) drawZoom();
     var span=Math.max(1,now-hist[0].t), html='', k;
     for(k=0;k<hist.length;k++){ var n=(k+1<hist.length)?hist[k+1].t:now, wd=(n-hist[k].t)/span*100; html+="<span title='"+hhmm(hist[k].t)+" "+(hist[k].s>=0?GS[hist[k].s]:'--')+"' style='width:"+wd.toFixed(3)+"%;background:"+(hist[k].s>=0?GC[hist[k].s]:'#333')+"'></span>"; }
     document.getElementById('hSt').innerHTML=html;
+    document.getElementById('hAx0').textContent=hist.length>1?('pred '+(span>=3600000?(span/3600000).toFixed(1)+' h':Math.max(1,Math.round(span/60000))+' min')):'zacatek';
     document.getElementById('hEv').innerHTML=evs.length?evs.slice(0,12).map(function(x){return hhmm(x.t)+'  '+esc(x.x);}).join('<br>'):'Udalosti od otevreni stranky se zobrazi zde ('+hhmm(t0)+').';
   };
   var _r=render;
@@ -4126,5 +4191,52 @@ pollStab(); setInterval(function(){ pollStab(); drawStab(); if(zoom) drawZoom();
     }).catch(function(){});
   }
   poll(); setInterval(poll,5000);
+})();
+
+/* ---- budiky, nastaveni zobrazeni, tri cisla tabule ---- */
+(function(){
+  var ST={fs:'1',dn:'v',at:'0',cb:'0',an:'1'};
+  try{ var o=JSON.parse(localStorage.getItem('gw-look')||'null'); if(o) for(var k in o) if(k in ST) ST[k]=String(o[k]); }catch(e){}
+  function apply(){
+    document.body.style.zoom=ST.fs;
+    document.body.setAttribute('data-dn',ST.dn); document.body.setAttribute('data-an',ST.an); document.body.setAttribute('data-cb',ST.cb);
+    var ids={fs:'segFs',dn:'segDn',at:'segAt',cb:'segCb',an:'segAn'};
+    Object.keys(ids).forEach(function(k){ var b=document.querySelectorAll('#'+ids[k]+' button'); for(var i=0;i<b.length;i++) b[i].classList.toggle('on',b[i].getAttribute('data-v')===ST[k]); });
+    if(ST.at==='1'){ var h=new Date().getHours(), want=(h>=7&&h<18)?'light':'amber'; if(typeof theme!=='undefined'&&theme!==want&&THEMES.indexOf(want)>=0){ theme=want; themeApply(); } }
+    document.getElementById('lkSt').textContent='pismo x'+ST.fs+', '+(ST.dn==='c'?'kompaktni':'volna')+' hustota';
+    try{ localStorage.setItem('gw-look',JSON.stringify(ST)); }catch(e){}
+  }
+  [['segFs','fs'],['segDn','dn'],['segAt','at'],['segCb','cb'],['segAn','an']].forEach(function(p){
+    var e=document.getElementById(p[0]); if(e) e.addEventListener('click',function(ev){ var v=ev.target.getAttribute&&ev.target.getAttribute('data-v'); if(v!==null&&v!==undefined){ ST[p[1]]=v; apply(); } });
+  });
+  apply();
+  /* budik: oblouk 240 stupnu, hodnota barevne podle zon */
+  function arc(a0,a1,r){ function pt(a){ var rad=(a-90)*Math.PI/180; return (60+r*Math.cos(rad)).toFixed(1)+' '+(62+r*Math.sin(rad)).toFixed(1); }
+    return 'M '+pt(a0)+' A '+r+' '+r+' 0 '+((a1-a0)>180?1:0)+' 1 '+pt(a1); }
+  function gauge(name,val,min,max,lo,hi,unit,dec){
+    var ok=(val!==null&&val!==undefined&&isFinite(val)), f=ok?Math.max(0,Math.min(1,(val-min)/(max-min))):0;
+    var col=!ok?'var(--dim)':((val<lo||val>hi)?'var(--bad)':'var(--ok)');
+    if(ok&&((val>=lo&&val<lo+(hi-lo)*0.1)||(val<=hi&&val>hi-(hi-lo)*0.1))) col='var(--warn)';
+    var a0=-120, a1=a0+240*f;
+    return "<div class=gau><svg viewBox='0 0 120 100'><path class=gt d='"+arc(-120,120,46)+"'/>"
+      +(ok&&f>0.001?"<path class=gv style='stroke:"+col+"' d='"+arc(a0,a1,46)+"'/>":'')
+      +"<text x=60 y=66>"+(ok?val.toFixed(dec):'--')+"</text><text class=gl x=60 y=82>"+unit+"</text>"
+      +"<text class=gl x=22 y=96>"+min+"</text><text class=gl x=98 y=96>"+max+"</text></svg><div class=gn>"+name+"</div></div>";
+  }
+  var _r=render;
+  render=function(s){ _r(s);
+    try{
+      var d=s.dac||{}, cd=(d.code!==null&&d.code!==undefined)?d.code:null;
+      document.getElementById('gaBox').innerHTML=gauge('OCXO TEPLOTA',s.temp_ocxo_c,30,70,42,58,'C',1)
+        +gauge('LADICI NAPETI Vc',(s.vc_mv===null||s.vc_mv===undefined)?null:s.vc_mv/1000,0,4,0.3,3.7,'V',3)
+        +gauge('RF UROVEN',s.rf_dbm,-80,10,-60,0,'dBm',1)
+        +gauge('REZERVA DAC',cd===null?null:cd/655.35,0,100,10,90,'% rozsahu',1);
+      document.getElementById('gaSt').textContent='zelena = uvnitr pasma';
+      var g=s.gpsdo||{};
+      document.getElementById('t3x').textContent=(g.xr_ns!==undefined&&g.xr_ns!==null)?(g.xr_ns+' ns'):'--';
+      document.getElementById('t3s').textContent=g.state?(g.state+(g.locked?' *':'')):'--';
+      var f=document.getElementById('freq'); if(f){ if(g.state&&g.state!=='LOCK'&&g.state!=='FLL') f.setAttribute('data-oot','1'); else f.removeAttribute('data-oot'); }
+    }catch(e){}
+  };
 })();
 </script></body></html>
