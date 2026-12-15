@@ -39,6 +39,7 @@
 #include "task.h"
 #include "cmsis_os2.h"        /* osKernelGetTickCount — throttle bez HAL zavislosti */
 #include <string.h>
+#include "version.h"        /* v33: FW_VERSION_FULL do bloku `ext` */
 
 /* ── v12: `ipc_sat_t` (ipc_shared.h, bez gps.h) MUSI mit shodny layout s
  * `gps_sat_t` (gps.h) — publikace druzic je proste `memcpy`. Kdyby se rozesly,
@@ -157,6 +158,45 @@ static uint8_t ipc_sys_level(const gps_data_t *g)
 /* ── Publikace snapshotu (CM7 -> CM4). Throttle ~2 Hz uvnitr — snapshot ma byt
  * cerstvy pro budouci dashboard, ale 100 Hz smycka defaultTasku by byla plytvani.
  * Vola defaultTask v hlavni smycce. */
+/* v33: verze a zatizeni tasku pro web (/api/sys). Vola ipc_publish; sam omezuje na 1x/s.
+ * Zatizeni = podil runtime tasku na celkovem runtime za okno (rozdil proti minulemu vzorku). */
+static void ipc_ext_publish(const fpga_meas_t *m, int have_meas)
+{
+    static uint32_t s_ms, s_tot0;
+    static uint32_t s_rt0[IPC_EXT_TASKS * 2u];
+    static char     s_nm0[IPC_EXT_TASKS * 2u][12];
+    static TaskStatus_t ts[IPC_EXT_TASKS * 2u];
+    uint32_t now = osKernelGetTickCount();
+    if ((uint32_t)(now - s_ms) < 1000u) return;
+    s_ms = now;
+    strncpy((char *)g_ipc.ext.cm7_ver, FW_VERSION_FULL, sizeof g_ipc.ext.cm7_ver - 1u);
+    if (have_meas) {
+        char bb[40];
+        fpga_freq_format_build(m->build_time, m->build_git, bb, sizeof bb);
+        strncpy((char *)g_ipc.ext.fpga_build, bb, sizeof g_ipc.ext.fpga_build - 1u);
+        g_ipc.ext.fpga_fw = (uint16_t)m->fw_version;
+        g_ipc.ext.fpga_caps = (uint16_t)m->caps;
+    }
+    uint32_t tot = 0;
+    UBaseType_t n = uxTaskGetSystemState(ts, (UBaseType_t)(sizeof ts / sizeof ts[0]), &tot);
+    uint32_t dtot = tot - s_tot0; s_tot0 = tot;
+    uint8_t k = 0;
+    for (UBaseType_t i = 0; i < n && k < IPC_EXT_TASKS; i++) {
+        uint32_t d = 0u;
+        for (UBaseType_t j = 0; j < (sizeof s_rt0 / sizeof s_rt0[0]); j++)
+            if (strncmp(s_nm0[j], ts[i].pcTaskName, 11) == 0) { d = ts[i].ulRunTimeCounter - s_rt0[j]; break; }
+        ipc_ext_task_t *e = (ipc_ext_task_t *)&g_ipc.ext.task[k];
+        strncpy(e->name, ts[i].pcTaskName, sizeof e->name - 1u); e->name[sizeof e->name - 1u] = '\0';
+        e->cpu_pct = (dtot > 0u) ? (uint8_t)((uint64_t)d * 100u / dtot) : 0u;
+        e->stack_free_w = (uint16_t)ts[i].usStackHighWaterMark;
+        k++;
+    }
+    for (UBaseType_t i = 0; i < n && i < (sizeof s_rt0 / sizeof s_rt0[0]); i++) {
+        s_rt0[i] = ts[i].ulRunTimeCounter; strncpy(s_nm0[i], ts[i].pcTaskName, 11); s_nm0[i][11] = '\0';
+    }
+    g_ipc.ext.ntask = k;
+}
+
 void ipc_publish(void)
 {
     static uint32_t s_last_ms, s_last_seq_meas;
@@ -165,6 +205,7 @@ void ipc_publish(void)
     /* Posbirej realny stav MIMO seqlock (kratke drzeni licheho seq = min. retry CM4). */
     fpga_meas_t m;
     int have_meas = fpga_freq_get_last(&m);
+    ipc_ext_publish(&m, have_meas);
 
     /* EVENT-DRIVEN: publikuj na NOVE mereni (seq_meas se zmeni) NEBO periodicky (>=2 Hz
      * heartbeat, aby snapshot seq stale rostl -> CM4 pozna zivy CM7). FPGA meri ~4/s

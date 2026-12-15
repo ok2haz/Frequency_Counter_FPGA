@@ -20,6 +20,14 @@
 --track:#12233a; --glow:rgba(121,176,232,.16); --hd:#0a1526;
 --sh:0 1px 0 rgba(0,0,0,.35),0 8px 22px -15px rgba(0,0,0,.9);
 }
+:root[data-t='green']{
+--bg:#050a06; --pnl:#0a140c; --pnl2:#0e1b11; --line:#1c3a22; --line2:#2d5a37;
+--ink:#c5e8c9; --ink2:#85b88c; --dim:#4f7a56;
+--acc:#4be36a; --ok:#4be36a; --warn:#e8d44b; --bad:#ef6b5a;
+--c0:#4be36a; --c1:#5bc8e8; --c2:#e8d44b; --c3:#d98ee8;
+--track:#102416; --glow:rgba(75,227,106,.16); --hd:#07110a;
+--sh:0 1px 0 rgba(0,0,0,.35),0 8px 22px -15px rgba(0,0,0,.9);
+}
 :root[data-t='light']{
 --bg:#e8e6e1; --pnl:#f7f6f3; --pnl2:#eeece7; --line:#c9c5bc; --line2:#a8a49a;
 --ink:#1e2430; --ink2:#4a5364; --dim:#7b8394;
@@ -68,7 +76,7 @@ border:1px solid var(--line);border-radius:4px;padding:16px 14px 13px;text-align
 box-shadow:var(--sh)}
 .hlbl{font:12px/1 ui-monospace,Consolas,monospace;letter-spacing:.24em;color:var(--dim)}
 .freq{font-family:ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums;
-font-size:clamp(28px,7vw,58px);font-weight:600;line-height:1.06;color:var(--acc);
+font-size:clamp(34px,8vw,112px);font-weight:600;line-height:1.06;color:var(--acc);
 margin:9px 0 4px;word-break:break-all}
 .freq[data-na]{color:var(--dim)}
 /* Emulace: vyrazny pruh u headline, aby se nedala zamenit za mereni. */
@@ -159,11 +167,11 @@ stroke-linejoin:round;stroke-linecap:round}
   .tab{grid-template-columns:auto 1fr;gap:3px 8px}
   .tab i{display:none}           /* poznamka vpravo se na uzke sirce nevejde */
   .seg button,.btn,.tbtn{min-height:40px;padding-left:12px;padding-right:12px}
-  .freq{font-size:clamp(26px,11vw,40px)}
+  .freq{font-size:clamp(28px,8.6vw,48px)}
   .hero{padding:12px 10px 10px}
 }
 @media print{
-  :root,:root[data-t=amber],:root[data-t=blue],:root[data-t=light]{
+  :root,:root[data-t=amber],:root[data-t=blue],:root[data-t=light],:root[data-t=green]{
     --bg:#fff; --pnl:#fff; --pnl2:#fff; --line:#bbb; --line2:#888;
     --ink:#000; --ink2:#333; --dim:#666;
     --acc:#000; --ok:#000; --warn:#000; --bad:#000;
@@ -442,7 +450,7 @@ body:not([data-s=prehled]) .hero{display:none}
 /* ---- rezim tabule (#tabule, klavesa T) a vysvetlivky ---- */
 body[data-s=tabule] .tabs,body[data-s=tabule] .nav,body[data-s=tabule] .alarm:not([style*=block]){display:none}
 body[data-s=tabule] .hero{display:block;padding:34px 14px}
-body[data-s=tabule] .hero .freq{font-size:min(11vw,150px)}
+body[data-s=tabule] .hero .freq{font-size:min(9vw,170px)}
 body[data-s=tabule] #cHealth{display:block}
 body[data-s=tabule] #tabx{display:block}
 #tabx{display:none;position:fixed;right:10px;top:8px;z-index:25;font:12px ui-monospace,Consolas,monospace;background:var(--pnl);color:var(--ink);border:1px solid var(--line);border-radius:5px;padding:6px 10px;cursor:pointer}
@@ -494,6 +502,30 @@ body[data-off] #offb{display:block}
 .seg{border-radius:7px;overflow:hidden}
 .dot.ok{box-shadow:0 0 6px var(--ok)}
 @media(max-width:700px){.tabs a span.k{display:none}}
+
+/* ---- velky kmitocet a dvoukanalovy rezim (karta MERENI) ---- */
+.bgrid{display:grid;grid-template-columns:1fr;gap:14px}
+body[data-bm='2'] .bgrid{grid-template-columns:1fr 1fr}
+@media(max-width:760px){body[data-bm='2'] .bgrid{grid-template-columns:1fr}}
+body:not([data-bm='2']) #bcolB{display:none}
+.bcol{background:var(--pnl2,var(--hd));border:1px solid var(--line);border-radius:8px;padding:14px 16px;text-align:center;overflow:hidden}
+.bk{font:12px/1 ui-monospace,Consolas,monospace;letter-spacing:.2em;color:var(--dim);margin-bottom:8px}
+.bf{font:600 clamp(26px,5.2vw,64px)/1.1 ui-monospace,Consolas,monospace;color:var(--acc);white-space:nowrap;text-shadow:0 0 18px var(--glow)}
+body[data-bm='2'] .bf{font-size:clamp(20px,3.4vw,44px)}
+.bf[data-na]{color:var(--dim);text-shadow:none}
+.bf u{font-size:.34em;color:var(--ink2);margin-left:.3em;font-weight:400;text-decoration:none}
+.bdiff{text-align:center;margin-top:12px;font:15px ui-monospace,Consolas,monospace;color:var(--ink2)}
+.gsub{font:11px ui-monospace,Consolas,monospace;letter-spacing:.14em;color:var(--dim);font-weight:400;margin:16px 0 8px;border-top:1px solid var(--line);padding-top:12px}
+.gpsx{margin-top:0}
+
+/* ---- optimalizace grafiky (2026-12-15): mene prekreslovani, mene efektu na casto menenych prvcich ---- */
+.freq,.bf{text-shadow:none}
+.card{contain:layout paint;transition:border-color .15s}
+.card:hover{box-shadow:var(--sh)}
+.tabs a{transition:color .15s,border-color .15s,background .15s}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.hsx{font:12px/1.5 ui-monospace,Consolas,monospace;color:var(--ink2);margin:4px 0 8px;max-width:46ch}
+.hsx b{color:var(--ink)}
 </style></head><body><div class='wrap'>
 
 <svg class='defs' aria-hidden='true'><defs>
@@ -537,6 +569,7 @@ body[data-off] #offb{display:block}
 <div class='ttl'>[ STAV PRISTROJE ]<span class='r' id='hAge'></span></div>
 <div class='hlt'>
 <div class='hsc' id='hSc'>--</div>
+<div class='hsx' id='hSx'>skore zdravi</div>
 <div class='hli' id='hLi'></div>
 </div>
 <div class='hst' id='hSt'></div>
@@ -565,7 +598,7 @@ body[data-off] #offb{display:block}
 <div class='grp'><span>EXPORT</span><button class='btn' id='bCsv'>CSV</button></div>
 <div class='grp'><span>VZHLED</span><div class='seg' id='segTheme'>
 <button data-t='amber'>JANTAR</button><button data-t='blue'>MODRA</button>
-<button data-t='light'>SVETLA</button></div></div>
+<button data-t='light'>SVETLA</button><button data-t='green'>FOSFOR</button></div></div>
 <div class='grp'><span>POROVNANI</span><button class='btn' id='bFreeze'>ZMRAZIT</button></div>
 </div>
 <div class='lock' id='lock'></div>
@@ -777,6 +810,19 @@ body[data-off] #offb{display:block}
 </div>
 
 <div class='cols'>
+<div class='card' id='cBig' data-sec='mereni'>
+<div class='ttl'>[ VELKY KMITOCET ]<span class='r mono' id='bgSt'>--</span></div>
+<div class='ctl' style='margin-bottom:10px'>
+<div class='grp'><span>REZIM</span><div class='seg' id='segBig'><button data-m='1'>JEDEN KANAL</button><button data-m='2'>DVOUKANAL</button></div></div>
+<div class='nrow' id='bgNote' style='align-self:center;margin:0'>Dvoukanalovy rezim zobrazi A i B vedle sebe a jejich rozdil; vyzaduje zapnute meceni obou kanalu (KANALY v ovladani).</div>
+</div>
+<div class='bgrid' id='bgGrid'>
+<div class='bcol'><div class='bk' id='bkA'>KANAL A</div><div class='bf mono' id='bfA' data-na='1'>--</div></div>
+<div class='bcol' id='bcolB'><div class='bk'>KANAL B</div><div class='bf mono' id='bfB' data-na='1'>--</div></div>
+</div>
+<div class='bdiff mono' id='bDiff'></div>
+</div>
+
 <div class='card' id='cDev' data-sec='mereni'>
 <div class='ttl'>[ ODCHYLKA x N ]<span class='r mono' id='stDev'>--</span></div>
 <div class='big'><b id='dvHead' data-na='1'>--</b><span id='dvMulL'>x1</span></div>
@@ -862,16 +908,6 @@ body[data-off] #offb{display:block}
 <div id='gPwr' class='zoomable' data-z='pwr'></div></div>
 <div class='card' data-sec='gps'><div class='ttl'>[ GPS ]<span class='zo'>klikni = detail</span>
 <span class='r mono' id='gHdop'>--</span></div>
-<div class='gps zoomable' data-z='gps'>
-<div class='donut' id='dnut'><div><b id='dnN'>--</b><i>SAT</i></div></div>
-<div class='kv'>
-<b>FIX</b><span id='gFix'>--</span><b>CAS UTC</b><span id='gTime'>--</span>
-<b>POLOHA</b><span id='gPos'>--</span><b>VYSKA</b><span id='gAlt'>--</span>
-<b>REFERENCE</b><span id='gRef'>--</span><b>RF</b><span id='gRf'>--</span>
-</div>
-</div>
-<div class='row' style='margin-top:9px'><div class='n'>RF</div>
-<div class='bar' id='bRf'><i style='width:0%'></i></div><div class='val' id='vRf'>--</div></div>
 <div class='gpsx'>
 <div class='sky' data-z='gps'><svg viewBox='-108 -108 216 216' preserveAspectRatio='xMidYMid meet'>
 <circle class='skbg' r='94'/>
@@ -885,6 +921,18 @@ body[data-off] #offb{display:block}
 <div class='skh'>stred = zenit, barva = C/N0</div></div>
 <div class='skr' id='skR'><div class='nrow'>ceka na data druzic...</div></div>
 </div>
+<h4 class='gsub'>KVALITA PRIJMU</h4>
+<div class='gps zoomable' data-z='gps'>
+<div class='donut' id='dnut'><div><b id='dnN'>--</b><i>SAT</i></div></div>
+<div class='kv'>
+<b>FIX</b><span id='gFix'>--</span><b>CAS UTC</b><span id='gTime'>--</span>
+<b>POLOHA</b><span id='gPos'>--</span><b>VYSKA</b><span id='gAlt'>--</span>
+<b>REFERENCE</b><span id='gRef'>--</span><b>RF</b><span id='gRf'>--</span>
+</div>
+</div>
+<div class='row' style='margin-top:9px'><div class='n'>RF</div>
+<div class='bar' id='bRf'><i style='width:0%'></i></div><div class='val' id='vRf'>--</div></div>
+
 </div>
 </div>
 
@@ -910,6 +958,13 @@ body[data-off] #offb{display:block}
 <div class='grp'><span>LIMIT CASU</span><select id='hoL'><option value='100'>100 ns</option><option value='1000' selected>1 us</option><option value='10000'>10 us</option><option value='100000'>100 us</option><option value='1000000'>1 ms</option></select></div>
 </div>
 <div class='nrow' id='hoNote'>Doba, za kterou se cas bez GPS rozejde o zvoleny limit: x(t) = x0 + y0 t + D t^2/2. Teplotni vliv a sum nejsou zahrnuty. Odchylku a starnuti zadej z mereni (karta GPSDO, kod DAC v case), ne z datasheetu.</div>
+</div>
+
+<div class='card' id='cVer' data-sec='sys'>
+<div class='ttl'>[ VERZE A ZATIZENI TASKU ]<span class='r mono' id='vrIpc'>--</span></div>
+<div class='kv' id='vrKv'><b>CM7</b><span>--</span></div>
+<div class='etab' id='vrTasks' style='margin-top:10px'></div>
+<div class='nrow'>Zatizeni = podil procesoru za posledni ~1 s. Volny zasobnik v slovech (4 B); pod 64 slov je to nebezpecne.</div>
 </div>
 
 <div class='card' id='cRef' data-sec='gpsdo'>
@@ -1092,8 +1147,8 @@ function freezeDrop(why){
   say('msg','zmrazene porovnani zruseno: '+why,'');
 }
 /* == Paleta ================================================================ */
-var THEMES=['amber','blue','light'];
-var THN={amber:'JANTAR',blue:'MODRA',light:'SVETLA'};
+var THEMES=['amber','blue','light','green'];
+var THN={amber:'JANTAR',blue:'MODRA',light:'SVETLA',green:'FOSFOR'};
 var theme='amber';
 /* JEDINE misto, ktere vzhled uplatnuje (audit F-0084). Drive existovaly dve
    nezavisle cesty - tlacitko v hlavicce (`setTheme`, klic `gt`) a segmentovy
@@ -2486,7 +2541,11 @@ function drawAll(){
           vc:['ylVc','gyVc'],pwr:['ylPwr','gyPwr'],gp:['ylGp','gyGp']};
   var ST={freq:'stFreq',temp:'stTemp',vc:'stVc',pwr:'stPwr',gp:'stGp'};
   for(k=0;k<KS.length;k++){
-    var key=KS[k], s=spec(key), ids=IDS[key], any=0;
+    var key=KS[k];
+    /* kresli jen graf v aktivni sekci (skryte karty nemaji rozmery a prekreslovaly by se zbytecne) */
+    if(document.body.getAttribute('data-s')&&!zoom){ var ce=$(NOD[key]), cc=(ce&&ce.closest)?ce.closest('.card'):null;
+      if(cc&&cc.getAttribute('data-sec')&&cc.getAttribute('data-sec')!==document.body.getAttribute('data-s')) continue; }
+    var s=spec(key), ids=IDS[key], any=0;
     HOV[key]=s;   /* posledni popis grafu -> odecet pod kurzorem (hovMove) */
     xlab(key,s);  /* casova osa pod grafem */
     /* Pasmo min-max (jen graf kmitoctu v rezimu datalogu). */
@@ -3881,6 +3940,8 @@ pollStab(); setInterval(function(){ pollStab(); drawStab(); if(zoom) drawZoom();
     sc=Math.max(0,sc);
     var lv=b?2:(w?1:0), e=document.getElementById('hSc');
     e.textContent=sc; e.setAttribute('data-l',lv);
+    document.getElementById('hSx').innerHTML='<b>'+(lv===0?'Vse v poradku':(lv===1?'Pozor - '+w+' upozorneni':'Zavada'+(w?' + '+w+' upozorneni':'')))+'</b><br>'
+      +'Skore = 100 minus 10 za kazde upozorneni a 30 za kazdou zavadu ('+(b?b+' zavad = -'+(b*30)+', ':'')+(w?w+' upozorneni = -'+(w*10):'bez upozorneni')+'). Duvody jsou vpravo; klikem skocis do sekce.';
     document.getElementById('hLi').innerHTML=r.length?r.map(function(x){return "<a href='#"+x.s+"' data-l='"+x.l+"'><i></i><span>"+esc(x.x)+"</span></a>";}).join(''):"<a href='#gpsdo' data-l='0'><i></i><span>Vse v poradku</span></a>";
     var g=s.gpsdo||{}, st=GS.indexOf(g.state);
     var ref=(s.ref_ppb_x100!==undefined&&s.ref_ppb_x100!==null)?(s.ref_ppb_x100/100).toFixed(2)+' ppb':'--';
@@ -4022,5 +4083,48 @@ pollStab(); setInterval(function(){ pollStab(); drawStab(); if(zoom) drawZoom();
       for(var k=0;k<a.length;k++){ var sec=a[k].getAttribute('data-s');
         if(sec==='prehled'&&l&&l!=='0') a[k].setAttribute('data-l',l); else a[k].removeAttribute('data-l'); } }catch(e){}
   };
+})();
+
+/* ---- velky kmitocet / dvoukanal (karta MERENI) ---- */
+(function(){
+  var mode=1; try{ mode=(localStorage.getItem('gw-bm')==='2')?2:1; }catch(e){}
+  function setMode(m){ mode=m; document.body.setAttribute('data-bm',String(m)); try{ localStorage.setItem('gw-bm',String(m)); }catch(e){}
+    var b=document.querySelectorAll('#segBig button'); for(var i=0;i<b.length;i++){ b[i].classList.toggle('on',b[i].getAttribute('data-m')===String(m)); }
+    if(typeof LAST!=='undefined'&&LAST) bigDraw(LAST); }
+  function bigDraw(s){
+    var ab=chAB(s), a=ab.a, b=ab.b, ea=document.getElementById('bfA'), eb=document.getElementById('bfB');
+    function put(el,v){ var h=(v===null||v===undefined)?null:fmtFreqHtml(v); if(h===null){ el.textContent='--'; el.setAttribute('data-na','1'); } else { el.innerHTML=h+'<u>Hz</u>'; el.removeAttribute('data-na'); } }
+    put(ea,a); put(eb,b);
+    document.getElementById('bkA').textContent=(mode===2)?'KANAL A':(s.channel===1?'KANAL B':'KANAL A');
+    if(mode===1){ put(ea,(s.freq_hz===undefined?null:s.freq_hz)); }
+    var d=document.getElementById('bDiff');
+    if(mode===2&&a!==null&&b!==null){ var df=a-b; d.textContent='A - B = '+(df>=0?'+':'')+df.toFixed(5)+' Hz   |   A / B = '+(b?(a/b).toFixed(9):'--'); }
+    else if(mode===2) d.textContent=s.dual?'ceka na oba kanaly...':'Zapni mereni obou kanalu (KANALY: OBA v ovladani) - jinak FPGA druhy kanal nemeri.';
+    else d.textContent='';
+    document.getElementById('bgSt').textContent=s.signal_lost?'ztrata signalu':(s.running?'meri':'zastaveno');
+  }
+  window.bigDraw=bigDraw;
+  var sg=document.getElementById('segBig'); if(sg) sg.addEventListener('click',function(e){ var m=e.target.getAttribute&&e.target.getAttribute('data-m'); if(m) setMode(+m); });
+  var _r=render; render=function(s){ _r(s); try{ bigDraw(s); }catch(e){} };
+  setMode(mode);
+})();
+
+/* ---- verze a zatizeni tasku z /api/sys ---- */
+(function(){
+  function esc(x){ return String(x).replace(/[<>&]/g,'_'); }
+  function poll(){
+    fetch('/api/sys').then(function(r){ return r.ok?r.json():null; }).then(function(d){
+      if(!d) return;
+      document.getElementById('vrIpc').textContent='IPC v'+d.ipc;
+      var fw=d.fpga_fw?('0x'+('0000'+d.fpga_fw.toString(16).toUpperCase()).slice(-4)):'--';
+      document.getElementById('vrKv').innerHTML='<b>CM7</b><span>'+esc(d.cm7||'--')+'</span><b>CM4</b><span>'+esc(d.cm4||'--')
+        +'</span><b>FPGA FW</b><span>'+fw+'</span><b>BITSTREAM</b><span>'+esc(d.fpga_build||'--')+'</span>';
+      var h='<div class=erow data-hd=1><u>TASK</u><u>CPU</u><u>ZASOBNIK</u><u></u></div>', i;
+      for(i=0;i<(d.tasks||[]).length;i++){ var t=d.tasks[i], bad=t.stk<64;
+        h+='<div class=erow><b>'+esc(t.n)+'</b><span>'+t.cpu+' %</span><span'+(bad?" style='color:var(--bad)'":'')+'>'+t.stk+' slov</span><em></em></div>'; }
+      document.getElementById('vrTasks').innerHTML=h;
+    }).catch(function(){});
+  }
+  poll(); setInterval(poll,5000);
 })();
 </script></body></html>

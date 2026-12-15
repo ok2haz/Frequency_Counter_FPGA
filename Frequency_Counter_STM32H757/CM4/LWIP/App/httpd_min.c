@@ -1286,6 +1286,49 @@ static size_t build_metrics_text(char *out, size_t out_sz, const ipc_snapshot_t 
         jputf(&j, "# TYPE gpsdo_pps_accepted_total counter\ngpsdo_pps_accepted_total %lu\n", (unsigned long)gd.pps_ok);
         jputf(&j, "# TYPE gpsdo_pps_rejected_total counter\ngpsdo_pps_rejected_total %lu\n", (unsigned long)gd.pps_rej);
     }
+    {   unsigned n = g_ipc.ext.ntask; if (n > IPC_EXT_TASKS) n = IPC_EXT_TASKS;
+        if (n) jputf(&j, "# TYPE gpsdo_task_cpu_percent gauge\n");
+        for (unsigned i = 0; i < n; i++) {
+            char nm[12]; memcpy(nm, (const void *)g_ipc.ext.task[i].name, sizeof nm); nm[sizeof nm - 1u] = '\0';
+            for (unsigned q = 0; nm[q]; q++) if (nm[q] == '"' || nm[q] == '\\') nm[q] = '_';
+            jputf(&j, "gpsdo_task_cpu_percent{task=\"%s\"} %u\n", nm, (unsigned)g_ipc.ext.task[i].cpu_pct);
+        }
+        if (n) jputf(&j, "# TYPE gpsdo_task_stack_free_words gauge\n");
+        for (unsigned i = 0; i < n; i++) {
+            char nm[12]; memcpy(nm, (const void *)g_ipc.ext.task[i].name, sizeof nm); nm[sizeof nm - 1u] = '\0';
+            for (unsigned q = 0; nm[q]; q++) if (nm[q] == '"' || nm[q] == '\\') nm[q] = '_';
+            jputf(&j, "gpsdo_task_stack_free_words{task=\"%s\"} %u\n", nm, (unsigned)g_ipc.ext.task[i].stack_free_w);
+        }
+    }
+    return j.ovf ? 0u : j.used;
+}
+
+/* ── GET /api/sys (v33): verze obou jader + bitstreamu, zatizeni a volny zasobnik tasku CM7 ────────────── */
+static void jstr_esc(jbuf_t *j, const volatile char *s, size_t cap)
+{
+    jputf(j, "\"");
+    for (size_t i = 0; i < cap && s[i]; i++) {
+        char ch = s[i];
+        if (ch == '"' || ch == '\\' || (unsigned char)ch < 0x20u || (unsigned char)ch > 0x7Eu) ch = '_';
+        jputf(j, "%c", ch);
+    }
+    jputf(j, "\"");
+}
+static size_t build_sys_json(char *out, size_t out_sz)
+{
+    jbuf_t j; jinit(&j, out, out_sz);
+    jputf(&j, "{\"cm7\":");   jstr_esc(&j, g_ipc.ext.cm7_ver, sizeof g_ipc.ext.cm7_ver);
+    jputf(&j, ",\"cm4\":");   jstr_esc(&j, g_ipc.ext.cm4_ver, sizeof g_ipc.ext.cm4_ver);
+    jputf(&j, ",\"fpga_build\":"); jstr_esc(&j, g_ipc.ext.fpga_build, sizeof g_ipc.ext.fpga_build);
+    jputf(&j, ",\"fpga_fw\":%u,\"fpga_caps\":%u,\"ipc\":%u,\"tasks\":[",
+          (unsigned)g_ipc.ext.fpga_fw, (unsigned)g_ipc.ext.fpga_caps, (unsigned)IPC_VERSION);
+    unsigned n = g_ipc.ext.ntask; if (n > IPC_EXT_TASKS) n = IPC_EXT_TASKS;
+    for (unsigned i = 0; i < n; i++) {
+        jputf(&j, "%s{\"n\":", i ? "," : "");
+        jstr_esc(&j, g_ipc.ext.task[i].name, sizeof g_ipc.ext.task[i].name);
+        jputf(&j, ",\"cpu\":%u,\"stk\":%u}", (unsigned)g_ipc.ext.task[i].cpu_pct, (unsigned)g_ipc.ext.task[i].stack_free_w);
+    }
+    jputf(&j, "]}");
     return j.ovf ? 0u : j.used;
 }
 
@@ -1300,6 +1343,12 @@ static void dispatch(http_conn_t *c, const http_req_t *r)
         int have = ipc_cm4_ready() && ipc_cm4_cm7_alive(HAL_GetTick()) && ipc_cm4_read(&snap);
         size_t n = have ? build_state_json(c->bodybuf, sizeof c->bodybuf, &snap) : 0u;
         if (n == 0) { queue_text(c, 503, "Service Unavailable", "CM7 unreachable\n"); return; }
+        queue_response(c, 200, "OK", "application/json", c->bodybuf, n);
+        return;
+    }
+    if (strcmp(r->method, "GET") == 0 && strcmp(r->path, "/api/sys") == 0) {
+        size_t n = build_sys_json(c->bodybuf, sizeof c->bodybuf);
+        if (n == 0) { queue_text(c, 503, "Service Unavailable", "buffer\n"); return; }
         queue_response(c, 200, "OK", "application/json", c->bodybuf, n);
         return;
     }

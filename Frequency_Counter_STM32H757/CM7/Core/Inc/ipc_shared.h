@@ -59,7 +59,7 @@ static inline uint8_t ipc_uicfg_norm(uint8_t c)
     return c;
 }
 
-#define IPC_VERSION  32u          /* v2: plna sada senzoru+kalibrace; v3 (2026-08-09): Math/limit
+#define IPC_VERSION  33u          /* v2: plna sada senzoru+kalibrace; v3 (2026-08-09): Math/limit
                                        cfg mirror ve snapshotu + IPC_CMD_CFG_SET (config sync CM4<->CM7);
                                        v4 (2026-08-13): sens_valid (maska platnosti) + t_fpga_c100;
                                        v5 (2026-08-22, F1): stav ETH linky/IP v ipc_cm4_status_t;
@@ -709,6 +709,28 @@ typedef struct {
 _Static_assert(sizeof(ipc_push_t) == 76u && offsetof(ipc_push_t, path) == 14u && offsetof(ipc_push_t, sent) == 62u,
                "ipc_push_t zmenil layout");
 
+/* ── v33 (2026-12-15, web faze 4): verze a zatizeni pro web (/api/sys, /metrics). Vsechna pole maji JEDINEHO zapisovatele
+ * (CM7 vse krome `cm4_ver`), bez seqlocku - texty jsou NUL-ukoncene a stary retezec po prepsani neskodi (cte se jen pro zobrazeni).
+ * Blok je NA KONCI `ipc_shared_t`, takze layout pred `cm4` beze zmeny (detekce nesouladu bank `cm4_ipc_version` funguje). */
+#define IPC_EXT_TASKS 8u
+typedef struct {
+    char     name[12];
+    uint8_t  cpu_pct;                /* zatizeni za posledni okno ~1 s */
+    uint8_t  _pad;
+    uint16_t stack_free_w;           /* nejmensi volny zasobnik [slova] */
+} ipc_ext_task_t;
+typedef struct {
+    char     cm7_ver[24];            /* FW_VERSION_FULL */
+    char     fpga_build[40];         /* identita bitstreamu (cas + git) */
+    uint16_t fpga_fw;                /* FW_VERSION z ramce FPGA, 0 = neznama */
+    uint16_t fpga_caps;
+    char     cm4_ver[24];            /* zapisuje CM4: cas prekladu obrazu */
+    uint8_t  ntask;                  /* platnych polozek v `task` */
+    uint8_t  _pad[3];
+    ipc_ext_task_t task[IPC_EXT_TASKS];
+} ipc_ext_t;
+_Static_assert(sizeof(ipc_ext_t) == 24u + 40u + 4u + 24u + 4u + 8u * 16u, "ipc_ext_t zmenil layout");
+
 /* ── Cela sdilena struktura (musi se vejit do 64 KB SRAM4). */
 typedef struct {
     ipc_snapshot_t   snap;         /* CM7 -> CM4 */
@@ -722,6 +744,7 @@ typedef struct {
     ipc_gpsdo_t      gpsdo;        /* CM7 -> CM4 (v24, smycka GPSDO, web /api/state) -- NA KONCI: layout pred `cm4` beze zmeny */
     ipc_raw_xfer_t   raw;          /* CM4 <-> CM7 (v26, surova mereni ze sdram_log, web /api/raw) -- za `gpsdo`, layout pred `cm4` beze zmeny */
     ipc_push_t       push;         /* CM7 <-> CM4 (v30, webhook alarmu, TODO #249) -- NA KONCI */
+    ipc_ext_t        ext;          /* CM7 -> CM4 (+ cm4_ver CM4 -> CM7) (v33, verze a zatizeni tasku, web /api/sys) -- NA KONCI */
 } ipc_shared_t;
 
 _Static_assert(sizeof(ipc_shared_t) <= 65536, "IPC struktura se nevejde do SRAM4 (64 KB)");

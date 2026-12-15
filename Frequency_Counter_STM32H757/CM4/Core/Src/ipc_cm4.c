@@ -22,6 +22,7 @@
  */
 #include "ipc_cm4.h"
 #include <stddef.h>   /* NULL */
+#include <string.h>   /* memcpy: verze CM4 do bloku ext (v33) */
 
 /* Linker symboly vlastniho obrazu CM4 (STM32H757BITX_FLASH.ld) — stejny
  * vzorec, jaky uz CM7 pouziva ve svem okne PAMET (`app_gpsdo.c`). Zustava to
@@ -146,6 +147,7 @@ void ipc_cm4_heartbeat(uint32_t cpu_pct, uint32_t uptime_s)
      * cele struktury v `ipc_init` na CM7) od F-0017 UZ NEPLATI — CM7 blok `cm4`
      * nemaze. Razitkovani zustava jako pojistka a stoji jeden zapis za sekundu. */
     g_ipc.cm4.cm4_ipc_version = (uint8_t)IPC_VERSION;
+    { static const char ver[] = "CM4 " __DATE__ " " __TIME__; memcpy((void *)g_ipc.ext.cm4_ver, ver, sizeof ver > sizeof g_ipc.ext.cm4_ver ? sizeof g_ipc.ext.cm4_ver - 1u : sizeof ver); }
     g_ipc.cm4.cm4_cpu_pct  = cpu_pct;
     g_ipc.cm4.cm4_uptime_s = uptime_s;
     /* Re-stamp JEDNORAZOVYCH hodnot (viz komentar u `s_scpi_ok` nize). ⚠️ Od F-0017

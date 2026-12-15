@@ -42,7 +42,8 @@ TESTS = ['spa_test', 'hov_test', 'unc_test', 'pwr_test',
          'vcaxes_test', # osy grafu Vc: vlevo kod DAC, vpravo napeti (poloha car = hodnota)
          'gp_test',
          'health_test',
-         'hold_test']     # graf GPSDO: TIE / y / kod, osa z bodu LOCK
+         'hold_test',
+         'big_test']     # graf GPSDO: TIE / y / kod, osa z bodu LOCK
 
 fail = []
 
