@@ -16,6 +16,16 @@ Doporučené pořadí vrstev: L1 signály + RF, L2 **souvislá zem**, L3 napáje
 každý vodič páru se zakončením 100 Ω). Zdroje na webu uvádějí pro 50 Ω mikropásek 0,30 až 0,35 mm.
 Mezera 0,15 mm je nutná kvůli ploškám TDFN MADL (rozteč 0,4 mm, mezera plošek 0,18 mm).
 
+### Přiřazení sítí do tříd (15. 12. 2026 — do `.kicad_pro`, `netclass_patterns`)
+
+Dřív byly třídy nadefinované, ale **bez přiřazení (0 patternů)** — všechny sítě by dostaly Default. Doplněno 26 patternů:
+
+- **PWR** (11 sítí): `+*` (+2V5, +3V3, +3V3_D, +3V3_ECL, +5V3, +5V_A, +5V_B), `-5V*` (−5V_A/B), `*VBUS*` (VBUS, VBUS_F). GND je plocha, do třídy nepatří.
+- **DIFF** (12 sítí): C16_P/N (A), D16_P/N (B) = K107/K207 → SY89874U; Q/~Q LMH7322 → SY89874U (U103B, U203B); CLK/nCLK vstup LMK00804B (U108, U208). ⚠️ Q/~Q a CLK/nCLK **nemají příponu _P/_N**, takže je interaktivní router dif. párů sám nespáruje (šířku/mezeru z třídy ale dostanou); párovat ručně nebo sítě přejmenovat.
+- **RF50** (11 sítí): úseky **u konektorů** — vstupy J101/J201/J301/J401, výstupy J102/J202, CAL J105, U.FL J103/J104/J203/J204. ⚠️ **Jen segment u konektoru, ne celá cesta „SMA → komparátor".** Mezilehlé úseky (přes L101, BUF802, relé) zůstávají Default — při trasování je doplnit do RF50 (klik na síť → Net Class), nebo potvrdit, které úseky jsou skutečně impedančně řízené.
+
+Ověřeno (15. 12.): JSON platný, všechny patterny mají shodu, GND nikde.
+
 ## Rozmístění a vedení
 
 - [ ] Tlumivky L801, L802 ≥ 30 mm od komparátorů i od relé; π filtry napájení těsně před komparátory a BUF802.
