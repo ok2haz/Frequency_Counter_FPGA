@@ -13,6 +13,7 @@ vsechny kontroly do jednoho behu, aby se retezec nedal provest jen napul.
 """
 import glob
 import io
+import shutil
 import os
 import re
 import subprocess
@@ -26,6 +27,8 @@ except Exception:
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
 SRC = os.path.join(ROOT, 'CM4', 'LWIP', 'App', 'httpd_min.c')
+WEBSRC = os.path.join(ROOT, 'web', 'index.html')
+SPA_H = os.path.join(ROOT, 'CM4', 'LWIP', 'App', 'spa_data.h')
 NODE = os.path.join(ROOT, 'tools', 'node-v20.18.1-win-x64', 'node.exe')
 OUT = os.path.join(HERE, '_out')
 HTML = os.path.join(OUT, 'spa.html')
@@ -62,38 +65,19 @@ def main():
     if not os.path.isdir(OUT):
         os.makedirs(OUT)
 
-    # Nejdriv se overi MERITKO. Kdyz lze extraktor, nic dalsiho nic neznamena —
-    # presne tim se SPA 3x „overila" jako v poradku, kdyz v poradku nebyla.
-    step(0, 'extract_test.py (funguje vubec extraktor?)')
-    run([sys.executable, os.path.join(HERE, 'extract_test.py')], label='extract_test')
+    # Od faze 1 (2026-12-15) je zdroj SPA web/index.html (ne C literal): extraktor, find_odd a ascii_clean padly.
+    step(0, 'build_spa.py --check (spa_data.h odpovida web/index.html?)')
+    run([sys.executable, os.path.join(HERE, 'build_spa.py')] + (['--check'] if '--fix' not in sys.argv else []),
+        label='build_spa')
 
-    step(1, 'find_odd.py (liche uvozovky = rozbity literal)')
-    _, o = run([sys.executable, os.path.join(HERE, 'find_odd.py'), SRC])
-    m = re.search(r'lichym poctem uvozovek:\s*(\d+)', o)
-    if not m or int(m.group(1)) != 0:
-        fail.append('find_odd: liche uvozovky')
-
-    step(2, 'ascii_clean.py (ne-ASCII a escapovane uvozovky v literalu)')
-    run([sys.executable, os.path.join(HERE, 'ascii_clean.py'), SRC])
-
-    step(3, 'spa_size.py (extrakce HTML)')
-    _, o = run([sys.executable, os.path.join(HERE, 'spa_size.py'), SRC, 'dump', HTML])
-    m = re.search(r'bajtu HTML=(\d+)', o)
-    if not m:
-        fail.append('spa_size: nelze precist velikost')
-        return done()
-    n_html = int(m.group(1))
+    step(3, 'kopie web/index.html')
+    shutil.copyfile(WEBSRC, HTML)
+    n_html = os.path.getsize(HTML)
+    print('bajtu HTML=%d' % n_html)
 
     html = io.open(HTML, encoding='utf-8').read()
     bad = sorted({c for c in html if ord(c) > 126})
     print('ne-ASCII v servirovanem HTML: %d %s' % (len(bad), bad[:8]))
-    if bad:
-        fail.append('ne-ASCII v HTML')
-    if '"' in html:
-        # uvozovka v HTML je povolena jen kdyz ji tam nekdo chtel; SPA ji nema mit
-        print('!! uvozovka v servirovanem HTML (SPA ma byt bez nich)')
-        fail.append('uvozovka v HTML')
-
     # L-0173: v innerHTML je '/' v NEKVOTOVANE hodnote atributu soucasti hodnoty (`height=100/>` = "100/" -> SVG delka
     # neplatna -> obdelnik nulove vysky; nahled spektrogramu a histogramu byl proto prazdny). Spravne `height=100 />`.
     sc = re.findall(r"=[^\s'\"<>]+/>", html) + re.findall(r"\+'/>", html)
@@ -156,29 +140,27 @@ def main():
     if rc != 0:
         return done()
 
-    step(8, 'nm: velikost SPA_HTML v ELF musi sedet s extrakci')
+    step(8, 'nm: velikost SPA_GZ v ELF musi sedet se spa_data.h')
     nms = glob.glob(r'C:\ST\STM32CubeIDE*\STM32CubeIDE\plugins'
                     r'\*gnu-tools*\tools\bin\arm-none-eabi-nm.exe')
     elf = os.path.join(ROOT, 'CM4', 'Release', 'H757_LED_CM4.elf')
+    want = int(re.search(r'SPA_GZ_LEN\s+(\d+)u', io.open(SPA_H, encoding='utf-8').read()).group(1))
     if not nms or not os.path.exists(elf):
         print('!! nm nebo ELF nenalezen -> KROK PRESKOCEN')
         fail.append('nm neprobehl')
     else:
         r = subprocess.run([sorted(nms)[-1], '--print-size', '--radix=d', elf],
                            capture_output=True, text=True, errors='replace')
-        ln = [l for l in r.stdout.splitlines() if l.endswith(' SPA_HTML')]
+        ln = [l for l in r.stdout.splitlines() if l.endswith(' SPA_GZ')]
         if not ln:
-            print('!! SPA_HTML v ELF nenalezen')
-            fail.append('SPA_HTML chybi v ELF')
+            print('!! SPA_GZ v ELF nenalezen')
+            fail.append('SPA_GZ chybi v ELF')
         else:
             n_elf = int(ln[0].split()[1])
-            ok = (n_elf == n_html + 1)
-            print('  extrakce %d B + NUL = %d   ELF %d   -> %s'
-                  % (n_html, n_html + 1, n_elf, 'OK' if ok else 'NESEDI!'))
+            ok = (n_elf == want)
+            print('  spa_data.h %d B   ELF %d   -> %s' % (want, n_elf, 'OK' if ok else 'NESEDI!'))
             if not ok:
-                print('  !! literal je v ELF JINE DELKY nez v extrakci — typicky'
-                      ' utnuty uvozovkou (STATUS #151/#153)')
-                fail.append('nm: velikost SPA_HTML nesedi')
+                fail.append('nm: velikost SPA_GZ nesedi')
     return done()
 
 

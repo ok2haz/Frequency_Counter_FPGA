@@ -29,6 +29,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
 DEFAULT = os.path.join(ROOT, 'CM4', 'LWIP', 'App', 'httpd_min.c')
+WEB = os.path.join(ROOT, 'web', 'index.html')   # od fáze 1 (2026-12-15) zdroj SPA mimo C
 
 # Pomocniky, ktere emituji `"jmeno":hodnota`. Kdyz pribude dalsi, patri sem —
 # jinak kontrola jeho klice nezna a zacne hlasit falesne nalezy.
@@ -147,7 +148,8 @@ def client_reads(spa_c, objs):
 def main():
     path = sys.argv[1] if len(sys.argv) > 1 else DEFAULT
     lines = io.open(path, encoding='utf-8', errors='replace').read().split('\n')
-    server, spa = split_spa(lines)
+    server = '\n'.join(lines)
+    spa = io.open(WEB, encoding='utf-8').read()
     keys, objs = server_keys(server)
     print('klicu emituje server: %d (objektu: %d)' % (len(keys), len(objs)))
 
