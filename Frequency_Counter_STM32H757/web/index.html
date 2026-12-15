@@ -455,6 +455,45 @@ body[data-s=tabule] #tabx{display:block}
 #offb{display:none;position:fixed;left:0;right:0;top:0;z-index:40;background:var(--bad,#c0392b);color:#fff;text-align:center;padding:7px;font:13px ui-monospace,Consolas,monospace}
 body[data-off] #offb{display:block}
 .hc{--bg:#000;--pnl:#000;--ink:#fff;--ink2:#e6e6e6;--dim:#cfcfcf;--line:#888;--line2:#bbb;--acc:#ffd000}
+
+/* ---- GPS: ctvercovy sky plot + souhrn souhvezdi (2026-12-15) ---- */
+.gpsx{display:grid;grid-template-columns:minmax(260px,420px) 1fr;gap:18px;margin-top:12px;align-items:start}
+@media(max-width:760px){.gpsx{grid-template-columns:1fr}}
+.sky{margin-top:0}
+.sky svg{width:100%;height:auto;aspect-ratio:1;display:block;max-width:420px;margin:0 auto}
+.skbg{fill:var(--pnl2,var(--hd));stroke:none}
+.skd{opacity:.45;stroke-dasharray:2 3}
+.skt.skl{font-size:8px;opacity:.7}
+.skh{text-align:center;font:11px ui-monospace,Consolas,monospace;color:var(--dim);margin-top:4px}
+.skr{display:flex;flex-direction:column;gap:10px}
+.cg{display:grid;grid-template-columns:34px 1fr 54px;gap:8px;align-items:center;font:13px ui-monospace,Consolas,monospace}
+.cg b{color:var(--ink)} .cg em{font-style:normal;color:var(--ink2);text-align:right}
+.cg .tr{height:10px;background:var(--track);border-radius:5px;overflow:hidden}
+.cg .tr i{display:block;height:100%;border-radius:5px}
+.skr h4{font:11px ui-monospace,Consolas,monospace;letter-spacing:.12em;color:var(--dim);font-weight:400;margin:6px 0 0}
+.sat{display:grid;grid-template-columns:44px 1fr 70px;gap:8px;align-items:center;font:12px ui-monospace,Consolas,monospace;color:var(--ink2)}
+.sat .tr{height:7px;background:var(--track);border-radius:4px;overflow:hidden}
+.sat .tr i{display:block;height:100%}
+/* ---- zalozky s ikonami, lepsi karty, hero (2026-12-15) ---- */
+.tabs{gap:6px;padding:6px 2px;border-bottom:0;background:linear-gradient(var(--bg),var(--bg))}
+.tabs a{border:1px solid var(--line);border-radius:999px;padding:7px 15px 7px 11px;gap:8px;background:var(--pnl);
+ border-bottom:1px solid var(--line);min-height:38px;font-size:13px;transition:all .15s}
+.tabs a svg{width:17px;height:17px;flex:none;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.tabs a:hover{border-color:var(--acc);color:var(--acc);transform:translateY(-1px)}
+.tabs a[aria-current=page]{background:var(--acc);color:var(--bg);border-color:var(--acc);box-shadow:0 0 14px -2px var(--acc);font-weight:600}
+.tabs a[data-l='2']::after,.tabs a[data-l='1']::after{content:'';width:8px;height:8px;border-radius:50%;background:var(--bad);margin-left:2px}
+.tabs a[data-l='1']::after{background:var(--warn)}
+.tabs a .k{opacity:.55;font-size:10px}
+.card{background:linear-gradient(180deg,var(--pnl),var(--pnl2,var(--pnl)));border-radius:8px;transition:border-color .15s,box-shadow .15s,transform .15s}
+.card:hover{border-color:var(--line2);box-shadow:var(--sh),0 0 0 1px var(--glow)}
+.ttl{border-radius:7px 7px 0 0;background:linear-gradient(90deg,var(--hd),var(--pnl));border-left:3px solid var(--acc);font-size:13px;font-weight:600}
+.hero{background:radial-gradient(ellipse at 50% 0%,var(--glow),transparent 70%)}
+.freq{text-shadow:0 0 22px var(--glow)}
+.btn,.seg button,.tbtn{border-radius:6px;transition:all .12s}
+.seg button:hover,.btn:hover{border-color:var(--acc);color:var(--acc)}
+.seg{border-radius:7px;overflow:hidden}
+.dot.ok{box-shadow:0 0 6px var(--ok)}
+@media(max-width:700px){.tabs a span.k{display:none}}
 </style></head><body><div class='wrap'>
 
 <svg class='defs' aria-hidden='true'><defs>
@@ -833,13 +872,19 @@ body[data-off] #offb{display:block}
 </div>
 <div class='row' style='margin-top:9px'><div class='n'>RF</div>
 <div class='bar' id='bRf'><i style='width:0%'></i></div><div class='val' id='vRf'>--</div></div>
-<div class='sky' data-z='gps'><svg viewBox='-100 -100 200 200' preserveAspectRatio='xMidYMid meet'>
+<div class='gpsx'>
+<div class='sky' data-z='gps'><svg viewBox='-108 -108 216 216' preserveAspectRatio='xMidYMid meet'>
+<circle class='skbg' r='94'/>
 <circle class='skc' r='92'/><circle class='skc' r='61'/><circle class='skc' r='31'/>
 <line class='skc' x1='-92' y1='0' x2='92' y2='0'/><line class='skc' x1='0' y1='-92' x2='0' y2='92'/>
-<text class='skt' x='0' y='-95'>S</text><text class='skt' x='0' y='101'>J</text>
-<text class='skt' x='99' y='3'>V</text><text class='skt' x='-99' y='3'>Z</text>
+<line class='skc skd' x1='-65' y1='-65' x2='65' y2='65'/><line class='skc skd' x1='-65' y1='65' x2='65' y2='-65'/>
+<text class='skt' x='0' y='-97'>S</text><text class='skt' x='0' y='105'>J</text>
+<text class='skt' x='101' y='3'>V</text><text class='skt' x='-101' y='3'>Z</text>
+<text class='skt skl' x='3' y='-30'>60</text><text class='skt skl' x='3' y='-60'>30</text>
 <g id='skg'></g></svg>
-<div style='font:11px ui-monospace,monospace;color:var(--dim)'>sky plot - stred = zenit, barva = C/N0</div></div>
+<div class='skh'>stred = zenit, barva = C/N0</div></div>
+<div class='skr' id='skR'><div class='nrow'>ceka na data druzic...</div></div>
+</div>
 </div>
 </div>
 
@@ -3456,10 +3501,26 @@ function wire(id,attr,fn){
     var v=t.getAttribute(attr); if(v!==null) fn(v);
   });
 }
+/* Souhrn souhvezdi vedle sky plotu: pocet a prumerne C/N0 po souhvezdich + nejsilnejsi druzice. */
+function skSummary(d){
+  var el=$('skR'); if(!el) return;
+  if(!d||!d.s||!d.s.length){ el.innerHTML="<div class=nrow>zadne druzice</div>"; return; }
+  var NM=['GPS','GLONASS','GALILEO','BEIDOU'], cnt=[0,0,0,0], sum=[0,0,0,0], use=[0,0,0,0], i, h='', s;
+  for(i=0;i<d.s.length;i++){ s=d.s[i]; var c=s[4]||0; cnt[c]++; if(s[3]>0){ sum[c]+=s[3]; use[c]++; } }
+  function colr(v){ return v>=40?'var(--ok)':(v>=25?'var(--warn)':'var(--bad)'); }
+  for(i=0;i<4;i++){ if(!cnt[i]) continue; var m=use[i]?sum[i]/use[i]:0;
+    h+='<div class=cg><b>'+'GREC'.charAt(i)+'</b><div class=tr><i style="width:'+Math.min(100,m*100/55).toFixed(0)+'%;background:'+colr(m)+'"></i></div><em>'+cnt[i]+' / '+m.toFixed(0)+'</em></div>'; }
+  h="<h4>SOUHVEZDI (pocet / prumer C/N0 dBHz)</h4>"+h+"<h4>NEJSILNEJSI DRUZICE</h4>";
+  var top=d.s.slice().sort(function(a,b){return b[3]-a[3];}).slice(0,8);
+  for(i=0;i<top.length;i++){ s=top[i];
+    h+='<div class=sat><b>'+'GREC'.charAt(s[4]||0)+s[0]+'</b><div class=tr><i style="width:'+Math.min(100,s[3]*100/55).toFixed(0)+'%;background:'+colr(s[3])+'"></i></div><span>'+s[3]+' dB '+s[1]+'&deg;</span></div>'; }
+  el.innerHTML=h;
+}
 /* v12 (#5): sky plot z /api/sats (stred=zenit, azimut 0=sever nahoru). */
 function drawSky(d){
   var g=$('skg'); while(g.firstChild) g.removeChild(g.firstChild);
   if(!d||!d.s) return; var CC='GREC',i;
+  skSummary(d);
   for(i=0;i<d.s.length;i++){ var s=d.s[i], prn=s[0], el=s[1], az=s[2], cn=s[3], co=s[4];
     var r=92*(90-el)/90; if(r<0)r=0; var a=az*Math.PI/180, x=r*Math.sin(a), y=-r*Math.cos(a);
     var col=cn>=40?'var(--ok)':(cn>=25?'var(--warn)':'var(--bad)');
@@ -3711,8 +3772,9 @@ pollStab(); setInterval(function(){ pollStab(); drawStab(); if(zoom) drawZoom();
 (function(){
   var SEC=[['prehled','PREHLED'],['mereni','MERENI'],['stab','STABILITA'],['gpsdo','GPSDO'],
            ['gps','GPS'],['sys','SYSTEM'],['nast','NASTAVENI'],['konz','KONZOLE']];
+  var IC={"prehled": "<rect x='3' y='3' width='7' height='7' rx='1'/><rect x='14' y='3' width='7' height='7' rx='1'/><rect x='3' y='14' width='7' height='7' rx='1'/><rect x='14' y='14' width='7' height='7' rx='1'/>", "mereni": "<path d='M3 12h3l2-6 4 12 3-9 2 3h4'/>", "stab": "<path d='M3 20V4M3 20h18'/><path d='M6 8c3 0 3 8 6 8s3-5 6-5'/>", "gpsdo": "<circle cx='12' cy='12' r='8'/><path d='M12 7v5l3 2'/>", "gps": "<circle cx='12' cy='12' r='3'/><path d='M12 2v4M12 18v4M2 12h4M18 12h4'/><circle cx='12' cy='12' r='8'/>", "sys": "<rect x='4' y='4' width='16' height='16' rx='2'/><path d='M9 1v3M15 1v3M9 20v3M15 20v3M1 9h3M1 15h3M20 9h3M20 15h3'/>", "nast": "<path d='M4 7h10M18 7h2M4 17h2M10 17h10'/><circle cx='16' cy='7' r='2'/><circle cx='8' cy='17' r='2'/>", "konz": "<path d='M4 6l6 6-6 6M12 18h8'/>"};
   var KEY='gw-sec', cur='prehled', i, tb=document.getElementById('tabs');
-  tb.innerHTML=SEC.map(function(s,k){return "<a href='#"+s[0]+"' data-s='"+s[0]+"'>"+(k+1)+' '+s[1]+'</a>';}).join('');
+  tb.innerHTML=SEC.map(function(s,k){return "<a href='#"+s[0]+"' data-s='"+s[0]+"'><svg viewBox='0 0 24 24'>"+IC[s[0]]+"</svg><span class='k'>"+(k+1)+'</span>'+s[1]+'</a>';}).join('');
   function secOf(el){ var c=el.closest?el.closest('.card[data-sec]'):null; return c?c.getAttribute('data-sec'):null; }
   function fit(){   /* kontejnery .charts/.cols bez viditelne karty se skryji, at nedrzi mezery */
     var cs=document.querySelectorAll('.charts,.cols');
@@ -3950,5 +4012,15 @@ pollStab(); setInterval(function(){ pollStab(); drawStab(); if(zoom) drawZoom();
     if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||e.ctrlKey||e.altKey||e.metaKey) return;
     if(e.key==='h'||e.key==='H') hc(!document.documentElement.classList.contains('hc'));
   });
+})();
+
+/* znacka zdravi na zalozkach (podle karty Stav pristroje) */
+(function(){
+  var _r=render;
+  render=function(s){ _r(s);
+    try{ var l=document.getElementById('hSc').getAttribute('data-l'), a=document.querySelectorAll('#tabs a');
+      for(var k=0;k<a.length;k++){ var sec=a[k].getAttribute('data-s');
+        if(sec==='prehled'&&l&&l!=='0') a[k].setAttribute('data-l',l); else a[k].removeAttribute('data-l'); } }catch(e){}
+  };
 })();
 </script></body></html>
