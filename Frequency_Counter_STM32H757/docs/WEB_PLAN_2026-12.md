@@ -1,0 +1,44 @@
+# Plán přestavby webového rozhraní CM4 (2026-12-15)
+
+Zdroj: výběr uživatele z katalogu návrhů (58 položek, téměř vše). Realizace po fázích; každá fáze je samostatný
+commit(y), končí `python tools/spa/check.py --build`, `Release CM4` bez varování a porovnáním `.text`/`.rodata`.
+Stav ověření vždy `⬜ neověřeno na HW`, dokud neběželo po power-cyklu.
+
+Rozpočet CM4 (změřeno 2026-12-15): `.text` 86 kB, `.rodata` 215 kB (SPA 198 kB), `.bss` 113 kB z 128 kB SRAM2.
+Flash banky 2 je dost (~700 kB), RAM málo (~15 kB, spojení = 8,4 kB). Proto se nová funkce staví do flash a do JS.
+
+## Fáze 1 – technický základ (odemyká zbytek)
+1. **Zdroj pravdy `web/index.html`** (běžné HTML/CSS/JS, bez omezení „žádné uvozovky/regexy"). Jednorázově vyextrahovat
+   z `SPA_HTML[]` (tools/spa/spa_size.py dump).
+2. **`tools/spa/build_spa.py`**: `web/index.html` → gzip -9 → `CM4/LWIP/App/spa_data.h` (pole bajtů, délka, ETag =
+   hash obsahu). Hlavička (ne .c), takže netřeba Close/Open Project.
+3. **`httpd_min.c`**: `Content-Encoding: gzip`, tělo ze `spa_data.h`; staré `SPA_HTML[]` smazat. Klient bez gzip: žádný
+   (všechny prohlížeče umí).
+4. **Přepojit `tools/spa/*`** (check.py, extract_test.py, spa_size.py, json_kontrakt.py, pwr_test.js) z `httpd_min.c` na
+   `web/index.html`; krok 8 (nm) nahradit kontrolou délky pole proti `spa_data.h`.
+5. Kontroly: velikost před/po, `nm` symbol pole, test načtení přes LAN (`curl --compressed`, ETag/304).
+
+## Fáze 2 – navigace a rámec (jen JS/CSS, bez změny firmwaru)
+Záložky sekcí s `#sekce`, kreslení jen aktivní sekce, horní lišta stavu, sjednocený pruh varování, spodní lišta na
+telefonu, Ctrl+K paleta, klávesové zkratky, čerstvost dat/odpojení, témata, vysvětlivky, formát čísel, režim tabule,
+jedno SSE (sdílené rozdělení událostí).
+
+## Fáze 3 – grafová komponenta a analýzy (JS, Web Worker; data už existují)
+Jedna grafová komponenta (zoom, Δ-kurzory, export), velké číslo, mini grafy, časová osa událostí, prohlížeč surových
+dat, statistika s oknem, Allan přepínač metrik, Allan z `/api/raw`, model šumu, fázový šum, porovnání běhů, f(T), drift,
+Q-Q, stárnutí OCXO z kódu DAC, kalkulátor holdoveru, panel smyčky, Vc×DAC, mapa překážek antény, sky plot,
+kvalita GPS, prohlížeč chyb, zdraví linky FPGA, stally, A−B a A/B, limity s historií, self-survey, formuláře
+(přes stávající `POST /api/scpi`), potvrzení změn.
+
+## Fáze 4 – změny IPC (jedna dávka = jeden `IPC_VERSION` bump, flash OBOU bank)
+CPU/zásobníky po úlohách, kalibrace TDC jako graf, verze obou jader + bitstreamu (řeší F-0337), interval A→B/šířka
+pulzu/časy hran (SCPI `MEAS:TINT?`, `MEAS:PWID?`), generátor Si5356, statická IP. Sloučit do jedné změny struktury.
+
+## Fáze 5 – služby na CM4 (každá zvlášť, nutné ověřit RAM)
+`/metrics` (Prometheus), MQTT + Home Assistant, push do InfluxDB, NTP server stratum 1, přihlášení na relaci,
+záznam vzdálených zápisů.
+
+## Rizika
+- RAM CM4 (15 kB): MQTT/NTP/Influx nejspíš nutí snížit `HTTPD_MAX_CONN` nebo uvolnit buffery; změřit před nasazením.
+- Vzdálené zápisy: zachovat `web_ctrl_en`, Basic Auth, hlavičku `X-GPSDO`.
+- Nálezy F-0335..F-0340 jsou nezávislé a zůstávají otevřené (F-0337 se vyřeší ve fázi 4).
