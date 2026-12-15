@@ -51,3 +51,10 @@ Nehotovo: spodni lista a zalozky jsou jen CSS (neoverene na telefonu); kresleni 
 temata/format cisel; jedno SSE; cela faze 3 (grafova komponenta, Allan z /api/raw, model sumu, f(T), stari OCXO,
 mapa prekazek...); faze 4 (IPC); z faze 5 zbyva MQTT, Influx, NTP, relace, zaznam zapisu.
 CM4 neflashovana -> nic z toho dosud nebezelo na desce (flash banky 2 + power-cyklus; IPC se nezmenilo).
+
+## Stav (2026-12-15, pozdeji) -- CM4 nahrana (bank 2), deska po power-cyklu, prohlizec neoveren
+Pribylo: klavesy R/G/C, filtr chyb, kalkulator holdoveru (`hold_test`), pruh PRISTROJ NEODPOVIDA, kontrastni tema (H),
+robustni skala grafu kmitoctu (percentily), vetsi pismo a hodnoty, GPS ctvercovy sky plot + souhrn souhvezdi,
+zalozky s ikonami a znackou zdravi, bohatsi grafika karet (`e476ee3`).
+Zbyva: faze 3 (MDEV/HDEV v detailu, sdilena grafova komponenta, Allan z /api/raw, model sumu, f(T), stari OCXO, mapa
+prekazek), faze 4 (IPC bump, flash obou bank), faze 5 (MQTT, Influx, NTP, relace, zaznam zapisu), kresleni jen aktivni sekce, jedno SSE.
