@@ -42,3 +42,12 @@ záznam vzdálených zápisů.
 - RAM CM4 (15 kB): MQTT/NTP/Influx nejspíš nutí snížit `HTTPD_MAX_CONN` nebo uvolnit buffery; změřit před nasazením.
 - Vzdálené zápisy: zachovat `web_ctrl_en`, Basic Auth, hlavičku `X-GPSDO`.
 - Nálezy F-0335..F-0340 jsou nezávislé a zůstávají otevřené (F-0337 se vyřeší ve fázi 4).
+
+## Stav (2026-12-15, konec sezení) -- vse ⬜ neoverene na HW ani v prohlizeci
+Hotovo a commitnuto: faze 1 (`97cae20`), faze 2 zaklad (`180f128`: sekce, zalozky #sekce, paleta Ctrl+K, klavesy 1-8,
+pilulky -> sekce), karta STAV PRISTROJE (`686df34`, `aa4eeed`: skore zdravi, duvody, pas stavu smycky, udalosti),
+rezim tabule `#tabule`/klavesa T + vysvetlivky u 12 karet (`663d76e`), `GET /metrics` Prometheus (`c01571b`).
+Nehotovo: spodni lista a zalozky jsou jen CSS (neoverene na telefonu); kresleni jen aktivni sekce; klavesy R/G/C;
+temata/format cisel; jedno SSE; cela faze 3 (grafova komponenta, Allan z /api/raw, model sumu, f(T), stari OCXO,
+mapa prekazek...); faze 4 (IPC); z faze 5 zbyva MQTT, Influx, NTP, relace, zaznam zapisu.
+CM4 neflashovana -> nic z toho dosud nebezelo na desce (flash banky 2 + power-cyklus; IPC se nezmenilo).
