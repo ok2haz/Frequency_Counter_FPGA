@@ -4233,7 +4233,8 @@ pollStab(); setInterval(function(){ pollStab(); drawStab(); if(zoom) drawZoom();
       document.getElementById('gaBox').innerHTML=gauge('OCXO TEPLOTA',s.temp_ocxo_c,30,70,42,58,'C',1)
         +gauge('LADICI NAPETI Vc',(s.vc_mv===null||s.vc_mv===undefined)?null:s.vc_mv/1000,0,4,0.3,3.7,'V',3)
         +gauge('RF UROVEN',s.rf_dbm,-80,10,-60,0,'dBm',1)
-        +gauge('REZERVA DAC',cd===null?null:cd/655.35,0,100,10,90,'% rozsahu',1);
+        +gauge('REZERVA DAC',cd===null?null:cd/655.35,0,100,10,90,'% rozsahu',1)
+        +gauge('KVALITA GPSDO',(function(){var h=document.getElementById('hSc'),v=h?parseFloat(h.textContent):NaN;return isFinite(v)?v:null;})(),0,100,70,100,'/100',0);
       document.getElementById('gaSt').textContent='zelena = uvnitr pasma';
       var g=s.gpsdo||{};
       document.getElementById('t3x').textContent=(g.xr_ns!==undefined&&g.xr_ns!==null)?(g.xr_ns+' ns'):'--';
