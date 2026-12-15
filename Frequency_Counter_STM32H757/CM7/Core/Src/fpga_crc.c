@@ -105,5 +105,3 @@ bool fpga_crc16_check(const uint8_t *d, int n, uint16_t expected)
     }
     return false;
 }
-
-void fpga_crc_stats(fpga_crc_stats_t *o) { if (o) *o = s_st; }

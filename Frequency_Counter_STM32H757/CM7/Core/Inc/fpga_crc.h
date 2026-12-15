@@ -18,5 +18,4 @@ void     fpga_crc_init(void);                                  /* pod schedulere
 uint16_t fpga_crc16_sw(const uint8_t *d, int n);               /* tabulka, vzdy */
 uint16_t fpga_crc16(const uint8_t *d, int n);                  /* HW, pokud zapnuto a volne, jinak SW */
 bool     fpga_crc16_check(const uint8_t *d, int n, uint16_t expected);   /* kontrola prijateho ramce (pojistka HW/SW) */
-void     fpga_crc_stats(fpga_crc_stats_t *o);
 #endif
