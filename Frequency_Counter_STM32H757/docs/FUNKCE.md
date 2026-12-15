@@ -150,6 +150,7 @@
 | Prahový monitor (VBAT, teplota OCXO, σy@1 s) s hysterezí + alarmy (ztráta signálu/GPS, limit FAIL) | ✅ (σy@1 s 🟡 výchozí vypnuto) |
 | Obnova I2C1 (sběrnice senzorů), ochrana GPIO sdílených mezi jádry (`GPIO HLIDAC`) | ✅ |
 | Detekce nesouladu IPC bank (`cm4_ipc_version`) | ✅ |
+| Kanárek v ITCM: zápisy přes nulový ukazatel (`ITCM KANAREK` ve `status`, errlog druh ITCM, `itcm test`; v0.45.54) | 🟡 ověřeno po flashi, ne po power‑cyklu |
 | Boot POST diagnostika (LED + pípání, ≥ 15 bliknutí = hodiny) | ✅ |
 | Autokalibrace/self‑check napájení (verifikace, nic nezapisuje) | 🟡 |
 

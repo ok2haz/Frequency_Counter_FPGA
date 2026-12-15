@@ -1029,6 +1029,7 @@ adresy tenhle problém NEŘEŠÍ** (jen zkrátí celkovou dobu na 1/3) — mez p
 platí i s vyfiltrovanou adresou. Pásmo 25–100 kHz
 je bezpečné. ⚠️ Nad ~125 kHz je sběrnice tak jako tak nepoužitelná a TMP117 se
 z toho 2026-09-10 nevzpamatoval bez power-cyklu — po běhu zkontroluj `sensors`),
+**`itcm [test]`** (kanárek v ITCM = zápisy přes nulový ukazatel, řádek `ITCM KANAREK` ve `status`; `test` zapíše 0xDEADBEEF na adresu 4 a do 1 s ho ukáže `status` i errlog; v0.45.54, `itcm_guard.h`),
 **`sdramlog [dump N|reset]`** (datová cache měření v SDRAM — stav / N nejnovějších vzorků / vynulování; viz sekce „Datová cache měření"),
 **`datalog [on|off|erase|dump|scan|verify]`** (záznam stability, viz „Datalog"; `scan` = první záznamy bloků + výsledek boot skenu hlavy, `verify` = přečte celý log a spočítá vadná CRC, ~5 s, jen čte — od v0.45.53, #415), **`stacktest yes`** (⚠️ záměrně
 přeteče stack UartTasku → IWDG reset; ověření řetězce detekce, viz TODO #10),
