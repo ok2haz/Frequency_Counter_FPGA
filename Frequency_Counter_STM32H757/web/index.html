@@ -425,6 +425,19 @@ body:not([data-s=prehled]) .hero{display:none}
   .tabs a{flex:1 0 auto;justify-content:center;min-height:48px}
   body{padding-bottom:58px}
 }
+
+/* ---- STAV PRISTROJE (faze 3): skore zdravi, pas stavu smycky, udalosti ---- */
+.hlt{display:flex;gap:16px;align-items:center;padding:12px 0;flex-wrap:wrap}
+.hsc{font:600 40px/1 ui-monospace,Consolas,monospace;min-width:92px;text-align:center;padding:10px 6px;border:1px solid var(--line);border-radius:6px}
+.hsc[data-l='0']{color:var(--ok)}.hsc[data-l='1']{color:var(--warn)}.hsc[data-l='2']{color:var(--bad)}
+.hli{flex:1 1 260px;display:flex;flex-direction:column;gap:4px;font:12px/1.4 ui-monospace,Consolas,monospace}
+.hli a{display:flex;gap:8px;color:var(--ink);text-decoration:none;padding:3px 6px;border-radius:4px}
+.hli a:hover{background:var(--pnl2,var(--line))}
+.hli i{flex:none;width:9px;height:9px;border-radius:50%;margin-top:4px;background:var(--ok)}
+.hli a[data-l='1'] i{background:var(--warn)}.hli a[data-l='2'] i{background:var(--bad)}
+.hst{display:flex;height:14px;border-radius:3px;overflow:hidden;border:1px solid var(--line);background:var(--bg)}
+.hst span{display:block;height:100%}
+.hev{font:11px/1.6 ui-monospace,Consolas,monospace;color:var(--mut,#8a97a8);padding-top:8px;max-height:9.6em;overflow:auto}
 </style></head><body><div class='wrap'>
 
 <svg class='defs' aria-hidden='true'><defs>
@@ -462,6 +475,16 @@ body:not([data-s=prehled]) .hero{display:none}
 <div><div class='k'>VSTUP</div><div class='v' id='mChan'>--</div></div>
 <div><div class='k'>DOBA BEHU</div><div class='v' id='mUp'>--</div></div>
 </div>
+</div>
+
+<div class='card' id='cHealth' data-sec='prehled'>
+<div class='ttl'>[ STAV PRISTROJE ]<span class='r' id='hAge'></span></div>
+<div class='hlt'>
+<div class='hsc' id='hSc'>--</div>
+<div class='hli' id='hLi'></div>
+</div>
+<div class='hst' id='hSt'></div>
+<div class='hev' id='hEv'></div>
 </div>
 
 <div class='card' data-sec='prehled'>
@@ -3718,5 +3741,64 @@ pollStab(); setInterval(function(){ pollStab(); drawStab(); if(zoom) drawZoom();
   var PL={dLink:'sys',dGps:'gps',dRef:'gpsdo',dRun:'prehled'};
   Object.keys(PL).forEach(function(id){ var d=document.getElementById(id); var p=d&&d.parentNode; if(p){ p.style.cursor='pointer'; p.addEventListener('click',function(){ location.hash='#'+PL[id]; }); } });
   route();
+})();
+
+/* ---- STAV PRISTROJE: skore zdravi, casova osa stavu smycky, udalosti (faze 3) ---- */
+(function(){
+  var GS=['OFF','WAIT','FLL','LOCK','HOLD'], GC=['#6b7280','#e0a83a','#5aa0e0','#6fbf8f','#e07878'];
+  var WHY=['','bez DAC','FPGA nehlasi 1PPS','GPS bez fixu','FPGA na externi reference','vypadek hodin FPGA','FLL divergovala','vypnuto uzivatelem','nekvalitni reseni GNSS'];
+  var hist=[], evs=[], prev={}, t0=Date.now();
+  function esc(x){ return String(x).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+  function hhmm(ts){ var d=new Date(ts); function z(n){return (n<10?'0':'')+n;} return z(d.getHours())+':'+z(d.getMinutes())+':'+z(d.getSeconds()); }
+  function ev(txt,lvl){ evs.unshift({t:Date.now(),x:txt,l:lvl}); if(evs.length>40) evs.pop(); }
+  function note(key,val,txt,lvl){ if(prev[key]!==undefined&&prev[key]!==val) ev(txt,lvl); prev[key]=val; }
+  function reasons(s){
+    var r=[], g=s.gpsdo, gp=s.gps;
+    function add(l,x,sec){ r.push({l:l,x:x,s:sec}); }
+    if(s.spi_ok===false) add(2,'Neni spojeni s FPGA (SPI)','sys');
+    else if(s.signal_lost) add(1,'FPGA nehlasi vstupni signal','prehled');
+    if(s.sim) add(1,'EMULACE (fpgasim), ne mereni','prehled');
+    if(s.running===false) add(1,'Mereni je zastavene','prehled');
+    if(g){
+      if(g.state===3) {}
+      else if(g.state===2) add(1,'Smycka GPSDO: rozbeh (FLL)','gpsdo');
+      else if(g.state===4) add(1,'Holdover: 1PPS chybi, drzi se posledni kod','gpsdo');
+      else add(1,'Smycka GPSDO '+GS[g.state||0]+(WHY[g.why]?' ('+WHY[g.why]+')':''),'gpsdo');
+    }
+    if(gp&&(gp.fix_mode<3)) add(gp.fix_mode<2?2:1,'GPS bez 3D fixu (druzic '+(gp.num_sat||0)+')','gps');
+    var tl=Math.max(s.tdc_lvl_a||0,s.tdc_lvl_b||0);
+    if(tl>=2) add(2,'Retezec TDC kratky (koncovy bin siroky)','sys'); else if(tl===1) add(1,'Koncovy bin TDC se rozsiruje','sys');
+    if(s.warmup) add(1,'Teplota neustalena, OCXO se zahriva','sys');
+    if(s.sys_level>=2) add(2,'System hlasi chybu','sys'); else if(s.sys_level>=1) add(1,'System hlasi degradaci','sys');
+    if(s.selftest===2) add(2,'Selftest selhal','sys');
+    return r;
+  }
+  window.healthDraw=function(s){
+    var r=reasons(s), sc=100, i, w=0, b=0;
+    for(i=0;i<r.length;i++){ if(r[i].l>=2){ sc-=30; b++; } else { sc-=10; w++; } }
+    sc=Math.max(0,sc);
+    var lv=b?2:(w?1:0), e=document.getElementById('hSc');
+    e.textContent=sc; e.setAttribute('data-l',lv);
+    document.getElementById('hLi').innerHTML=r.length?r.map(function(x){return "<a href='#"+x.s+"' data-l='"+x.l+"'><i></i><span>"+esc(x.x)+"</span></a>";}).join(''):"<a href='#gpsdo' data-l='0'><i></i><span>Vse v poradku</span></a>";
+    var g=s.gpsdo||{}, st=(g.state===undefined)?-1:g.state;
+    var ref=(s.ref_ppb_x100!==undefined&&s.ref_ppb_x100!==null)?(s.ref_ppb_x100/100).toFixed(2)+' ppb':'--';
+    document.getElementById('hAge').textContent='GPSDO '+(st>=0?GS[st]:'--')+' | ref. '+ref;
+    /* zmeny stavu -> udalosti */
+    if(st>=0) note('gs',st,'Smycka GPSDO: '+GS[st],st===3?0:(st===4?2:1));
+    note('spi',s.spi_ok,s.spi_ok===false?'FPGA linka DOWN':'FPGA linka OK',s.spi_ok===false?2:0);
+    note('sig',!!s.signal_lost,s.signal_lost?'Ztrata vstupniho signalu':'Signal obnoven',s.signal_lost?1:0);
+    if(s.gps) note('fix',s.gps.fix_mode,'GPS fix_mode '+s.gps.fix_mode,s.gps.fix_mode>=3?0:1);
+    note('tdc',Math.max(s.tdc_lvl_a||0,s.tdc_lvl_b||0),'TDC uroven '+Math.max(s.tdc_lvl_a||0,s.tdc_lvl_b||0),0);
+    note('sim',!!s.sim,s.sim?'Zapnuta emulace':'Emulace vypnuta',1);
+    /* pas stavu smycky: 1 vzorek / 10 s, 720 vzorku = 2 h */
+    var now=Date.now();
+    if(!hist.length||now-hist[hist.length-1].t>=10000){ hist.push({t:now,s:st}); if(hist.length>720) hist.shift(); }
+    var span=Math.max(1,now-hist[0].t), html='', k;
+    for(k=0;k<hist.length;k++){ var n=(k+1<hist.length)?hist[k+1].t:now, wd=(n-hist[k].t)/span*100; html+="<span title='"+hhmm(hist[k].t)+" "+(hist[k].s>=0?GS[hist[k].s]:'--')+"' style='width:"+wd.toFixed(3)+"%;background:"+(hist[k].s>=0?GC[hist[k].s]:'#333')+"'></span>"; }
+    document.getElementById('hSt').innerHTML=html;
+    document.getElementById('hEv').innerHTML=evs.length?evs.slice(0,12).map(function(x){return hhmm(x.t)+'  '+esc(x.x);}).join('<br>'):'Udalosti od otevreni stranky se zobrazi zde ('+hhmm(t0)+').';
+  };
+  var _r=render;
+  render=function(s){ _r(s); try{ healthDraw(s); }catch(e){} };
 })();
 </script></body></html>
