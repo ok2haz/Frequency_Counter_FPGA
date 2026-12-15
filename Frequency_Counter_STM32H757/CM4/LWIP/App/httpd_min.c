@@ -1237,6 +1237,58 @@ void httpd_min_poll(void)
 }
 
 /* Zpracuje kompletni pozadavek (hlavicky + pripadne cele telo uz v bufferu). */
+/* ── GET /metrics: textovy vystup pro Prometheus (web faze 5, 2026-12-15) ─────────────────────────────
+ * Jen cteni, bez autorizace (stejne jako /api/state). Hodnoty ze stejneho snapshotu a stejnych poli jako JSON;
+ * neplatna veliciny (bit `valid` nula) se NEVYPISE (Prometheus ma radsi chybejici radek nez nulu).
+ * Bez `%f` (nano.specs): desetinna cisla se skladaji z celych casti. */
+static void metric_c100(jbuf_t *j, const char *name, uint32_t valid_bit, int16_t c100)
+{
+    if (!valid_bit) return;
+    int neg = (c100 < 0); int v = neg ? -c100 : c100;
+    jputf(j, "# TYPE %s gauge\n%s %s%d.%02d\n", name, name, neg ? "-" : "", v / 100, v % 100);
+}
+static void metric_u(jbuf_t *j, const char *name, uint32_t valid_bit, unsigned long v)
+{
+    if (!valid_bit) return;
+    jputf(j, "# TYPE %s gauge\n%s %lu\n", name, name, v);
+}
+static size_t build_metrics_text(char *out, size_t out_sz, const ipc_snapshot_t *snap)
+{
+    scpi_src_t s;
+    if (!ipc_scpi_src_from_snap(&s, snap)) return 0;
+    jbuf_t j; jinit(&j, out, out_sz);
+    if (s.valid & SCPI_V_FREQ) {
+        const uint64_t x = s.freq4_x100000;
+        jputf(&j, "# TYPE gpsdo_frequency_hz gauge\ngpsdo_frequency_hz %lu.%05lu\n",
+              (unsigned long)(x / 100000ull), (unsigned long)(x % 100000ull));
+    }
+    metric_u(&j, "gpsdo_gate_ns", s.valid & SCPI_V_FRAME, (unsigned long)s.gate_ns);
+    metric_c100(&j, "gpsdo_temp_ocxo_celsius",  s.valid & SCPI_V_T_OCXO,  s.t_ocxo_c100);
+    metric_c100(&j, "gpsdo_temp_board_celsius", s.valid & SCPI_V_T_BOARD, s.t_board_c100);
+    metric_c100(&j, "gpsdo_temp_mcu_celsius",   s.valid & SCPI_V_T_MCU,   s.t_mcu_c100);
+    metric_c100(&j, "gpsdo_temp_fpga_celsius",  s.valid & SCPI_V_T_FPGA,  s.t_fpga_c100);
+    metric_u(&j, "gpsdo_ocxo_vc_millivolts", s.valid & SCPI_V_VC, (unsigned long)s.ocxo_vc_mv);
+    metric_u(&j, "gpsdo_rf_millivolts",      s.valid & SCPI_V_RF, (unsigned long)s.rf_mv);
+    jputf(&j, "# TYPE gpsdo_uptime_seconds counter\ngpsdo_uptime_seconds %lu\n", (unsigned long)s.uptime_s);
+    {   /* blok smycky GPSDO: seqlock jako v build_state_json */
+        ipc_gpsdo_t gd;
+        for (int t = 0; t < 8; t++) {
+            uint32_t g1 = g_ipc.gpsdo.gen;
+            __DMB();
+            gd = *(const ipc_gpsdo_t *)&g_ipc.gpsdo;
+            __DMB();
+            if (!(g1 & 1u) && g1 == g_ipc.gpsdo.gen) break;
+        }
+        jputf(&j, "# HELP gpsdo_loop_state 0 OFF, 1 WAIT, 2 FLL, 3 LOCK, 4 HOLD\n# TYPE gpsdo_loop_state gauge\ngpsdo_loop_state %u\n", (unsigned)gd.state);
+        jputf(&j, "# TYPE gpsdo_locked gauge\ngpsdo_locked %u\n", (unsigned)gd.locked);
+        jputf(&j, "# HELP gpsdo_fractional_offset_ppt odhad relativni odchylky OCXO x 1e12\n# TYPE gpsdo_fractional_offset_ppt gauge\ngpsdo_fractional_offset_ppt %ld\n", (long)gd.y_e12);
+        jputf(&j, "# TYPE gpsdo_phase_error_ns gauge\ngpsdo_phase_error_ns %ld\n", (long)gd.x_ns);
+        jputf(&j, "# TYPE gpsdo_pps_accepted_total counter\ngpsdo_pps_accepted_total %lu\n", (unsigned long)gd.pps_ok);
+        jputf(&j, "# TYPE gpsdo_pps_rejected_total counter\ngpsdo_pps_rejected_total %lu\n", (unsigned long)gd.pps_rej);
+    }
+    return j.ovf ? 0u : j.used;
+}
+
 static void dispatch(http_conn_t *c, const http_req_t *r)
 {
     if (strcmp(r->method, "GET") == 0 && strcmp(r->path, "/") == 0) {
@@ -1249,6 +1301,14 @@ static void dispatch(http_conn_t *c, const http_req_t *r)
         size_t n = have ? build_state_json(c->bodybuf, sizeof c->bodybuf, &snap) : 0u;
         if (n == 0) { queue_text(c, 503, "Service Unavailable", "CM7 unreachable\n"); return; }
         queue_response(c, 200, "OK", "application/json", c->bodybuf, n);
+        return;
+    }
+    if (strcmp(r->method, "GET") == 0 && strcmp(r->path, "/metrics") == 0) {
+        ipc_snapshot_t snap;
+        int have = ipc_cm4_ready() && ipc_cm4_cm7_alive(HAL_GetTick()) && ipc_cm4_read(&snap);
+        size_t n = have ? build_metrics_text(c->bodybuf, sizeof c->bodybuf, &snap) : 0u;
+        if (n == 0) { queue_text(c, 503, "Service Unavailable", "CM7 unreachable\n"); return; }
+        queue_response(c, 200, "OK", "text/plain; version=0.0.4", c->bodybuf, n);
         return;
     }
     if (strcmp(r->method, "POST") == 0 && strcmp(r->path, "/api/scpi") == 0) {
