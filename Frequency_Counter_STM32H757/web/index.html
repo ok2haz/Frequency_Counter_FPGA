@@ -438,6 +438,17 @@ body:not([data-s=prehled]) .hero{display:none}
 .hst{display:flex;height:14px;border-radius:3px;overflow:hidden;border:1px solid var(--line);background:var(--bg)}
 .hst span{display:block;height:100%}
 .hev{font:11px/1.6 ui-monospace,Consolas,monospace;color:var(--mut,#8a97a8);padding-top:8px;max-height:9.6em;overflow:auto}
+
+/* ---- rezim tabule (#tabule, klavesa T) a vysvetlivky ---- */
+body[data-s=tabule] .tabs,body[data-s=tabule] .nav,body[data-s=tabule] .alarm:not([style*=block]){display:none}
+body[data-s=tabule] .hero{display:block;padding:34px 14px}
+body[data-s=tabule] .hero .freq{font-size:min(11vw,150px)}
+body[data-s=tabule] #cHealth{display:block}
+body[data-s=tabule] #tabx{display:block}
+#tabx{display:none;position:fixed;right:10px;top:8px;z-index:25;font:11px ui-monospace,Consolas,monospace;background:var(--pnl);color:var(--ink);border:1px solid var(--line);border-radius:5px;padding:6px 10px;cursor:pointer}
+.qm{display:inline-block;margin-left:8px;width:16px;height:16px;line-height:15px;text-align:center;border:1px solid var(--line2,var(--line));border-radius:50%;font:10px ui-monospace,Consolas,monospace;cursor:pointer;color:var(--mut,#8a97a8)}
+.tip{display:none;margin:0 0 8px;padding:8px 10px;background:var(--pnl2,var(--line));border-radius:5px;font:12px/1.5 system-ui,sans-serif;color:var(--ink)}
+.tip[data-on]{display:block}
 </style></head><body><div class='wrap'>
 
 <svg class='defs' aria-hidden='true'><defs>
@@ -3800,5 +3811,48 @@ pollStab(); setInterval(function(){ pollStab(); drawStab(); if(zoom) drawZoom();
   };
   var _r=render;
   render=function(s){ _r(s); try{ healthDraw(s); }catch(e){} };
+})();
+
+/* ---- vysvetlivky u karet a rezim tabule (faze 3) ---- */
+(function(){
+  var TIPS=[
+   ['ALLAN','Allanova odchylka sigma_y(tau) = jak moc se relativni kmitocet meni pri prumerovani po case tau. Nizsi = stabilnejsi. Sklon -1 = bily sum faze, -1/2 = bily sum kmitoctu, 0 = blikavy sum (dno OCXO), +1/2 = nahodna prochazka (drift).'],
+   ['GPSDO: TIE','TIE = chyba casu mezi OCXO a GPS 1PPS v ns. V LOCK se drzi kolem nuly; sirka sumu je sum samotneho 1PPS (sawtooth) a OCXO. y = relativni odchylka kmitoctu, kod = ridici slovo DAC.'],
+   ['HOLDOVER','TFOM 0..9, nizsi = lepsi. Odhad kvality casu z GPS, ne zmerena chyba. HOLDOVER znamena, ze GPS chybi a OCXO bezi samo na posledni kod.'],
+   ['NEJISTOTA','Rozsirena nejistota (k=2) se sklada kvadraticky z rozliseni hradla, sigma_y(tau) a nejistoty reference. Pocet platnych cislic = log10(1/u).'],
+   ['HISTOGRAM','Rozdeleni odchylky kmitoctu. Gaussova krivka je reference; dva vrcholy nebo tezke chvosty znamena, ze sum neni jen nahodny.'],
+   ['FAZOVY SUM','L(f) = jednostranna spektralni hustota fazoveho sumu v dBc/Hz. Zde jen nizke offsety (do pulky vzorkovani).'],
+   ['SPEKTROGRAM','Casova historie odchylky kmitoctu jako barevny proužek: osa X cas, barva odchylka.'],
+   ['TEPLOTY','Teplota pece OCXO ma nejvetsi vliv na stabilitu; pec se po zapnuti ustaluje radove desitky minut.'],
+   ['KVALITA GPS','Pocet druzic a HDOP v case. HDOP pod 2 a aspon 5 druzic je dobre pro disciplinaci.'],
+   ['REFERENCE','Si5356 z 10 MHz OCXO tvori hodiny FPGA 100 MHz. LOS_CLKIN = ztrata vstupu, PLL_LOL = ztrata zamku.'],
+   ['LINKA FPGA','CRC chyby, diry v poradi mereni a vypadky hodin FPGA. Zdrava linka ma nuly.'],
+   ['STATISTIKA','Prumer, smerodatna odchylka a rozpeti za okno posledních mereni.']
+  ];
+  var cs=document.querySelectorAll('.card .ttl');
+  function mk(el,txt){
+    var q=document.createElement('span'); q.className='qm'; q.textContent='?'; q.setAttribute('role','button'); q.setAttribute('tabindex','0'); q.setAttribute('title','Vysvetlivka');
+    var tip=document.createElement('div'); tip.className='tip'; tip.textContent=txt;
+    function tg(e){ e.stopPropagation(); if(tip.hasAttribute('data-on')) tip.removeAttribute('data-on'); else tip.setAttribute('data-on','1'); }
+    q.addEventListener('click',tg); q.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); tg(e); } });
+    el.appendChild(q); el.parentNode.insertBefore(tip,el.nextSibling);
+  }
+  for(var i=0;i<cs.length;i++){
+    var txt=cs[i].textContent;
+    for(var k=0;k<TIPS.length;k++){ if(txt.indexOf(TIPS[k][0])>=0){ mk(cs[i],TIPS[k][1]); break; } }
+  }
+  /* tabule */
+  var x=document.createElement('div'); x.id='tabx'; x.textContent='KONEC TABULE (Esc)'; document.body.appendChild(x);
+  function on(){ document.body.setAttribute('data-s','tabule'); }
+  function off(){ location.hash='#prehled'; }
+  x.addEventListener('click',off);
+  window.addEventListener('hashchange',function(){ if(location.hash==='#tabule') on(); });
+  document.addEventListener('keydown',function(e){
+    var tag=(e.target&&e.target.tagName)||'';
+    if(tag==='INPUT'||tag==='TEXTAREA'||e.ctrlKey||e.altKey||e.metaKey) return;
+    if(e.key==='Escape'&&document.body.getAttribute('data-s')==='tabule') off();
+    else if(e.key==='t'||e.key==='T'){ if(document.body.getAttribute('data-s')==='tabule') off(); else location.hash='#tabule'; }
+  });
+  if(location.hash==='#tabule') on();
 })();
 </script></body></html>
