@@ -555,12 +555,29 @@ static struct tcp_pcb *s_tn_lis, *s_tn;
 static struct { uint8_t stage, iac, cr, idx, tries; char line[96]; char user[16]; uint32_t idle_ms; } tn;
 static uint8_t s_tn_fail; static uint32_t s_tn_lock_ms;
 
-static void tn_send(const char *s) { if (s_tn) { (void)tcp_write(s_tn, s, (u16_t)strlen(s), TCP_WRITE_FLAG_COPY); (void)tcp_output(s_tn); } }
+/* Vystup se pri obsluze prijatych dat sklada do jednoho bufferu a odesila JEDNIM tcp_write: po znaku zapisy v jednom volani tn_recv
+ * (echo + odpoved) se na desce ztracely (v0.45.56, vice znaku najednou nedalo zadny vystup). */
+static char s_tn_ob[192]; static uint16_t s_tn_ol; static uint8_t s_tn_buf;
+static void tn_flush(void)
+{
+    if (s_tn && s_tn_ol) { (void)tcp_write(s_tn, s_tn_ob, s_tn_ol, TCP_WRITE_FLAG_COPY); (void)tcp_output(s_tn); }
+    s_tn_ol = 0u;
+}
+static void tn_send(const char *s)
+{
+    if (!s_tn) return;
+    const size_t n = strlen(s);
+    if (!s_tn_buf) { (void)tcp_write(s_tn, s, (u16_t)n, TCP_WRITE_FLAG_COPY); (void)tcp_output(s_tn); return; }
+    if (s_tn_ol + n > sizeof s_tn_ob) tn_flush();
+    if (n > sizeof s_tn_ob) { (void)tcp_write(s_tn, s, (u16_t)n, TCP_WRITE_FLAG_COPY); return; }
+    memcpy(&s_tn_ob[s_tn_ol], s, n); s_tn_ol = (uint16_t)(s_tn_ol + n);
+}
 static void tn_detach(void) { g_ipc.con.attached = 0u; g_ipc.netst.telnet_on = 0u; }
 static void tn_kill(int abort_conn)
 {
     struct tcp_pcb *p = s_tn;
-    s_tn = NULL; tn_detach();
+    tn_flush();
+    s_tn = NULL; tn_detach(); s_tn_ol = 0u;
     if (!p) return;
     tcp_err(p, NULL); tcp_recv(p, NULL); tcp_sent(p, NULL); tcp_poll(p, NULL, 0);
     if (abort_conn || tcp_close(p) != ERR_OK) tcp_abort(p);
@@ -622,6 +639,7 @@ static err_t tn_recv(void *arg, struct tcp_pcb *pcb, struct pbuf *p, err_t err)
     if (p == NULL) { tn_kill(0); return ERR_ABRT; }
     if (err != ERR_OK) { pbuf_free(p); return err; }
     tn.idle_ms = s_now;
+    s_tn_buf = 1u;
     const u16_t tot = p->tot_len;
     for (struct pbuf *q = p; q; q = q->next) {
         const uint8_t *d = (const uint8_t *)q->payload;
@@ -637,17 +655,18 @@ static err_t tn_recv(void *arg, struct tcp_pcb *pcb, struct pbuf *p, err_t err)
                 if (c == '\n' && tn.cr) { tn.cr = 0; continue; }
                 tn.cr = (c == '\r');
                 tcp_recved(pcb, 0);
-                if (tn_line()) { pbuf_free(p); return ERR_ABRT; }
+                if (tn_line()) { s_tn_buf = 0u; pbuf_free(p); return ERR_ABRT; }
             } else if (c == 0u && tn.cr) { tn.cr = 0; }
             else {
                 tn.cr = 0;
-                if (c == 4u && tn.stage == TN_SHELL) { tn_send("\r\nNashledanou.\r\n"); tn_kill(0); pbuf_free(p); return ERR_ABRT; }
+                if (c == 4u && tn.stage == TN_SHELL) { tn_send("\r\nNashledanou.\r\n"); tn_kill(0); s_tn_buf = 0u; pbuf_free(p); return ERR_ABRT; }
                 if (c == 3u) { tn.idx = 0; tn_send("^C\r\n"); }
                 else if (c == 8u || c == 127u) { if (tn.idx) { tn.idx--; if (echo) tn_send("\b \b"); } }
                 else if (c >= 32u && c < 127u && tn.idx < sizeof tn.line - 1u) { tn.line[tn.idx++] = (char)c; if (echo) { char e[2] = { (char)c, 0 }; tn_send(e); } }
             }
         }
     }
+    tn_flush(); s_tn_buf = 0u;
     tcp_recved(pcb, tot);
     pbuf_free(p);
     return ERR_OK;
