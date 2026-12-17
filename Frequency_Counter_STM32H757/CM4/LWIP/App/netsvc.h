@@ -10,16 +10,20 @@
 typedef struct {                       /* 32 B */
     uint32_t up_s;                     /* uptime CM7 [s], 0 = CM7 nepublikoval */
     uint32_t unix_s;                   /* UTC, 0 = nezname */
-    uint32_t freq_hz;                  /* celé Hz */
-    uint16_t freq_mhz;                 /* tisiciny Hz */
+    uint32_t freq_hz;                  /* kanal A: cele Hz */
+    uint32_t freq_b_hz;                /* kanal B: cele Hz (platne jen s bb_b_ok) */
+    uint32_t pk;                       /* bity 0..9 tisiciny Hz A, 10..19 tisiciny Hz B, 20..22 stav GPSDO, 23..27 druzice, 28 B platne */
     int16_t  t_ocxo, t_board;          /* °C x 100 */
     uint16_t vc_mv;
     int16_t  y_ppt;                    /* gpsdo y [ppt], saturovano */
     uint16_t flags;                    /* IPC_F_* (dolnich 16 bitu) */
-    uint8_t  sats, state, cpu7, cpu4;
-    uint16_t seq_lo;                   /* seq_meas mod 65536 */
-    uint16_t _r;
+    uint8_t  cpu7, cpu4;
 } bb_rec_t;
+#define BB_MHZ_A(r)  ((unsigned)((r)->pk & 0x3FFu))
+#define BB_MHZ_B(r)  ((unsigned)(((r)->pk >> 10) & 0x3FFu))
+#define BB_STATE(r)  ((unsigned)(((r)->pk >> 20) & 0x7u))
+#define BB_SATS(r)   ((unsigned)(((r)->pk >> 23) & 0x1Fu))
+#define BB_B_OK(r)   ((unsigned)(((r)->pk >> 28) & 1u))
 _Static_assert(sizeof(bb_rec_t) == 32u, "bb_rec_t");
 
 void netsvc_init(void);                                   /* po lwip_app_init() */

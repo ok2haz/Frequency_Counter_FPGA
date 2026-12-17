@@ -1455,7 +1455,7 @@ static void dispatch(http_conn_t *c, const http_req_t *r)
         return;
     }
     /* v34: cerna skrinka CM4 -- vzorky po 2 s, tento beh (set=cur) a predchozi beh pred resetem (set=prev), od nejnovejsiho.
-     * Radek = [up_s, unix, freq_hz, freq_mhz, t_ocxo_c100, t_board_c100, vc_mv, y_ppt, flags, sats, gpsdo_state, cpu7, cpu4, seq]. */
+     * Radek = [up_s, unix, freq_hz, freq_mhz, t_ocxo_c100, t_board_c100, vc_mv, y_ppt, flags, sats, gpsdo_state, cpu7, cpu4, freq_b_hz, freq_b_mhz (-1 = kanal B nebyl mereny)]. */
     if (strcmp(r->method, "GET") == 0 && path_is(r->path, "/api/bb")) {
         int set = (qparam(r->path, "set", 0) != 0) ? 1 : 0;
         long n = qparam(r->path, "n", 32); if (n < 1) n = 1; if (n > 32) n = 32;
@@ -1468,9 +1468,10 @@ static void dispatch(http_conn_t *c, const http_req_t *r)
         for (; cnt < n; cnt++) {
             const bb_rec_t *b = (const bb_rec_t *)netsvc_bb_get(set, (unsigned)(from + cnt), NULL);
             if (b == NULL) break;
-            jputf(&j, "%s[%lu,%lu,%lu,%u,%d,%d,%u,%d,%u,%u,%u,%u,%u,%u]", cnt ? "," : "", (unsigned long)b->up_s, (unsigned long)b->unix_s,
-                  (unsigned long)b->freq_hz, (unsigned)b->freq_mhz, (int)b->t_ocxo, (int)b->t_board, (unsigned)b->vc_mv, (int)b->y_ppt,
-                  (unsigned)b->flags, (unsigned)b->sats, (unsigned)b->state, (unsigned)b->cpu7, (unsigned)b->cpu4, (unsigned)b->seq_lo);
+            jputf(&j, "%s[%lu,%lu,%lu,%u,%d,%d,%u,%d,%u,%u,%u,%u,%u,%ld,%d]", cnt ? "," : "", (unsigned long)b->up_s, (unsigned long)b->unix_s,
+                  (unsigned long)b->freq_hz, BB_MHZ_A(b), (int)b->t_ocxo, (int)b->t_board, (unsigned)b->vc_mv, (int)b->y_ppt,
+                  (unsigned)b->flags, BB_SATS(b), BB_STATE(b), (unsigned)b->cpu7, (unsigned)b->cpu4,
+                  BB_B_OK(b) ? (long)b->freq_b_hz : -1L, BB_B_OK(b) ? (int)BB_MHZ_B(b) : -1);
         }
         jputf(&j, "]}");
         if (j.ovf) { queue_text(c, 503, "Service Unavailable", "buffer\n"); return; }

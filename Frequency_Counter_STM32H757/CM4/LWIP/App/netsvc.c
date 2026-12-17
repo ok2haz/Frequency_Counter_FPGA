@@ -141,7 +141,7 @@ static int have_ip(void) { return s_ip_net != 0u; }
 
 typedef struct { uint32_t magic; uint16_t head, count; uint32_t boot; uint32_t chk; } bb_hdr_t;
 typedef struct { bb_hdr_t h; bb_rec_t r[BB_N]; } bb_ring_t;
-#define BB_MAGIC 0x31424233u           /* "3BB1" */
+#define BB_MAGIC 0x32424233u           /* "3BB2" (v0.45.56: novy tvar zaznamu s kanalem B) */
 static bb_ring_t s_bb_cur __attribute__((section(".RxArraySection"), aligned(4)));
 static bb_ring_t s_bb_prev __attribute__((section(".RxArraySection"), aligned(4)));
 static uint32_t s_bb_next_ms;
@@ -164,18 +164,26 @@ static void bb_init(void)
     g_ipc.netst.bb_prev = bb_valid(&s_bb_prev) ? s_bb_prev.h.count : 0u;
 }
 
+static int64_t  s_fv[2];                 /* kmitocet x 1e7 podle kanalu (plni chan_track) */
+static uint32_t s_fv_ms[2];
+static uint8_t  s_fv_ok[2];
+
 static void bb_sample(const ipc_snapshot_t *s, uint32_t cpu4)
 {
     bb_rec_t r;
     memset(&r, 0, sizeof r);
     if (s != NULL) {
         r.up_s = s->uptime_s; r.unix_s = s->rtc_unix;
-        if (s->freq4_hz > 0.0) { uint64_t m = (uint64_t)(s->freq4_hz * 1000.0 + 0.5); r.freq_hz = (uint32_t)(m / 1000u); r.freq_mhz = (uint16_t)(m % 1000u); }
-        else { uint64_t m = s->freq4_x100000 / 100u; r.freq_hz = (uint32_t)(m / 1000u); r.freq_mhz = (uint16_t)(m % 1000u); }
+        uint32_t pk = 0u, now = HAL_GetTick();
+        if (s_fv_ok[0] && (uint32_t)(now - s_fv_ms[0]) < 10000u) { uint64_t m = (uint64_t)(s_fv[0] / 10000); r.freq_hz = (uint32_t)(m / 1000u); pk |= (uint32_t)(m % 1000u); }
+        else if (s->freq4_hz > 0.0) { uint64_t m = (uint64_t)(s->freq4_hz * 1000.0 + 0.5); r.freq_hz = (uint32_t)(m / 1000u); pk |= (uint32_t)(m % 1000u); }
+        if (s_fv_ok[1] && (uint32_t)(now - s_fv_ms[1]) < 10000u) { uint64_t m = (uint64_t)(s_fv[1] / 10000); r.freq_b_hz = (uint32_t)(m / 1000u); pk |= ((uint32_t)(m % 1000u) << 10) | (1u << 28); }
         r.t_ocxo = s->t_ocxo_c100; r.t_board = s->t_board_c100; r.vc_mv = s->ocxo_vc_mv;
         int32_t y = g_ipc.gpsdo.y_e12; r.y_ppt = (int16_t)(y > 32767 ? 32767 : (y < -32768 ? -32768 : y));
-        r.flags = (uint16_t)(s->flags & 0xFFFFu); r.sats = s->gps_num_sat; r.state = g_ipc.gpsdo.state;
-        r.cpu7 = (uint8_t)(s->cm7_cpu_pct > 255u ? 255u : s->cm7_cpu_pct); r.seq_lo = (uint16_t)s->seq_meas;
+        r.flags = (uint16_t)(s->flags & 0xFFFFu);
+        pk |= ((uint32_t)(g_ipc.gpsdo.state & 7u) << 20) | ((uint32_t)(s->gps_num_sat > 31u ? 31u : s->gps_num_sat) << 23);
+        r.pk = pk;
+        r.cpu7 = (uint8_t)(s->cm7_cpu_pct > 255u ? 255u : s->cm7_cpu_pct);
     }
     r.cpu4 = (uint8_t)(cpu4 > 255u ? 255u : cpu4);
     s_bb_cur.r[s_bb_cur.h.head] = r;
@@ -213,9 +221,7 @@ static int udp_out(const ipc_target_t *t, const char *data, unsigned n)
 
 /* Kmitocet po kanalech: snapshot nese jen POSLEDNI ramec (A nebo B podle `channel_id`), pri mereni obou kanalu se strida. Proto se
  * kazdy ramec zapise k svemu kanalu (cteni snapshotu ~50x/s se seqlockem) a sluzby pak publikuji `freq_a_hz` i `freq_b_hz`. */
-static int64_t  s_fv[2];                 /* kmitocet x 1e7 */
-static uint32_t s_fv_seq[2], s_fv_ms[2];
-static uint8_t  s_fv_ok[2];
+static uint32_t s_fv_seq[2];
 static void chan_track(void)
 {
     static uint32_t s_t;

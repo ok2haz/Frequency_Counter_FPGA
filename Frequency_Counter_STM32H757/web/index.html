@@ -4302,7 +4302,7 @@ pollStab(); setInterval(function(){ pollStab(); drawStab(); if(zoom) drawZoom();
     }
     function finish(){
       if(!rows.length){ st(set?'predchozi beh: zadna data':'zadna data'); return; }
-      var out='up_s;t_unix;freq_hz;freq_mhz;t_ocxo_c;t_board_c;vc_mv;y_ppt;flags;sats;gpsdo_stav;cpu_cm7;cpu_cm4;seq\n';
+      var out='up_s;t_unix;freq_a_hz;freq_a_mhz;t_ocxo_c;t_board_c;vc_mv;y_ppt;flags;sats;gpsdo_stav;cpu_cm7;cpu_cm4;freq_b_hz;freq_b_mhz\n';
       rows.forEach(function(r){ r=r.slice(); r[4]=(r[4]/100).toFixed(2); r[5]=(r[5]/100).toFixed(2); out+=r.join(';')+'\n'; });
       dl('gpsdo_cerna_skrinka_'+(set?'predchozi':'tento')+'_beh.csv',out); st('hotovo ('+rows.length+' vzorku)'); }
     next();
