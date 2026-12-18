@@ -152,6 +152,7 @@
 | Detekce nesouladu IPC bank (`cm4_ipc_version`) | ✅ |
 | Kanárek v ITCM: zápisy přes nulový ukazatel (`ITCM KANAREK` ve `status`, errlog druh ITCM, `itcm test`; v0.45.54) | 🟡 ověřeno po flashi, ne po power‑cyklu |
 | Sítové služby CM4: telnet konzole, NTP server, InfluxDB (UDP), syslog, MQTT + Home Assistant, statická IP, LXI/mDNS DNS-SD (`net ...`, v0.45.55) | 🟡 ověřeno po flashi (bez telnetu), ne po power‑cyklu |
+| Okno SÍŤOVÉ SLUŽBY na displeji (Síť > SLUŽBY: zap/vyp, cíl IP/port/perioda, korekce NTP; v0.45.56) | 🟡 zobrazení ověřeno snímkem, dotyk neověřen |
 | Černá skříňka CM4 (2 kruhy po 192 vzorcích, přežije reset; web `/api/bb`, export CSV `/api/export.csv`) | 🟡 ověřeno po flashi, ne po power‑cyklu |
 | Boot POST diagnostika (LED + pípání, ≥ 15 bliknutí = hodiny) | ✅ |
 | Autokalibrace/self‑check napájení (verifikace, nic nezapisuje) | 🟡 |
