@@ -20,7 +20,7 @@ static void feed_second(hp_t *h, uint32_t sec)
 int main(void)
 {
     hp_reset(&H);
-    CK(sizeof(hp_pt_t) == 28u);
+    CK(sizeof(hp_pt_t) == 36u);
     CK(sizeof(hp_t) < 23000u);
 
     /* 1) stupen 0 po jednom 10s okne */

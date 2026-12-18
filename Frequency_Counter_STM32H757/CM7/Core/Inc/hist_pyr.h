@@ -18,7 +18,7 @@
 #define HP_STAGES   5u
 /* Pocet bodu na stupen: stupne 0 a 1 jsou male (kratka okna jsou v prohlizeci), 2..4 jsou dimenzovane na okna, ktera SPA nacita z
  * datalogu: 24 h po 450 s (chunk 6 h, bod 450 s -> stupen 360 s: 250 bodu = 25 h), 7 d po 3150 s (stupen 2160 s: 280 bodu = 7 d),
- * 30 d po 13500 s (stupen 12960 s: 200 bodu = 30 d). Celkem 778 bodu = 21,8 kB RAM. */
+ * 30 d po 13500 s (stupen 12960 s: 200 bodu = 30 d). Celkem 778 bodu = 28 kB RAM (36 B/bod od v0.45.56, vcetne kanalu B). */
 static const uint16_t HP_NS[HP_STAGES]  = { 16u, 32u, 250u, 280u, 200u };
 static const uint16_t HP_OFF[HP_STAGES] = { 0u, 16u, 48u, 298u, 578u };      /* zacatky stupnu v jednom poli */
 #define HP_TOTAL    778u
@@ -35,7 +35,8 @@ typedef struct {
     float    dmin, dmax;   /* min/max kmitoctu relativne k prumeru [Hz] */
     int16_t  to, tb;       /* teplota OCXO / desky [0,01 C]; HP_EMPTY16 = neni */
     uint16_t vc, vbat;     /* Vc [mV], VBAT [mV]; 0 = neni */
-} hp_pt_t;                 /* 28 B */
+    uint32_t gw[2];        /* v0.45.56: prumer kmitoctu DRUHEHO kanalu (B) [Hz], double jako dve slova; 0 = kanal B nebyl v bodu mereny */
+} hp_pt_t;                 /* 36 B */
 
 /* Akumulator jednoho bodu (pro stupen 0 plneny z mereni, pro vyssi stupne z uzavrenych bodu nizsiho stupne). */
 typedef struct {
@@ -44,6 +45,7 @@ typedef struct {
     double   fsum, fmin, fmax;
     int32_t  tosum, tbsum;  uint32_t nto, ntb;
     uint32_t vcsum, vbsum;  uint32_t nvc, nvb;
+    double   gsum;  uint32_t ng;   /* kanal B: soucet a pocet prispevku, ktere B meraly (jen z nich se pocita prumer) */
 } hp_acc_t;
 
 typedef struct {
@@ -56,6 +58,7 @@ typedef struct {
 } hp_t;
 
 static inline double hp_get_f(const hp_pt_t *p) { double d; memcpy(&d, p->fw, sizeof d); return d; }
+static inline double hp_get_g(const hp_pt_t *p) { double d; memcpy(&d, p->gw, sizeof d); return d; }
 static inline void   hp_set_f(hp_pt_t *p, double d) { memcpy(p->fw, &d, sizeof d); }
 
 static inline void hp_acc_clear(hp_acc_t *a) { memset(a, 0, sizeof *a); }
@@ -63,9 +66,10 @@ static inline void hp_acc_clear(hp_acc_t *a) { memset(a, 0, sizeof *a); }
 static inline void hp_reset(hp_t *h) { memset(h, 0, sizeof *h); }
 
 /* Pridani jednoho mereni do akumulatoru. */
-static inline void hp_acc_add(hp_acc_t *a, uint32_t t, double f, double fmin, double fmax, int16_t to, int16_t tb,
-                              uint16_t vc, uint16_t vbat, uint32_t weight)
+static inline void hp_acc_add2(hp_acc_t *a, uint32_t t, double f, double fmin, double fmax, int16_t to, int16_t tb,
+                               uint16_t vc, uint16_t vbat, double g, uint32_t weight)
 {
+    if (g > 0.0) { a->gsum += g * (double)weight; a->ng += weight; }
     if (a->n == 0u) { a->t = t; a->fmin = fmin; a->fmax = fmax; }
     else { if (fmin < a->fmin) a->fmin = fmin; if (fmax > a->fmax) a->fmax = fmax; }
     a->fsum += f * (double)weight;
@@ -74,6 +78,11 @@ static inline void hp_acc_add(hp_acc_t *a, uint32_t t, double f, double fmin, do
     if (tb != HP_EMPTY16) { a->tbsum += (int32_t)tb * (int32_t)weight; a->ntb += weight; }
     if (vc)   { a->vcsum += (uint32_t)vc   * weight; a->nvc += weight; }
     if (vbat) { a->vbsum += (uint32_t)vbat * weight; a->nvb += weight; }
+}
+static inline void hp_acc_add(hp_acc_t *a, uint32_t t, double f, double fmin, double fmax, int16_t to, int16_t tb,
+                              uint16_t vc, uint16_t vbat, uint32_t weight)
+{
+    hp_acc_add2(a, t, f, fmin, fmax, to, tb, vc, vbat, 0.0, weight);
 }
 
 static inline void hp_acc_to_pt(const hp_acc_t *a, hp_pt_t *p)
@@ -87,6 +96,7 @@ static inline void hp_acc_to_pt(const hp_acc_t *a, hp_pt_t *p)
     p->tb   = a->ntb ? (int16_t)(a->tbsum / (int32_t)a->ntb) : HP_EMPTY16;
     p->vc   = a->nvc ? (uint16_t)(a->vcsum / a->nvc) : 0u;
     p->vbat = a->nvb ? (uint16_t)(a->vbsum / a->nvb) : 0u;
+    { const double g = a->ng ? a->gsum / (double)a->ng : 0.0; memcpy(p->gw, &g, sizeof g); }
 }
 
 static inline void hp_push_stage(hp_t *h, unsigned s, const hp_pt_t *p);
@@ -111,7 +121,7 @@ static inline void hp_push_stage(hp_t *h, unsigned s, const hp_pt_t *p)
     if (s + 1u >= HP_STAGES) return;
     hp_acc_t *a = &h->acc[s + 1u];
     double f = hp_get_f(p);
-    hp_acc_add(a, p->t, f, f + (double)p->dmin, f + (double)p->dmax, p->to, p->tb, p->vc, p->vbat, 1u);
+    hp_acc_add2(a, p->t, f, f + (double)p->dmin, f + (double)p->dmax, p->to, p->tb, p->vc, p->vbat, hp_get_g(p), 1u);
     if (a->n >= HP_FACTOR[s + 1u]) {
         hp_pt_t q;
         hp_acc_to_pt(a, &q);
@@ -121,7 +131,7 @@ static inline void hp_push_stage(hp_t *h, unsigned s, const hp_pt_t *p)
 }
 
 /* Jedno NOVE mereni. `sec` = monotonni cas v sekundach (napr. uptime CM4), `t_unix` = UTC nebo 0. Vynechane okno => reset historie. */
-static inline void hp_feed(hp_t *h, uint32_t sec, uint32_t t_unix, double f_hz, int16_t to, int16_t tb, uint16_t vc, uint16_t vbat)
+static inline void hp_feed2(hp_t *h, uint32_t sec, uint32_t t_unix, double f_hz, double g_hz, int16_t to, int16_t tb, uint16_t vc, uint16_t vbat)
 {
     uint32_t b = sec / HP_PERIOD_S[0];
     if (h->open && b != h->cur_bucket) {
@@ -132,7 +142,11 @@ static inline void hp_feed(hp_t *h, uint32_t sec, uint32_t t_unix, double f_hz, 
     }
     h->cur_bucket = b;
     h->open = 1u;
-    hp_acc_add(&h->acc[0], t_unix, f_hz, f_hz, f_hz, to, tb, vc, vbat, 1u);
+    hp_acc_add2(&h->acc[0], t_unix, f_hz, f_hz, f_hz, to, tb, vc, vbat, g_hz, 1u);
+}
+static inline void hp_feed(hp_t *h, uint32_t sec, uint32_t t_unix, double f_hz, int16_t to, int16_t tb, uint16_t vc, uint16_t vbat)
+{
+    hp_feed2(h, sec, t_unix, f_hz, 0.0, to, tb, vc, vbat);
 }
 
 /* Kolik sekund dozadu historie sahá (podle nejvyssiho plneho stupne). */
@@ -183,7 +197,7 @@ static inline int hp_query(const hp_t *h, uint32_t from_s, uint32_t period_s, un
             if (!p) break;
             double f = hp_get_f(p);
             /* nejstarsi bod skupiny urcuje t (akumulator bere t prvniho prispevku, proto prochazime od nejnovejsiho a t prepisujeme) */
-            hp_acc_add(&a, p->t, f, f + (double)p->dmin, f + (double)p->dmax, p->to, p->tb, p->vc, p->vbat, 1u);
+            hp_acc_add2(&a, p->t, f, f + (double)p->dmin, f + (double)p->dmax, p->to, p->tb, p->vc, p->vbat, hp_get_g(p), 1u);
             a.t = p->t;
             got++;
         }

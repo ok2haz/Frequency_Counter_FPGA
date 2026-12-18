@@ -837,7 +837,7 @@ void httpd_min_hist_feed(const ipc_snapshot_t *snap, uint32_t now_ms)
     int16_t tb = (snap->sens_valid & IPC_V_T_BOARD) ? snap->t_board_c100 : HP_EMPTY16;
     uint16_t vc   = (snap->sens_valid & IPC_V_VC)   ? snap->ocxo_vc_mv : 0u;
     uint16_t vbat = (snap->sens_valid & IPC_V_VBAT) ? snap->vbat_mv    : 0u;
-    hp_feed(&s_hp, now_ms / 1000u, snap->rtc_unix, f, to, tb, vc, vbat);
+    hp_feed2(&s_hp, now_ms / 1000u, snap->rtc_unix, f, netsvc_freq_hz(1u, now_ms), to, tb, vc, vbat);
 }
 
 /* JSON ve stejnem tvaru jako build_log_json (datalog): [t, f, T_ocxo, T_deska, Vc, VBAT, flags, f_min, f_max]. */
@@ -1442,14 +1442,14 @@ static void dispatch(http_conn_t *c, const http_req_t *r)
         jputf(&j, "{\"flags\":%u,\"dhcp\":%u,\"static_ok\":%u,\"ntp_offset_ms\":%d,\"telnet\":{\"on\":%u,\"sess\":%lu,\"authfail\":%lu},"
                   "\"ntp\":{\"req\":%lu,\"ok\":%lu,\"synced\":%u},\"influx\":{\"ok\":%lu,\"err\":%lu,\"period\":%u},"
                   "\"syslog\":{\"ok\":%lu,\"err\":%lu,\"evt\":%lu,\"drop\":%lu},\"mqtt\":{\"state\":%u,\"pub\":%lu,\"conn\":%lu,\"err\":%lu,\"period\":%u},"
-                  "\"bb\":{\"cur\":%u,\"prev\":%u,\"boot\":%u}}",
+                  "\"bb\":{\"cur\":%u,\"prev\":%u,\"boot\":%u},\"cm4_stack_free\":%u}",
               (unsigned)g_ipc.netcfg.flags, (unsigned)g_ipc.netcfg.dhcp, (unsigned)n->static_ok, (int)g_ipc.netcfg.ntp_offset_ms,
               (unsigned)n->telnet_on, (unsigned long)n->telnet_sess, (unsigned long)n->telnet_authfail,
               (unsigned long)n->ntp_req, (unsigned long)n->ntp_ok, (unsigned)g_ipc.tm.valid,
               (unsigned long)n->influx_ok, (unsigned long)n->influx_err, (unsigned)g_ipc.netcfg.influx.period_s,
               (unsigned long)n->syslog_ok, (unsigned long)n->syslog_err, (unsigned long)n->evt_taken, (unsigned long)g_ipc.evt.dropped,
               (unsigned)n->mqtt_state, (unsigned long)n->mqtt_pub, (unsigned long)n->mqtt_conn, (unsigned long)n->mqtt_err,
-              (unsigned)g_ipc.netcfg.mqtt.period_s, (unsigned)n->bb_cur, (unsigned)n->bb_prev, netsvc_bb_boot(0));
+              (unsigned)g_ipc.netcfg.mqtt.period_s, (unsigned)n->bb_cur, (unsigned)n->bb_prev, netsvc_bb_boot(0), (unsigned)netsvc_stack_free());
         if (j.ovf) { queue_text(c, 503, "Service Unavailable", "buffer\n"); return; }
         queue_response(c, 200, "OK", "application/json", c->bodybuf, j.used);
         return;
@@ -1494,7 +1494,7 @@ static void dispatch(http_conn_t *c, const http_req_t *r)
         int hn = hp_query(&s_hp, (uint32_t)from, (uint32_t)step, (unsigned)n, hpx);
         if (hn <= 0) { queue_text(c, 204, "No Content", ""); return; }
         jbuf_t j; jinit(&j, c->bodybuf, sizeof c->bodybuf);
-        if (qparam(r->path, "hdr", 1) != 0) jputf(&j, "t_unix;freq_hz;freq_min_hz;freq_max_hz;t_ocxo_c;t_board_c;vc_mv;vbat_mv\n");
+        if (qparam(r->path, "hdr", 1) != 0) jputf(&j, "t_unix;freq_hz;freq_min_hz;freq_max_hz;t_ocxo_c;t_board_c;vc_mv;vbat_mv;freq_b_hz\n");
         for (int i = hn - 1; i >= 0; i--) {                      /* hp_query vraci od nejnovejsiho, CSV chceme chronologicky */
             char fb[24], lo[24], hi[24];
             const double f = hp_get_f(&hpx[i]);
@@ -1506,7 +1506,9 @@ static void dispatch(http_conn_t *c, const http_req_t *r)
                 else jputf(&j, ";");
             }
             jputf(&j, "%u;", (unsigned)hpx[i].vc);
-            if (hpx[i].vbat) jputf(&j, "%u\n", (unsigned)hpx[i].vbat); else jputf(&j, "\n");
+            if (hpx[i].vbat) jputf(&j, "%u;", (unsigned)hpx[i].vbat); else jputf(&j, ";");
+            const double gb = hp_get_g(&hpx[i]);                  /* kanal B: prazdne, kdyz v bodu nebyl mereny */
+            if (gb > 0.0) { char gs[24]; fmt_scpi_hz_d(gb, gs, sizeof gs); jputf(&j, "%s\n", gs); } else jputf(&j, "\n");
         }
         if (j.ovf) { queue_text(c, 503, "Service Unavailable", "stranka se nevesla, snizte n\n"); return; }
         queue_response(c, 200, "OK", "text/csv; charset=utf-8", c->bodybuf, j.used);

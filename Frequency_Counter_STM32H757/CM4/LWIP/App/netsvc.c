@@ -243,6 +243,12 @@ static void chan_track(void)
     if ((valid & IPC_V_DIV16) && f2 != 0u) { const unsigned o = 1u - ch; s_fv[o] = (int64_t)(f2 * 100u); s_fv_seq[o] = sm; s_fv_ms[o] = now; s_fv_ok[o] = 1u; }
 }
 
+double netsvc_freq_hz(unsigned ch, uint32_t now_ms)
+{
+    if (ch > 1u || !s_fv_ok[ch] || (uint32_t)(now_ms - s_fv_ms[ch]) >= 10000u) return 0.0;
+    return (double)s_fv[ch] / 1e7;
+}
+
 typedef struct { const char *k; int64_t v; uint8_t dec; } metric_t;
 #define MET_N 16u
 static unsigned collect(const ipc_snapshot_t *s, metric_t *m)
@@ -696,8 +702,28 @@ static err_t tn_accept(void *arg, struct tcp_pcb *pcb, err_t err)
 }
 
 /* ══ verejne rozhrani ════════════════════════════════════════════════════════════════════════════════════════════════════ */
+/* Hlidani zasobniku CM4 (v0.45.56): pamet mezi koncem .bss (`_end`) a vrcholem zasobniku se pri startu vyplni vzorem, `netsvc_stack_free`
+ * hleda prvni zmenene slovo odspodu. Bez toho se nedalo zjistit, kolik zasobniku zbyva (po rozsireni historie o kanal B zbyva ~7 kB). */
+extern uint32_t _end;
+extern void *_sbrk(ptrdiff_t incr);
+#define STK_PAT 0xA5C3A5C3u
+static void stack_paint(void)
+{
+    uint32_t *p = &_end, *sp = (uint32_t *)__get_MSP();
+    while (p + 64u < sp) *p++ = STK_PAT;                  /* nechat 256 B pod aktualnim vrcholem */
+}
+unsigned netsvc_stack_free(void)
+{
+    /* Od konce newlib haldy (`_sbrk(0)`), ne od `_end`: malloc roste nahoru ze stejneho mista a nulove bajty haldy by jinak vypadaly jako zasobnik. */
+    const uint32_t *p = (const uint32_t *)(((uintptr_t)_sbrk(0) + 3u) & ~3u);
+    const uint32_t *b = p;
+    while (p < (const uint32_t *)0x10040000u && *p == STK_PAT) p++;
+    return (unsigned)((uintptr_t)p - (uintptr_t)b);
+}
+
 void netsvc_init(void)
 {
+    stack_paint();
     __HAL_RCC_TIM5_CLK_ENABLE();                                   /* CM7 ho nastavuje; tady jen hodiny pro cteni CNT */
     memset((void *)&g_ipc.netst, 0, sizeof g_ipc.netst);           /* blok vlastni CM4 */
     /* ⚠️ UID (0x1FF1E800) z CM4 konci BusFaultem -- identifikator se bere z posledních dvou bajtu MAC. */

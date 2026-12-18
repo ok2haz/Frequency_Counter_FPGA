@@ -4288,7 +4288,7 @@ pollStab(); setInterval(function(){ pollStab(); drawStab(); if(zoom) drawZoom();
     }
     function finish(){
       if(!rows.length){ st('zadna data (historie CM4 je prazdna)'); return; }
-      dl('gpsdo_historie_'+hours+'h.csv','t_unix;freq_hz;freq_min_hz;freq_max_hz;t_ocxo_c;t_board_c;vc_mv;vbat_mv\n'+rows.join(''));
+      dl('gpsdo_historie_'+hours+'h.csv','t_unix;freq_hz;freq_min_hz;freq_max_hz;t_ocxo_c;t_board_c;vc_mv;vbat_mv;freq_b_hz\n'+rows.join(''));
       st('hotovo'); }
     next();
   }

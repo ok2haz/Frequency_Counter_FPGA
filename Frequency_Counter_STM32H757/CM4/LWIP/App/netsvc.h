@@ -31,6 +31,10 @@ void netsvc_poll(void);                                   /* kazdou iteraci smyc
 void netsvc_slow(const ipc_snapshot_t *snap, uint32_t now_ms, uint32_t cpu4_pct);   /* 5 Hz; snap NULL = CM7 nepublikuje */
 
 /** Cerna skrinka: idx-ty vzorek od nejnovejsiho (set 0 = tento beh, 1 = predchozi). NULL = neni. Vzorek je bb_rec_t (32 B, netsvc.c). */
+/** Posledni znamy kmitocet kanalu ch (0 = A, 1 = B) [Hz]; 0 = neni (starsi nez 10 s nebo nemereny). */
+/** Nejmensi dosud zbyly zasobnik CM4 [B] (vyplneni vzorem pri startu, hledani prvniho zmeneneho slova od konce haldy). */
+unsigned netsvc_stack_free(void);
+double netsvc_freq_hz(unsigned ch, uint32_t now_ms);
 const void *netsvc_bb_get(int set, unsigned idx, unsigned *total);
 unsigned netsvc_bb_boot(int set);
 #endif
