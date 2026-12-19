@@ -3263,3 +3263,11 @@ Závěr: šum displeje nezpůsoboval BA0 ani montáž, ale **plovoucí CS# druh�
 | 35 | emulátor `fpgasim v3 on 10000000 10000000` | `seglog` přibývá 40 záznamů/s (A + B; B s N = 0, kanál nezvolen), `shist` 1 záznam/s; kód DAC po prvním kroku FLL 0 → 21 726,86 (= 836 ppb / 3,85·10⁻¹¹), chyba periody −850 → −150 ns |
 
 Bez desky FPGA nejde ověřit `rawbuf` (hluboký RAW jen se skutečnou FPGA v3) ani skutečná data v `seglog`/`shist` — ⬜.
+
+**Krok 36–38 (2026-12-19) — ovladač USB-C FUSB302 v1.2.0 → v1.2.1, síť:**
+
+| krok | co | výsledek |
+|---|---|---|
+| 36 | v1.2.0 nahrána (CM7 + CM4) | COM4 zmizel; sondou: CM7 běží (uptime 53 → 56 s), FUSB302 `init (0)` = VBUSOK 0 při startu, STATUS0 BC_LVL 3 (Rp PC vidět) → automat spustil střídání rolí a odebral Rd; DHCP bez IP |
+| 37 | v1.2.1 (`7e525e0`), **power-cyklus** (U13 neosazen) | COM4 zpět; `usbc`: ZAŘÍZENÍ, CC2, Rp výchozí USB, VBUSOK 1, I2C chyb 0, režim jen zařízení; `usbc regs` STATUS0 0x81 |
+| 38 | síť (DHCP nikdy nepřidělil IP) | linka UP 100 Mbit, PHY ID 0x0007C131, TX funguje, LED aktivity bliká, osciloskop: provoz na PC4/PC5/PA7; statická 10.0.0.177 bez pingu; MMC: RX CRC 3 398, zarovnání 174, dobrých unicast 7 (~0,2 %); piny AF11, SYSCFG RMII, MACCR RE/TE = 1 → STATUS #426 |

@@ -7100,3 +7100,17 @@ bitstream 0x0420 (ab_test/) + Si5356 CLK0/1 zpet na 100 MHz (REGMAP z HEAD). Ved
 - **Detekce:** `sdram banks` (chyby závislé na bance/BA), `status` řádek `SDRAM:`.
 - **Commit:** c8101f7
 - **Stav:** opraveno; ✅ HW (power-cyklus)
+
+## L-0335 — Řadič USB-C smí sáhnout na roli, ze které běží konzole, až po platném měření (v1.2.0 HW 2.1)
+- **Datum:** 2026-12-19
+- **Oblast:** `fusb302.c` (FUSB302B U11, I2C4), konzole USB CDC
+- **Symptom:** po nahrání v1.2.0 zmizel virtuální COM port; přístroj jinak běžel.
+- **Příčina:** VBUSOK se četl 2 ms po zapnutí měřicích bloků (POWER), kdy ještě není platný → „bez VBUS“ → automat spustil střídání rolí
+  DRP (SW0 = 0, Rd pryč) a PC jako zdroj USB-C stáhlo VBUS. Rp PC přitom bylo na CC vidět (BC_LVL 3).
+- **Oprava:** `7e525e0` — ustálení 10 ms, PC se pozná podle Rp na CC i bez VBUS, SINK se odpojuje až bez Rp i VBUS, výchozí režim jen SINK.
+- **Pravidlo:** automat, který mění zakončení linky, po které běží konzole, nesmí jednat podle jediného měření hned po zapnutí bloku.
+  Rozhodovat podle dvou nezávislých údajů (zde Rp a VBUS), a dokud není nová role ověřená na HW, mít výchozí bezpečnou (jen zařízení).
+  Sonda za běhu přitom zabila I2C4 a řadič už nešlo přenastavit (reset MCU FUSB302 nenuluje) — oprava se projevila až po power-cyklu.
+- **Detekce:** `usbc` (události `init (0/1/2)`, NOVBUS), `status` řádek `USB-C`.
+- **Commit:** 7e525e0
+- **Stav:** opraveno; ✅ HW (power-cyklus, role zařízení); zdroj VBUS ⬜ (U13 neosazen)
