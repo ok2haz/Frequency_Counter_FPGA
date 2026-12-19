@@ -4763,6 +4763,26 @@ void UartTask_run(void *argument)
 								     (txok == 0u) ? "  <== NEODESLALA ANI JEDEN PAKET" : "");
 						  }
 					  }
+					  /* v35 (STATUS #426): prijem. Citace MMC cte CM7 primo z MAC (MMC_CONTROL = 0, cteni nenuluje);
+					   * PHY publikuje CM4. CRC/zarovnani rostou a symboly PHY ne = poskozuje cesta RMII PHY -> MCU. */
+					  {
+						  const volatile uint32_t *mmc = (const volatile uint32_t *)(ETH_BASE + 0x794u);
+						  const uint32_t crc = mmc[0], aln = mmc[1];
+						  const uint32_t good = *(const volatile uint32_t *)(ETH_BASE + 0x7C4u);
+						  printf("  MAC RX: dobrych unicast %lu, chyb CRC %lu, zarovnani %lu%s\n",
+							     (unsigned long)good, (unsigned long)crc, (unsigned long)aln,
+							     (crc + aln > good) ? "  <== PRIJEM POSKOZENY (STATUS #426)" : "");
+						  if (g_ipc.eth.valid) {
+							  const unsigned sc = g_ipc.eth.scsr, hcdsp = (sc >> 2) & 7u;
+							  printf("  PHY: chybnych symbolu %u | BMCR 0x%04X BMSR 0x%04X SCSR 0x%04X (%s) MCSR 0x%04X | rezim %s\n",
+								     (unsigned)g_ipc.eth.symerr, (unsigned)g_ipc.eth.bmcr, (unsigned)g_ipc.eth.bmsr, sc,
+								     hcdsp == 6u ? "100 FD" : hcdsp == 2u ? "100 HD" : hcdsp == 5u ? "10 FD" : hcdsp == 1u ? "10 HD" : "?",
+								     (unsigned)g_ipc.eth.mcsr,
+								     g_ipc.eth.phy_act == IPC_PHY_10FD ? "vynuceno 10" : g_ipc.eth.phy_act == IPC_PHY_100FD ? "vynuceno 100" : "auto");
+						  } else {
+							  printf("  PHY: diagnostika z CM4 zatim neni (CM4 starsi nez v1.2.2?)\n");
+						  }
+					  }
 				  }
 				  /* Volny stack kritickych tasku — maly zbytek = kandidat na
 				   * preteceni (a tim i na "stall"/HardFault). */

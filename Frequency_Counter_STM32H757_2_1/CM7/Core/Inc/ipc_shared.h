@@ -59,7 +59,8 @@ static inline uint8_t ipc_uicfg_norm(uint8_t c)
     return c;
 }
 
-#define IPC_VERSION  34u          /* v2: plna sada senzoru+kalibrace; v3 (2026-08-09): Math/limit
+#define IPC_VERSION  35u          /* v35 (2026-12-19, STATUS #426): blok `eth` na konci (diagnostika PHY + vynuceny rezim 10/100);
+                                       v2: plna sada senzoru+kalibrace; v3 (2026-08-09): Math/limit
                                        cfg mirror ve snapshotu + IPC_CMD_CFG_SET (config sync CM4<->CM7);
                                        v4 (2026-08-13): sens_valid (maska platnosti) + t_fpga_c100;
                                        v5 (2026-08-22, F1): stav ETH linky/IP v ipc_cm4_status_t;
@@ -838,6 +839,25 @@ typedef struct {
 } ipc_time_t;
 _Static_assert(sizeof(ipc_time_t) == 28u, "ipc_time_t zmenil layout");
 
+/* Diagnostika PHY LAN8742A (v35, STATUS #426). MDIO vlastni CM4, proto PHY cte jen CM4 (s kontrolou linky, 5x/s).
+ * `phy_req` pise CM7 (UART `net phy`), CM4 ho uplatni a potvrdi v `phy_act`; nepersistuje se (po resetu auto). */
+#define IPC_PHY_AUTO   0u           /* autonegociace */
+#define IPC_PHY_10FD  10u           /* vynuceno 10 Mbit, plny duplex */
+#define IPC_PHY_100FD 100u          /* vynuceno 100 Mbit, plny duplex */
+typedef struct {
+    volatile uint8_t  phy_req;       /* CM7 -> CM4: IPC_PHY_* */
+    volatile uint8_t  phy_act;       /* CM4 -> CM7: uplatneny IPC_PHY_* */
+    volatile uint8_t  valid;         /* CM4: 1 = registry niz jsou prectene */
+    volatile uint8_t  _pad;
+    volatile uint16_t bmcr, bmsr;    /* registry 0 a 1 */
+    volatile uint16_t mcsr;          /* registr 17 (Mode Control/Status) */
+    volatile uint16_t scsr;          /* registr 31 (Special Control/Status: skutecna rychlost a duplex) */
+    volatile uint16_t symerr;        /* registr 26 (citac chybnych symbolu prijmu 100BASE-TX), surova hodnota */
+    volatile uint16_t _pad2;
+    volatile uint32_t polls;         /* pocet cteni (zivost) */
+} ipc_ethdiag_t;
+_Static_assert(sizeof(ipc_ethdiag_t) == 20u, "ipc_ethdiag_t zmenil layout");
+
 /* ── Cela sdilena struktura (musi se vejit do 64 KB SRAM4). */
 typedef struct {
     ipc_snapshot_t   snap;         /* CM7 -> CM4 */
@@ -857,6 +877,7 @@ typedef struct {
     ipc_con_t        con;          /* CM7 <-> CM4 (v34, konzole pres sit: kruhove buffery) */
     ipc_evt_t        evt;          /* CM7 -> CM4 (v34, udalosti pro syslog a MQTT) */
     ipc_time_t       tm;           /* CM7 -> CM4 (v34, kotva UTC pro NTP + parametry datalogu pro export) */
+    ipc_ethdiag_t    eth;          /* CM7 <-> CM4 (v35, diagnostika PHY a vynuceny rezim, STATUS #426) -- NA KONCI */
 } ipc_shared_t;
 
 _Static_assert(sizeof(ipc_shared_t) <= 65536, "IPC struktura se nevejde do SRAM4 (64 KB)");

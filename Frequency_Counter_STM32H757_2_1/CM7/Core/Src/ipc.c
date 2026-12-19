@@ -1435,7 +1435,18 @@ void netsvc_uart_cmd(const char *args)
     if (a[0] == '\0') {
         netsvc_print_status();
         printf("pouziti: net dhcp | static <ip> <maska> <brana> | telnet on|off | ntp on|off|offset <ms> | influx|syslog|mqtt <ip[:port]>|on|off"
-               "|period <s> | mqtt user <jmeno> | mqtt pass <heslo>\n");
+               "|period <s> | mqtt user <jmeno> | mqtt pass <heslo> | phy [auto|10|100]\n");
+        return;
+    }
+    if (strncmp(a, "phy", 3) == 0 && (a[3] == '\0' || a[3] == ' ')) {   /* v35: diagnostika PHY, nic se neuklada */
+        const char *m = skip_sp(a + 3);
+        if (strcmp(m, "auto") == 0)     g_ipc.eth.phy_req = IPC_PHY_AUTO;
+        else if (strcmp(m, "10") == 0)  g_ipc.eth.phy_req = IPC_PHY_10FD;
+        else if (strcmp(m, "100") == 0) g_ipc.eth.phy_req = IPC_PHY_100FD;
+        else if (m[0] != '\0') { printf("pouziti: net phy [auto|10|100]  (vynuceni rychlosti PHY, do resetu)\n"); return; }
+        printf("PHY: pozadavek %s, uplatneno %s (CM4 ho prevezme do 200 ms; `status` -> radky PHY/MAC RX)\n",
+               g_ipc.eth.phy_req == IPC_PHY_AUTO ? "auto" : (g_ipc.eth.phy_req == IPC_PHY_10FD ? "10 Mbit FD" : "100 Mbit FD"),
+               g_ipc.eth.phy_act == IPC_PHY_AUTO ? "auto" : (g_ipc.eth.phy_act == IPC_PHY_10FD ? "10 Mbit FD" : "100 Mbit FD"));
         return;
     }
     if (strcmp(a, "dhcp") == 0) {

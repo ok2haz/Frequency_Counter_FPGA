@@ -27,6 +27,7 @@
 #include "ethernetif.h"
 #include "eth.h"      /* heth — ETH handle vlastni generovany eth.c */
 #include "lan8742.h"
+#include "../../../CM7/Core/Inc/ipc_shared.h"   /* v35: blok `eth` (diagnostika PHY) */
 #include <string.h>
 
 /* Private typedef -----------------------------------------------------------*/
@@ -138,6 +139,7 @@ lan8742_IOCtx_t  LAN8742_IOCtx = {ETH_PHY_IO_Init,
 
 /* Private functions ---------------------------------------------------------*/
 void pbuf_free_custom(struct pbuf *p);
+static void eth_phy_diag(void);
 /*******************************************************************************
                        LL Driver Interface ( LwIP stack --> ETH)
 *******************************************************************************/
@@ -600,6 +602,33 @@ void ethernet_link_check_state(struct netif *netif)
     }
   }
 
+  eth_phy_diag();
+}
+
+/* Diagnostika PHY pro CM7 (v35, STATUS #426: na desce rev. 2.1 prijem RMII konci chybami CRC). Vola se s kontrolou
+ * linky (5x/s), MDIO tu vlastni jen CM4. Pozadavek `phy_req` z CM7 se uplatni zapisem BMCR: vynuceni rychlosti vypne
+ * autonegociaci, linka spadne a `ethernet_link_check_state` pri dalsim pruchodu nastavi MAC podle PHY. Registr 26 =
+ * citac chybnych symbolu prijmu (jen 100BASE-TX): roste-li, vadi analogova strana (kabel, TR1, zakonceni R29/R30);
+ * zustava-li 0 pri chybach CRC v MAC, poskozuje ramce cesta RMII PHY -> MCU. */
+static void eth_phy_diag(void)
+{
+  uint32_t v;
+  const uint8_t req = g_ipc.eth.phy_req;
+  if (req != g_ipc.eth.phy_act &&
+      (req == IPC_PHY_AUTO || req == IPC_PHY_10FD || req == IPC_PHY_100FD)) {
+    const uint32_t bmcr = (req == IPC_PHY_10FD)  ? 0x0100u :     /* duplex, 10 Mbit, bez AN */
+                          (req == IPC_PHY_100FD) ? 0x2100u :     /* duplex, 100 Mbit, bez AN */
+                                                   0x1200u;      /* AN zapnuto + restart AN */
+    if (ETH_PHY_IO_WriteReg(LAN8742.DevAddr, 0u, bmcr) >= 0) g_ipc.eth.phy_act = req;
+  }
+  int ok = 1;
+  if (ETH_PHY_IO_ReadReg(LAN8742.DevAddr, 0u,  &v) >= 0) g_ipc.eth.bmcr = (uint16_t)v; else ok = 0;
+  if (ETH_PHY_IO_ReadReg(LAN8742.DevAddr, 1u,  &v) >= 0) g_ipc.eth.bmsr = (uint16_t)v; else ok = 0;
+  if (ETH_PHY_IO_ReadReg(LAN8742.DevAddr, 17u, &v) >= 0) g_ipc.eth.mcsr = (uint16_t)v; else ok = 0;
+  if (ETH_PHY_IO_ReadReg(LAN8742.DevAddr, 26u, &v) >= 0) g_ipc.eth.symerr = (uint16_t)v; else ok = 0;
+  if (ETH_PHY_IO_ReadReg(LAN8742.DevAddr, 31u, &v) >= 0) g_ipc.eth.scsr = (uint16_t)v; else ok = 0;
+  g_ipc.eth.valid = (uint8_t)ok;
+  g_ipc.eth.polls++;
 }
 void HAL_ETH_RxAllocateCallback(uint8_t **buff)
 {

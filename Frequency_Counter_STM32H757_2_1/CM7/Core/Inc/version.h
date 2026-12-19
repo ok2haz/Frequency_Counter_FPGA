@@ -392,11 +392,13 @@
 /* v1.2.1 (2026-12-19) = oprava FUSB302: VBUSOK se cetl hned po zapnuti mericich bloku (neplatny), automat proto pri pripojenem
  * PC zacal stridat role, odebral Rd a konzole USB CDC zmizela. Nove: PC se pozna podle Rp na CC (BC_LVL) i bez VBUS, odpojeni
  * SINK az bez Rp i VBUS, vychozi rezim jen SINK (zdroj VBUS az po `usbc mode drp`). */
+/* v1.2.2 (2026-12-19) = diagnostika prijmu ETH (STATUS #426): `status` radky MAC RX (citace MMC) a PHY (symboly, BMCR/BMSR/SCSR),
+ * UART `net phy auto|10|100` (vynuceni rychlosti PHY do resetu). IPC v35 (blok `eth` na konci) -> flashnout OBE banky. */
 #include "board_rev.h"
 #define FW_NAME          "gpsdo-ui"
 #define FW_VERSION_MAJOR 1
 #define FW_VERSION_MINOR 2
-#define FW_VERSION_PATCH 1
+#define FW_VERSION_PATCH 2
 /* retezec se ODVOZUJE z cisel (v0.39.1 hlasil "v0.39.0", protoze se zvysilo jen PATCH) */
 #define FW_VER_S_(x)     #x
 #define FW_VER_S(x)      FW_VER_S_(x)
