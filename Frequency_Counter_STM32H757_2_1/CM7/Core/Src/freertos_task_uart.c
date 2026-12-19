@@ -1536,9 +1536,11 @@ void UartTask_run(void *argument)
 			  	 * vzorem "adresa v adrese" a jeho negaci (pres radky = HADDR[22:10]). Jen oblasti, ktere jsou
 			  	 * volne nebo se po startu znovu vykresli: B0 scratch membench, B1 bg_cache (po testu prepni
 			  	 * tema), B2 sdram_log, B3 nad logem. Bezi z UartTasku (nehlidany), ~ stovky ms. */
-			  	static const uint32_t base[4] = { 0xC0440000u, 0xC0880000u, 0xC1080000u, 0xC1880000u };
+			  	static const uint32_t base[8] = { 0xC0440000u, 0xC0880000u, 0xC1080000u, 0xC1880000u,
+			  	                                  0xD0000000u, 0xD0800000u, 0xD1000000u, 0xD1800000u };
 			  	const uint32_t nw = (256u * 1024u) / 4u;
-			  	for (int b = 0; b < 4; b++) {
+			  	const int nb = (g_sdram2_state == SDRAM2_PRESENT) ? 8 : 4;   /* 4..7 = U3 (0xD0000000) */
+			  	for (int b = 0; b < nb; b++) {
 			  		volatile uint32_t *m = (volatile uint32_t *)base[b];
 			  		for (int pass = 0; pass < 2; pass++) {
 			  			const uint32_t inv = pass ? 0xFFFFFFFFu : 0u;
@@ -1554,8 +1556,8 @@ void UartTask_run(void *argument)
 			  					if (row != lastrow) { rows++; lastrow = row; }
 			  				}
 			  			}
-			  			printf("SDRAM banka %d @%08lX %s: chyb %lu slov, radku s chybou %lu, xor-maska %08lX",
-			  			       b, (unsigned long)base[b], pass ? "neg " : "adr ", (unsigned long)err, (unsigned long)rows,
+			  			printf("SDRAM %s banka %d @%08lX %s: chyb %lu slov, radku s chybou %lu, xor-maska %08lX",
+			  			       (b < 4) ? "U2" : "U3", b & 3, (unsigned long)base[b], pass ? "neg " : "adr ", (unsigned long)err, (unsigned long)rows,
 			  			       (unsigned long)orx);
 			  			if (err) printf(" | prvni @%08lX cteno %08lX chtel %08lX", (unsigned long)fa, (unsigned long)fg,
 			  			               (unsigned long)fw);
@@ -4916,6 +4918,15 @@ void UartTask_run(void *argument)
 					  		       (g_pwrclk_bad & PWRCLK_BAD_SYSCLK)  ? "SYSCLK " : "",
 					  		       (g_pwrclk_bad & PWRCLK_BAD_HCLK)    ? "HCLK " : "",
 					  		       (g_pwrclk_bad & PWRCLK_BAD_LATENCY) ? "latence " : "");
+					  	printf("SDRAM: U2 32 MB @C0000000 %s | U3 (SDNE1) %s",
+					  	       g_fmc_init_fail ? "INIT SELHAL" : "OK",
+					  	       (g_sdram2_state == SDRAM2_PRESENT)   ? "osazen, 32 MB @D0000000" :
+					  	       (g_sdram2_state == SDRAM2_ABSENT)    ? "neosazen" :
+					  	       (g_sdram2_state == SDRAM2_INIT_FAIL) ? "INIT BANKY 2 SELHAL" : "nezjisteno");
+					  	if (g_sdram2_state == SDRAM2_ABSENT)
+					  		printf(" (detekce: @%08lX cteno %08lX)", (unsigned long)g_sdram2_bad_addr,
+					  		       (unsigned long)g_sdram2_bad_got);
+					  	printf("\n");
 					  	if (g_fmc_init_fail)
 					  		printf("SDRAM init: SELHAL KROK %u (1 clk/2 pall/3 refr/4 mode/5 rate/6 sdrtr)\n",
 					  		       (unsigned)g_fmc_init_fail);
