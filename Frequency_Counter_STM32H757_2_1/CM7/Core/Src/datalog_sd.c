@@ -83,7 +83,13 @@
 /* Pin bereme přednostně z `.ioc` (`GPIO_Label = SD_DET` → `main.h`), ať se
  * nedubluje. Fallback na PE3 natvrdo, kdyby ho někdo z `.ioc` odstranil —
  * modul pak zůstane funkční sám o sobě. */
-#ifdef SD_DET_Pin
+#include "board_rev.h"
+#if HW_REV_STM >= 21
+/* Rev. 2.1: detekce na PI10 (vyvod 14, sit SDMMC1_DET, pull-up R61 10k). `.ioc` (a tedy `main.h` SD_DET) zustal
+ * z rev. 2.0 na PE3; pin se proto bere odsud, ne z `main.h`. */
+#  define SD_DET_PORT    GPIOI
+#  define SD_DET_PIN     GPIO_PIN_10
+#elif defined(SD_DET_Pin)
 #  define SD_DET_PORT    SD_DET_GPIO_Port
 #  define SD_DET_PIN     SD_DET_Pin
 #else
@@ -99,6 +105,9 @@ static void sd_det_init(void)
     static bool done;
     if (done) return;
     __HAL_RCC_GPIOE_CLK_ENABLE();
+#if HW_REV_STM >= 21
+    __HAL_RCC_GPIOI_CLK_ENABLE();
+#endif
     GPIO_InitTypeDef g = {0};
     g.Pin   = SD_DET_PIN;
     g.Mode  = GPIO_MODE_INPUT;

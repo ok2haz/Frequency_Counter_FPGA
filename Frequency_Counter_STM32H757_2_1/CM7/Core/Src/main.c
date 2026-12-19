@@ -38,6 +38,7 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include <stdio.h>
+#include "board_rev.h"
 #include "ws_panel.h"
 #include "tc358762.h"
 #include "ft5x06.h"
@@ -392,6 +393,29 @@ g_cm4_absent = 1;
     gi.Speed = GPIO_SPEED_FREQ_LOW;
     HAL_GPIO_Init(GPIOH, &gi);
   }
+#if HW_REV_STM >= 21
+  /* STATUS #387, rev. 2.1: USB-C. PI3 = EN spinace VBUS U13 (TPS2065C, aktivni v log. 1) -> hned v log. 0, aby do
+   * konektoru neslo 5 V, dokud o tom nerozhodne logika FUSB302 (R67 100k k zemi drzi EN v 0 i pred touto chvili).
+   * PI8 = /FLT spinace (open drain, pull-up R68 47k) -> vstup bez pull-upu. PI0 = INT_N radice FUSB302 U11 (open drain,
+   * na desce bez pull-upu) -> vstup s vnitrnim pull-upem. Stejne poradi jako PH1: ODR nejdriv, pak rezim (L-0012).
+   * GPIOI neinicializuje CM4. */
+  {
+    GPIO_InitTypeDef gi = {0};
+    __HAL_RCC_GPIOI_CLK_ENABLE();
+    HAL_GPIO_WritePin(GPIOI, GPIO_PIN_3, GPIO_PIN_RESET);
+    gi.Pin = GPIO_PIN_3;
+    gi.Mode = GPIO_MODE_OUTPUT_PP;
+    gi.Pull = GPIO_NOPULL;
+    gi.Speed = GPIO_SPEED_FREQ_LOW;
+    HAL_GPIO_Init(GPIOI, &gi);
+    gi.Pin = GPIO_PIN_8;
+    gi.Mode = GPIO_MODE_INPUT;
+    HAL_GPIO_Init(GPIOI, &gi);
+    gi.Pin = GPIO_PIN_0;
+    gi.Pull = GPIO_PULLUP;
+    HAL_GPIO_Init(GPIOI, &gi);
+  }
+#endif
   /* USER CODE END SysInit */
 
   /* Initialize all configured peripherals */

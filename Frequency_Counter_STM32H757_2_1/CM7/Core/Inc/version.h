@@ -381,13 +381,17 @@
  * recina, indexy, sipky a Latin-1 zustavaji); zaznamnik INL vypnut prekladem (FPGA_INL_ENABLE 0, s FPGA v3 stejne prazdny; -48 kB SRAM1). IPC beze zmeny. */
 /* v0.45.35 (2026-11-28, U27) = s_inl (48 kB) a sbuf (32 kB, test SD) z RAM_D1 do SRAM1 (sekce .sram1_bss, `sram1.h`, linker, nulovani v main()); 
  * membench a `ram write/read` pouzivaji volnou cast SRAM1 za sekci. IPC beze zmeny. */
+/* v1.0.0 (2026-12-19) = PRVNI VERZE PRO DESKU STM REV. 2.1 (projekt Frequency_Counter_STM32H757_2_1, kopie v0.45.55
+ * desky rev. 2.0): detekce SD na PI10, VBAT bez diody (korekce 0), vnitrni regulator DSI vypnuty (VDD12DSI z U10),
+ * PI3 (EN VBUS USB-C) v log. 0 od startu, PI8 a PI0 vstupy; revize desky v retezci verze (board_rev.h). */
+#include "board_rev.h"
 #define FW_NAME          "gpsdo-ui"
-#define FW_VERSION_MAJOR 0
-#define FW_VERSION_MINOR 45
-#define FW_VERSION_PATCH 55
+#define FW_VERSION_MAJOR 1
+#define FW_VERSION_MINOR 0
+#define FW_VERSION_PATCH 0
 /* retezec se ODVOZUJE z cisel (v0.39.1 hlasil "v0.39.0", protoze se zvysilo jen PATCH) */
 #define FW_VER_S_(x)     #x
 #define FW_VER_S(x)      FW_VER_S_(x)
 #define FW_VERSION_STR   "v" FW_VER_S(FW_VERSION_MAJOR) "." FW_VER_S(FW_VERSION_MINOR) "." FW_VER_S(FW_VERSION_PATCH)
-#define FW_VERSION_FULL  FW_NAME " " FW_VERSION_STR
+#define FW_VERSION_FULL  FW_NAME " " FW_VERSION_STR " HW " HW_REV_TEXT   /* max. 23 znaku: ipc_ext_t.cm7_ver[24] */
 #endif /* VERSION_H */

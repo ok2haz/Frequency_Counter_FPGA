@@ -4672,6 +4672,12 @@ void UartTask_run(void *argument)
 					  	if (dst == 0) printf("DISPLEJ: bring-up OK\n");
 					  	else printf("DISPLEJ: *** BRING-UP SELHAL v kroku %u (%s) *** -> cerny"
 					  	            " displej, zbytek bezi. Zkus `panel`.\n", (unsigned)dst, dnm);
+					  	/* Rev. 2.1: PHY DSI z vnejsiho VDD12DSI (U10), vnitrni regulator ma byt vypnuty (dsihost.c). */
+					  	printf("DSI: HW %s, regulator %s (REGEN=%lu, RRS=%lu)%s\n", HW_REV_TEXT,
+					  	       (DSI->WRPCR & DSI_WRPCR_REGEN) ? "ZAP" : "VYP",
+					  	       (unsigned long)((DSI->WRPCR & DSI_WRPCR_REGEN) ? 1u : 0u),
+					  	       (unsigned long)((DSI->WISR & DSI_WISR_RRS) ? 1u : 0u),
+					  	       ((HW_REV_STM >= 21) && (DSI->WRPCR & DSI_WRPCR_REGEN)) ? "  <== ma byt VYP (VDD12DSI z U10)" : "");
 					  	/* Podteceni FIFO LTDC = poskozene snimky na panelu z NEDOSTATKU
 					  	 * PROPUSTNOSTI (LTDC nestihl nacist radek), ne z chyby kresleni.
 					  	 * Odlisuje to blikani zpusobene pameti/sbernici od blikani

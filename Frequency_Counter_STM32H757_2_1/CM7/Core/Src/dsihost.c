@@ -22,6 +22,7 @@
 
 /* USER CODE BEGIN 0 */
 #include "bootled.h"
+#include "board_rev.h"
 /* USER CODE END 0 */
 
 DSI_HandleTypeDef hdsi;
@@ -121,7 +122,13 @@ void MX_DSIHOST_DSI_Init(void)
     Error_Handler();
   }
   /* USER CODE BEGIN DSIHOST_Init 2 */
-
+#if HW_REV_STM >= 21
+  /* Rev. 2.1: PHY DSI napaji vnejsi LDO U10 (TPS7A2412, 1,2 V) pres VDD12DSI a VCAPDSI s VDD12DSI spojeny neni.
+   * DS12930 kap. 3.5.1: pri vnejsim napajeni VDD12DSI musi byt vnitrni regulator DSI vypnuty (REGEN = 0).
+   * HAL_DSI_Init ho ale vzdy zapne a ceka na RRS (generovany kod, mimo USER CODE), proto se vypina az tady,
+   * po zamceni PLL a pred HAL_DSI_Start. Stav hlasi UART `status` (radek DSI). ⬜ neovereno na HW. */
+  __HAL_DSI_REG_DISABLE(&hdsi);
+#endif
   /* USER CODE END DSIHOST_Init 2 */
 
 }

@@ -38,7 +38,12 @@
 #define CALIB_DEFAULT_GAIN_VC           (25.0f / 10.0f)         /* AIN0=OCXO Vc, R51=15k/R52=10k: 2,5 */
 #define CALIB_DEFAULT_GAIN_VBUS         (105.1f / 5.1f)         /* AIN1=VBUS,    R53=100k/R54=5k1 (R54 4k99 nebyl osazen; 5k1 dosazen 2026-10-11): ~20,608 */
 
+#include "board_rev.h"
+#if HW_REV_STM >= 21
+#define CALIB_DEFAULT_VBAT_CORR         0.0f                    /* mV: rev. 2.1 nema diodu D3, BT1 je primo na vyvodu VBAT; chybu ADC lze dorovnat v okne Kalibrace */
+#else
 #define CALIB_DEFAULT_VBAT_CORR         75.6f                   /* mV: PRESNE ubytek diody D3 (multimetr 2026-10-18, viz calib.h); chyba ADC se NEodecita */
+#endif
 
 volatile calib_t g_calib = {
     CALIB_DEFAULT_AD8307_SLOPE, CALIB_DEFAULT_AD8307_INTERCEPT,
