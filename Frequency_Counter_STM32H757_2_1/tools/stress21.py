@@ -1,0 +1,414 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+stress21.py - nocni zatezovy test desky STM rev. 2.1 (vsechny komponenty a funkce naraz) do zadaneho casu.
+
+Vychazi z tools/soak.py (rev. 2.0), rozsireno o veci desky rev. 2.1:
+  - UART + planovac: jedno vlakno vlastni COM port (exkluzivni!) a v tesne smycce strida lehke dotazy s tezkymi
+    blokujicimi prikazy: membench, selftest, fpgaloop/fpgaraw (SPI mutex), sdramlog/seglog/shist (SDRAM U2+U3),
+    bgcheck, qspispeed (W25Q cteni), scanner/scan1/si5356/sensors (I2C4 + I2C1), usbc/usbc regs (FUSB302),
+    fpga v3 test, tdc, view/tap (prekreslovani displeje), stats.
+  - Periodicky tezke: `sd test` (zapis + cteni SD) 1x/10 min, `screenshot sd` 1x/30 min, `datalog verify`
+    (cela W25Q) 1x/60 min. `sdram banks` ne (prepisuje logy, STATUS #427).
+  - Sit / CM4 (10 Mbit, STATUS #426): HTTP vlakna na /api/*, SSE, buchani /api/log (datalog transfer),
+    SCPI 5025, ping 1x/s.
+  - Hlidac 1x/--mon s: `status` -> poruchove podpisy (reset, crash, CM4, IPC, reference, datalog, I2C4, LTDC,
+    SD, USB-C, MAC/PHY citace). Po resetu desky znovu nastavi `net phy 10` (jinak by sit po resetu nesla).
+  - Na konci: `status full`, `sd export` (CSV datalogu z W25Q na SD), `screenshot sd`, souhrn.
+
+Logy (PC): <out>/stress.log (prubeh + nalezy), <out>/status_raw.log (status full 1x/10 min, bez polohy),
+<out>/souhrn.txt. Na desce: datalog + errlog ve W25Q (bezi samy), SD: SDTEST, SHOTnnn.BMP, GPSDO.CSV.
+
+ZAMERNE SE NEDELA (shodilo by desku nebo smazalo data): i2cspeed, stacktest, qspitest, storetest,
+datalog erase, si5356 init, sd format, SWD cteni za behu (halt zabije I2C4), tap 0/1/2 (RUN/STOP, hradlo,
+kanal by trvale zmenily nastaveni mereni).
+
+Pouziti:  python -I tools/stress21.py --until 08:00 --ip 10.0.0.106 --port COM4 --out <adresar>
+          python -I tools/stress21.py --selftest
+"""
+import argparse, os, re, socket, subprocess, sys, threading, time, urllib.request, urllib.error
+from datetime import datetime, timedelta
+
+STM_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+L = threading.Lock()
+UART_LOCK = threading.Lock()
+STOP = threading.Event()
+STATS = {k: 0 for k in ("uart_cmds", "uart_err", "uart_empty", "http_ok", "http_err", "http_503", "sse_lines",
+                        "sse_reconn", "scpi_ok", "scpi_err", "ping_ok", "ping_lost", "sdtest", "sdtest_bad",
+                        "shot", "dlverify", "dlverify_bad", "sdtest_bad2")}
+OUT = {"log": None, "raw": None}
+PORT = ["COM4"]
+POS_RE = re.compile(r"lat|lon|poloha|lokator|locator|alt\b", re.I)
+
+
+def bump(k, n=1):
+    with L:
+        STATS[k] += n
+
+
+def iso():
+    return datetime.now().strftime("%F %T")
+
+
+def log(msg):
+    line = "%s %s" % (iso(), msg)
+    with L:
+        print(line, flush=True)
+        if OUT["log"]:
+            OUT["log"].write(line + "\n"); OUT["log"].flush()
+
+
+def raw(title, txt):
+    with L:
+        if OUT["raw"]:
+            OUT["raw"].write("===== %s %s\n" % (iso(), title))
+            for ln in txt.splitlines():
+                if not POS_RE.search(ln):
+                    OUT["raw"].write(ln.rstrip() + "\n")
+            OUT["raw"].flush()
+
+
+def uart(cmds, idle=900, mx=15000):
+    with UART_LOCK:
+        try:
+            p = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
+                                os.path.join("tools", "uartq.ps1"), "-Port", PORT[0], "-Quiet",
+                                "-Idle", str(idle), "-Max", str(mx), "-Cmds", cmds],
+                               cwd=STM_DIR, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                               timeout=mx / 1000.0 + 30)
+            bump("uart_cmds")
+            out = p.stdout or ""
+            if not out.strip():
+                bump("uart_empty")
+            return out
+        except Exception as e:
+            bump("uart_err")
+            log("!! UART chyba (%s): %r" % (cmds, e))
+            return ""
+
+
+# ---- parser status ---------------------------------------------------------
+def snap(txt):
+    d = {}
+    def gi(pat):
+        m = re.search(pat, txt, re.I)
+        return int(m.group(1)) if m else None
+    def gs(pat):
+        m = re.search(pat, txt, re.I)
+        return m.group(1).strip() if m else ""
+    d["uptime"] = gi(r"uptime\s+(\d+)s")
+    d["reset_cause"] = gs(r"Reset:\s*([^\n\r]+)")
+    d["heap_min"] = gi(r"min-ever\s+(\d+)")
+    d["crc"] = gi(r"FPGA: link \w+, CRC err\s+(\d+)")
+    d["seq_diry"] = gi(r"SEQ FPGA:\s*diry\s+(\d+)")
+    d["pps_diry"] = gi(r"1PPS prijato[^\n]*?diry\s+(\d+)")
+    d["dl_err"] = gi(r"DATALOG[^\n]*?err:(\d+)")
+    d["gps_drop"] = gi(r"GPS UART: fronta zahozeno\s+(\d+)")
+    d["gpsdo_lock"] = bool(re.search(r"GPSDO: LOCK", txt))
+    d["i2c_err"] = gi(r"0x48\s+err\s+(\d+)")
+    d["i2c_rade"] = gi(r"0x48\s+err\s+\d+\s+\(v rade\s+(\d+)")
+    d["ltdc"] = gi(r"LTDC: podteceni FIFO\s+(\d+)")
+    d["crash"] = bool(re.search(r"stall:|stack:|hal_err", txt))
+    d["cm4_bad"] = bool(re.search(r"CM4:\s*(ABSENT|SILENT|off)", txt))
+    d["ipc_mismatch"] = bool(re.search(r"IPC NESOULAD|IPCv\d+!=", txt))
+    d["ref_lost"] = bool(re.search(r"NEZAMCENO|LOS_CLKIN|PLL UNLOCK", txt))
+    d["net_ip"] = gs(r"NET: [^\n]*?IP (\d+\.\d+\.\d+\.\d+)")
+    d["net_10"] = bool(re.search(r"NET: UP 10 Mbit", txt))
+    d["mac_good"] = gi(r"MAC RX: dobrych unicast\s+(\d+)")
+    d["mac_crc"] = gi(r"MAC RX: [^\n]*?chyb CRC\s+(\d+)")
+    d["phy_sym"] = gi(r"PHY: chybnych symbolu\s+(\d+)")
+    d["usbc"] = gs(r"USB-C: (\w+)")
+    d["stack_min"] = min([int(x) for x in re.findall(r"stack \w+\s+free\s+(\d+) B", txt)] or [99999])
+    d["gpio_fix"] = gi(r"GPIO HLIDAC:\s*(\d+)")
+    d["dma2d_err"] = gi(r"DMA2D: chyb\s+(\d+)")
+    d["fpga_clk_out"] = gi(r"FPGA HODINY 100M: \w+, vypadku\s+(\d+)")
+    return d
+
+
+def judge(b0, prev, cur, heap_floor):
+    out = []
+    if not cur.get("uptime"):
+        return [("POZOR", "status bez odpovedi / neuplny")]
+    if prev.get("uptime") and cur["uptime"] + 5 < prev["uptime"]:
+        out.append(("VADA", "RESET DESKY: uptime %s -> %s, pricina: %s" % (prev["uptime"], cur["uptime"], cur["reset_cause"])))
+    if cur["crash"]:
+        out.append(("VADA", "crash black-box: " + cur["reset_cause"]))
+    if cur["ipc_mismatch"]:
+        out.append(("VADA", "IPC nesoulad bank"))
+    if cur["cm4_bad"] and not b0.get("cm4_bad"):
+        out.append(("VADA", "CM4 neodpovida"))
+    if cur["ref_lost"] and not b0.get("ref_lost"):
+        out.append(("VADA", "ztrata reference (LOS_CLKIN/PLL)"))
+    if cur["stack_min"] < 256:
+        out.append(("VADA", "volny stack nektereho tasku %d B < 256" % cur["stack_min"]))
+    for k, label in (("dl_err", "DATALOG err"), ("gps_drop", "GPS fronta zahozeno"), ("dma2d_err", "DMA2D chyby"),
+                     ("gpio_fix", "GPIO hlidac opravil pin")):
+        if prev.get(k) is not None and cur.get(k) is not None and cur[k] > prev[k]:
+            out.append(("VADA", "%s %s -> %s" % (label, prev[k], cur[k])))
+    if prev.get("ltdc") is not None and cur.get("ltdc") is not None:
+        dl = cur["ltdc"] - prev["ltdc"]
+        if dl > 5000:
+            out.append(("VADA", "LTDC podteceni skok +%d" % dl))
+        elif dl > 0:
+            out.append(("INFO", "LTDC podteceni +%d (celkem %d)" % (dl, cur["ltdc"])))
+    if cur.get("heap_min") is not None and heap_floor < 10 ** 9 and cur["heap_min"] < heap_floor - 1024:
+        out.append(("POZOR", "heap min-ever klesl %d -> %d" % (heap_floor, cur["heap_min"])))
+    if cur.get("i2c_rade") and cur["i2c_rade"] > 20:
+        out.append(("POZOR", "I2C4 chyb v rade %d (mrtva sbernice?)" % cur["i2c_rade"]))
+    if b0.get("gpsdo_lock") and prev.get("gpsdo_lock") and not cur["gpsdo_lock"]:
+        out.append(("POZOR", "GPSDO opustilo LOCK"))
+    if prev.get("usbc") and cur["usbc"] != prev["usbc"]:
+        out.append(("POZOR", "USB-C stav %s -> %s" % (prev["usbc"], cur["usbc"])))
+    if prev.get("net_ip") and cur["net_ip"] != prev["net_ip"]:
+        out.append(("POZOR", "IP %s -> %s" % (prev["net_ip"], cur["net_ip"] or "zadna")))
+    if prev.get("fpga_clk_out") is not None and cur.get("fpga_clk_out") is not None and cur["fpga_clk_out"] > prev["fpga_clk_out"]:
+        out.append(("POZOR", "vypadek hodin FPGA %s -> %s" % (prev["fpga_clk_out"], cur["fpga_clk_out"])))
+    for k, label in (("crc", "FPGA CRC err"), ("seq_diry", "SEQ diry (fpgaloop)"), ("pps_diry", "1PPS diry"),
+                     ("i2c_err", "I2C4 err"), ("mac_crc", "MAC RX CRC"), ("phy_sym", "PHY symboly")):
+        if prev.get(k) is not None and cur.get(k) is not None and cur[k] != prev[k]:
+            out.append(("INFO", "%s %s -> %s" % (label, prev[k], cur[k])))
+    return out
+
+
+# ---- sit ------------------------------------------------------------------
+def http_worker(ip):
+    paths = ["/api/state", "/api/sats", "/api/stab", "/api/raw?from=0&n=50", "/api/sys", "/api/errlog?n=10", "/"]
+    i = 0
+    while not STOP.is_set():
+        path = paths[i % len(paths)]; i += 1
+        try:
+            r = urllib.request.urlopen("http://%s%s" % (ip, path), timeout=8)
+            r.read(); bump("http_503" if r.status == 503 else "http_ok")
+        except urllib.error.HTTPError as e:
+            bump("http_503" if e.code == 503 else "http_err")
+        except Exception:
+            bump("http_err"); time.sleep(0.5)
+        time.sleep(0.03)
+
+
+def log_hammer(ip):
+    while not STOP.is_set():
+        try:
+            r = urllib.request.urlopen("http://%s/api/log?n=48" % ip, timeout=8)
+            r.read(); bump("http_503" if r.status == 503 else "http_ok")
+        except urllib.error.HTTPError as e:
+            bump("http_503" if e.code == 503 else "http_err")
+        except Exception:
+            bump("http_err"); time.sleep(0.5)
+
+
+def sse_worker(ip):
+    while not STOP.is_set():
+        try:
+            req = urllib.request.urlopen("http://%s/api/stream" % ip, timeout=30)
+            bump("sse_reconn")
+            while not STOP.is_set():
+                line = req.readline()
+                if not line:
+                    break
+                bump("sse_lines")
+        except Exception:
+            time.sleep(1.0)
+
+
+def scpi_worker(ip):
+    cmds = [b"*IDN?\n", b"MEAS:FREQ?\n", b"SYST:TEMP:ALL?\n", b"MEAS:VOLT:ALL?\n", b"SYST:ERR?\n", b"SENS:FREQ:GATE?\n"]
+    i = 0
+    while not STOP.is_set():
+        try:
+            s = socket.create_connection((ip, 5025), timeout=5); s.settimeout(5)
+            while not STOP.is_set():
+                s.sendall(cmds[i % len(cmds)]); i += 1
+                if not s.recv(512):
+                    break
+                bump("scpi_ok"); time.sleep(0.05)
+            s.close()
+        except Exception:
+            bump("scpi_err"); time.sleep(0.5)
+
+
+def ping_worker(ip):
+    while not STOP.is_set():
+        try:
+            r = subprocess.run(["ping", "-n", "1", "-w", "1000", ip], capture_output=True, text=True, timeout=5)
+            bump("ping_ok" if ("TTL=" in r.stdout or "ttl=" in r.stdout) else "ping_lost")
+        except Exception:
+            bump("ping_lost")
+        time.sleep(1.0)
+
+
+# ---- UART zatez ------------------------------------------------------------
+UART_CYCLE = [
+    ("membench", 2500, 60000), ("tap 3", 300, 3000), ("view 23", 300, 3000), ("fpgaloop", 1500, 12000),
+    ("tap 3", 300, 3000), ("view 6", 300, 3000), ("usbc", 800, 5000), ("usbc regs", 800, 5000),
+    ("sensors", 1200, 8000), ("scanner", 1500, 15000), ("scan1", 1500, 15000), ("si5356", 800, 5000),
+    ("view 45", 300, 3000), ("qspispeed", 1500, 15000), ("screen main", 300, 4000), ("sdramlog", 800, 6000),
+    ("seglog", 800, 6000), ("shist", 800, 6000), ("rawbuf", 800, 6000), ("fpgaraw", 1200, 9000),
+    ("view 47", 300, 3000), ("bgcheck", 1500, 10000), ("fpga v3 test", 1500, 10000), ("tdc", 1200, 8000),
+    ("fpga diag", 1200, 8000), ("gpsdo", 1200, 8000), ("view 3", 300, 3000), ("stats", 900, 10000),
+    ("selftest", 2000, 20000), ("sd diag", 1500, 10000), ("net", 1200, 8000), ("view 0", 300, 3000),
+    ("fpgaloop", 1500, 12000), ("freq", 500, 4000), ("clear", 300, 3000), ("screen main", 300, 4000),
+]
+PERIODIC = [  # (prikaz, perioda s, idle, max, klic statistiky, regex vady)
+    ("sd test", 600, 3000, 60000, "sdtest", r"CHYB|chyba|FAIL|selhal"),
+    ("screenshot sd", 1800, 3000, 60000, "shot", None),
+    ("datalog verify", 3600, 6000, 60000, "dlverify", r"vadne CRC [1-9]|selhalo [1-9]"),
+    # `sdram banks` ZAMERNE NE: od v1.1.0 prepisuje oblasti logu (shist, okenni log, seglog) -- STATUS #427
+]
+
+
+def uart_worker(gap):
+    i = 0
+    last = {p[0]: time.time() - p[1] + 120 for p in PERIODIC}   # prvni periodicke za ~2 min
+    while not STOP.is_set():
+        now = time.time()
+        for cmd, per, idle, mx, key, bad in PERIODIC:
+            if now - last[cmd] >= per and not STOP.is_set():
+                last[cmd] = now
+                out = uart(cmd, idle, mx)
+                bump(key)
+                raw(cmd, out)
+                short = " | ".join(l.strip() for l in out.splitlines() if l.strip() and cmd not in l)[:300]
+                if bad and re.search(bad, out):
+                    bump(key + "_bad") if key + "_bad" in STATS else None
+                    log("[VADA] %s: %s" % (cmd, short))
+                else:
+                    log("[INFO] %s: %s" % (cmd, short))
+        cmd, idle, mx = UART_CYCLE[i % len(UART_CYCLE)]; i += 1
+        uart(cmd, idle, mx)
+        time.sleep(gap)
+
+
+# ---- selftest parseru --------------------------------------------------------
+def selftest():
+    s = ("RUNNING gpsdo-ui v1.2.2 HW 2.1  uptime 97s\nReset: power-on\nHeap: free 19312 B, min-ever 19312 B   CPU 23%\n"
+         "CM4: alive (IPC heartbeat), stall x0\n  NET: UP 10 Mbit full, IP 10.0.0.106\n"
+         "  MAC RX: dobrych unicast 20371, chyb CRC 381, zarovnani 269\n  PHY: chybnych symbolu 44768 | BMCR 0x0100\n"
+         "  stack default free 1704 B\n  stack I2C4    free 948 B\nLTDC: podteceni FIFO 21 / 1355 flipu\n"
+         "DMA2D: chyb 0, timeout 0\nSEQ FPGA: diry 0 (zmeskano 0 mereni)\nUSB-C: ZARIZENI (protistrana)\n"
+         "GPS UART: fronta zahozeno 0 B\nGPIO HLIDAC: 0 oprav\nI2C4: SCL=1 SDA=1 idle | TMP117 0x48 err 0 (v rade 0)\n"
+         "FPGA: link OK, CRC err 0\n  FPGA HODINY 100M: OK, vypadku 0\nGPSDO: 1PPS prijato 59, odmitnuto 0, diry 0\n"
+         "DATALOG W25Q ON 743/696960 rec seq:743 err:0 skip:0\n")
+    b = snap(s)
+    exp = {"uptime": 97, "heap_min": 19312, "net_ip": "10.0.0.106", "net_10": True, "mac_good": 20371, "mac_crc": 381,
+           "phy_sym": 44768, "stack_min": 948, "ltdc": 21, "dma2d_err": 0, "seq_diry": 0, "usbc": "ZARIZENI",
+           "gps_drop": 0, "gpio_fix": 0, "i2c_err": 0, "i2c_rade": 0, "crc": 0, "fpga_clk_out": 0, "pps_diry": 0, "dl_err": 0}
+    for k, v in exp.items():
+        assert b[k] == v, (k, b[k], v)
+    c = snap(s.replace("uptime 97s", "uptime 12s").replace("err:0", "err:2").replace("IP 10.0.0.106", "IP 0.0.0.0"))
+    j = judge(b, b, c, b["heap_min"])
+    kinds = [k for k, _ in j]
+    assert kinds.count("VADA") == 2, j
+    assert not [k for k, _ in judge(b, b, b, b["heap_min"]) if k != "INFO"]
+    print("selftest OK"); [print("  ", x) for x in j]
+    return 0
+
+
+def until_ts(hhmm):
+    h, m = [int(x) for x in hhmm.split(":")]
+    t = datetime.now().replace(hour=h, minute=m, second=0, microsecond=0)
+    if t <= datetime.now():
+        t += timedelta(days=1)
+    return t
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--until", default="08:00")
+    ap.add_argument("--ip", default="10.0.0.106")
+    ap.add_argument("--port", default="COM4")
+    ap.add_argument("--out", default="")
+    ap.add_argument("--mon", type=int, default=30)
+    ap.add_argument("--web-threads", type=int, default=8)
+    ap.add_argument("--selftest", action="store_true")
+    a = ap.parse_args()
+    if a.selftest:
+        return selftest()
+    PORT[0] = a.port
+    os.makedirs(a.out, exist_ok=True)
+    OUT["log"] = open(os.path.join(a.out, "stress.log"), "a", encoding="utf-8")
+    OUT["raw"] = open(os.path.join(a.out, "status_raw.log"), "a", encoding="utf-8")
+    with open(os.path.join(a.out, "pid.txt"), "w") as f:
+        f.write(str(os.getpid()))
+    t_end = until_ts(a.until)
+    log("== STRESS21 start, konec %s, ip=%s port=%s, pid %d" % (t_end.strftime("%F %H:%M"), a.ip, a.port, os.getpid()))
+
+    s0 = ""
+    for _ in range(5):
+        s0 = uart("status full", 3000, 15000)
+        if snap(s0).get("uptime"):
+            break
+        time.sleep(3)
+    raw("status full (start)", s0)
+    base = snap(s0)
+    if not base.get("net_10"):
+        uart("net phy 10", 1000, 5000)
+        log("nastaveno net phy 10 (STATUS #426)")
+        time.sleep(20)
+    log("baseline: " + repr({k: base.get(k) for k in ("uptime", "reset_cause", "heap_min", "ltdc", "dl_err", "net_ip",
+                                                        "mac_good", "mac_crc", "phy_sym", "usbc", "stack_min")}))
+    prev = dict(base); heap_floor = base.get("heap_min") or 10 ** 9
+    th = [threading.Thread(target=http_worker, args=(a.ip,), daemon=True) for _ in range(a.web_threads)]
+    th += [threading.Thread(target=sse_worker, args=(a.ip,), daemon=True) for _ in range(2)]
+    th += [threading.Thread(target=log_hammer, args=(a.ip,), daemon=True)]
+    th += [threading.Thread(target=scpi_worker, args=(a.ip,), daemon=True) for _ in range(2)]
+    th += [threading.Thread(target=ping_worker, args=(a.ip,), daemon=True)]
+    th += [threading.Thread(target=uart_worker, args=(0.1,), daemon=True)]
+    for t in th:
+        t.start()
+    vady = 0; resets = 0; last_raw = time.time()
+    try:
+        while datetime.now() < t_end:
+            time.sleep(a.mon)
+            with L:
+                ta = dict(STATS)
+            log("tally: UART %d (prazdnych %d, chyb %d) | HTTP ok %d err %d 503 %d | SSE %d/%d | SCPI ok %d err %d | "
+                "ping ok %d ztrat %d | SD test %d, shot %d, dlverify %d"
+                % (ta["uart_cmds"], ta["uart_empty"], ta["uart_err"], ta["http_ok"], ta["http_err"], ta["http_503"],
+                   ta["sse_lines"], ta["sse_reconn"], ta["scpi_ok"], ta["scpi_err"], ta["ping_ok"], ta["ping_lost"],
+                   ta["sdtest"], ta["shot"], ta["dlverify"]))
+            full = time.time() - last_raw >= 600
+            txt = uart("status full" if full else "status", 3000, 15000)
+            if full:
+                raw("status full", txt); last_raw = time.time()
+            cur = snap(txt)
+            for kind, msg in judge(base, prev, cur, heap_floor):
+                log("[%s] %s" % (kind, msg))
+                if kind == "VADA":
+                    vady += 1
+                    if msg.startswith("RESET"):
+                        resets += 1
+                        raw("status full po resetu", uart("status full", 3000, 15000))
+                        uart("net phy 10", 1000, 5000)
+                        log("po resetu znovu net phy 10")
+            if cur.get("uptime"):
+                if cur.get("heap_min") is not None:
+                    heap_floor = min(heap_floor, cur["heap_min"])
+                prev = cur
+    except KeyboardInterrupt:
+        log("preruseno uzivatelem")
+    STOP.set()
+    time.sleep(3)
+    log("== zaver: status full, sd export, screenshot sd")
+    fin = uart("status full", 3000, 15000); raw("status full (konec)", fin)
+    out = uart("sd export", 3000, 120000); raw("sd export", out)
+    log("sd export: " + " | ".join(l.strip() for l in out.splitlines() if l.strip())[:300])
+    raw("screenshot sd (konec)", uart("screenshot sd", 3000, 60000))
+    end = snap(fin)
+    with L:
+        ta = dict(STATS)
+    lines = ["STRESS21 souhrn %s" % iso(), "konec planovan %s" % t_end.strftime("%F %H:%M"),
+             "VADY: %d (z toho resetu desky %d)" % (vady, resets),
+             "start: %r" % {k: base.get(k) for k in ("uptime", "heap_min", "ltdc", "mac_good", "mac_crc", "phy_sym")},
+             "konec: %r" % {k: end.get(k) for k in ("uptime", "reset_cause", "heap_min", "ltdc", "mac_good", "mac_crc",
+                                                     "phy_sym", "dl_err", "seq_diry", "pps_diry", "i2c_err", "usbc", "stack_min")},
+             "tally: %r" % ta]
+    with open(os.path.join(a.out, "souhrn.txt"), "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+    for ln in lines:
+        log(ln)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
