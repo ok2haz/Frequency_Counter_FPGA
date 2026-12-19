@@ -3154,12 +3154,24 @@ HYPOTÉZY k ověření: (a) nestabilita SMPS (kmitání není na DC multimetru v
 
 | Krok | Co | Naměřeno | Závěr |
 |---|---|---|---|
-| 14 | osciloskop: zvlnění VDDLDO na C90; dotykem L5, C90, C92 | ≈ 40 mV; L5 ani tantaly se nehřejí | běžné spínací zvlnění, **SMPS nekmitá** — hypotéza (a) vyloučena |
+| 14 | osciloskop: zvlnění VDDLDO na C90; dotykem L5, C90, C92 | ≈ 40 mV, kmitočet zvlnění **≈ 200 kHz** (osciloskop ho měřil nejistě); L5 ani tantaly se nehřejí | zvlnění malé, L5 a C90/C92 bez ztrát; regulační smyčka nekmitá ve velkém. ⚠️ **200 kHz ≠ 2,4 MHz ± 10 %** (DS12930 tab. 17) — buď aliasing osciloskopu (pomalá časová základna), nebo SMPS nespíná pravidelně (např. vynechává pulzy na proudovém omezení) → změřit přímo na spínacím uzlu |
 | 15 | osciloskop: zvlnění VCAP na C10 a přímo na vývodu 89 (bez místního kondenzátoru) | ≈ 15 mV na obou | **LDO jádra stabilní**, chybějící C11 nevadí |
 
-**Stav po kroku 15:** SMPS i LDO pracují správně a stabilně. Doména jádra (VCAP 1,01 V) odebírá ≈ 0,8 A bez kmitání,
-bez zkratu za studena a nezávisle na NRST. Ladicí port a doména D3 přitom fungují. Odpovídá to **latch-upu** (parazitní
-tyristor drží, dokud se neodpojí napájení; může se spouštět při každém náběhu) **nebo trvalému poškození** části jádra.
+**DS12930 Rev 3, tab. 16 a 17 (SMPS):** spínací kmitočet 2,4 MHz ± 10 %, **IOUT max. 600 mA**, RDSON 100 mΩ typ.,
+start ≤ 225 µs; vnější součástky: Cin 4,7 µF (ESR 100 mΩ), Cfilt 220 pF na VLXSMPS, COUT 10 µF s ESR 20 mΩ na VFBSMPS,
+L 2,2 µH s DCR ≤ 150 mΩ, ISAT ≥ 1,7 A, IRMS ≥ 1,4 A. Rev. 2.1: C13 10 µF + C35 100 nF (Cin), C38 220 pF, L5 2,2 µH
+(pouzdro Vishay IHLP-1212), COUT = tantaly C90 + C92 10 µF (ESR tantalu bývá ≫ 20 mΩ) — hodnoty i rozmístění **shodné
+s rev. 2.0**, která funguje, takže podezření na ně je slabé.
+
+**Stav po kroku 15:** DC regulace SMPS i LDO v pořádku, zvlnění malé, ladicí port a doména D3 fungují. Otevřené je,
+**kam jde 1,2 W z VDDSMPS**:
+- buď SMPS dává ≈ 0,8 A do VDDLDO → LDO → jádro (to je **nad jmenovitým IOUT 600 mA**; 200 kHz by pak mohlo být
+  vynechávání pulzů na proudovém omezení) — **latch-up** nebo **trvalé poškození** v doméně jádra,
+- nebo se výkon ztrácí přímo ve výkonovém stupni SMPS v čipu (zkřížené vedení, poškozený budič). Výstup by pak byl malý.
+  Pro to mluví i místo nejvyšší teploty (levá strana pouzdra; VDDSMPS/VLXSMPS jsou vývody 19–21 na levé straně).
+Rozhodne **proud cívkou L5** (úbytek na jejím DCR) a **průběh spínacího uzlu** VLXSMPS (kmitočet, střída, pravidelnost).
+
 Jediná odchylka návrhu od DS12930 je napájení DSI: VDD12DSI z U10 a VCAPDSI nespojené s VDD12DSI (pozn. 3 k obr. 21).
-U10 při náběhu dá 1,2 V do domény PHY dřív, než SMPS a LDO zvednou VCORE. HYPOTÉZA: spouštěč latch-upu. Ověření: odpájet U10
-(rev. 2.0 měla místo toho JP3 = VCAPDSI ↔ VDD12DSI, napájení PHY vnitřním regulátorem) a změřit odběr.
+U10 při náběhu dá 1,2 V do domény PHY dřív, než SMPS a LDO zvednou VCORE. HYPOTÉZA: spouštěč latch-upu v doméně jádra.
+Ověření: odpájet U10 a spojit VCAPDSI s VDD12DSI (tak to měla rev. 2.0: JP3, napájení PHY vnitřním regulátorem), pak
+změřit odběr. Má smysl jen tehdy, když proud L5 potvrdí zátěž za SMPS.
