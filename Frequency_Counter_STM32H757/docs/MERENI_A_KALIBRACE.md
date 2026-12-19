@@ -3271,3 +3271,6 @@ Bez desky FPGA nejde ověřit `rawbuf` (hluboký RAW jen se skutečnou FPGA v3) 
 | 36 | v1.2.0 nahrána (CM7 + CM4) | COM4 zmizel; sondou: CM7 běží (uptime 53 → 56 s), FUSB302 `init (0)` = VBUSOK 0 při startu, STATUS0 BC_LVL 3 (Rp PC vidět) → automat spustil střídání rolí a odebral Rd; DHCP bez IP |
 | 37 | v1.2.1 (`7e525e0`), **power-cyklus** (U13 neosazen) | COM4 zpět; `usbc`: ZAŘÍZENÍ, CC2, Rp výchozí USB, VBUSOK 1, I2C chyb 0, režim jen zařízení; `usbc regs` STATUS0 0x81 |
 | 38 | síť (DHCP nikdy nepřidělil IP) | linka UP 100 Mbit, PHY ID 0x0007C131, TX funguje, LED aktivity bliká, osciloskop: provoz na PC4/PC5/PA7; statická 10.0.0.177 bez pingu; MMC: RX CRC 3 398, zarovnání 174, dobrých unicast 7 (~0,2 %); piny AF11, SYSCFG RMII, MACCR RE/TE = 1 → STATUS #426 |
+| 39 | REF_CLK osciloskopem, kabel | 50 MHz přítomen (strmost hran osciloskop neukáže, jen sinus); kabel tentýž jako u rev. 2.0 |
+| 40 | v1.2.2 (`498413d`, IPC v35), **power-cyklus**, 100 Mbit | PHY chybných symbolů 16 447 → 52 325 za 21 s (~1 700/s); MAC dobrých 0 → 1, CRC 22 → 110 → chyby vznikají v analogové části PHY |
+| 41 | `net phy 10` | DHCP 10.0.0.106; ping 19/20 (1–5 ms); MAC dobrých 20 371, CRC 381, zarovnání 269 (~3 %) → i 10BASE-T s chybami |
