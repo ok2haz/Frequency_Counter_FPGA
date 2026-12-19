@@ -132,6 +132,20 @@ extern SDRAM_HandleTypeDef hsdram1;
  * — mez proti taktu SDCLK — je nove ve `fmc.h` u `REFRESH_COUNT_SPEC_MAX`. */
 
 volatile uint8_t  g_fmc_init_fail;      /* 1..6 = cislo kroku, 0 = OK */
+
+/* ── Druhy cip SDRAM (U3) na FMC SDNE1/SDCKE1 = PB6/PB5 ──────────────────────
+ * Deska ma pozice U2 (SDNE0, banka FMC 1, 0xC0000000) i U3 (SDNE1, banka FMC 2,
+ * 0xD0000000); adresy, data, BA, RAS/CAS/WE, DQM a SDCLK sdili. Do 2026-12-19
+ * firmware PB5/PB6 nenastavoval, takze pri osazenem U3 jeho CS# a CKE PLAVALY:
+ * U3 nahodne prijimal prikazy pro U2 a pral se s nim o datovou sbernici
+ * (rev. 2.1: banky U2 s BA0 = 1 vadne, pixelovy sum displeje, L-0334).
+ * Ted se banka FMC 2 inicializuje vzdy (CS# je tim drzeny v klidu) a U3 se
+ * detekuje zapisem a ctenim; vysledek je v `g_sdram2_state`. */
+SDRAM_HandleTypeDef hsdram2;
+volatile uint8_t  g_sdram2_state;      /* SDRAM2_* ve fmc.h */
+volatile uint32_t g_sdram2_bad_addr;   /* prvni nesouhlasna adresa detekce (0 = zadna) */
+volatile uint32_t g_sdram2_bad_got;
+static uint32_t   s_sdram_cmd_target = FMC_SDRAM_CMD_TARGET_BANK1;
 volatile uint32_t g_fmc_init_runs;      /* kolikrat sekvence probehla (re-init pro pokus) */
 
 /* Cela sekvence dle JEDEC; vraci 0 pri uspechu, jinak cislo kroku.
@@ -146,7 +160,7 @@ uint8_t fmc_sdram_init_sequence(void)
   g_fmc_init_runs++;
 
   Command.CommandMode            = FMC_SDRAM_CMD_CLK_ENABLE;
-  Command.CommandTarget          = FMC_SDRAM_CMD_TARGET_BANK1;
+  Command.CommandTarget          = s_sdram_cmd_target;   /* U2, pri pripravene bance 2 i U3 */
   Command.AutoRefreshNumber      = 1;
   Command.ModeRegisterDefinition = 0;
   if (HAL_SDRAM_SendCommand(&hsdram1, &Command, SDRAM_TIMEOUT) != HAL_OK) return 1u;
@@ -180,6 +194,62 @@ uint8_t fmc_sdram_init_sequence(void)
   if ((((FMC_Bank5_6_R->SDRTR) >> 1) & 0x1FFFu) != (uint32_t)REFRESH_COUNT) return 6u;
 
   return 0u;
+}
+/* Pripravi banku FMC 2 (U3): piny PB5 = SDCKE1, PB6 = SDNE1 (AF12) a stejne
+ * parametry jako banka 1. Volat PRED `fmc_sdram_init_sequence`, aby inicializacni
+ * prikazy dostaly oba cipy najednou. Pri neuspechu zustava jen banka 1. */
+static void fmc_sdram2_setup(FMC_SDRAM_TimingTypeDef *timing)
+{
+  GPIO_InitTypeDef g = {0};
+  __HAL_RCC_GPIOB_CLK_ENABLE();
+  g.Pin       = GPIO_PIN_5 | GPIO_PIN_6;
+  g.Mode      = GPIO_MODE_AF_PP;
+  g.Pull      = GPIO_NOPULL;
+  g.Speed     = GPIO_SPEED_FREQ_VERY_HIGH;
+  g.Alternate = GPIO_AF12_FMC;
+  gpio_cfg_lock();
+  HAL_GPIO_Init(GPIOB, &g);
+  gpio_cfg_unlock();
+
+  hsdram2.Instance    = FMC_SDRAM_DEVICE;
+  hsdram2.Init        = hsdram1.Init;
+  hsdram2.Init.SDBank = FMC_SDRAM_BANK2;
+  if (HAL_SDRAM_Init(&hsdram2, timing) != HAL_OK) {
+    g_sdram2_state = SDRAM2_INIT_FAIL;
+    return;
+  }
+  s_sdram_cmd_target = FMC_SDRAM_CMD_TARGET_BANK1_2;
+}
+
+/* Je U3 osazeny? Zapise ruzne hodnoty na adresy pres sloupce, radky a vsechny
+ * 4 vnitrni banky cipu a precte je zpet (normalne i negovane). 0xD0000000 lezi
+ * mimo regiony MPU = Device pamet bez cache, cte se tedy primo z cipu.
+ * ⚠️ Bez cipu nikdo datovou sbernici neridi a cteni muze vratit posledni hodnotu,
+ * ktera po ni sla (kapacita sbernice). Pred kazdym ctenim se proto zapise jina
+ * hodnota na navnadovou adresu — bez cipu se precte ta, ne ocekavana. */
+static uint8_t fmc_sdram2_detect(void)
+{
+  static const uint32_t off[] = { 0x0u, 0x4u, 0x3FCu, 0x400u, 0x2000u, 0x400000u,
+                                  0x7FFFFCu, 0x800000u, 0x1000000u, 0x1800000u, 0x1FFFFF8u };
+  volatile uint32_t *const decoy = (volatile uint32_t *)(SDRAM2_BASE + 0x1FFF000u);
+  const uint32_t n = sizeof off / sizeof off[0];
+  for (uint32_t pass = 0; pass < 2u; pass++) {
+    const uint32_t inv = pass ? 0xFFFFFFFFu : 0u;
+    for (uint32_t i = 0; i < n; i++)
+      *(volatile uint32_t *)(SDRAM2_BASE + off[i]) = (0xA5000000u ^ off[i] ^ (i << 4)) ^ inv;
+    for (uint32_t i = 0; i < n; i++) {
+      *decoy = 0x5A5A5A5Au ^ inv ^ i;
+      __DSB();
+      const uint32_t want = (0xA5000000u ^ off[i] ^ (i << 4)) ^ inv;
+      const uint32_t got  = *(volatile uint32_t *)(SDRAM2_BASE + off[i]);
+      if (got != want) {
+        g_sdram2_bad_addr = SDRAM2_BASE + off[i];
+        g_sdram2_bad_got  = got;
+        return SDRAM2_ABSENT;
+      }
+    }
+  }
+  return SDRAM2_PRESENT;
 }
 /* USER CODE END 0 */
 
@@ -283,7 +353,10 @@ void MX_FMC_Init(void)
   /* ⚠️ Sekvence je vyclenena do `fmc_sdram_init_sequence()`, aby (a) NEZAHAZOVALA
    * navratove hodnoty a (b) sla spustit znovu za behu (UART `sdraminit`).
    * Selhany krok se ulozi do `g_fmc_init_fail` a hlasi ho `status`. */
+  fmc_sdram2_setup(&SdramTiming);   /* banka FMC 2 = U3; drzi jeho CS# v klidu i bez detekce */
   g_fmc_init_fail = fmc_sdram_init_sequence();
+  if (g_sdram2_state != SDRAM2_INIT_FAIL)
+    g_sdram2_state = g_fmc_init_fail ? SDRAM2_INIT_FAIL : fmc_sdram2_detect();
 
   /* 🔴🔴 NOSNE ZDRZENI — NEODSTRANOVAT. Zmereno na HW 2026-09-25 (F-0152).
    *

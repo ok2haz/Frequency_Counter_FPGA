@@ -106,6 +106,18 @@ uint8_t fmc_sdram_init_sequence(void);
 extern volatile uint8_t  g_fmc_init_fail;   /* 0 = sekvence prosla cela */
 extern volatile uint32_t g_fmc_init_runs;
 
+/* Druhy cip SDRAM U3 (banka FMC 2, SDNE1/SDCKE1 = PB6/PB5), detekce pri startu. */
+#define SDRAM2_BASE        0xD0000000u
+#define SDRAM2_SIZE        (32u * 1024u * 1024u)
+#define SDRAM2_UNKNOWN     0u   /* detekce neprobehla */
+#define SDRAM2_PRESENT     1u   /* U3 osazeny, 32 MB @SDRAM2_BASE */
+#define SDRAM2_ABSENT      2u   /* U3 neodpovida (neosazen) */
+#define SDRAM2_INIT_FAIL   3u   /* inicializace banky FMC 2 selhala */
+extern SDRAM_HandleTypeDef hsdram2;
+extern volatile uint8_t  g_sdram2_state;
+extern volatile uint32_t g_sdram2_bad_addr;
+extern volatile uint32_t g_sdram2_bad_got;
+
 /* USER CODE END Prototypes */
 
 #ifdef __cplusplus

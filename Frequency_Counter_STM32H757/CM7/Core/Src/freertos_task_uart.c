@@ -4854,6 +4854,15 @@ void UartTask_run(void *argument)
 					  		       (g_pwrclk_bad & PWRCLK_BAD_SYSCLK)  ? "SYSCLK " : "",
 					  		       (g_pwrclk_bad & PWRCLK_BAD_HCLK)    ? "HCLK " : "",
 					  		       (g_pwrclk_bad & PWRCLK_BAD_LATENCY) ? "latence " : "");
+					  	printf("SDRAM: U2 32 MB @C0000000 %s | U3 (SDNE1) %s",
+					  	       g_fmc_init_fail ? "INIT SELHAL" : "OK",
+					  	       (g_sdram2_state == SDRAM2_PRESENT)   ? "osazen, 32 MB @D0000000" :
+					  	       (g_sdram2_state == SDRAM2_ABSENT)    ? "neosazen" :
+					  	       (g_sdram2_state == SDRAM2_INIT_FAIL) ? "INIT BANKY 2 SELHAL" : "nezjisteno");
+					  	if (g_sdram2_state == SDRAM2_ABSENT)
+					  		printf(" (detekce: @%08lX cteno %08lX)", (unsigned long)g_sdram2_bad_addr,
+					  		       (unsigned long)g_sdram2_bad_got);
+					  	printf("\n");
 					  	if (g_fmc_init_fail)
 					  		printf("SDRAM init: SELHAL KROK %u (1 clk/2 pall/3 refr/4 mode/5 rate/6 sdrtr)\n",
 					  		       (unsigned)g_fmc_init_fail);
