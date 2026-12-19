@@ -3203,3 +3203,8 @@ by se zastavil se 16 bliknutími), C20 470 pF (VDDCR ethernetového PHY U4). Př
 - Vnější obvody: L5, tantaly a FB5 studené; +3V3 (U8 LMR33630A, 3 A) dodával ~0,36 A navíc, v mezích.
 - Ověření po výměně C38: odběr ze 12 V zpět na ~20–30 mA, čip studený, spínací uzel pravidelně 2,4 MHz se střídou ~36 %,
   SWD i bez připojení pod resetem. Skryté snížení životnosti spínačů SMPS měřením vyloučit nejde.
+
+| Krok | Co | Naměřeno | Závěr |
+|---|---|---|---|
+| 17 | **výměna C38 za 220 pF**; kontrola C4, C5 (18 pF) a C20 (470 pF); VCAP na C10 | C4/C5/C20 správně; VCAP 1,012 V | VCAP beze změny a správně: prázdný čip po resetu běží ve VOS3, DS12930 tab. 13 uvádí 1,0 V typ. (drží ho LDO nezávisle na SMPS) |
+| 18 | odběr celé desky ze 12 V; SWD skriptem `swd_check.sh` (HOTPLUG, při neúspěchu UR) | **25 mA** (před výměnou 136 mA, deska bez CPU 20 mA); HOTPLUG 2× „Unable to get core ID“ při VTref 3,26–3,28 V, **UR napoprvé Device ID 0x450** | **příkon navíc zmizel → příčinou byl C38**; čip si bere ~5 mA ze 12 V. Prázdný čip se připojí jen pod resetem; HYPOTÉZA: stav prázdné flash (obě jádra v lockupu), ne vada — znovu ověřit po nahrání firmwaru. (První 90s okno skriptu: kabel ST-Linku byl po výměně C38 odpojený, VTref 0,00 V.) |
