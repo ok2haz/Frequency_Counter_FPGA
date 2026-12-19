@@ -34,6 +34,7 @@
 | **Rotační encoder + tlačítko** (TIM1, PC13) | plnohodnotné ovládání vedle dotyku | ✅ |
 | **Beeper** (PH9) | alarmy, boot melodie, POST diagnostika | ✅ |
 | **SDRAM 32 MB**, **W25Q512JV 64 MB** (QSPI), **SD karta** (SDMMC1, 4 bit) | framebuffery a cache / trvalé nastavení a datalog / export | ✅ |
+| **USB-C FUSB302 U11 + spínač VBUS U13** (rev. 2.1) | role podle CC (PC → zařízení, flash/klávesnice → zdroj VBUS), orientace, /FLT; `usbc` | 🟡 v1.2.0 (⬜ HW); host USB ⬜ etapa 3 |
 | **Druhý čip SDRAM U3** (32 MB, SDNE1/SDCKE1 = PB6/PB5, 0xD0000000; rev. 2.1) | detekce při startu, při osazení MPU oblast 4 + úložiště podle `sdram_map.h` (v1.1.0) | ✅ (rev. 2.1; port rev. 2.0 🟡) |
 | **Ethernet LAN8742A** (CM4) | web, SCPI TCP 5025, DHCP, mDNS | ✅ |
 | **USB CDC** | konzole (příkazy, SCPI), screenshot | ✅ |
