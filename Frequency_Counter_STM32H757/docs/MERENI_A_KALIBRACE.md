@@ -3120,6 +3120,21 @@ Měřeno multimetrem, deska vždy zapnutá jen na dobu měření.
   uložené přelití zón v souboru je zastaralé; Gerbery jsou z 20:09, soubor desky uložen 21:32 téhož dne.
   HYPOTÉZA k ověření: Gerbery mají vylité zóny (deska bez CPU funguje, GND je tedy propojená).
 
-**Stav:** napájení čipu podle návrhu v pořádku, vnitřní regulace jádra funguje, proud navíc (≈ 1,2 W) neteče přes VDDA
-ani DSI 1,2 V a nezmizí v resetu. Zbývá rozhodnout mezi cestou přes SMPS (FB5) a přímo přes vývody VDD (kruh I/O).
-HYPOTÉZA: poškozený čip (pájení, ESD) nebo vadný/padělaný kus; pokračuje se krokem 9.
+**Stav po kroku 8:** napájení čipu podle návrhu v pořádku, vnitřní regulace jádra funguje, proud navíc (≈ 1,2 W) neteče
+přes VDDA ani DSI 1,2 V a nezmizí v resetu.
+
+| Krok | Co | Naměřeno | Závěr |
+|---|---|---|---|
+| 9 | odpor FB5 (LCSC C81034), deska vypnutá, ohmmetr s REL | 0,035 Ω | 12,7 mV / 0,035 Ω ≈ **360 mA do VDDSMPS** = 3,33 V × 0,36 A ≈ **1,2 W = celý příkon navíc**; za SMPS (η ~0,8) ≈ 0,8 A do sítě VDDLDO 1,19 V |
+| 10 | odpor VDDLDO–GND (C92) / VCAP–GND (C10), deska vypnutá | ≈ 8 kΩ / ≈ 7 kΩ, roste s nabíjením kondenzátorů | **za studena žádný zkrat** (ani na desce, ani v čipu) → vada se projeví jen pod napětím |
+
+**Kontrola proti DS12930 Rev 3:** VCAP = 2 × 2,2 µF (C9, C10) přesně podle tab. 15 (rev. 2.0 měla 3 × 4,7 µF).
+VDD12DSI 1,15–1,3 V jako „optional supply for the DSI PHY (DSI regulator off)“ je povolené (kap. 3.5.1); pozn. 3 k obr. 21
+ale říká „VCAPDSI must be externally connected to VDD12DSI“ — na rev. 2.1 spojené nejsou (VCAPDSI jen C26 + C101).
+Proud z U10 přitom neteče (krok 8), s odběrem to nesouvisí; pro firmware rev. 2.1 viz STATUS #423 (REGEN).
+Pravidla náběhu (kap. 3.5.1, obr. 4) se týkají VDDA, VDD33USB, VDD50USB, VDDDSI: pod VDD 1 V nesmí přesáhnout
+VDD + 300 mV. VDDA přichází až po PG z U8, ostatní jsou na +3V3 → splněno.
+
+**Stav po kroku 10:** celý příkon navíc jde přes SMPS do domény VDDLDO/VCAP (jádro), bez zkratu za studena, NRST na něj
+nemá vliv. Odpovídá to **latch-upu nebo poškození obvodu v doméně jádra** uvnitř čipu. HYPOTÉZA: vadný nebo poškozený kus
+(teplo při pájení, ESD, padělek). Návrh desky chybu nevykazuje. Pokračuje se pokusem o připojení SWD pod resetem (krok 11).
