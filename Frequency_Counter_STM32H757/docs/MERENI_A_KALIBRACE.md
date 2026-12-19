@@ -3175,3 +3175,19 @@ Jediná odchylka návrhu od DS12930 je napájení DSI: VDD12DSI z U10 a VCAPDSI 
 U10 při náběhu dá 1,2 V do domény PHY dřív, než SMPS a LDO zvednou VCORE. HYPOTÉZA: spouštěč latch-upu v doméně jádra.
 Ověření: odpájet U10 a spojit VCAPDSI s VDD12DSI (tak to měla rev. 2.0: JP3, napájení PHY vnitřním regulátorem), pak
 změřit odběr. Má smysl jen tehdy, když proud L5 potvrdí zátěž za SMPS.
+
+| Krok | Co | Naměřeno | Závěr |
+|---|---|---|---|
+| 16 | před měřením spínacího uzlu na C38 (Cfilt na VLXSMPS) kontrola jeho hodnoty | **C38 osazen 100 nF místo 220 pF** (chyba osazení; na desce je jediná pozice 220 pF) | viz rozbor níže |
+
+**Rozbor (HYPOTÉZA, platí až po výměně C38):** C38 leží mezi spínacím uzlem VLXSMPS a GND, takže ho výkonový stupeň
+SMPS musí každou periodu nabít a vybít. Ztráty ve spínačích jsou C · V² · f = 100 nF · 3,33² V² · 2,4 MHz ≈ **2,7 W**
+(s 220 pF jen 5,9 mW). Naměřený příkon navíc je 1,2 W. SMPS tedy nejspíš spíná pomaleji nebo s menším rozkmitem
+(proudové omezení). L5 s C38 navíc tvoří rezonanční obvod **≈ 340 kHz** (s 220 pF 7,2 MHz, daleko nad spínacím
+kmitočtem). Řádově to odpovídá naměřenému zvlnění ~200 kHz (krok 14).
+Ztráty vznikají ve spínačích SMPS uvnitř čipu: teplo na levé straně pouzdra (vývody VDDSMPS/VLXSMPS 19–21), 360 mA do
+VDDSMPS a žádný vliv NRST. L5 i tantaly zůstávají studené a regulace přesto drží 1,19 V. **Vysvětluje to všechna
+dosavadní měření bez poškození čipu**; latch-up ani U10 k tomu potřeba nejsou. Nesoulad VCAPDSI ↔ VDD12DSI s DS
+(pozn. 3) trvá jako samostatný bod pro firmware (STATUS #423), s odběrem ale nesouvisí.
+Další malé kapacity na desce: C4 a C5 18 pF (zatěžovací kapacity krystalu RTC Y1; se 100 nF by LSE nenaběhl a firmware
+by se zastavil se 16 bliknutími), C20 470 pF (VDDCR ethernetového PHY U4). Při opravě ověřit i tyto pozice.
