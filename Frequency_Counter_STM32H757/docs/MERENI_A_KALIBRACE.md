@@ -3244,3 +3244,11 @@ Další: osadit R63, nahrát opravený firmware, power-cyklus.
 Závěr kroků 27–30: (1) vnitřní regulátor DSI musí zůstat zapnutý, napájí DSI PLL přes VCAPDSI (`ed4ba11`, L-0333);
 (2) šum displeje = signál **FMC_BA0** (U1 vývod 134 / PG4 → U2 vývod 20 a U3 vývod 20) — podezřelá montáž (studený spoj,
 zkrat se sousedem). Náhodné chyby místo čistého zrcadlení bank ukazují na plovoucí / nespolehlivý vstup, ne trvalou 0.
+
+| krok | co | výsledek |
+|---|---|---|
+| 31 | prozvonění BA0 (U1.134 – U2.20 – U3.20), sousedé | spoje OK, žádný zkrat; **na desce jsou nově osazeny OBA čipy U2 i U3** (dřív jen jeden) |
+| 32 | rozbor | U3 = SDNE1/SDCKE1 = PB6/PB5 bez pull-upu, firmware je nenastavoval → CS# a CKE čipu U3 plavaly |
+| 33 | firmware `c8101f7` (banka FMC 2 + detekce U3), power-cyklus | `sdram banks`: 8 bank (U2 + U3) **0 chyb**; `bgcheck` BEZE ZMĚNY; `sdramlog` OK; `status` „U3 osazen, 32 MB @D0000000“; displej bring-up OK |
+
+Závěr: šum displeje nezpůsoboval BA0 ani montáž, ale **plovoucí CS# druhého čipu SDRAM** (L-0334). Spoj BA0 je v pořádku.

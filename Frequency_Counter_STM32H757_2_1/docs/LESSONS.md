@@ -7083,3 +7083,20 @@ bitstream 0x0420 (ab_test/) + Si5356 CLK0/1 zpet na 100 MHz (REGMAP z HEAD). Ved
 - **Detekce:** `status` → `DSI: ... PLL zamek 0`; `dsi` → WISR.
 - **Commit:** ed4ba11
 - **Stav:** opraveno; ✅ HW (displej po power-cyklu)
+
+---
+
+## L-0334 — Osazená pozice bez obsluhy ve firmwaru: plovoucí chip-select druhé SDRAM rozbil první (v1.0.0 HW 2.1)
+- **Datum:** 2026-12-19
+- **Oblast:** FMC SDRAM (`fmc.c`), deska s pozicemi U2 (SDNE0) a U3 (SDNE1) na společné sběrnici
+- **Symptom:** pixelový šum v překreslovaných oblastech displeje; `bgcheck` „ZMĚNILO SE 120/120“, `sdramlog` „adresy se opakují“;
+  `membench` (banka 0) čistý. `sdram banks`: vadné vnitřní banky U2 s BA0 = 1. Vypadalo to na vadný spoj BA0 — ten byl v pořádku.
+- **Příčina:** na nové desce byl osazen i U3, jehož CS# (PB6) a CKE (PB5) firmware nenastavoval → vysoká impedance po resetu,
+  U3 náhodně reagoval na příkazy pro U2 a pral se o datovou sběrnici.
+- **Oprava:** `c8101f7` — banka FMC 2 se inicializuje vždy (CS# drží FMC v klidu), U3 se detekuje (`g_sdram2_state`, `status`).
+- **Pravidlo:** každý vývod, který vede na **osaditelnou** součástku na sdílené sběrnici (CS#, EN, CKE, RESET), musí mít
+  definovaný klidový stav ve firmwaru nebo pull na desce — i když firmware součástku nepoužívá. „Dnes neosazeno“ není stav.
+  Než obviníš spoj, zeptej se, co se na desce změnilo proti té, kde to fungovalo (tady: osazení druhého čipu).
+- **Detekce:** `sdram banks` (chyby závislé na bance/BA), `status` řádek `SDRAM:`.
+- **Commit:** c8101f7
+- **Stav:** opraveno; ✅ HW (power-cyklus)
