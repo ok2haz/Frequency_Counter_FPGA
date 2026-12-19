@@ -389,11 +389,14 @@
  * v U2 (`shist`) a kopie hlubokeho RAW 4 MB v U2 (`rawbuf`); rozdeleni sdram_map.h. Bez U3 beze zmeny proti v1.0.0. */
 /* v1.2.0 (2026-12-19) = ovladac USB-C FUSB302 (U11, fusb302.c): role podle CC (Rp -> zarizeni, Rd -> zdroj VBUS pres U13),
  * orientace CC1/CC2, hlidani /FLT (po 3 nadproudech jen zarizeni), UART `usbc`, radek USB-C ve `status`. Host USB = etapa 3. */
+/* v1.2.1 (2026-12-19) = oprava FUSB302: VBUSOK se cetl hned po zapnuti mericich bloku (neplatny), automat proto pri pripojenem
+ * PC zacal stridat role, odebral Rd a konzole USB CDC zmizela. Nove: PC se pozna podle Rp na CC (BC_LVL) i bez VBUS, odpojeni
+ * SINK az bez Rp i VBUS, vychozi rezim jen SINK (zdroj VBUS az po `usbc mode drp`). */
 #include "board_rev.h"
 #define FW_NAME          "gpsdo-ui"
 #define FW_VERSION_MAJOR 1
 #define FW_VERSION_MINOR 2
-#define FW_VERSION_PATCH 0
+#define FW_VERSION_PATCH 1
 /* retezec se ODVOZUJE z cisel (v0.39.1 hlasil "v0.39.0", protoze se zvysilo jen PATCH) */
 #define FW_VER_S_(x)     #x
 #define FW_VER_S(x)      FW_VER_S_(x)

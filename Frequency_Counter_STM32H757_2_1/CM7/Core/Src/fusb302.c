@@ -52,7 +52,12 @@
 #define MDAC_OPEN      MDAC_MV(1596u)  /* nad 1,6 V = otevreno (nic nepripojeno) */
 
 #define POLL_IDLE_MS   1000u           /* cteni stavu bez preruseni (pojistka, kdyby INT_N nefungoval) */
-#define SNK_VBUS_MS    1000u           /* po nalezeni Rp ceka na VBUS nejvys tolik */
+#define SNK_VBUS_MS    1000u           /* po nalezeni Rp ceka na VBUS tolik, pak plati Rp samo */
+#define VBUS_SETTLE_MS 10u             /* po zapnuti mericich bloku (POWER) neni VBUSOK hned platny */
+/* Vychozi rezim po startu: 1 = jen SINK (Rd drzeno trvale, VBUS se nezapina). DRP se zapina `usbc mode drp`.
+ * Duvod: zkouska 2026-12-19 - DRP stridani odpojilo PC a konzole USB CDC zmizela (VBUS se cetl drive, nez
+ * byl platny). Dokud neni zdroj overeny na HW, nesmi automat sahat na roli, ze ktere bezi konzole. */
+#define USBC_DEFAULT_SNK 1u
 #define COOL_MS        500u            /* po odpojeni zdroje: vybiti VBUS pred dalsim hledanim */
 #define FAULT_COOL_MS  2000u
 #define FAULT_LIMIT    3u              /* tolik nadproudu bez 60 s klidu -> zdroj zablokovan */
@@ -62,7 +67,7 @@ static usbc_event_t      s_ev[USBC_EV_N];
 static uint32_t          s_ev_n;
 static volatile uint8_t  s_req;
 static uint32_t          s_next_poll, s_next_probe, s_cool_ms, s_src_ok_ms;
-static uint8_t           s_fast, s_deb, s_bad, s_flt_run, s_flt_strikes, s_err_run, s_inited;
+static uint8_t           s_fast, s_deb, s_bad, s_flt_run, s_flt_strikes, s_err_run, s_inited, s_mode_user, s_novbus;
 
 /* ---------- pristup ke sbernici ---------- */
 static int bus_lock(void)
@@ -137,6 +142,15 @@ static int src_rd_present(uint8_t cc)
     return (ra == 1 && op == 0) ? 1 : 0;
 }
 
+/* Uroven BC_LVL na CCx pri drzenem Rd (0 = zadne Rp, 1 = vychozi USB, 2 = 1,5 A, 3 = 3,0 A). Nastavi SW0. */
+static uint8_t rp_bclvl(uint8_t cc)
+{
+    uint8_t t = 0;
+    (void)wr(R_SW0, (uint8_t)(SW0_PDWN1 | SW0_PDWN2 | SW0_MEAS(cc)));
+    osDelay(2);
+    return rd(0x40u, &t, 1) ? (uint8_t)(t & ST0_BCLVL) : 0u;
+}
+
 /* ---------- inicializace ---------- */
 static void probe_init(void)
 {
@@ -156,22 +170,27 @@ static void probe_init(void)
     (void)wr(R_MASKA, 0xBFu);                        /* ... a TOGDONE */
     (void)wr(R_MASKB, 0x01u);
     (void)wr(R_CTRL0, 0x04u);                        /* HOST_CUR = vychozi USB (80 uA), INT_MASK = 0 */
-    osDelay(2);
+    osDelay(VBUS_SETTLE_MS);
     s_err_run = 0u;
-    if (rd(0x40u, &st0, 1) && (st0 & ST0_VBUSOK)) {
-        /* VBUS uz je: protistrana je zdroj (PC). Bez stridani, jen zjistit orientaci podle BC_LVL na CC1/CC2. */
-        uint8_t b1 = 0, b2 = 0, t;
-        (void)wr(R_SW0, SW0_PDWN1 | SW0_PDWN2 | SW0_MEAS_CC1); osDelay(2);
-        if (rd(0x40u, &t, 1)) b1 = t & ST0_BCLVL;
-        (void)wr(R_SW0, SW0_PDWN1 | SW0_PDWN2 | SW0_MEAS_CC2); osDelay(2);
-        if (rd(0x40u, &t, 1)) b2 = t & ST0_BCLVL;
-        s.cc = (b1 == 0u && b2 == 0u) ? 0u : ((b2 > b1) ? 2u : 1u);
+    if (!s_mode_user) s.snk_only = USBC_DEFAULT_SNK;
+    const int vbus = rd(0x40u, &st0, 1) && (st0 & ST0_VBUSOK);
+    /* Rd zustava po resetu na obou CC, takze pripojene PC (Rp) je videt na BC_LVL i bez VBUS. */
+    const uint8_t b1 = rp_bclvl(1u), b2 = rp_bclvl(2u);
+    if (vbus || b1 != 0u || b2 != 0u) {
+        /* Protistrana je zdroj (PC): bez stridani, Rd drzet, orientace podle vyssi urovne. */
+        s.cc = (b1 == 0u && b2 == 0u) ? 1u : ((b2 > b1) ? 2u : 1u);
         s.rp = (s.cc == 2u) ? b2 : b1;
-        (void)wr(R_SW0, (uint8_t)(SW0_PDWN1 | SW0_PDWN2 | SW0_MEAS(s.cc ? s.cc : 1u)));
-        s.attach++;
-        set_state(USBC_ST_SNK);
-        ev(USBC_EV_INIT, 1u);
-        ev(USBC_EV_ATT_SNK, (uint8_t)(s.cc | (s.rp << 4)));
+        (void)wr(R_SW0, (uint8_t)(SW0_PDWN1 | SW0_PDWN2 | SW0_MEAS(s.cc)));
+        ev(USBC_EV_INIT, vbus ? 1u : 2u);
+        s_novbus = 0u;
+        if (vbus) {
+            s.attach++;
+            set_state(USBC_ST_SNK);
+            ev(USBC_EV_ATT_SNK, (uint8_t)(s.cc | (s.rp << 4)));
+        } else {
+            s_fast = 1u;
+            set_state(USBC_ST_SNK_WAIT);
+        }
     } else {
         ev(USBC_EV_INIT, 0u);
         start_toggle();
@@ -211,7 +230,7 @@ static void run(const uint8_t *b, uint32_t now)
             (void)wr(R_CTRL2, 0x00u);
             s.cc = (uint8_t)(togss - 4u);
             (void)wr(R_SW0, (uint8_t)(SW0_PDWN1 | SW0_PDWN2 | SW0_MEAS(s.cc)));
-            s_fast = 1u;
+            s_fast = 1u; s_novbus = 0u;
             set_state(USBC_ST_SNK_WAIT);
         } else if (togss == 7u) {                               /* Ra/Ra */
             (void)wr(R_CTRL2, 0x00u);
@@ -247,19 +266,24 @@ static void run(const uint8_t *b, uint32_t now)
         if ((uint32_t)(now - s_src_ok_ms) > 60000u) s_flt_strikes = 0u;
         break;
     case USBC_ST_SNK_WAIT:
-        if (s.vbus_ok) {
-            s.rp = st0 & ST0_BCLVL;
-            s.attach++; s_bad = 0u; s_fast = 0u;
+        /* Rp na CC rozhoduje; VBUS jen potvrzuje. Bez VBUS se po SNK_VBUS_MS prejde do SINK tez (udalost NOVBUS),
+         * aby chyba cteni VBUSOK nikdy nevedla ke stridani roli a odpojeni PC. */
+        s.rp = st0 & ST0_BCLVL;
+        if (s.rp == 0u) {                                       /* Rp zmizelo: nic pripojeno */
+            if (++s_bad >= 2u) { s_bad = 0u; start_toggle(); }
+            break;
+        }
+        s_bad = 0u;
+        if (s.vbus_ok || (uint32_t)(now - s.since_ms) > SNK_VBUS_MS) {
+            if (!s.vbus_ok && !s_novbus) { s_novbus = 1u; ev(USBC_EV_NOVBUS, s.cc); }
+            s.attach++; s_fast = 0u;
             ev(USBC_EV_ATT_SNK, (uint8_t)(s.cc | (s.rp << 4)));
             set_state(USBC_ST_SNK);
-        } else if ((uint32_t)(now - s.since_ms) > SNK_VBUS_MS) {
-            ev(USBC_EV_NOVBUS, s.cc);
-            start_toggle();
         }
         break;
     case USBC_ST_SNK:
         s.rp = st0 & ST0_BCLVL;
-        if (!s.vbus_ok) {                                       /* SINK se odpojuje podle VBUS */
+        if (s.rp == 0u && !s.vbus_ok) {                         /* SINK se odpojuje az bez Rp i bez VBUS */
             if (++s_bad >= 2u) { detach(0u); break; }
             s_fast = 1u;
         } else { s_bad = 0u; s_fast = 0u; }
@@ -300,8 +324,8 @@ void fusb302_tick(void)
 
     if (req != 0u) {
         s_req = 0u;
-        if (req == USBC_REQ_DRP) { s.snk_only = 0u; s.flt_lock = 0u; s_flt_strikes = 0u; }
-        if (req == USBC_REQ_SNK) s.snk_only = 1u;
+        if (req == USBC_REQ_DRP) { s.snk_only = 0u; s.flt_lock = 0u; s_flt_strikes = 0u; s_mode_user = 1u; }
+        if (req == USBC_REQ_SNK) { s.snk_only = 1u; s_mode_user = 1u; }
         if (bus_lock()) {
             if (req == USBC_REQ_RESET || !s_inited) probe_init();
             else if (s.state == USBC_ST_TOGGLE || s.state == USBC_ST_SRC_DEB) start_toggle();

@@ -55,7 +55,7 @@ typedef struct {
 /* Posledni udalosti (UART `usbc`), nejnovejsi posledni. */
 #define USBC_EV_N  8u
 typedef struct { uint32_t t_ms; uint8_t code, arg; } usbc_event_t;
-#define USBC_EV_INIT      1u   /* arg: 1 = pri startu uz VBUS (SINK bez stridani) */
+#define USBC_EV_INIT      1u   /* arg: 0 = nic, 1 = pri startu uz VBUS, 2 = Rp bez VBUS (obe bez stridani) */
 #define USBC_EV_ATT_SRC   2u   /* arg: CC */
 #define USBC_EV_ATT_SNK   3u   /* arg: CC | rp << 4 */
 #define USBC_EV_DETACH    4u   /* arg: predchozi stav */
