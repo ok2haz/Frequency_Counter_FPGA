@@ -7051,3 +7051,20 @@ bitstream 0x0420 (ab_test/) + Si5356 CLK0/1 zpet na 100 MHz (REGMAP z HEAD). Ved
 - **Detekce:** `status` → `CM4 CRASH: HardFault`, `addr2line -e CM4/Release/H757_LED_CM4.elf <PC>`.
 - **Commit:** (v0.45.55)
 - **Stav:** opraveno; ✅ HW po flashi
+
+---
+
+## L-0332 — Diagnostika poruchy, kterou jsem nikdy nespustil, sama nefungovala (v1.0.0 HW 2.1 / v0.45.55)
+- **Datum:** 2026-12-19
+- **Oblast:** boot diagnostika `bootled.c`, `Error_Handler`
+- **Symptom:** deska STM rev. 2.1 s neosazeným R63 (X1 25 MHz bez povolení výstupu) po nahrání firmwaru: černý displej,
+  ticho, LED1 nebliká, žádný reset. SWD: PC v `blink_pattern`, `s_step` = 15 (HSE), `DWT_CTRL` = 0, `RCC_AHB4ENR` = 0.
+- **Příčina:** `Error_Handler` při prvním selhání volá `bootled_fail_n(5)` a pak reset. Ta funkce na rozdíl od `bootled_fail()`
+  nezapínala takt GPIOG/GPIOH ani čítač DWT. Při selhání v `SystemClock_Config` (před `MX_GPIO_Init`) čekal první `delay`
+  navždy. Cesta „HSE selže“ se od L-0063 nikdy neprovedla, deska 2.0 má HSE v pořádku.
+- **Oprava:** `bootled_fail_n` inicializuje GPIO a DWT stejně jako `bootled_fail`, mezi vzory 800 ms. Oba projekty.
+- **Pravidlo:** diagnostiku poruchy spusť aspoň jednou proti skutečné poruše (nebo injektoru), než ji prohlásíš za hotovou.
+  Dvě funkce téhož účelu (`_fail` / `_fail_n`) musí mít stejné předpoklady, nejlépe sdílenou inicializaci.
+- **Detekce:** při bring-upu nové desky bez taktu: LED1 musí blikat 15× a pípák pípat; SWD `0x240008AC` (s_step).
+- **Commit:** 361eac5
+- **Stav:** opraveno; ⬜ neověřeno na HW

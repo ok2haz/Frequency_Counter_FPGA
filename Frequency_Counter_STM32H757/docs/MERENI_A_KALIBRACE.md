@@ -3213,3 +3213,16 @@ by se zastavil se 16 bliknutími), C20 470 pF (VDDCR ethernetového PHY U4). Př
 **Výsledek oživení:** příčina = chyba osazení C38 (100 nF místo 220 pF). Po výměně odběr 25 mA, čip studený, SWD, flash,
 RAM a výchozí stav PWR/RCC v pořádku. Zbývá (nepovinné) průběh spínacího uzlu na C38 osciloskopem a nahrání firmwaru
 (rozdíly pinů rev. 2.1 → STATUS #423).
+
+**Krok 20–21 (2026-12-19) — první firmware v1.0.0 HW 2.1** (projekt `Frequency_Counter_STM32H757_2_1`, `eece534`):
+
+| krok | co | výsledek |
+|---|---|---|
+| 20 | nahrání CM7 + CM4 přes SWD pod resetem, ověření | obě banky „Download verified successfully“ |
+| 20 | power-cyklus | černý displej, ticho, LED1 nebliká; virtuální COM port se neobjevil (USB-C zatím nepřipojeno) |
+| 21 | SWD bez resetu (HOTPLUG) | jde, 3,26 V; PC v `blink_pattern`, `s_step` = 15 (= HSE), `uwTick` stojí na 101 ms, `RCC_CR` = 0x0005C025 (HSEON+HSEBYP, **HSERDY = 0**), `DWT_CTRL` = 0, `RCC_AHB4ENR` = 0 |
+| 21 | X1 (25 MHz) osciloskopem | **nekmitá — R63 (0R, Tri-State/povolení X1 na +3V3) zatím neosazen** |
+
+Závěr: firmware správně odmítl start bez HSE (politika L-0063), ale signalizace mlčela — chyba `bootled_fail_n` (bez taktu
+GPIO a DWT čekal první `delay` navždy), opraveno `361eac5`, L-0332. HOTPLUG s nahraným firmwarem funguje (na prázdném čipu ne).
+Další: osadit R63, nahrát opravený firmware, power-cyklus.
