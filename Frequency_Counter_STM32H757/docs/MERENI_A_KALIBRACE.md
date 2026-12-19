@@ -3226,3 +3226,21 @@ RAM a výchozí stav PWR/RCC v pořádku. Zbývá (nepovinné) průběh spínac�
 Závěr: firmware správně odmítl start bez HSE (politika L-0063), ale signalizace mlčela — chyba `bootled_fail_n` (bez taktu
 GPIO a DWT čekal první `delay` navždy), opraveno `361eac5`, L-0332. HOTPLUG s nahraným firmwarem funguje (na prázdném čipu ne).
 Další: osadit R63, nahrát opravený firmware, power-cyklus.
+
+**Krok 22–30 (2026-12-19):**
+
+| krok | co | výsledek |
+|---|---|---|
+| 22 | opravený `bootled_fail_n`, R63 stále chybí | LED1 + pípák 15× v dávkách → signalizace HSE ✅ na HW (L-0332) |
+| 23–24 | R63 osazen | stále krok 15; X1 vývod 1 i 4 = 3,3 V, vývod 3 nekmitá, DC ~1,5 V (Hi-Z, předpětí z LAN8742A přes R6 — HYPOTÉZA) |
+| 25 | **X1 přepájen** | 25 MHz přítomen, firmware naběhl, odběr 100–120 mA @ 12 V, COM4 (USB-C) |
+| 26 | `status`, `scanner`, `selftest` | CM4 alive, ETH PHY OK, SYSCLK 480 MHz, CPU 43 %; I2C4: **0x24 FUSB302**, 0x38, 0x45, 0x48; SELFTEST 16/16 PASS; VBAT chybí (1,29 V), FPGA a DAC nepřipojeny |
+| 26 | displej | černý, bring-up krok 14: `tc358762: write 0x0210 FAILED (3)` |
+| 27 | `dsi` | regulátor VYP → **WISR.PLLLS = 0** (PLL DSI nezamčen); `dsi reg on` → RRS = 1, PLLLS = 1, `panel` projde, obraz OK (po `panel` posun ~10 px a čárky — vedlejší efekt restartu DSI za běhu LTDC) |
+| 28 | firmware s regulátorem ZAP od startu, power-cyklus | displej naběhne sám, bez posunu; **pixelový šum v překreslovaných oblastech** |
+| 29 | `bgcheck` / `membench` / `sdramlog` | bg_cache (0xC0840000) ZMĚNILO SE 120/120; membench (0xC0400000) 0 chyb, retence 0; sdramlog „adresy se opakují po 8 kB“ |
+| 30 | `sdram banks` | banka 0 a 2: 0 chyb; **banka 1: 11 551 / 17 120, banka 3: 40 567 / 42 209 chybných slov** → vadné banky s **BA0 = 1**; PG4 (FMC_BA0) přes SWD: AF12, very high, bez pull — konfigurace OK |
+
+Závěr kroků 27–30: (1) vnitřní regulátor DSI musí zůstat zapnutý, napájí DSI PLL přes VCAPDSI (`ed4ba11`, L-0333);
+(2) šum displeje = signál **FMC_BA0** (U1 vývod 134 / PG4 → U2 vývod 20 a U3 vývod 20) — podezřelá montáž (studený spoj,
+zkrat se sousedem). Náhodné chyby místo čistého zrcadlení bank ukazují na plovoucí / nespolehlivý vstup, ne trvalou 0.

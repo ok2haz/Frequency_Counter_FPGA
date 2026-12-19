@@ -7068,3 +7068,18 @@ bitstream 0x0420 (ab_test/) + Si5356 CLK0/1 zpet na 100 MHz (REGMAP z HEAD). Ved
 - **Detekce:** při bring-upu nové desky bez taktu: LED1 musí blikat 15× a pípák pípat; SWD `0x240008AC` (s_step).
 - **Commit:** 361eac5
 - **Stav:** opraveno; ⬜ neověřeno na HW
+
+---
+
+## L-0333 — Vnitřní regulátor DSI napájí DSI PLL; vnější VDD12DSI ho nenahradí (v1.0.0 HW 2.1)
+- **Datum:** 2026-12-19
+- **Oblast:** DSI (`dsihost.c`), napájení PHY na desce rev. 2.1 (U10 → VDD12DSI, VCAPDSI jen kondenzátory)
+- **Symptom:** černý displej, bring-up krok 14: první zápis do TC358762 (`0x0210`) timeout.
+- **Příčina:** firmware v1.0.0 po `HAL_DSI_Init` vypnul vnitřní regulátor (REGEN = 0) s odůvodněním „VDD12DSI napájí U10“.
+  Měření: s REGEN = 0 PLL DSI ztratí zámek (WISR.PLLLS = 0). PLL napájí regulátor přes VCAPDSI; U10 napájí jen PHY.
+- **Oprava:** regulátor zůstává zapnutý (`ed4ba11`); `status` řádek DSI hlásí i zámek PLL, UART `dsi [reg on|off]`.
+- **Pravidlo:** úpravu napájení periferie podle výkladu datasheetu ověř stavovým bitem (zámek PLL, RRS) dřív, než ji prohlásíš
+  za hotovou; „přeloženo“ nic neříká o tom, jestli běží PLL.
+- **Detekce:** `status` → `DSI: ... PLL zamek 0`; `dsi` → WISR.
+- **Commit:** ed4ba11
+- **Stav:** opraveno; ✅ HW (displej po power-cyklu)
