@@ -3138,3 +3138,16 @@ VDD + 300 mV. VDDA přichází až po PG z U8, ostatní jsou na +3V3 → splněn
 **Stav po kroku 10:** celý příkon navíc jde přes SMPS do domény VDDLDO/VCAP (jádro), bez zkratu za studena, NRST na něj
 nemá vliv. Odpovídá to **latch-upu nebo poškození obvodu v doméně jádra** uvnitř čipu. HYPOTÉZA: vadný nebo poškozený kus
 (teplo při pájení, ESD, padělek). Návrh desky chybu nevykazuje. Pokračuje se pokusem o připojení SWD pod resetem (krok 11).
+
+| Krok | Co | Naměřeno | Závěr |
+|---|---|---|---|
+| 11 | `STM32_Programmer_CLI -c port=SWD mode=UR reset=HWrst freq=100` (ST-LINK/V2 FW V2J49S7 na J1) | „Voltage: 0.23V“, „Unable to get core ID“ | **neplatný pokus** — deska už byla vypnutá (zapnutí jen na pár sekund, koordinace s pokusem nevyšla) |
+| 12 | napětí J1.1 (VTref) proti J1.3 (GND) | 3 V | konektor SWD napájený |
+| 13 | skript `swd_wait.sh` (opakuje připojení UR každé ~0,5 s, max. 90 s; deska zapnuta ≤ 10 s) | pokus 19: **Voltage 3,25 V, Device ID 0x450, Revision ID Rev V, Flash 2 MB, BL 0x91**; option bytes: **RDP 0xAA (Level 0)**, BOR_LEV 0, IWDG1/2_SW 1, SECURITY 0, BCM4 1, BCM7 1, SWAP_BANK 0, IO_HSLV 0, BOOT_CM7_ADD0 0x0800, BOOT_CM4_ADD0 0x0810, PCROP/secure oblasti prázdné, žádná ochrana zápisu | **čip žije, ladicí port a doména D3 fungují**, výrobní option bytes = nový originální kus (žádné známky předchozího použití). Dřívější „SWD neodpovídá“ bylo bez připojení pod resetem / s nevhodným načasováním. |
+
+**Srovnání napájení jádra rev. 2.0 ↔ 2.1 (rozložení desek):** SMPS (L5, C90, C92, C38, C13, C35, FB5, C14) je
+**na milimetr stejné**. Jediný rozdíl: VCAP rev. 2.0 = 3 × 4,7 µF (C9 u vývodu 199, C10 u 152, **C11 u 89**),
+rev. 2.1 = 2 × 2,2 µF (C9, C10), **C11 chybí** → vývod 89 má nejbližší kondenzátor ~6 cm daleko po cestě 0,2 mm
+ve vrstvě In1 (prokov u vývodu 89 na (114,1; 137,5) zůstal). DS12930 tab. 15 přitom 2 × 2,2 µF povoluje.
+HYPOTÉZY k ověření: (a) nestabilita SMPS (kmitání není na DC multimetru vidět; zahřívá spínače v čipu, L5 a tantaly),
+(b) poškozený čip (pájení, ESD) — teplo v doméně jádra bez zkratu za studena.
