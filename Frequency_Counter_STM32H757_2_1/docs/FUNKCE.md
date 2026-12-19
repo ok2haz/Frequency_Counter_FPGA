@@ -34,6 +34,7 @@
 | **Rotační encoder + tlačítko** (TIM1, PC13) | plnohodnotné ovládání vedle dotyku | ✅ |
 | **Beeper** (PH9) | alarmy, boot melodie, POST diagnostika | ✅ |
 | **SDRAM 32 MB**, **W25Q512JV 64 MB** (QSPI), **SD karta** (SDMMC1, 4 bit) | framebuffery a cache / trvalé nastavení a datalog / export | ✅ |
+| **Druhý čip SDRAM U3** (32 MB, SDNE1/SDCKE1 = PB6/PB5, 0xD0000000; rev. 2.1) | detekce při startu, při osazení MPU oblast 4 + úložiště podle `sdram_map.h` (v1.1.0) | ✅ (rev. 2.1; port rev. 2.0 🟡) |
 | **Ethernet LAN8742A** (CM4) | web, SCPI TCP 5025, DHCP, mDNS | ✅ |
 | **USB CDC** | konzole (příkazy, SCPI), screenshot | ✅ |
 | **Vstupní modul** (relé, MCP4728 práh, ÷10, 200 MHz/1,1 GHz) | dvoukanálový vstup DC–200 MHz | ⬜ (schéma/zadání, nic neběží) |
@@ -111,7 +112,10 @@
 | Funkce | Stav | Poznámka |
 |---|---|---|
 | **Datalog** ve W25Q (32 B / 10 s, ~80 dní, přežije reset) vč. kódu DAC | ✅ | okno Datalog, `datalog` |
-| **SDRAM log** `.measlog` (surová měření, ~18 h, epochy) | ✅ | `sdramlog`, web `/api/raw` |
+| **SDRAM log** `.measlog` (surová měření, ~18 h, epochy; s U3 16 MB ~36 h) | ✅ | `sdramlog`, web `/api/raw` |
+| **Kruh segmentů v3** (každý záznam 25 ms, oba kanály, 16 MB v U3, ~1,8 h) | 🟡 v1.1.0 (emulátor ✅, FPGA ⬜) | `seglog [dump N]` |
+| **Historie GPSDO po 1 s** (chyba periody, kód DAC, stav; 4 MB, ~3 dny; jen s U3) | 🟡 v1.1.0 (emulátor ✅, FPGA ⬜) | `shist [dump N]` |
+| **Kopie hlubokého RAW** (až 699 050 značek, 4 MB; jen s U3) | 🟡 v1.1.0 (⬜ HW) | `fpga raw a\|b deep N`, `rawbuf [dump N]` |
 | Export CSV na SD (`GPSDO.CSV`, zrcadlo `GPSDOLOG.CSV` s rotací při změně formátu) | 🟡 | okno SD KARTA |
 | PC logger `tools/gpsdo_log.ps1` (CSV + stab.jsonl + události), `raw_fetch.py` | ✅ | `analyze_gpsdo_log.py`, `cov312.py` |
 | Screenshot (BMP na SD / přes CDC) | ✅ | `screenshot sd` |

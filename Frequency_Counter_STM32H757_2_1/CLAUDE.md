@@ -9,8 +9,13 @@
 > projekty v CubeIDE `H757_21_CM7` / `H757_21_CM4`). Vznikl kopií souborů z gitu projektu desky rev. 2.0
 > (`../Frequency_Counter_STM32H757`, v0.45.55); dokumentace v `docs/` je převzatá a popisuje historii obou desek.
 > Rozdíly rev. 2.1 jsou soustředěné v `CM7/Core/Inc/board_rev.h` (`HW_REV_STM` 21): detekce SD na PI10, VBAT bez diody,
-> vnitřní regulátor DSI vypnutý (VDD12DSI z U10), USB-C (PI3/PI8/PI0, FUSB302 U11 + TPS2065C U13). Oživení desky:
+> vnitřní regulátor DSI **zapnutý** (napájí DSI PLL přes VCAPDSI, L-0333; VDD12DSI z U10), USB-C (PI3/PI8/PI0,
+> FUSB302 U11 + TPS2065C U13). Oživení desky:
 > `docs/MERENI_A_KALIBRACE.md` „Oživení desky STM rev. 2.1“, TODO STATUS #423 a #424 v `../STATUS.md`.
+> 🔑 **Druhý čip SDRAM U3** (SDNE1/SDCKE1 = PB6/PB5, 0xD0000000) se detekuje při startu (`fmc.c`, `g_sdram2_state`,
+> `status` řádek SDRAM) a jen při osazení se využije podle **`CM7/Core/Inc/sdram_map.h`** (v1.1.0): MPU oblast 4, okenní
+> log 16 MB v U3, kruh segmentů v3 16 MB v U3 (`seglog`), historie GPSDO po 1 s 4 MB a kopie hlubokého RAW 4 MB v U2
+> `.measlog` (`shist`, `rawbuf`). Bez U3 platí rozložení rev. 2.0. Plovoucí CS# U3 kazil banky U2 s BA0 = 1 (L-0334).
 > ⚠️ Makefily `CM?/Release` jsou převzaté a ručně přesměrované na tento adresář; po prvním otevření v IDE je IDE vyrobí
 > znovu (Close → Open Project, pak Build).
 

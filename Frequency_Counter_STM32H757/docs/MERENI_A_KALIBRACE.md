@@ -3252,3 +3252,14 @@ zkrat se sousedem). Náhodné chyby místo čistého zrcadlení bank ukazují na
 | 33 | firmware `c8101f7` (banka FMC 2 + detekce U3), power-cyklus | `sdram banks`: 8 bank (U2 + U3) **0 chyb**; `bgcheck` BEZE ZMĚNY; `sdramlog` OK; `status` „U3 osazen, 32 MB @D0000000“; displej bring-up OK |
 
 Závěr: šum displeje nezpůsoboval BA0 ani montáž, ale **plovoucí CS# druhého čipu SDRAM** (L-0334). Spoj BA0 je v pořádku.
+
+
+**Krok 34–35 (2026-12-19) — využití U3, firmware v1.1.0 (`92d5159`):**
+
+| krok | co | výsledek |
+|---|---|---|
+| 34 | `sdram banks` s MPU oblastí 4 (U3 cacheovatelný) | 8 bank (U2 + U3) 0 chyb; během příkazu 8–18 podtečení LTDC (příkaz vytěžuje sdílenou sběrnici FMC, ani ustupování po 32 kB je neodstranilo), za běžného chodu 0 |
+| 35 | v1.1.0 (CM7 + CM4), **power-cyklus** | displej OK; `status`: U3 osazen, `sdramlog` 0/524 288 (16 MB v U3), `seglog` 0/524 288, `shist` 0/262 144, `rawbuf` 699 050; `bgcheck` BEZE ZMĚNY; LTDC 0/290; selftest 16/16; CM4 SCPI/HTTP PASS |
+| 35 | emulátor `fpgasim v3 on 10000000 10000000` | `seglog` přibývá 40 záznamů/s (A + B; B s N = 0, kanál nezvolen), `shist` 1 záznam/s; kód DAC po prvním kroku FLL 0 → 21 726,86 (= 836 ppb / 3,85·10⁻¹¹), chyba periody −850 → −150 ns |
+
+Bez desky FPGA nejde ověřit `rawbuf` (hluboký RAW jen se skutečnou FPGA v3) ani skutečná data v `seglog`/`shist` — ⬜.
