@@ -3191,3 +3191,15 @@ dosavadní měření bez poškození čipu**; latch-up ani U10 k tomu potřeba n
 (pozn. 3) trvá jako samostatný bod pro firmware (STATUS #423), s odběrem ale nesouvisí.
 Další malé kapacity na desce: C4 a C5 18 pF (zatěžovací kapacity krystalu RTC Y1; se 100 nF by LSE nenaběhl a firmware
 by se zastavil se 16 bliknutími), C20 470 pF (VDDCR ethernetového PHY U4). Při opravě ověřit i tyto pozice.
+
+**Posouzení možného poškození (odhad, ne měření):**
+- Nejvíc namáhaný je **výkonový stupeň SMPS v čipu**. Každé sepnutí nabíjelo nebo vybíjelo 100 nF přes spínač s RDSON
+  ~0,1 Ω a parazitní indukčnost smyčky v jednotkách nH. Proudové špičky tak byly řádově jednotky až desítky A na nanosekundy;
+  vnější součástky jsou dimenzované na ISAT 1,7 A. K tomu ~1 W ztrát soustředěných na malé ploše čipu.
+- Průměrná teplota čipu: ΘJA LQFP208 = 42,4 °C/W (DS12930 tab. 133), 1,2 W → ~+50 °C nad okolí, tj. ~70–75 °C, pod TJ max
+  125 °C (tab. 12). Lokálně ve spínačích víc, kolik, nevíme.
+- Jádro, LDO, flash a periferie zůstaly na jmenovitých napětích (VDDLDO 1,19 V, VCAP 1,01 V, zvlnění 15–40 mV). SWD
+  přečetl ID, revizi a option bytes z flash.
+- Vnější obvody: L5, tantaly a FB5 studené; +3V3 (U8 LMR33630A, 3 A) dodával ~0,36 A navíc, v mezích.
+- Ověření po výměně C38: odběr ze 12 V zpět na ~20–30 mA, čip studený, spínací uzel pravidelně 2,4 MHz se střídou ~36 %,
+  SWD i bez připojení pod resetem. Skryté snížení životnosti spínačů SMPS měřením vyloučit nejde.
