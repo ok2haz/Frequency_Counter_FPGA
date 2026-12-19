@@ -3087,3 +3087,39 @@ HTTP ok 14 135 / 503 2 856 (odmítnutá spojení při přetížení ve stejném 
 SCPI 14 219 / 27. Datalog `err` 0, GPS fronta 0 B, 1PPS díry 0, heap 19 312 B beze změny, LTDC podtečení +456
 (load membenche). Jednou `FPGA CRC err 0 -> 1` (INFO, za 30 min v0.45.52 bylo 0 — sledovat).
 Log: `scratchpad/fw/soak_v05453.log`.
+
+## 2026-12-18/19 — Oživení desky STM rev. 2.1: CPU po osazení hřeje, SWD neodpovídá (STATUS #423)
+
+**Deska:** STM rev. 2.1 (KiCad `STM32H747BIT_2.1/`, Gerbery `Gerber_1_0/` z 2026-11-16 20:09), osazená 2026-12-18,
+CPU **STM32H757BIT6** osazen jako poslední, prázdný (bez firmwaru). Orientace vývodu 1 ověřena, bez můstků (mikroskop).
+**Zdroj:** laboratorní, 12,02 V na svorkách, proudová pojistka 350 mA (nižší limit nestačí na náběhovou špičku).
+Měřeno multimetrem, deska vždy zapnutá jen na dobu měření.
+
+| Krok | Co | Naměřeno | Závěr |
+|---|---|---|---|
+| — | odběr z 12 V **bez CPU** | 20 mA; +5V, +3V3 a 1,2 V (U10, VDD12DSI) jmenovité | deska bez CPU v pořádku |
+| 1 | odběr z 12 V **s CPU** | **136 mA** (dřívější odečet 120 mA); CPU hřeje, nejvíc roh u vývodu ~51 (odhad místa hrubý) | +116 mA na 12 V ≈ 1,2 W navíc |
+| 2 | 12 V na J11 (PWR_IN) pod zátěží | 12,00 V | vstup bez úbytku |
+| 3 | +5V (anoda D5) / +3V3 (anoda D6) / +3V3 na C48 u CPU | 5,033 V / 3,327 V / 3,326 V | větve se nepropadají |
+| 4 | úbytek na FB6 (+5V → U12 → VDDA) | < 0,05 mV | VDDA (U12) proud nebere |
+| 5 | úbytek na FB5 (+3V3 → VDDSMPS, vývod 20) | **12,7 mV** | do SMPS jádra teče proud; kolik mA, záleží na odporu FB5 (typ perly ve schématu neuveden) |
+| 6 | VDDLDO (C90, C92) / VCAP (C10) | 1,194 V / 1,194 V / 1,011 V | odpovídá výchozímu stavu prázdného čipu (RM0399 tab. 32, obr. 23: SMPS 1,2 V, VCORE VOS3 1,0 V) — SMPS i LDO regulují. (První odečet C90 = 1,974 V byl chybný, opraveno uživatelem.) |
+| 7 | NRST (C7); proud při NRST zkratovaném na GND | 3,324 V; **proud se nezmění** | čip není v resetu; odběr nebere běžící kód → **statická vada** |
+| 8 | U10 (LDO 1,2 V pro VDD12DSI) / C28 | studený / 1,201 V | větev DSI proud nebere |
+
+**Kontrola návrhu (z `STM32H747BIT.kicad_pcb` rev. 2.1, pady U1, a netlistu ze schématu):**
+- Napájecí vývody U1 jsou zapojené **shodně s rev. 2.0** (funkční deska se stejným čipem): VDD → +3V3, VSS → GND,
+  VDDSMPS (20) přes FB5 z +3V3 (C13 10u, C35 100n), VLXSMPS (19) → L5 2u2 → VDDLDO (21, 91, 154, 202; C90, C92 10u,
+  C14, C54, C61, C76), VCAP (89, 152, 199; C9 + C10 2u2), PDR_ON (201) R9 10k na +3V3, BOOT0 (194) R8 10k na GND,
+  NRST (37) R50 10k + C7, VDDA (44) z U12 TPS7A2433 (EN = PG U8) + D8 do +3V3, VDD33_USB/VDD50_USB na +3V3.
+- Rozdíly proti rev. 2.0: VBAT přímo na BT1 (bez D3), VDD12DSI (120, 126) z U10 TPS7A2412, VCAPDSI (119) jen C26 + C101
+  (RM0399 obr. 28 = povolená varianta s externím napájením PHY), signálové piny viz STATUS #423.
+- C26, C101 bez napětí = VCAPDSI, regulátor DSI je u prázdného čipu vypnutý → v pořádku.
+- SWD konektor J1 (10pin Cortex): 1 = +3V3, 2 = PA13 (SWDIO), 4 = PA14 (SWCLK), 6 = PB3, 8 = PA15, 10 = NRST → správně.
+- `kicad-cli pcb drc --refill-zones`: **0 nepropojených položek**. Bez přelití zón 499 nepropojených padů (jen GND) —
+  uložené přelití zón v souboru je zastaralé; Gerbery jsou z 20:09, soubor desky uložen 21:32 téhož dne.
+  HYPOTÉZA k ověření: Gerbery mají vylité zóny (deska bez CPU funguje, GND je tedy propojená).
+
+**Stav:** napájení čipu podle návrhu v pořádku, vnitřní regulace jádra funguje, proud navíc (≈ 1,2 W) neteče přes VDDA
+ani DSI 1,2 V a nezmizí v resetu. Zbývá rozhodnout mezi cestou přes SMPS (FB5) a přímo přes vývody VDD (kruh I/O).
+HYPOTÉZA: poškozený čip (pájení, ESD) nebo vadný/padělaný kus; pokračuje se krokem 9.
