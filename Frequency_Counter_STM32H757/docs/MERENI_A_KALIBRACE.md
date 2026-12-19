@@ -3151,3 +3151,15 @@ rev. 2.1 = 2 × 2,2 µF (C9, C10), **C11 chybí** → vývod 89 má nejbližší
 ve vrstvě In1 (prokov u vývodu 89 na (114,1; 137,5) zůstal). DS12930 tab. 15 přitom 2 × 2,2 µF povoluje.
 HYPOTÉZY k ověření: (a) nestabilita SMPS (kmitání není na DC multimetru vidět; zahřívá spínače v čipu, L5 a tantaly),
 (b) poškozený čip (pájení, ESD) — teplo v doméně jádra bez zkratu za studena.
+
+| Krok | Co | Naměřeno | Závěr |
+|---|---|---|---|
+| 14 | osciloskop: zvlnění VDDLDO na C90; dotykem L5, C90, C92 | ≈ 40 mV; L5 ani tantaly se nehřejí | běžné spínací zvlnění, **SMPS nekmitá** — hypotéza (a) vyloučena |
+| 15 | osciloskop: zvlnění VCAP na C10 a přímo na vývodu 89 (bez místního kondenzátoru) | ≈ 15 mV na obou | **LDO jádra stabilní**, chybějící C11 nevadí |
+
+**Stav po kroku 15:** SMPS i LDO pracují správně a stabilně. Doména jádra (VCAP 1,01 V) odebírá ≈ 0,8 A bez kmitání,
+bez zkratu za studena a nezávisle na NRST. Ladicí port a doména D3 přitom fungují. Odpovídá to **latch-upu** (parazitní
+tyristor drží, dokud se neodpojí napájení; může se spouštět při každém náběhu) **nebo trvalému poškození** části jádra.
+Jediná odchylka návrhu od DS12930 je napájení DSI: VDD12DSI z U10 a VCAPDSI nespojené s VDD12DSI (pozn. 3 k obr. 21).
+U10 při náběhu dá 1,2 V do domény PHY dřív, než SMPS a LDO zvednou VCORE. HYPOTÉZA: spouštěč latch-upu. Ověření: odpájet U10
+(rev. 2.0 měla místo toho JP3 = VCAPDSI ↔ VDD12DSI, napájení PHY vnitřním regulátorem) a změřit odběr.
