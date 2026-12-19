@@ -251,6 +251,27 @@ static uint8_t fmc_sdram2_detect(void)
   }
   return SDRAM2_PRESENT;
 }
+/* MPU oblast 4 pro U3 (0xD0000000, 32 MB): Normal, WBWA, bez spousteni -- stejne atributy jako oblast 3 (`.measlog`).
+ * Nastavuje se AZ po uspesne detekci: bez cipu zustava vychozi mapa (Device), aby spekulativni cteni Cortex-M7
+ * nesahalo do prazdne banky FMC. Bezi pred schedulerem, kratke vypnuti MPU nikomu nevadi. */
+static void fmc_sdram2_mpu(void)
+{
+  MPU_Region_InitTypeDef r = {0};
+  HAL_MPU_Disable();
+  r.Enable           = MPU_REGION_ENABLE;
+  r.Number           = MPU_REGION_NUMBER4;
+  r.BaseAddress      = SDRAM2_BASE;
+  r.Size             = MPU_REGION_SIZE_32MB;
+  r.SubRegionDisable = 0x00;
+  r.TypeExtField     = MPU_TEX_LEVEL1;
+  r.AccessPermission = MPU_REGION_FULL_ACCESS;
+  r.DisableExec      = MPU_INSTRUCTION_ACCESS_DISABLE;
+  r.IsShareable      = MPU_ACCESS_NOT_SHAREABLE;
+  r.IsCacheable      = MPU_ACCESS_CACHEABLE;
+  r.IsBufferable     = MPU_ACCESS_BUFFERABLE;
+  HAL_MPU_ConfigRegion(&r);
+  HAL_MPU_Enable(MPU_PRIVILEGED_DEFAULT);
+}
 /* USER CODE END 0 */
 
 SDRAM_HandleTypeDef hsdram1;
@@ -357,6 +378,7 @@ void MX_FMC_Init(void)
   g_fmc_init_fail = fmc_sdram_init_sequence();
   if (g_sdram2_state != SDRAM2_INIT_FAIL)
     g_sdram2_state = g_fmc_init_fail ? SDRAM2_INIT_FAIL : fmc_sdram2_detect();
+  if (g_sdram2_state == SDRAM2_PRESENT) fmc_sdram2_mpu();   /* U3 cacheovatelny (sdram_map.h) */
 
   /* 🔴🔴 NOSNE ZDRZENI — NEODSTRANOVAT. Zmereno na HW 2026-09-25 (F-0152).
    *

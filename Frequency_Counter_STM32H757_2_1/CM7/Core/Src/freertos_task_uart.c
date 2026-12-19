@@ -61,6 +61,7 @@
 #include "gpsdo.h"       /* UART "gpsdo" — smycka GPSDO (STATUS #305) */
 #include "errlog.h"      /* trvaly zaznamnik chyb ve W25Q */
 #include "fmc.h"         /* fmc_sdram_init_sequence, g_fmc_init_fail — diagnostika SDRAM */
+#include "sdram_map.h"   /* rozdeleni SDRAM s U3: seglog / shist / rawbuf */
 #include "ipc_shared.h"     /* UART "scpi ipc" — SCPI nad IPC snapshotem (#25) */
 
 /* ── Lokální makra (jen pro tento task) ────────────────────────────────── */
@@ -687,6 +688,24 @@ static void uart_ab_show(uint32_t n, int pw)
 	}
 	if (ei.pair == FPGA_EVP_OFF) printf("  fpga ab on|off|<n>  fpga pw on|cal|off|<n>\n");
 }
+/* Cele cislo bez znamenka do 64 bitu jako text (newlib-nano neumi %llu); pro `seglog dump`. */
+static void seg_u64(char *b, size_t n, uint64_t v)
+{
+	char tmp[24]; int k = 0;
+	do { tmp[k++] = (char)('0' + (int)(v % 10u)); v /= 10u; } while (v != 0u && k < (int)sizeof tmp);
+	size_t j = 0;
+	while (k > 0 && j + 1u < n) b[j++] = tmp[--k];
+	b[j] = '\0';
+}
+
+/* Hluboky RAW: kazda znacka do kopie v SDRAM (jen s U3, sdram_map.h); ctx != NULL = navic vypis (`dump`). */
+static void uart_raw_cb(void *ctx, uint32_t i, uint64_t mark_ps, double d_ps);
+static void uart_raw_store_cb(void *ctx, uint32_t i, uint64_t mark_ps, double d_ps)
+{
+	raw_buf_add(mark_ps);
+	if (ctx != NULL) uart_raw_cb(NULL, i, mark_ps, d_ps);
+}
+
 static void uart_raw_cb(void *ctx, uint32_t i, uint64_t mark_ps, double d_ps)
 {
 	(void)ctx;
@@ -1544,11 +1563,18 @@ void UartTask_run(void *argument)
 			  		volatile uint32_t *m = (volatile uint32_t *)base[b];
 			  		for (int pass = 0; pass < 2; pass++) {
 			  			const uint32_t inv = pass ? 0xFFFFFFFFu : 0u;
-			  			for (uint32_t i = 0; i < nw; i++) m[i] = (base[b] + 4u * i) ^ inv;
-			  			SCB_CleanInvalidateDCache_by_Addr((void *)base[b], (int32_t)(nw * 4u));
+			  			for (uint32_t i = 0; i < nw; i++) {
+			  				m[i] = (base[b] + 4u * i) ^ inv;
+			  				if ((i & 0x1FFFu) == 0x1FFFu) osDelay(1);   /* po 32 kB ustoupit: sbernici FMC sdili LTDC */
+			  			}
+			  			for (uint32_t o = 0; o < nw * 4u; o += 32768u) {   /* po 32 kB, jinak naraz zahlti FMC (LTDC) */
+			  				SCB_CleanInvalidateDCache_by_Addr((void *)(base[b] + o), 32768);
+			  				osDelay(1);
+			  			}
 			  			uint32_t err = 0, orx = 0, fa = 0, fg = 0, fw = 0, rows = 0, lastrow = 0xFFFFFFFFu;
 			  			for (uint32_t i = 0; i < nw; i++) {
 			  				const uint32_t want = (base[b] + 4u * i) ^ inv, got = m[i];
+			  				if ((i & 0x1FFFu) == 0x1FFFu) osDelay(1);
 			  				if (got != want) {
 			  					if (err == 0u) { fa = base[b] + 4u * i; fg = got; fw = want; }
 			  					err++; orx |= got ^ want;
@@ -1563,6 +1589,70 @@ void UartTask_run(void *argument)
 			  			               (unsigned long)fw);
 			  			printf("\n");
 			  			osDelay(5);
+			  		}
+			  	}
+			  }
+			  else if (strncmp(RxBuffer, "seglog", 6) == 0 || strncmp(RxBuffer, "shist", 5) == 0 || strncmp(RxBuffer, "rawbuf", 6) == 0) {
+			  	/* Uloziste v SDRAM jen s druhym cipem U3 (sdram_map.h): `seglog [dump N]` kruh segmentu v3,
+			  	 * `shist [dump N]` historie GPSDO po 1 s, `rawbuf [dump N]` kopie hlubokeho RAW. */
+			  	const char *dp = strstr(RxBuffer, "dump");
+			  	uint32_t nd = dp ? (uint32_t)strtoul(dp + 4, NULL, 10) : 0u;
+			  	if (dp && nd == 0u) nd = 10u;
+			  	if (nd > 2000u) nd = 2000u;
+			  	if (RxBuffer[0] == 's' && RxBuffer[1] == 'e') {
+			  		seg_log_stat_t s; seg_log_stat(&s);
+			  		if (!s.ready) printf("seglog: nedostupne (druhy cip RAM U3 neosazen)\n");
+			  		else {
+			  			printf("seglog: %lu/%lu segmentu (celkem %lu, mezer %lu), 32 B, U3 @%08lX\n", (unsigned long)s.count,
+			  			       (unsigned long)s.capacity, (unsigned long)s.total, (unsigned long)s.gaps, (unsigned long)SDRAM_MAP_SEG);
+			  			for (uint32_t i = 0; i < nd; i++) {
+			  				fpga_v3_rec_t r; uint8_t f;
+			  				if (!seg_log_get(i, &r, &f)) break;
+			  				char x0[24], t0[24], sx[24], st[24];
+			  				seg_u64(x0, sizeof x0, r.x0); seg_u64(t0, sizeof t0, r.t0);
+			  				seg_u64(sx, sizeof sx, r.sx); seg_u64(st, sizeof st, r.st);
+			  				printf("  -%lu idx %u %c fl %02X%s N %lu X0 %s T0 %s SX %s ST %s\n", (unsigned long)i,
+			  				       (unsigned)r.seg_idx, (r.ch & 1u) ? 'B' : 'A', (unsigned)r.flags, (f & SEG_LOG_F_GAP) ? " MEZERA" : "",
+			  				       (unsigned long)r.n, x0, t0, sx, st);
+			  				if ((i & 31u) == 31u) osDelay(5);
+			  			}
+			  		}
+			  	} else if (RxBuffer[0] == 's') {
+			  		uint32_t cap = 0, n = shist_count(&cap);
+			  		if (cap == 0u) printf("shist: nedostupne (druhy cip RAM U3 neosazen)\n");
+			  		else {
+			  			printf("shist: %lu/%lu intervalu 1PPS (16 B, U2 @%08lX)\n", (unsigned long)n, (unsigned long)cap,
+			  			       (unsigned long)SDRAM_MAP_GPSDO);
+			  			for (uint32_t i = 0; i < nd; i++) {
+			  				shist_rec_t r;
+			  				if (!shist_get(i, &r)) break;
+			  				printf("  t %lu s  e %ld ps  n %u s  kod %lu.%02lu  stav %lu%s\n", (unsigned long)r.t_s, (long)r.e_ps,
+			  				       (unsigned)r.n_s, (unsigned long)((r.code_q8 & 0xFFFFFFu) >> 8),
+			  				       (unsigned long)(((r.code_q8 & 0xFFu) * 100u) >> 8), (unsigned long)(r.code_q8 >> 24),
+			  				       (r.flags & 1u) ? "" : " (smycka VYP)");
+			  				if ((i & 31u) == 31u) osDelay(5);
+			  			}
+			  		}
+			  	} else {
+			  		raw_buf_stat_t s; raw_buf_stat(&s);
+			  		if (!s.ready) printf("rawbuf: nedostupne (druhy cip RAM U3 neosazen)\n");
+			  		else {
+			  			if (s.n == 0u) printf("rawbuf: prazdne, 0/%lu znacek (U2 @%08lX; plni `fpga raw a|b deep N`)\n",
+			  			                      (unsigned long)s.capacity, (unsigned long)SDRAM_MAP_RAW);
+			  			else printf("rawbuf: kanal %c, %lu/%lu znacek%s, zaznam pred %lu s (U2 @%08lX)\n", s.ch ? 'B' : 'A',
+			  			            (unsigned long)s.n, (unsigned long)s.capacity, s.over ? " (cast se nevesla)" : "",
+			  			            (unsigned long)((HAL_GetTick() - s.t_ms) / 1000u), (unsigned long)SDRAM_MAP_RAW);
+			  			uint64_t prev = 0u;
+			  			for (uint32_t i = 0; i < nd && i < s.n; i++) {
+			  				uint64_t mk;
+			  				if (!raw_buf_get(i, &mk)) break;
+			  				char a1[32], d1[32];
+			  				uart_ps_fmt_i(a1, sizeof a1, (int64_t)mk);
+			  				uart_ps_fmt(d1, sizeof d1, i ? (double)(mk - prev) : 0.0);
+			  				printf("  %5lu  %s  d %s\n", (unsigned long)i, a1, d1);
+			  				prev = mk;
+			  				if ((i & 31u) == 31u) osDelay(5);
+			  			}
 			  		}
 			  	}
 			  }
@@ -3663,7 +3753,12 @@ void UartTask_run(void *argument)
 				  if (dp != NULL) {
 					  const uint32_t nreq = (uint32_t)strtoul(dp + 4, NULL, 10);
 					  printf("FPGA RAW hluboky (PSRAM) kanal %c: %lu znacek, ceka nejvys 30 s\n", ch ? 'B' : 'A', (unsigned long)nreq);
-					  rc = fpga_freq_v3_raw_deep(ch, nreq, 30000u, dump ? uart_raw_cb : NULL, NULL, &ri, &dst);
+					  const int keep = raw_buf_begin(ch, HAL_GetTick());   /* kopie znacek v SDRAM (jen s U3) */
+					  rc = fpga_freq_v3_raw_deep(ch, nreq, 30000u, keep ? uart_raw_store_cb : (dump ? uart_raw_cb : NULL),
+					                             keep ? (dump ? (void *)1 : NULL) : NULL, &ri, &dst);
+					  if (keep) { raw_buf_stat_t rb; raw_buf_stat(&rb);
+					              printf("  ulozeno do SDRAM: %lu znacek%s (`rawbuf dump N`)\n", (unsigned long)rb.n,
+					                     rb.over ? " -- cast se nevesla" : ""); }
 					  if (rc == -4) printf("  FPGA bez PSRAM (CAPS bit21) nebo PSRAM neni pripravena (stav 0x%02X)\n", (unsigned)dst);
 					  if (dst & FPGA_V3_DS_OVF) printf("  POZOR: FIFO preteklo -- kmitocet znacek nad propustnosti PSRAM, cast zahozena\n");
 				  } else {
@@ -4923,6 +5018,12 @@ void UartTask_run(void *argument)
 					  	       (g_sdram2_state == SDRAM2_PRESENT)   ? "osazen, 32 MB @D0000000" :
 					  	       (g_sdram2_state == SDRAM2_ABSENT)    ? "neosazen" :
 					  	       (g_sdram2_state == SDRAM2_INIT_FAIL) ? "INIT BANKY 2 SELHAL" : "nezjisteno");
+					  	if (g_sdram2_state == SDRAM2_PRESENT) {
+					  		seg_log_stat_t sg; seg_log_stat(&sg); uint32_t shc = 0, shn = shist_count(&shc);
+					  		raw_buf_stat_t rb; raw_buf_stat(&rb);
+					  		printf(" | segmenty %lu/%lu, GPSDO 1 s %lu/%lu, RAW %lu", (unsigned long)sg.count, (unsigned long)sg.capacity,
+					  		       (unsigned long)shn, (unsigned long)shc, (unsigned long)rb.n);
+					  	}
 					  	if (g_sdram2_state == SDRAM2_ABSENT)
 					  		printf(" (detekce: @%08lX cteno %08lX)", (unsigned long)g_sdram2_bad_addr,
 					  		       (unsigned long)g_sdram2_bad_got);

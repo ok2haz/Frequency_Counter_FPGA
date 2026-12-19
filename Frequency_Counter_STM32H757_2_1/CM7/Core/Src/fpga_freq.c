@@ -14,6 +14,7 @@
 #include "watchdog.h"    /* watchdog_kick_fpga — behem kalibrace TDC (~0,6 s) */
 #include "fpga_crc.h"    /* optimalizace 6: kontrola CRC prijateho ramce (SW tabulka, volitelne HW jednotka FPGA_CRC_USE_HW) */
 #include "fpga_v3.h"     /* protokol v3 (krok 4c): ramec 1024 B, prijem zaznamu, okna, emulator */
+#include "sdram_log.h"   /* seg_log_put: kruh segmentu v U3 */
 #include "ipc_shared.h"  /* IPC_GATE_N / IPC_GATE_DEFAULT -- presety hradla (sdilene s UI/SCPI/web) */
 #include "si5356.h"      /* v0.43.3: g_si_gen_epoch -- zapis generatoru (`gen`) zneplatni okna */
 /* Optimalizace 6: datova faze SPI pres DMA. 0 = blokujici HAL_SPI_TransmitReceive jako dosud. 1 az po konfiguraci CubeMX
@@ -1730,6 +1731,7 @@ static void s3_take_records(uint32_t n_ok)
                 s3tot_x = r->x0; s3tot_pl = pl; s3tot_have = 1u;
             }
         }
+        seg_log_put(&s3_rec[i0 + i], gap && i == 0u);   /* kruh segmentu v U3 (jen s druhym cipem RAM) */
         if (s3e_act) s3e_rec(&s3_rec[i0 + i], clk, now);
         s3s_feed(&s3_rec[i0 + i], clk);
         fpga_v3_win_t w;

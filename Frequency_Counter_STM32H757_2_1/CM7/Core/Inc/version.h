@@ -384,10 +384,13 @@
 /* v1.0.0 (2026-12-19) = PRVNI VERZE PRO DESKU STM REV. 2.1 (projekt Frequency_Counter_STM32H757_2_1, kopie v0.45.55
  * desky rev. 2.0): detekce SD na PI10, VBAT bez diody (korekce 0), vnitrni regulator DSI vypnuty (VDD12DSI z U10),
  * PI3 (EN VBUS USB-C) v log. 0 od startu, PI8 a PI0 vstupy; revize desky v retezci verze (board_rev.h). */
+/* v1.1.0 (2026-12-19) = druhy cip SDRAM U3 (detekce pri startu, `c8101f7`) se vyuziva: MPU oblast 4 (WBWA) jen pri osazeni,
+ * okenni log 16 MB v U3 (524 288 zaznamu, ~36 h pri 4/s), kruh segmentu v3 16 MB v U3 (`seglog`), historie GPSDO po 1 s 4 MB
+ * v U2 (`shist`) a kopie hlubokeho RAW 4 MB v U2 (`rawbuf`); rozdeleni sdram_map.h. Bez U3 beze zmeny proti v1.0.0. */
 #include "board_rev.h"
 #define FW_NAME          "gpsdo-ui"
 #define FW_VERSION_MAJOR 1
-#define FW_VERSION_MINOR 0
+#define FW_VERSION_MINOR 1
 #define FW_VERSION_PATCH 0
 /* retezec se ODVOZUJE z cisel (v0.39.1 hlasil "v0.39.0", protoze se zvysilo jen PATCH) */
 #define FW_VER_S_(x)     #x

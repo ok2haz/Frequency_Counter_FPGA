@@ -1176,6 +1176,16 @@ void gpsdo_tick(void)
                         g_set_state(s_gc.state, GPSDO_WHY_NONE);
                     }
                 }
+                {   /* historie GPSDO po 1 s (U2, jen s druhym cipem RAM; sdram_map.h) */
+                    shist_rec_t sh;
+                    sh.t_s     = now / 1000u;
+                    sh.e_ps    = (int32_t)gp_clamp(e_use * 1000.0, -2.1e9, 2.1e9);
+                    sh.code_q8 = ((uint32_t)(gp_clamp(s_gc.code, 0.0, 65535.0) * 256.0 + 0.5) & 0xFFFFFFu)
+                               | ((uint32_t)s_g_state << 24);
+                    sh.n_s     = (uint16_t)((ns > 65535u) ? 65535u : ns);
+                    sh.flags   = s_g_en ? 1u : 0u;
+                    shist_put(&sh);
+                }
             }
             __DMB();
             s_ppsd_w++;                                        /* zaznam hotovy az ted (cte UartTask) */

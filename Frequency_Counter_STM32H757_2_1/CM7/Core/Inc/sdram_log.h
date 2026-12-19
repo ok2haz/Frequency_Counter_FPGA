@@ -168,4 +168,35 @@ int  sdram_log_allan_report(void);
  *  @return 1 = PASS. */
 int  sdram_log_selftest(void);
 
+/* ── Uloziste jen s druhym cipem U3 (sdram_map.h). Bez U3 jsou vsechna volani bez ucinku a stat hlasi ready 0. ── */
+#include "fpga_v3.h"
+
+/** Kruh segmentu v3: kazdy zaznam z ramce (L = 25/10 ms, oba kanaly). Producent VYHRADNE FpgaTask. */
+#define SEG_LOG_F_GAP  0x01u     /* pred timto zaznamem je mezera (ztrata souvislosti v prijmu) */
+typedef struct { uint8_t raw[31]; uint8_t stm; } seg_log_rec_t;
+typedef struct { uint8_t ready; uint32_t capacity, count, total, gaps; } seg_log_stat_t;
+void seg_log_put(const fpga_v3_rec_t *r, int gap);
+int  seg_log_get(uint32_t i, fpga_v3_rec_t *out, uint8_t *stm);   /* i = 0 nejnovejsi; 0 = neni / prepsano */
+void seg_log_stat(seg_log_stat_t *s);
+
+/** Historie GPSDO po 1 s: jeden zaznam na prijaty interval 1PPS. Producent VYHRADNE defaultTask (gpsdo_tick). */
+typedef struct {
+    uint32_t t_s;        /* uptime [s] */
+    int32_t  e_ps;       /* chyba periody intervalu po korekci sawtooth [ps] (kladna = OCXO rychly) */
+    uint32_t code_q8;    /* bity 23:0 = kod DAC [LSB/256], bity 31:24 = stav smycky (GPSDO_*) */
+    uint16_t n_s;        /* delka intervalu [s] (1 = bez mezery) */
+    uint16_t flags;      /* bit0 = smycka zapnuta */
+} shist_rec_t;
+void     shist_put(const shist_rec_t *r);
+int      shist_get(uint32_t i, shist_rec_t *out);   /* i = 0 nejnovejsi */
+uint32_t shist_count(uint32_t *capacity);
+
+/** Kopie hlubokeho RAW z FPGA (UartTask: `fpga raw a|b deep N`). */
+typedef struct { uint8_t ready, ch; uint32_t n, over, capacity, t_ms; } raw_buf_stat_t;
+int  raw_buf_begin(uint8_t ch, uint32_t t_ms);
+void raw_buf_add(uint64_t mark_ps);
+int  raw_buf_get(uint32_t i, uint64_t *mark_ps);
+void raw_buf_stat(raw_buf_stat_t *s);
+
+
 #endif /* INC_SDRAM_LOG_H_ */

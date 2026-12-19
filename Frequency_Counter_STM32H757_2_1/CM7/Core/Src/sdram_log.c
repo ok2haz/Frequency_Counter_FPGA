@@ -9,6 +9,9 @@
 #include <stdio.h>
 #include <math.h>
 #include "cmsis_os.h"      /* osDelay v `sdram_log_allan_report` (UartTask) */
+#include "fmc.h"           /* g_sdram2_state: je osazen druhy cip U3? */
+#include "sdram_map.h"     /* rozdeleni SDRAM podle osazeni U3 */
+#include "fpga_v3.h"       /* fpga_v3_rec_t, pack/unpack pro kruh segmentu */
 
 /* Hranice regionu z linkeru (sekce `.measlog` v STM32H757BITX_FLASH.ld). Adresa
  * se ZAMERNE nepise natvrdo — kdyz se region v linkeru posune nebo zmensi, kod
@@ -21,11 +24,28 @@ extern uint32_t _emeaslog;
 /* Vlastni uloziste v te sekci. Velikost = cely region minus zarovnani.
  * ⚠️ Pole je deklarovane pres sekci, ne pres pevnou adresu — jinak by linker
  * o obsazenosti regionu nevedel. */
-#define SDRAM_LOG_BYTES   (8u * 1024u * 1024u)
+#define SDRAM_LOG_BYTES   (8u * 1024u * 1024u)                           /* U2 `.measlog` (bez U3) */
 #define SDRAM_LOG_CAP     (SDRAM_LOG_BYTES / sizeof(sdram_log_rec_t))   /* 262 144 */
 
-static sdram_log_rec_t s_buf[SDRAM_LOG_CAP]
+static sdram_log_rec_t s_buf_u2[SDRAM_LOG_CAP]
     __attribute__((section(".measlog"), aligned(32)));
+
+/* Skutecne uloziste logu (sdram_map.h): bez U3 `s_buf_u2` (8 MB), s U3 16 MB na SDRAM_MAP_LOG_U3 a `.measlog` U2 se
+ * deli na historii GPSDO a kopii RAW. Voli `place()` podle detekce z `MX_FMC_Init` (pred schedulerem), takze kazde
+ * volani vybere totez a `s_cap` se za behu nemeni. Kapacita je vzdy mocnina 2 (index se maskuje). */
+static sdram_log_rec_t *s_buf   = s_buf_u2;
+static uint32_t         s_cap   = SDRAM_LOG_CAP;
+static uint32_t         s_bytes = SDRAM_LOG_BYTES;
+static void place(void)
+{
+    if (g_sdram2_state == SDRAM2_PRESENT) {
+        s_buf = (sdram_log_rec_t *)SDRAM_MAP_LOG_U3; s_bytes = SDRAM_MAP_LOG_U3_BYTES;
+    } else {
+        s_buf = s_buf_u2; s_bytes = SDRAM_LOG_BYTES;
+    }
+    s_cap = s_bytes / (uint32_t)sizeof(sdram_log_rec_t);
+}
+_Static_assert(((SDRAM_MAP_LOG_U3_BYTES / 32u) & (SDRAM_MAP_LOG_U3_BYTES / 32u - 1u)) == 0u, "kapacita U3 neni mocnina 2");
 
 /* ⚠️ Kapacita MUSI byt mocnina 2 — index se pak maskuje, ne deli. Delenim by
  * kazdy zapis stal ~20 cyklu navic a `put` bezi v FpgaTasku. */
@@ -142,7 +162,7 @@ static int aliases_reserved_sdram(void)
 static int region_selfcheck(void)
 {
     volatile sdram_word_t *base = (volatile sdram_word_t *)(void *)s_buf;
-    const uint32_t words = SDRAM_LOG_BYTES / 4u;
+    const uint32_t words = s_bytes / 4u;
 
     if (aliases_reserved_sdram()) return 0;
 
@@ -186,18 +206,23 @@ static int region_selfcheck(void)
     return 1;
 }
 
+static void ext_init(void);
+
 int sdram_log_init(void)
 {
     s_head = 0; s_dropped = 0; s_ready = 0; s_sim = 0; s_gate_ns = 0; s_fail[0] = '\0';
 
-    /* Pojistka proti rozjeti linkeru a kodu. */
-    if ((uint32_t)(uintptr_t)&_emeaslog - (uint32_t)(uintptr_t)&_smeaslog < SDRAM_LOG_BYTES) {
+    place();
+    /* Pojistka proti rozjeti linkeru a kodu (jen pro log v U2). */
+    if (s_buf == s_buf_u2 &&
+        (uint32_t)(uintptr_t)&_emeaslog - (uint32_t)(uintptr_t)&_smeaslog < SDRAM_LOG_BYTES) {
         snprintf(s_fail, sizeof s_fail, "linker region mensi nez buffer");
         return 0;
     }
     if (!region_selfcheck()) return 0;
 
     s_ready = 1;
+    ext_init();   /* s U3: kruh segmentu, historie GPSDO po 1 s, kopie RAW (sdram_map.h) */
     return 1;
 }
 
@@ -240,7 +265,7 @@ void sdram_log_put(uint32_t seq, uint64_t fa_uhz, uint64_t fb_uhz, uint32_t flag
         s_epoch = epoch_step(e);
     }
     uint32_t h = s_head;
-    sdram_log_rec_t *r = &s_buf[h & (SDRAM_LOG_CAP - 1u)];
+    sdram_log_rec_t *r = &s_buf[h & (s_cap - 1u)];
     r->seq = seq; r->t_ms = t_ms;
     r->fa_uhz = fa_uhz; r->fb_uhz = fb_uhz;
     r->flags = flags;   r->reserved = 0;
@@ -254,7 +279,7 @@ void sdram_log_put(uint32_t seq, uint64_t fa_uhz, uint64_t fb_uhz, uint32_t flag
  * rozepsany nejstarsi zaznam jako platny. Ciste, kryje selftest. */
 static int rec_still_valid(uint32_t head, uint32_t a)
 {
-    return (head - a) < SDRAM_LOG_CAP;
+    return (head - a) < s_cap;
 }
 
 /* Dalsi cislo epochy: 1..2^30-1, nikdy 0 (0 = "klient nezna"). Strop 2^30: CM4 parsuje `epoch` z URL pres
@@ -268,7 +293,7 @@ static uint32_t epoch_step(uint32_t e)
 /* Prevede "i-ty nejnovejsi" na absolutni index; 0 = mimo rozsah. */
 static int idx_of(uint32_t head, uint32_t i, uint32_t *abs_out)
 {
-    uint32_t have = (head < SDRAM_LOG_CAP) ? head : SDRAM_LOG_CAP;
+    uint32_t have = (head < s_cap) ? head : s_cap;
     if (i >= have) return 0;
     *abs_out = head - 1u - i;
     return 1;
@@ -279,7 +304,7 @@ int sdram_log_get(uint32_t i, sdram_log_rec_t *out)
     if (!s_ready || out == NULL) return 0;
     uint32_t h = s_head, abs;
     if (!idx_of(h, i, &abs)) return 0;
-    *out = s_buf[abs & (SDRAM_LOG_CAP - 1u)];
+    *out = s_buf[abs & (s_cap - 1u)];
     __DMB();                 /* kopie dat PRED kontrolou hlavy (prekladac nesmi cteni s_buf presunout za ni) */
     /* Producent mohl mezitim prepsat prave tenhle (nejstarsi) zaznam. */
     if (!rec_still_valid(s_head, abs)) return 0;
@@ -295,11 +320,11 @@ uint32_t sdram_log_read_back(uint32_t i, sdram_log_rec_t *out, uint32_t n)
      * ale `h - CAP`. Bez teto meze by se cetlo pod nej (do dat, ktera producent
      * uz prepsal) a zaverecna kontrola by pak zahodila CELOU davku misto toho,
      * aby vratila platnou cast. */
-    uint32_t oldest = (h > SDRAM_LOG_CAP) ? (h - SDRAM_LOG_CAP) : 0u;
+    uint32_t oldest = (h > s_cap) ? (h - s_cap) : 0u;
     uint32_t got = 0;
     while (got < n) {
         uint32_t a = abs - got;
-        out[got++] = s_buf[a & (SDRAM_LOG_CAP - 1u)];
+        out[got++] = s_buf[a & (s_cap - 1u)];
         if (a == oldest) break;                   /* dosli jsme na nejstarsi platny */
     }
     __DMB();                 /* kopie dat PRED kontrolou hlavy */
@@ -311,7 +336,7 @@ uint32_t sdram_log_read_back(uint32_t i, sdram_log_rec_t *out, uint32_t n)
 /* Okno [oldest, head) v absolutnich indexech; ciste, kryje selftest. */
 static void win_of(uint32_t head, uint32_t *oldest)
 {
-    *oldest = (head > SDRAM_LOG_CAP) ? (head - SDRAM_LOG_CAP) : 0u;
+    *oldest = (head > s_cap) ? (head - s_cap) : 0u;
 }
 
 uint32_t sdram_log_read_abs(uint32_t from, sdram_log_rec_t *out, uint32_t n,
@@ -331,7 +356,7 @@ uint32_t sdram_log_read_abs(uint32_t from, sdram_log_rec_t *out, uint32_t n,
     if (a0 >= h) return 0;                        /* nic noveho */
     uint32_t got = h - a0;
     if (got > n) got = n;
-    for (uint32_t k = 0; k < got; k++) out[k] = s_buf[(a0 + k) & (SDRAM_LOG_CAP - 1u)];
+    for (uint32_t k = 0; k < got; k++) out[k] = s_buf[(a0 + k) & (s_cap - 1u)];
     __DMB();
     /* Behem kopie mohl producent (a) prepsat nejstarsi ctene zaznamy po pretoceni, nebo (b) zahajit
      * novou epochu (vynulovat `s_head`). V obou pripadech je kopie nedoveryhodna -> 0, klient se zepta znovu. */
@@ -347,10 +372,10 @@ void sdram_log_stat(sdram_log_stat_t *out)
     if (out == NULL) return;
     uint32_t h = s_head;
     out->ready    = s_ready;
-    out->capacity = SDRAM_LOG_CAP;
+    out->capacity = s_cap;
     out->total    = h;
-    out->count    = (h < SDRAM_LOG_CAP) ? h : SDRAM_LOG_CAP;
-    out->wrapped  = (h > SDRAM_LOG_CAP) ? 1u : 0u;
+    out->count    = (h < s_cap) ? h : s_cap;
+    out->wrapped  = (h > s_cap) ? 1u : 0u;
     out->sim      = s_sim;
     out->gate_ns  = s_gate_ns;
     out->dropped  = s_dropped;
@@ -389,7 +414,7 @@ void sdram_log_invalidate(void)
      * SPINAVE v D-cache. Samotna invalidace by je zahodila — konzument, ktery se
      * ridi doporucenim v hlavicce, by tim prisel prave o ta nejnovejsi data.
      * Clean navic nic nestoji, kdyz log plni DMA (zadne spinave radky nejsou). */
-    SCB_CleanInvalidateDCache_by_Addr((sdram_word_t *)(void *)s_buf, (int32_t)SDRAM_LOG_BYTES);
+    SCB_CleanInvalidateDCache_by_Addr((sdram_word_t *)(void *)s_buf, (int32_t)s_bytes);
 }
 
 /* ── Selftest indexovani (ciste logicky, bez SDRAM) ───────────────────────────
@@ -595,6 +620,7 @@ int sdram_log_allan_report(void)
 int sdram_log_selftest(void)
 {
     uint32_t a;
+    place();   /* stejna kapacita jako ostatni volani (vysledek detekce se za behu nemeni) */
     if (!alg_selftest()) return 0;   /* V5: proudovy overlapping Allan == primy vypocet */
     /* prazdny log */
     if (idx_of(0u, 0u, &a)) return 0;
@@ -603,31 +629,181 @@ int sdram_log_selftest(void)
     if (!idx_of(3u, 2u, &a) || a != 0u) return 0;   /* nejstarsi */
     if (idx_of(3u, 3u, &a))             return 0;   /* mimo rozsah */
     /* presne plny */
-    if (!idx_of(SDRAM_LOG_CAP, 0u, &a) || a != SDRAM_LOG_CAP - 1u) return 0;
-    if (!idx_of(SDRAM_LOG_CAP, SDRAM_LOG_CAP - 1u, &a) || a != 0u) return 0;
-    if (idx_of(SDRAM_LOG_CAP, SDRAM_LOG_CAP, &a))                  return 0;
+    if (!idx_of(s_cap, 0u, &a) || a != s_cap - 1u) return 0;
+    if (!idx_of(s_cap, s_cap - 1u, &a) || a != 0u) return 0;
+    if (idx_of(s_cap, s_cap, &a))                  return 0;
     /* po pretoceni: viditelnych je jen poslednich CAP */
-    uint32_t h = SDRAM_LOG_CAP + 5u;
+    uint32_t h = s_cap + 5u;
     if (!idx_of(h, 0u, &a) || a != h - 1u)                    return 0;
-    if (!idx_of(h, SDRAM_LOG_CAP - 1u, &a) || a != h - SDRAM_LOG_CAP) return 0;
-    if (idx_of(h, SDRAM_LOG_CAP, &a))                         return 0;
+    if (!idx_of(h, s_cap - 1u, &a) || a != h - s_cap) return 0;
+    if (idx_of(h, s_cap, &a))                         return 0;
     /* maskovani indexu = mocnina 2 */
-    if (((SDRAM_LOG_CAP - 1u) & SDRAM_LOG_CAP) != 0u) return 0;
+    if (((s_cap - 1u) & s_cap) != 0u) return 0;
     /* Okno pro cteni od kurzoru (`sdram_log_read_abs`): pred pretocenim zacina nulou, po nem
      * se posouva s hlavou o kapacitu (nejstarsi dostupny = head - CAP). */
     uint32_t lo;
     win_of(0u, &lo);                       if (lo != 0u) return 0;
-    win_of(SDRAM_LOG_CAP, &lo);            if (lo != 0u) return 0;
-    win_of(SDRAM_LOG_CAP + 7u, &lo);       if (lo != 7u) return 0;
+    win_of(s_cap, &lo);            if (lo != 0u) return 0;
+    win_of(s_cap + 7u, &lo);       if (lo != 7u) return 0;
     /* F-0237: hranice platnosti — zaznam `a` je neplatny uz pri hlave a+CAP (jeho slot se prave zapisuje). */
     if (!rec_still_valid(100u, 100u - 1u))                     return 0;   /* nejnovejsi */
-    if (!rec_still_valid(SDRAM_LOG_CAP + 6u, 7u))              return 0;   /* nejstarsi dostupny */
-    if (rec_still_valid(SDRAM_LOG_CAP + 7u, 7u))               return 0;   /* jeho slot se prave prepisuje */
-    if (rec_still_valid(SDRAM_LOG_CAP + 8u, 7u))               return 0;   /* uz prepsany */
+    if (!rec_still_valid(s_cap + 6u, 7u))              return 0;   /* nejstarsi dostupny */
+    if (rec_still_valid(s_cap + 7u, 7u))               return 0;   /* jeho slot se prave prepisuje */
+    if (rec_still_valid(s_cap + 8u, 7u))               return 0;   /* uz prepsany */
     /* F-0238: cislo epochy nikdy 0 (= "klient nezna") a zustava pod 2^30 (CM4 ho cte pres atol). */
     if (epoch_step(0u) != 1u || epoch_step(41u) != 42u)        return 0;
     if (epoch_step(0x3FFFFFFFu) != 1u)                         return 0;   /* preteceni masky -> 1, ne 0 */
     if (epoch_step(0xFFFFFFFFu) != 1u)                         return 0;   /* semeno z CYCCNT mimo rozsah */
     if (epoch_step(0x9E3779B9u) >= 0x40000000u)                return 0;
     return 1;
+}
+
+
+/* ══════════════ Uloziste v SDRAM jen s druhym cipem U3 (sdram_map.h, rozhodnuto 2026-12-19) ══════════════
+ * Tri kruhy se stejnym vzorem jako okenni log: jeden producent, hlava se zvedne az po zapisu (__DMB), ctenar
+ * kopii overi proti hlave. Bez U3 se nezapnou (`ready` = 0) a vsechna volani jsou bez ucinku. */
+
+/* Rychla kontrola zapisu a cteni na zacatku, uprostred a na konci oblasti (detekce U3 uz overila banky). */
+static int ext_probe(uint32_t base, uint32_t bytes)
+{
+    const uint32_t spot[3] = { base, base + bytes / 2u, base + bytes - 4u };
+    for (int p = 0; p < 2; p++)
+        for (int k = 0; k < 3; k++) {
+            volatile sdram_word_t *w = (volatile sdram_word_t *)(uintptr_t)spot[k];
+            const uint32_t v = (p ? 0x5AA55AA5u : 0xA55AA55Au) ^ spot[k];
+            *w = v; flush_word(w);
+            if (*w != v) return 0;
+        }
+    return 1;
+}
+
+/* ── Kruh segmentu v3 (L = 25 nebo 10 ms, oba kanaly): 32 B = zaznam z ramce (31 B) + priznak STM ── */
+static seg_log_rec_t    *const s_seg = (seg_log_rec_t *)SDRAM_MAP_SEG;
+#define SEG_CAP          (SDRAM_MAP_SEG_BYTES / 32u)                   /* 524 288 = ~1,8 h pri L = 25 ms */
+static volatile uint32_t s_seg_head, s_seg_gaps;
+static uint8_t           s_seg_ready;
+_Static_assert(sizeof(seg_log_rec_t) == 32u, "zaznam kruhu segmentu musi mit 32 B");
+_Static_assert((SEG_CAP & (SEG_CAP - 1u)) == 0u, "SEG_CAP musi byt mocnina 2");
+
+void seg_log_put(const fpga_v3_rec_t *r, int gap)
+{
+    if (!s_seg_ready || r == NULL) return;
+    const uint32_t h = s_seg_head;
+    seg_log_rec_t *d = &s_seg[h & (SEG_CAP - 1u)];
+    fpga_v3_rec_pack(d->raw, r);
+    d->stm = gap ? SEG_LOG_F_GAP : 0u;
+    if (gap) s_seg_gaps++;
+    __DMB();
+    s_seg_head = h + 1u;
+}
+
+int seg_log_get(uint32_t i, fpga_v3_rec_t *out, uint8_t *stm)
+{
+    if (!s_seg_ready || out == NULL) return 0;
+    const uint32_t h = s_seg_head;
+    const uint32_t have = (h < SEG_CAP) ? h : SEG_CAP;
+    if (i >= have) return 0;
+    const uint32_t a = h - 1u - i;
+    seg_log_rec_t c = s_seg[a & (SEG_CAP - 1u)];
+    __DMB();
+    if ((uint32_t)(s_seg_head - a) >= SEG_CAP) return 0;   /* mezitim prepsano */
+    fpga_v3_rec_unpack(out, c.raw);
+    if (stm) *stm = c.stm;
+    return 1;
+}
+
+void seg_log_stat(seg_log_stat_t *s)
+{
+    if (s == NULL) return;
+    const uint32_t h = s_seg_head;
+    s->ready = s_seg_ready; s->capacity = SEG_CAP; s->total = h;
+    s->count = (h < SEG_CAP) ? h : SEG_CAP; s->gaps = s_seg_gaps;
+}
+
+/* ── Historie GPSDO po 1 s (kazdy prijaty interval 1PPS), 16 B, v U2 `.measlog` ── */
+static shist_rec_t      *const s_sh = (shist_rec_t *)SDRAM_MAP_GPSDO;
+#define SH_CAP           (SDRAM_MAP_GPSDO_BYTES / 16u)                 /* 262 144 = ~3 dny */
+static volatile uint32_t s_sh_head;
+static uint8_t           s_sh_ready;
+_Static_assert(sizeof(shist_rec_t) == 16u, "zaznam historie GPSDO musi mit 16 B");
+_Static_assert((SH_CAP & (SH_CAP - 1u)) == 0u, "SH_CAP musi byt mocnina 2");
+
+void shist_put(const shist_rec_t *r)
+{
+    if (!s_sh_ready || r == NULL) return;
+    const uint32_t h = s_sh_head;
+    s_sh[h & (SH_CAP - 1u)] = *r;
+    __DMB();
+    s_sh_head = h + 1u;
+}
+
+int shist_get(uint32_t i, shist_rec_t *out)
+{
+    if (!s_sh_ready || out == NULL) return 0;
+    const uint32_t h = s_sh_head;
+    const uint32_t have = (h < SH_CAP) ? h : SH_CAP;
+    if (i >= have) return 0;
+    const uint32_t a = h - 1u - i;
+    *out = s_sh[a & (SH_CAP - 1u)];
+    __DMB();
+    return ((uint32_t)(s_sh_head - a) < SH_CAP) ? 1 : 0;
+}
+
+uint32_t shist_count(uint32_t *capacity)
+{
+    const uint32_t h = s_sh_head;
+    if (capacity) *capacity = s_sh_ready ? SH_CAP : 0u;
+    return s_sh_ready ? ((h < SH_CAP) ? h : SH_CAP) : 0u;
+}
+
+/* ── Kopie hlubokeho RAW: znacky jako 48bitove ps relativne k prvni (6 B, do 281 s zaznamu) ── */
+static uint8_t          *const s_raw = (uint8_t *)SDRAM_MAP_RAW;
+#define RAW_CAP          (SDRAM_MAP_RAW_BYTES / 6u)                    /* 699 050 = FPGA_V3_DEEP_MAX */
+static uint32_t          s_raw_n, s_raw_over;
+static uint64_t          s_raw_first;
+static uint8_t           s_raw_ready, s_raw_ch;
+static uint32_t          s_raw_ms;
+
+int raw_buf_begin(uint8_t ch, uint32_t t_ms)
+{
+    if (!s_raw_ready) return 0;
+    s_raw_n = 0u; s_raw_over = 0u; s_raw_first = 0u; s_raw_ch = ch; s_raw_ms = t_ms;
+    return 1;
+}
+
+void raw_buf_add(uint64_t mark_ps)
+{
+    if (!s_raw_ready) return;
+    if (s_raw_n == 0u) s_raw_first = mark_ps;
+    const uint64_t d = mark_ps - s_raw_first;
+    if (s_raw_n >= RAW_CAP || d >= (1ull << 48)) { s_raw_over++; return; }
+    uint8_t *q = &s_raw[s_raw_n * 6u];
+    for (int k = 0; k < 6; k++) q[k] = (uint8_t)(d >> (8 * k));
+    s_raw_n++;
+}
+
+int raw_buf_get(uint32_t i, uint64_t *mark_ps)
+{
+    if (!s_raw_ready || i >= s_raw_n || mark_ps == NULL) return 0;
+    const uint8_t *q = &s_raw[i * 6u];
+    uint64_t d = 0u;
+    for (int k = 0; k < 6; k++) d |= (uint64_t)q[k] << (8 * k);
+    *mark_ps = s_raw_first + d;
+    return 1;
+}
+
+void raw_buf_stat(raw_buf_stat_t *s)
+{
+    if (s == NULL) return;
+    s->ready = s_raw_ready; s->ch = s_raw_ch; s->n = s_raw_n; s->over = s_raw_over;
+    s->capacity = s_raw_ready ? RAW_CAP : 0u; s->t_ms = s_raw_ms;
+}
+
+static void ext_init(void)
+{
+    if (g_sdram2_state != SDRAM2_PRESENT) return;
+    s_seg_head = 0u; s_seg_gaps = 0u; s_sh_head = 0u; s_raw_n = 0u;
+    s_seg_ready = (uint8_t)ext_probe(SDRAM_MAP_SEG, SDRAM_MAP_SEG_BYTES);
+    s_sh_ready  = (uint8_t)ext_probe(SDRAM_MAP_GPSDO, SDRAM_MAP_GPSDO_BYTES);
+    s_raw_ready = (uint8_t)ext_probe(SDRAM_MAP_RAW, SDRAM_MAP_RAW_BYTES);
 }
