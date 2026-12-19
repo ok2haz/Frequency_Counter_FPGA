@@ -387,10 +387,12 @@
 /* v1.1.0 (2026-12-19) = druhy cip SDRAM U3 (detekce pri startu, `c8101f7`) se vyuziva: MPU oblast 4 (WBWA) jen pri osazeni,
  * okenni log 16 MB v U3 (524 288 zaznamu, ~36 h pri 4/s), kruh segmentu v3 16 MB v U3 (`seglog`), historie GPSDO po 1 s 4 MB
  * v U2 (`shist`) a kopie hlubokeho RAW 4 MB v U2 (`rawbuf`); rozdeleni sdram_map.h. Bez U3 beze zmeny proti v1.0.0. */
+/* v1.2.0 (2026-12-19) = ovladac USB-C FUSB302 (U11, fusb302.c): role podle CC (Rp -> zarizeni, Rd -> zdroj VBUS pres U13),
+ * orientace CC1/CC2, hlidani /FLT (po 3 nadproudech jen zarizeni), UART `usbc`, radek USB-C ve `status`. Host USB = etapa 3. */
 #include "board_rev.h"
 #define FW_NAME          "gpsdo-ui"
 #define FW_VERSION_MAJOR 1
-#define FW_VERSION_MINOR 1
+#define FW_VERSION_MINOR 2
 #define FW_VERSION_PATCH 0
 /* retezec se ODVOZUJE z cisel (v0.39.1 hlasil "v0.39.0", protoze se zvysilo jen PATCH) */
 #define FW_VER_S_(x)     #x

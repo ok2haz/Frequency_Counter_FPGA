@@ -62,6 +62,8 @@
 #include "errlog.h"      /* trvaly zaznamnik chyb ve W25Q */
 #include "fmc.h"         /* fmc_sdram_init_sequence, g_fmc_init_fail — diagnostika SDRAM */
 #include "sdram_map.h"   /* rozdeleni SDRAM s U3: seglog / shist / rawbuf */
+#include "board_rev.h"
+#include "fusb302.h"     /* rev. 2.1: `usbc`, radek USB-C ve `status` */
 #include "ipc_shared.h"     /* UART "scpi ipc" — SCPI nad IPC snapshotem (#25) */
 
 /* ── Lokální makra (jen pro tento task) ────────────────────────────────── */
@@ -688,6 +690,22 @@ static void uart_ab_show(uint32_t n, int pw)
 	}
 	if (ei.pair == FPGA_EVP_OFF) printf("  fpga ab on|off|<n>  fpga pw on|cal|off|<n>\n");
 }
+#if HW_REV_STM >= 21
+/* Radek stavu USB-C (prikaz `usbc` i `status`). */
+static void usbc_print_line(void)
+{
+	usbc_status_t u; fusb302_get(&u);
+	static const char *const rp[] = { "-", "vychozi USB", "1,5 A", "3,0 A" };
+	printf("USB-C: %s", fusb302_state_name(u.state));
+	if (u.cc) printf(", CC%u", (unsigned)u.cc);
+	if (u.state == USBC_ST_SNK) printf(", Rp %s", rp[u.rp & 3u]);
+	printf(" | VBUS EN %u, VBUSOK %u, /FLT %u | pripojeni %lu, odpojeni %lu, nadproud %lu%s%s\n",
+	       (unsigned)u.vbus_en, (unsigned)u.vbus_ok, (unsigned)u.flt, (unsigned long)u.attach, (unsigned long)u.detach,
+	       (unsigned long)u.flt_cnt, u.snk_only ? " | rezim JEN ZARIZENI" : "",
+	       u.flt_lock ? " (ZDROJ ZABLOKOVAN po nadproudech, `usbc mode drp`)" : "");
+}
+#endif
+
 /* Cele cislo bez znamenka do 64 bitu jako text (newlib-nano neumi %llu); pro `seglog dump`. */
 static void seg_u64(char *b, size_t n, uint64_t v)
 {
@@ -1592,6 +1610,40 @@ void UartTask_run(void *argument)
 			  		}
 			  	}
 			  }
+#if HW_REV_STM >= 21
+			  else if (strcmp(RxBuffer, "usbc") == 0 || strncmp(RxBuffer, "usbc ", 5) == 0) {
+			  	/* Radic USB-C FUSB302 (U11): `usbc` stav + udalosti, `usbc regs` registry, `usbc mode drp|snk`
+			  	 * (automaticka role / jen zarizeni - VBUS se nezapne), `usbc reset` znovu inicializovat. */
+			  	const char *a = RxBuffer + 4;
+			  	while (*a == ' ') a++;
+			  	if (strcmp(a, "mode drp") == 0)      { fusb302_request(USBC_REQ_DRP);   printf("usbc: rezim automaticka role (DRP)\n"); }
+			  	else if (strcmp(a, "mode snk") == 0) { fusb302_request(USBC_REQ_SNK);   printf("usbc: rezim jen zarizeni (VBUS se nezapne)\n"); }
+			  	else if (strcmp(a, "reset") == 0)    { fusb302_request(USBC_REQ_RESET); printf("usbc: reinicializace radice\n"); }
+			  	else if (strcmp(a, "regs") == 0) {
+			  		uint8_t r[16], st[4];
+			  		if (!fusb302_regs(r, st)) printf("usbc: cteni registru selhalo (I2C4 obsazena / radic neodpovida)\n");
+			  		else {
+			  			printf("FUSB302 0x01..0x10:");
+			  			for (int i = 0; i < 16; i++) printf(" %02X", (unsigned)r[i]);
+			  			printf("\n  STATUS0A %02X STATUS1A %02X (TOGSS %u) STATUS0 %02X (VBUSOK %u COMP %u BC_LVL %u) STATUS1 %02X\n",
+			  			       (unsigned)st[0], (unsigned)st[1], (unsigned)((st[1] >> 3) & 7u), (unsigned)st[2],
+			  			       (unsigned)(st[2] >> 7), (unsigned)((st[2] >> 5) & 1u), (unsigned)(st[2] & 3u), (unsigned)st[3]);
+			  		}
+			  	} else if (*a == '\0') {
+			  		usbc_status_t u; fusb302_get(&u);
+			  		usbc_print_line();
+			  		printf("  radic: ID 0x%02X (verze %u, varianta B%u%u, revize %u) | INT_N %lu x | I2C chyb %lu | nenalezen %lu x\n",
+			  		       (unsigned)u.dev_id, (unsigned)(u.dev_id >> 4), (unsigned)((u.dev_id >> 3) & 1u), (unsigned)((u.dev_id >> 2) & 1u),
+			  		       (unsigned)(u.dev_id & 3u), (unsigned long)u.int_cnt, (unsigned long)u.i2c_err, (unsigned long)u.probe_fail);
+			  		printf("  ve stavu %lu s | VBUS od jinud pri Rd %lu x | VBUS chybi pri zdroji %lu x\n",
+			  		       (unsigned long)((HAL_GetTick() - u.since_ms) / 1000u), (unsigned long)u.vbus_conflict, (unsigned long)u.vbus_low);
+			  		usbc_event_t e[USBC_EV_N];
+			  		const int n = fusb302_events(e, (int)USBC_EV_N);
+			  		for (int i = 0; i < n; i++)
+			  			printf("  %8lu ms  %s (%u)\n", (unsigned long)e[i].t_ms, fusb302_event_name(e[i].code), (unsigned)e[i].arg);
+			  	} else printf("usbc [regs|mode drp|mode snk|reset]\n");
+			  }
+#endif
 			  else if (strncmp(RxBuffer, "seglog", 6) == 0 || strncmp(RxBuffer, "shist", 5) == 0 || strncmp(RxBuffer, "rawbuf", 6) == 0) {
 			  	/* Uloziste v SDRAM jen s druhym cipem U3 (sdram_map.h): `seglog [dump N]` kruh segmentu v3,
 			  	 * `shist [dump N]` historie GPSDO po 1 s, `rawbuf [dump N]` kopie hlubokeho RAW. */
@@ -5028,6 +5080,9 @@ void UartTask_run(void *argument)
 					  		printf(" (detekce: @%08lX cteno %08lX)", (unsigned long)g_sdram2_bad_addr,
 					  		       (unsigned long)g_sdram2_bad_got);
 					  	printf("\n");
+#if HW_REV_STM >= 21
+					  	usbc_print_line();
+#endif
 					  	if (g_fmc_init_fail)
 					  		printf("SDRAM init: SELHAL KROK %u (1 clk/2 pall/3 refr/4 mode/5 rate/6 sdrtr)\n",
 					  		       (unsigned)g_fmc_init_fail);

@@ -21,6 +21,8 @@
 #include "gpsdo.h"        /* g_gpsdo_drive/_code_q16/_lockflag — povel smycky GPSDO pro AD5693R */
 #include "sensor_hist.h"  /* sensor_hist_feed — kratkodoba RAM historie (okno Grafy #31) */
 #include "freertos_shared.h"
+#include "board_rev.h"
+#include "fusb302.h"      /* rev. 2.1: radic USB-C U11 (I2C4 0x24), tik 10 Hz */
 
 /* ── ADC3 factory kalibrace (system memory) ───────────────────────────────
  * ⚠️ Na STM32H7 jsou VSECHNY tyto hodnoty 16-BITOVE (overeno `adcraw`:
@@ -776,6 +778,9 @@ void SensorsTask_run(void *argument)
   osDelay(2);
 
   for(;;) {
+#if HW_REV_STM >= 21
+	fusb302_tick();   /* USB-C: role podle CC, VBUS (U13), /FLT - kazdy tik 100 ms, sbernice I2C4 jen kdyz je co cist */
+#endif
 	// === VBUS fast-path (AIN1, ~10 Hz): na NE-sweep ticich, jen kdyz je I2C1
 	// zdrava (streak==0 — pri mrtvem busu nehammerovat, sweep ridi back-off).
 	// Jedine misto rychleho zapisu SENS_ADS1 mimo sweep (porad jediny writer task).
