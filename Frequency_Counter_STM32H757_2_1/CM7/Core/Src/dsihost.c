@@ -122,13 +122,10 @@ void MX_DSIHOST_DSI_Init(void)
     Error_Handler();
   }
   /* USER CODE BEGIN DSIHOST_Init 2 */
-#if HW_REV_STM >= 21
-  /* Rev. 2.1: PHY DSI napaji vnejsi LDO U10 (TPS7A2412, 1,2 V) pres VDD12DSI a VCAPDSI s VDD12DSI spojeny neni.
-   * DS12930 kap. 3.5.1: pri vnejsim napajeni VDD12DSI musi byt vnitrni regulator DSI vypnuty (REGEN = 0).
-   * HAL_DSI_Init ho ale vzdy zapne a ceka na RRS (generovany kod, mimo USER CODE), proto se vypina az tady,
-   * po zamceni PLL a pred HAL_DSI_Start. Stav hlasi UART `status` (radek DSI). ⬜ neovereno na HW. */
-  __HAL_DSI_REG_DISABLE(&hdsi);
-#endif
+  /* Rev. 2.1: VDD12DSI (PHY) napaji vnejsi LDO U10, VCAPDSI ma jen kondenzatory C26 + C101.
+   * Vnitrni regulator DSI ZUSTAVA ZAPNUTY: pres VCAPDSI napaji DSI PLL. Zmereno na desce 2026-12-19:
+   * s REGEN = 0 PLL ztrati zamek (WISR.PLLLS = 0) a prvni zapis do TC358762 skonci timeoutem;
+   * `dsi reg on` + `panel` -> PLLLS = 1, mustek i displej bezi (L-0333). Vypnuti tu proto NENI. */
   /* USER CODE END DSIHOST_Init 2 */
 
 }

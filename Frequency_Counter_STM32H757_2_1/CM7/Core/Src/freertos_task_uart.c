@@ -1531,6 +1531,39 @@ void UartTask_run(void *argument)
 				  }
 				  printf("SDRAM WRITE - OK \n");
 			  }
+			  else if (strcmp(RxBuffer, "sdram banks") == 0) {
+			  	/* Test 4 vnitrnich bank SDRAM (16bit sbernice: banka = HADDR[24:23]). V kazde bance 256 kB
+			  	 * vzorem "adresa v adrese" a jeho negaci (pres radky = HADDR[22:10]). Jen oblasti, ktere jsou
+			  	 * volne nebo se po startu znovu vykresli: B0 scratch membench, B1 bg_cache (po testu prepni
+			  	 * tema), B2 sdram_log, B3 nad logem. Bezi z UartTasku (nehlidany), ~ stovky ms. */
+			  	static const uint32_t base[4] = { 0xC0440000u, 0xC0880000u, 0xC1080000u, 0xC1880000u };
+			  	const uint32_t nw = (256u * 1024u) / 4u;
+			  	for (int b = 0; b < 4; b++) {
+			  		volatile uint32_t *m = (volatile uint32_t *)base[b];
+			  		for (int pass = 0; pass < 2; pass++) {
+			  			const uint32_t inv = pass ? 0xFFFFFFFFu : 0u;
+			  			for (uint32_t i = 0; i < nw; i++) m[i] = (base[b] + 4u * i) ^ inv;
+			  			SCB_CleanInvalidateDCache_by_Addr((void *)base[b], (int32_t)(nw * 4u));
+			  			uint32_t err = 0, orx = 0, fa = 0, fg = 0, fw = 0, rows = 0, lastrow = 0xFFFFFFFFu;
+			  			for (uint32_t i = 0; i < nw; i++) {
+			  				const uint32_t want = (base[b] + 4u * i) ^ inv, got = m[i];
+			  				if (got != want) {
+			  					if (err == 0u) { fa = base[b] + 4u * i; fg = got; fw = want; }
+			  					err++; orx |= got ^ want;
+			  					const uint32_t row = ((base[b] + 4u * i) >> 10) & 0x1FFFu;
+			  					if (row != lastrow) { rows++; lastrow = row; }
+			  				}
+			  			}
+			  			printf("SDRAM banka %d @%08lX %s: chyb %lu slov, radku s chybou %lu, xor-maska %08lX",
+			  			       b, (unsigned long)base[b], pass ? "neg " : "adr ", (unsigned long)err, (unsigned long)rows,
+			  			       (unsigned long)orx);
+			  			if (err) printf(" | prvni @%08lX cteno %08lX chtel %08lX", (unsigned long)fa, (unsigned long)fg,
+			  			               (unsigned long)fw);
+			  			printf("\n");
+			  			osDelay(5);
+			  		}
+			  	}
+			  }
 			  else if (strcmp(RxBuffer, "sdram read") == 0) {
 				  for (size_t i = 0; i < 20000; i++) {
 					  printf("Adresa: 0x%08lX, Data: 0x%08lX \n", (unsigned long)i, (unsigned long)sdram_buf[i]);
@@ -2957,6 +2990,28 @@ void UartTask_run(void *argument)
 			  else if (strcmp(RxBuffer, "beep off") == 0) {
 				  g_sound_muted = 1; g_sys_cfg_dirty = 1;
 				  printf("BEEP: zvuk VYPNUT (mute)\n");
+			  }
+			  else if (strncmp(RxBuffer, "dsi", 3) == 0 && (RxBuffer[3] == 0 || RxBuffer[3] == ' ')) {
+			  	/* Diagnostika DSI (rev. 2.1: PHY z U10, vnitrni regulator vypnuty). `dsi reg on|off` prepne
+			  	 * vnitrni regulator za behu (do resetu), pak `panel` zopakuje bring-up. Jen cteni/zapis WRPCR. */
+			  	const char *arg = (RxBuffer[3] == ' ') ? RxBuffer + 4 : "";
+			  	if (strcmp(arg, "reg on") == 0) {
+			  		__HAL_DSI_REG_ENABLE(&hdsi);
+			  		uint32_t t0 = HAL_GetTick();
+			  		while (!(DSI->WISR & DSI_WISR_RRS) && (HAL_GetTick() - t0) < 100u) { osDelay(1); }
+			  	} else if (strcmp(arg, "reg off") == 0) {
+			  		__HAL_DSI_REG_DISABLE(&hdsi);
+			  	} else if (arg[0] != 0) {
+			  		printf("dsi [reg on|reg off]\n");
+			  	}
+			  	printf("DSI: WRPCR=0x%08lX (REGEN=%lu PLLEN=%lu) WISR=0x%08lX (RRS=%lu PLLLS=%lu)\n",
+			  	       (unsigned long)DSI->WRPCR, (unsigned long)((DSI->WRPCR >> 24) & 1u),
+			  	       (unsigned long)(DSI->WRPCR & 1u), (unsigned long)DSI->WISR,
+			  	       (unsigned long)((DSI->WISR >> 12) & 1u), (unsigned long)((DSI->WISR >> 8) & 1u));
+			  	printf("DSI: PSR=0x%08lX PCTLR=0x%08lX GPSR=0x%08lX ISR0=0x%08lX ISR1=0x%08lX CR=0x%08lX WCR=0x%08lX\n",
+			  	       (unsigned long)DSI->PSR, (unsigned long)DSI->PCTLR, (unsigned long)DSI->GPSR,
+			  	       (unsigned long)DSI->ISR[0], (unsigned long)DSI->ISR[1], (unsigned long)DSI->CR,
+			  	       (unsigned long)DSI->WCR);
 			  }
 			  else if (strcmp(RxBuffer, "panel") == 0) {
 			  	/* 🔴 Zopakuje CELY bring-up displeje za behu — diagnostika I NAPRAVA.
@@ -4672,12 +4727,13 @@ void UartTask_run(void *argument)
 					  	if (dst == 0) printf("DISPLEJ: bring-up OK\n");
 					  	else printf("DISPLEJ: *** BRING-UP SELHAL v kroku %u (%s) *** -> cerny"
 					  	            " displej, zbytek bezi. Zkus `panel`.\n", (unsigned)dst, dnm);
-					  	/* Rev. 2.1: PHY DSI z vnejsiho VDD12DSI (U10), vnitrni regulator ma byt vypnuty (dsihost.c). */
-					  	printf("DSI: HW %s, regulator %s (REGEN=%lu, RRS=%lu)%s\n", HW_REV_TEXT,
+					  	/* Vnitrni regulator DSI napaji pres VCAPDSI DSI PLL, musi byt ZAP i na rev. 2.1 (dsihost.c, L-0333). */
+					  	printf("DSI: HW %s, regulator %s (REGEN=%lu, RRS=%lu, PLL zamek %lu)%s\n", HW_REV_TEXT,
 					  	       (DSI->WRPCR & DSI_WRPCR_REGEN) ? "ZAP" : "VYP",
 					  	       (unsigned long)((DSI->WRPCR & DSI_WRPCR_REGEN) ? 1u : 0u),
 					  	       (unsigned long)((DSI->WISR & DSI_WISR_RRS) ? 1u : 0u),
-					  	       ((HW_REV_STM >= 21) && (DSI->WRPCR & DSI_WRPCR_REGEN)) ? "  <== ma byt VYP (VDD12DSI z U10)" : "");
+					  	       (unsigned long)((DSI->WISR & DSI_WISR_PLLLS) ? 1u : 0u),
+					  	       (!(DSI->WRPCR & DSI_WRPCR_REGEN) || !(DSI->WISR & DSI_WISR_PLLLS)) ? "  <== regulator/PLL DSI nebezi" : "");
 					  	/* Podteceni FIFO LTDC = poskozene snimky na panelu z NEDOSTATKU
 					  	 * PROPUSTNOSTI (LTDC nestihl nacist radek), ne z chyby kresleni.
 					  	 * Odlisuje to blikani zpusobene pameti/sbernici od blikani
