@@ -5,6 +5,15 @@
 
 ## 1. Projekt
 
+> 🔴 **TENTO ADRESÁŘ = FIRMWARE PRO DESKU STM REV. 2.1** (`Frequency_Counter_STM32H757_2_1`, od 2026-12-19, verze od v1.0.0,
+> projekty v CubeIDE `H757_21_CM7` / `H757_21_CM4`). Vznikl kopií souborů z gitu projektu desky rev. 2.0
+> (`../Frequency_Counter_STM32H757`, v0.45.55); dokumentace v `docs/` je převzatá a popisuje historii obou desek.
+> Rozdíly rev. 2.1 jsou soustředěné v `CM7/Core/Inc/board_rev.h` (`HW_REV_STM` 21): detekce SD na PI10, VBAT bez diody,
+> vnitřní regulátor DSI vypnutý (VDD12DSI z U10), USB-C (PI3/PI8/PI0, FUSB302 U11 + TPS2065C U13). Oživení desky:
+> `docs/MERENI_A_KALIBRACE.md` „Oživení desky STM rev. 2.1“, TODO STATUS #423 a #424 v `../STATUS.md`.
+> ⚠️ Makefily `CM?/Release` jsou převzaté a ručně přesměrované na tento adresář; po prvním otevření v IDE je IDE vyrobí
+> znovu (Close → Open Project, pak Build).
+
 - **Název / účel:** GPSDO + dvoukanálový reciproční čítač kmitočtu (přístroj s displejem
   4,3" 800×480, GPS disciplinací a web/SCPI rozhraním). Interní název projektu `H757_LED`.
   CM7 = hlavní logika (FreeRTOS, displej přes DSI→TC358762, měření, senzory, úložiště),
