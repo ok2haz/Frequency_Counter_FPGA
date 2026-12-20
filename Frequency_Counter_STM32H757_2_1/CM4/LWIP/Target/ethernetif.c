@@ -139,7 +139,8 @@ lan8742_IOCtx_t  LAN8742_IOCtx = {ETH_PHY_IO_Init,
 
 /* Private functions ---------------------------------------------------------*/
 void pbuf_free_custom(struct pbuf *p);
-static void eth_phy_diag(void);
+#define ETH_FALLBACK_MS 20000u   /* bez IP po tak dlouhe dobe na 100 Mbit -> 10 Mbit */
+static void eth_phy_diag(struct netif *netif);
 /*******************************************************************************
                        LL Driver Interface ( LwIP stack --> ETH)
 *******************************************************************************/
@@ -602,7 +603,7 @@ void ethernet_link_check_state(struct netif *netif)
     }
   }
 
-  eth_phy_diag();
+  eth_phy_diag(netif);
 }
 
 /* Diagnostika PHY pro CM7 (v35, STATUS #426: na desce rev. 2.1 prijem RMII konci chybami CRC). Vola se s kontrolou
@@ -610,9 +611,24 @@ void ethernet_link_check_state(struct netif *netif)
  * autonegociaci, linka spadne a `ethernet_link_check_state` pri dalsim pruchodu nastavi MAC podle PHY. Registr 26 =
  * citac chybnych symbolu prijmu (jen 100BASE-TX): roste-li, vadi analogova strana (kabel, TR1, zakonceni R29/R30);
  * zustava-li 0 pri chybach CRC v MAC, poskozuje ramce cesta RMII PHY -> MCU. */
-static void eth_phy_diag(void)
+static void eth_phy_diag(struct netif *netif)
 {
   uint32_t v;
+  /* Automaticky ústup na 10 Mbit (v1.2.3, STATUS #426): na desce rev. 2.1 je příjem při 100 Mbit poškozený. Když linka
+   * 100 Mbit drží ETH_FALLBACK_MS a síť pořád nemá IP adresu, požádá CM4 sám o 10 Mbit. Po vynucení se už nevrací
+   * (phy_act != AUTO); další start zkusí 100 Mbit znovu. */
+  {
+    static uint32_t t_up;
+    const uint32_t now = HAL_GetTick();
+    if (!netif_is_link_up(netif) || g_ipc.eth.phy_act != IPC_PHY_AUTO ||
+        !ip4_addr_isany_val(*netif_ip4_addr(netif))) {
+      t_up = 0u;
+    } else if (t_up == 0u) {
+      t_up = now ? now : 1u;
+    } else if ((now - t_up) > ETH_FALLBACK_MS && g_ipc.eth.phy_req == IPC_PHY_AUTO) {
+      g_ipc.eth.phy_req = IPC_PHY_10FD;
+    }
+  }
   const uint8_t req = g_ipc.eth.phy_req;
   if (req != g_ipc.eth.phy_act &&
       (req == IPC_PHY_AUTO || req == IPC_PHY_10FD || req == IPC_PHY_100FD)) {
