@@ -11,6 +11,8 @@ Vychazi z tools/soak.py (rev. 2.0), rozsireno o veci desky rev. 2.1:
   - Periodicky tezke: `sd test` (zapis + cteni SD) 1x/10 min, `screenshot sd` 1x/30 min, `datalog verify`
     (cela W25Q) 1x/60 min, `sdram banks` 1x/2 h (od v1.5.1 uklada a vraci zive logy, STATUS #427) a
     `net tdr` 1x/3 h (linka spadne na ~3 s a vrati se; kontrola, ze se sit sama obnovi).
+  - Zalozni baterie CR2032 (VBAT): `sensors` 1x/10 min (vada pod 2,70 V, tj. vybita nebo chybi) + hlaska
+    `BATERIE CHYBI` ze `status` (vada, objevi-li se behem testu). Posledni VBAT je v souhrnu.
   - Sit / CM4 (autonegociace, od v1.5.x 100 Mbit po vymene TR1, STATUS #426): HTTP vlakna na /api/*, SSE,
     buchani /api/log (datalog transfer), SCPI 5025, ping 1x/s. Nic se nevynucuje; pri chybach prijmu (CRC, chybne
     symboly, vypadky linky z okna SIT > DIAGNOSTIKA) hlasi vadu, ping brany z CM4 hlida `ETH DIAG`.
@@ -37,7 +39,8 @@ UART_LOCK = threading.Lock()
 STOP = threading.Event()
 STATS = {k: 0 for k in ("uart_cmds", "uart_err", "uart_empty", "http_ok", "http_err", "http_503", "sse_lines",
                         "sse_reconn", "scpi_ok", "scpi_err", "ping_ok", "ping_lost", "sdtest", "sdtest_bad",
-                        "shot", "dlverify", "dlverify_bad", "sdtest_bad2", "banks", "banks_bad", "tdr", "tdr_bad")}
+                        "shot", "dlverify", "dlverify_bad", "sdtest_bad2", "banks", "banks_bad", "tdr", "tdr_bad", "vbat", "vbat_bad")}
+VBAT_LAST = [None]   # posledni VBAT [mV] ze `sensors` (jen informativne do souhrnu)
 OUT = {"log": None, "raw": None}
 LAST_TDR = [0.0]   # cas posledniho `net tdr` (linka pri nem zamerne na ~3 s spadne)
 PORT = ["COM4"]
@@ -121,6 +124,7 @@ def snap(txt):
     d["mac_crc"] = gi(r"MAC RX: [^\n]*?chyb CRC\s+(\d+)")
     d["phy_sym"] = gi(r"PHY: chybnych symbolu\s+(\d+)")
     d["usbc"] = gs(r"USB-C: (\w+)")
+    d["vbat_missing"] = bool(re.search(r"VBAT: BATERIE CHYBI", txt))
     d["net_up"] = bool(re.search(r"NET: UP", txt))
     d["net_100"] = bool(re.search(r"NET: UP 100 Mbit", txt))
     d["eth_drops"] = gi(r"ETH DIAG: vypadku linky\s+(\d+)")
@@ -173,6 +177,8 @@ def judge(b0, prev, cur, heap_floor):
         out.append(("POZOR", "IP %s -> %s" % (prev["net_ip"], cur["net_ip"] or "zadna")))
     if prev.get("fpga_clk_out") is not None and cur.get("fpga_clk_out") is not None and cur["fpga_clk_out"] > prev["fpga_clk_out"]:
         out.append(("POZOR", "vypadek hodin FPGA %s -> %s" % (prev["fpga_clk_out"], cur["fpga_clk_out"])))
+    if cur.get("vbat_missing") and not b0.get("vbat_missing") and not prev.get("vbat_missing"):
+        out.append(("VADA", "zalozni baterie CHYBI (VBAT pod 1500 mV)"))
     if prev.get("net_up") and not cur.get("net_up"):
         out.append(("VADA", "linka DOWN (kabel/switch/PHY)"))
     if cur.get("net_up") and not cur.get("net_ip"):
@@ -284,6 +290,8 @@ PERIODIC = [  # (prikaz, perioda s, idle, max, klic statistiky, regex vady)
     ("sdram banks", 7200, 6000, 90000, "banks", r"chyb [1-9]|vynucene zapsalo"),
     # linka na ~3 s spadne; po testu musi byt UP a s IP (kontroluje i hlidac `status`)
     ("net tdr", 10800, 6000, 20000, "tdr", r"selhal|nedobehl|neodpovedela|chyba MDIO"),
+    # prvni cislo radku VBAT = posledni mereni [mV]; vada pod 2700 mV (vybita/chybi). Meri se jen 1x/600 s.
+    ("sensors", 600, 1500, 10000, "vbat", r"(?m)^VBAT\s+(?:\d{1,3}|1\d{3}|2[0-6]\d\d)\.\d"),
 ]
 
 
@@ -302,6 +310,10 @@ def uart_worker(gap):
                     LAST_TDR[0] = time.time()
                 bump(key)
                 raw(cmd, out)
+                if cmd == "sensors":
+                    m = re.search(r"(?m)^VBAT\s+(\d+(?:\.\d+)?)", out)
+                    if m:
+                        VBAT_LAST[0] = float(m.group(1))
                 short = " | ".join(l.strip() for l in out.splitlines() if l.strip() and cmd not in l)[:300]
                 if bad and re.search(bad, out):
                     bump(key + "_bad") if key + "_bad" in STATS else None
@@ -325,6 +337,12 @@ def selftest():
          "DATALOG W25Q ON 743/696960 rec seq:743 err:0 skip:0\n"
          "  ETH DIAG: vypadku linky 0 (posledni pred -1 s), chybnych symbolu celkem 3, ping brany 40/41 rtt 1 ms, kabel CBLN 4\n"
          "  U3 zapisy mimo DMA2D: odlozeno 957, vynuceno pri plne fronte 0\n")
+    assert not snap(s)["vbat_missing"]
+    assert snap(s + "VBAT: BATERIE CHYBI (809 mV < 1500 mV) -> x\n")["vbat_missing"]
+    vb = PERIODIC[-1][5]
+    assert re.search(vb, "VBAT          809.00/739.00/820.00/789.29 mV  OK") and re.search(vb, "VBAT  2650.0/1/2/3 mV")
+    assert not re.search(vb, "VBAT          3294.00/739.00/3294.00/1017.00 mV") and not re.search(vb, "VBAT 2700.0/1/2/3")
+    assert not re.search(vb, "VREF          2518.00/2512.00 mV")
     b = snap(s)
     exp = {"uptime": 97, "heap_min": 19312, "net_ip": "10.0.0.106", "net_10": True, "mac_good": 20371, "mac_crc": 381,
            "phy_sym": 44768, "stack_min": 948, "ltdc": 21, "dma2d_err": 0, "seq_diry": 0, "usbc": "ZARIZENI",
@@ -452,6 +470,9 @@ def main():
              "tally: %r" % ta]
     with open(os.path.join(a.out, "souhrn.txt"), "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
+    lines.append("VBAT posledni: %s mV" % (VBAT_LAST[0] if VBAT_LAST[0] is not None else "nezmereno"))
+    with open(os.path.join(a.out, "souhrn.txt"), "a", encoding="utf-8") as f:
+        f.write(lines[-1] + "\n")
     for ln in lines:
         log(ln)
     return 0
