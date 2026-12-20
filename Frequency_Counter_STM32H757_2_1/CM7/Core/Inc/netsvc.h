@@ -46,6 +46,10 @@ int  netsvc_cmd_denied(const char *line);
 /** Udalost pro syslog a MQTT (hotova veta). Volat jen z `defaultTask` (jediny zapisovatel ringu). */
 void netsvc_evt_put(uint8_t kind, uint8_t sev, uint32_t t_unix, const char *text);
 
+/** Delka kabelu / zavada pro kartu SIT (v37): text do `b`, vraci 0 info, 1 upozorneni, 2 zavada, -1 bez dat.
+ *  `link_up` a `speed` [Mbit] z `ipc_cm4_net`. */
+int ipc_eth_cable_text(char *b, unsigned n, int link_up, unsigned speed);
+
 /** UART `net ...`: zpracuje argumenty za slovem `net` (viz napoveda ve vystupu). */
 void netsvc_uart_cmd(const char *args);
 

@@ -59,7 +59,9 @@ static inline uint8_t ipc_uicfg_norm(uint8_t c)
     return c;
 }
 
-#define IPC_VERSION  36u          /* v36 (2026-12-20, STATUS #426): blok `eth` +12 B (TDR diagnostika kabelu, `net tdr`);
+#define IPC_VERSION  37u          /* v37 (2026-12-20): v bloku `eth` vyuzita vycpavka (cbln_now = delka kabelu za behu,
+                                       tdr_auto_n = automaticky TDR pri vypadku linky), velikost beze zmeny;
+                                       v36 (2026-12-20, STATUS #426): blok `eth` +12 B (TDR diagnostika kabelu, `net tdr`);
                                        v35 (2026-12-19, STATUS #426): blok `eth` na konci (diagnostika PHY + vynuceny rezim 10/100);
                                        v2: plna sada senzoru+kalibrace; v3 (2026-08-09): Math/limit
                                        cfg mirror ve snapshotu + IPC_CMD_CFG_SET (config sync CM4<->CM7);
@@ -849,12 +851,12 @@ typedef struct {
     volatile uint8_t  phy_req;       /* CM7 -> CM4: IPC_PHY_* */
     volatile uint8_t  phy_act;       /* CM4 -> CM7: uplatneny IPC_PHY_* */
     volatile uint8_t  valid;         /* CM4: 1 = registry niz jsou prectene */
-    volatile uint8_t  _pad;
+    volatile uint8_t  tdr_auto_n;    /* v37, CM4: pocet automatickych TDR (pri vypadku linky > 5 s, nejvys 1x / 10 s) */
     volatile uint16_t bmcr, bmsr;    /* registry 0 a 1 */
     volatile uint16_t mcsr;          /* registr 17 (Mode Control/Status) */
     volatile uint16_t scsr;          /* registr 31 (Special Control/Status: skutecna rychlost a duplex) */
     volatile uint16_t symerr;        /* registr 26 (citac chybnych symbolu prijmu 100BASE-TX), surova hodnota */
-    volatile uint16_t _pad2;
+    volatile uint16_t cbln_now;      /* v37, CM4: registr 28 za behu pri lince 100 Mbit (odhad delky kabelu), 0xFFFF = neplati */
     volatile uint32_t polls;         /* pocet cteni (zivost) */
     /* v36: TDR diagnostika kabelu (LAN8742A DS00001989A kap. 3.8.9, UART `net tdr`). CM7 zvysi `tdr_req`, CM4 provede
      * test obou paru, vyplni vysledky a nastavi `tdr_done = tdr_req`. Behem testu linka spadne (~1-3 s). */

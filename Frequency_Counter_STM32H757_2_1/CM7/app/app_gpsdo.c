@@ -8544,7 +8544,7 @@ static void app_gpsdo_render_netsvc(void)
     if (drew) present_now();
 }
 
-static char c_net_link[40], c_net_ip[24], c_net_phy[28];
+static char c_net_link[40], c_net_ip[24], c_net_phy[28], c_net_cab[48];
 
 static void app_gpsdo_render_net(void)
 {
@@ -8559,10 +8559,8 @@ static void app_gpsdo_render_net(void)
         dlabel(40, 112, "Link");
         dlabel(40, 148, "IP adresa");
         dlabel(40, 184, "PHY");
-        prim_draw_text((prim_point_t){40, 220},
-                       "IP přiděluje DHCP server. Podrobnosti: UART `status`.",
-                       &ui_font_sans_16, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
-        c_net_link[0] = c_net_ip[0] = c_net_phy[0] = '\0';
+        dlabel(40, 220, "Kabel");
+        c_net_link[0] = c_net_ip[0] = c_net_phy[0] = c_net_cab[0] = '\0';
 
         ui_card_t c2 = {.rect = {18, 248, 764, 158},
                         .header_label = "Konfigurace (DHCP nebo statická adresa)"};
@@ -8608,6 +8606,15 @@ static void app_gpsdo_render_net(void)
     else                              snprintf(b, sizeof b, "nepřečteno");
     if (first || dchg(c_net_phy, sizeof c_net_phy, b))
         { dtext(230, 184, 540, b, g_cm4_phy_id ? UI_COLOR_INK_2 : UI_COLOR_INK_3, &ui_font_mono_18); drew = 1; }
+
+    /* v37: delka kabelu za behu (z utlumu pri 100 Mbit), bez linky vysledek automatickeho TDR (zkrat / preruseni + vzdalenost). */
+    {
+        char cb[48];
+        const int lev = ipc_eth_cable_text(cb, sizeof cb, up, sp);
+        if (first || dchg(c_net_cab, sizeof c_net_cab, cb))
+            { dtext(230, 220, 540, cb, lev == 2 ? UI_COLOR_BAD : lev == 1 ? UI_COLOR_WARN : lev == 0 ? UI_COLOR_INK_2 : UI_COLOR_INK_3,
+                    &ui_font_mono_18); drew = 1; }
+    }
 
     if (drew) present_now();
 }

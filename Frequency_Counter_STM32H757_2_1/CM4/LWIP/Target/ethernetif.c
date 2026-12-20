@@ -706,6 +706,26 @@ static void eth_phy_diag(struct netif *netif)
   if (ETH_PHY_IO_ReadReg(LAN8742.DevAddr, 17u, &v) >= 0) g_ipc.eth.mcsr = (uint16_t)v; else ok = 0;
   if (ETH_PHY_IO_ReadReg(LAN8742.DevAddr, 26u, &v) >= 0) g_ipc.eth.symerr = (uint16_t)v; else ok = 0;
   if (ETH_PHY_IO_ReadReg(LAN8742.DevAddr, 31u, &v) >= 0) g_ipc.eth.scsr = (uint16_t)v; else ok = 0;
+  /* v37: delka kabelu za behu (reg28 CBLN plati jen pri lince 100BASE-TX, DS tab. 3-11) a automaticky TDR, kdyz linka
+   * > 5 s chybi (nejvys 1x / 10 s): ukaze zkrat nebo preruseni i se vzdalenosti. TDR pri lince nespoustet, shodil by ji. */
+  {
+    const int lk = netif_is_link_up(netif);
+    uint16_t cb = 0xFFFFu;
+    if (ok && lk && ((g_ipc.eth.scsr >> 2) & 3u) == 2u && ETH_PHY_IO_ReadReg(LAN8742.DevAddr, 28u, &v) >= 0) cb = (uint16_t)v;
+    g_ipc.eth.cbln_now = cb;
+    static uint32_t t_down, t_tdr;
+    const uint32_t now = HAL_GetTick();
+    if (lk || !ok) {
+      t_down = 0u;
+    } else if (t_down == 0u) {
+      t_down = now ? now : 1u;
+    } else if ((now - t_down) > 5000u && (t_tdr == 0u || (now - t_tdr) > 10000u)) {
+      eth_tdr();
+      t_tdr = now ? now : 1u;
+      __DMB();
+      g_ipc.eth.tdr_auto_n++;
+    }
+  }
   g_ipc.eth.valid = (uint8_t)ok;
   g_ipc.eth.polls++;
 }

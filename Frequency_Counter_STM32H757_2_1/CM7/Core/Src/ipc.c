@@ -1443,6 +1443,39 @@ static void net_tdr_pair(const char *name, uint16_t r25)
     printf("  (reg25 0x%04X)\n", (unsigned)r25);
 }
 
+/* Delka kabelu a jeho zavada pro kartu SIT (v37). Linka 100 Mbit: odhad z utlumu (reg28 CBLN, +-20 m). Bez linky:
+ * vysledek posledniho automatickeho TDR (CM4 ho spousti po 5 s bez linky, nejvys 1x / 10 s). Vraci 0 = informace,
+ * 1 = upozorneni, 2 = zavada, -1 = bez dat. Text v cestine (fonty mono_18 ji maji). */
+int ipc_eth_cable_text(char *b, unsigned n, int link_up, unsigned speed)
+{
+    static const uint8_t CBLN_M[16] = { 0, 0, 0, 0, 6, 17, 27, 38, 49, 59, 70, 81, 91, 102, 113, 123 };  /* tab. 3-11 */
+    if (!g_ipc.eth.valid) { snprintf(b, n, "--"); return -1; }
+    if (link_up) {
+        const uint16_t cb = g_ipc.eth.cbln_now;
+        if (speed != 100u || cb == 0xFFFFu) { snprintf(b, n, "odhad délky jen při 100 Mbit"); return 0; }
+        const unsigned c = (cb >> 12) & 0xFu;
+        if (c < 4u) snprintf(b, n, "kratší než ~6 m (z útlumu)");
+        else        snprintf(b, n, "asi %u m (z útlumu, ±20 m)", (unsigned)CBLN_M[c]);
+        return 0;
+    }
+    if (g_ipc.eth.tdr_auto_n == 0u) { snprintf(b, n, "bez linky, měřím kabel..."); return 1; }
+    if (g_ipc.eth.tdr_err)          { snprintf(b, n, "test kabelu (TDR) selhal"); return 1; }
+    const uint16_t r[2] = { g_ipc.eth.tdr_mdi, g_ipc.eth.tdr_mdix };
+    unsigned sh = 0, op = 0, dsh = 0, dop = 0;
+    for (int i = 0; i < 2; i++) {
+        const unsigned typ = (r[i] >> 9) & 3u, len = r[i] & 0xFFu;
+        const unsigned dm = (len * (typ == 1u ? 793u : 769u) + 50u) / 100u;   /* decimetry, DS tab. 3-8 */
+        if (typ == 1u) { sh++; if (dm > dsh) dsh = dm; }
+        if (typ == 2u) { op++; if (dm > dop) dop = dm; }
+    }
+    if (sh) { snprintf(b, n, "ZKRAT asi %u m od přístroje", (dsh + 5u) / 10u); return 2; }
+    if (op == 2u && dop < 50u) { snprintf(b, n, "kabel nezapojen (u přístroje)"); return 1; }
+    if (op == 2u) { snprintf(b, n, "rozpojeno asi %u m (nezapojeno?)", (dop + 5u) / 10u); return 1; }
+    if (op == 1u) { snprintf(b, n, "PŘERUŠENÍ páru asi %u m", (dop + 5u) / 10u); return 2; }
+    snprintf(b, n, "bez odrazu, protějšek mlčí?");
+    return 1;
+}
+
 /* `net tdr` (v36): CM4 provede TDR test TX a RX paru PHY. Ceka max. 4 s, ustupuje scheduleru (UartTask). */
 static void net_tdr_run(void)
 {
