@@ -9,11 +9,13 @@ Vychazi z tools/soak.py (rev. 2.0), rozsireno o veci desky rev. 2.1:
     bgcheck, qspispeed (W25Q cteni), scanner/scan1/si5356/sensors (I2C4 + I2C1), usbc/usbc regs (FUSB302),
     fpga v3 test, tdc, view/tap (prekreslovani displeje), stats.
   - Periodicky tezke: `sd test` (zapis + cteni SD) 1x/10 min, `screenshot sd` 1x/30 min, `datalog verify`
-    (cela W25Q) 1x/60 min. `sdram banks` ne (prepisuje logy, STATUS #427).
-  - Sit / CM4 (10 Mbit, STATUS #426): HTTP vlakna na /api/*, SSE, buchani /api/log (datalog transfer),
-    SCPI 5025, ping 1x/s.
+    (cela W25Q) 1x/60 min, `sdram banks` 1x/2 h (od v1.5.1 uklada a vraci zive logy, STATUS #427) a
+    `net tdr` 1x/3 h (linka spadne na ~3 s a vrati se; kontrola, ze se sit sama obnovi).
+  - Sit / CM4 (autonegociace, od v1.5.x 100 Mbit po vymene TR1, STATUS #426): HTTP vlakna na /api/*, SSE,
+    buchani /api/log (datalog transfer), SCPI 5025, ping 1x/s. Nic se nevynucuje; pri chybach prijmu (CRC, chybne
+    symboly, vypadky linky z okna SIT > DIAGNOSTIKA) hlasi vadu, ping brany z CM4 hlida `ETH DIAG`.
   - Hlidac 1x/--mon s: `status` -> poruchove podpisy (reset, crash, CM4, IPC, reference, datalog, I2C4, LTDC,
-    SD, USB-C, MAC/PHY citace). Po resetu desky znovu nastavi `net phy 10` (jinak by sit po resetu nesla).
+    SD, USB-C, MAC/PHY citace). Po resetu desky jen zkontroluje, ze se linka vratila (PHY se od v1.5.2 sam vraci do autonegociace).
   - Na konci: `status full`, `sd export` (CSV datalogu z W25Q na SD), `screenshot sd`, souhrn.
 
 Logy (PC): <out>/stress.log (prubeh + nalezy), <out>/status_raw.log (status full 1x/10 min, bez polohy),
@@ -35,8 +37,9 @@ UART_LOCK = threading.Lock()
 STOP = threading.Event()
 STATS = {k: 0 for k in ("uart_cmds", "uart_err", "uart_empty", "http_ok", "http_err", "http_503", "sse_lines",
                         "sse_reconn", "scpi_ok", "scpi_err", "ping_ok", "ping_lost", "sdtest", "sdtest_bad",
-                        "shot", "dlverify", "dlverify_bad", "sdtest_bad2")}
+                        "shot", "dlverify", "dlverify_bad", "sdtest_bad2", "banks", "banks_bad", "tdr", "tdr_bad")}
 OUT = {"log": None, "raw": None}
+LAST_TDR = [0.0]   # cas posledniho `net tdr` (linka pri nem zamerne na ~3 s spadne)
 PORT = ["COM4"]
 POS_RE = re.compile(r"lat|lon|poloha|lokator|locator|alt\b", re.I)
 
@@ -118,6 +121,13 @@ def snap(txt):
     d["mac_crc"] = gi(r"MAC RX: [^\n]*?chyb CRC\s+(\d+)")
     d["phy_sym"] = gi(r"PHY: chybnych symbolu\s+(\d+)")
     d["usbc"] = gs(r"USB-C: (\w+)")
+    d["net_up"] = bool(re.search(r"NET: UP", txt))
+    d["net_100"] = bool(re.search(r"NET: UP 100 Mbit", txt))
+    d["eth_drops"] = gi(r"ETH DIAG: vypadku linky\s+(\d+)")
+    d["eth_sym"] = gi(r"ETH DIAG:[^\n]*?chybnych symbolu celkem\s+(\d+)")
+    d["ping_ok"] = gi(r"ETH DIAG:[^\n]*?ping brany\s+(\d+)/")
+    d["ping_sent"] = gi(r"ETH DIAG:[^\n]*?ping brany\s+\d+/(\d+)")
+    d["u3_forced"] = gi(r"U3 zapisy mimo DMA2D: odlozeno \d+, vynuceno pri plne fronte\s+(\d+)")
     d["stack_min"] = min([int(x) for x in re.findall(r"stack \w+\s+free\s+(\d+) B", txt)] or [99999])
     d["gpio_fix"] = gi(r"GPIO HLIDAC:\s*(\d+)")
     d["dma2d_err"] = gi(r"DMA2D: chyb\s+(\d+)")
@@ -163,6 +173,23 @@ def judge(b0, prev, cur, heap_floor):
         out.append(("POZOR", "IP %s -> %s" % (prev["net_ip"], cur["net_ip"] or "zadna")))
     if prev.get("fpga_clk_out") is not None and cur.get("fpga_clk_out") is not None and cur["fpga_clk_out"] > prev["fpga_clk_out"]:
         out.append(("POZOR", "vypadek hodin FPGA %s -> %s" % (prev["fpga_clk_out"], cur["fpga_clk_out"])))
+    if prev.get("net_up") and not cur.get("net_up"):
+        out.append(("VADA", "linka DOWN (kabel/switch/PHY)"))
+    if cur.get("net_up") and not cur.get("net_ip"):
+        out.append(("POZOR", "linka UP, ale bez IP"))
+    if prev.get("net_100") and cur.get("net_up") and not cur.get("net_100"):
+        out.append(("VADA", "linka spadla z 100 Mbit na nizsi rychlost"))
+    for k, label in (("eth_drops", "vypadku linky (ETH DIAG)"), ("u3_forced", "U3 vynucene zapisy (fronta mala)")):
+        if prev.get(k) is not None and cur.get(k) is not None and cur[k] > prev[k]:
+            out.append(("VADA", "%s %s -> %s" % (label, prev[k], cur[k])))
+    if prev.get("eth_sym") is not None and cur.get("eth_sym") is not None and cur["eth_sym"] > prev["eth_sym"] + 20:
+        out.append(("VADA", "chybne symboly PHY +%d za interval" % (cur["eth_sym"] - prev["eth_sym"])))
+    if prev.get("mac_crc") is not None and cur.get("mac_crc") is not None and cur["mac_crc"] > prev["mac_crc"] + 5:
+        out.append(("VADA", "MAC RX CRC +%d za interval" % (cur["mac_crc"] - prev["mac_crc"])))
+    if prev.get("ping_sent") is not None and cur.get("ping_sent") is not None:
+        ds = cur["ping_sent"] - prev["ping_sent"]; dok = (cur.get("ping_ok") or 0) - (prev.get("ping_ok") or 0)
+        if ds >= 2 and dok < ds - 1:
+            out.append(("POZOR", "ping brany z CM4: %d z %d odpovedi" % (dok, ds)))
     for k, label in (("crc", "FPGA CRC err"), ("seq_diry", "SEQ diry (fpgaloop)"), ("pps_diry", "1PPS diry"),
                      ("i2c_err", "I2C4 err"), ("mac_crc", "MAC RX CRC"), ("phy_sym", "PHY symboly")):
         if prev.get(k) is not None and cur.get(k) is not None and cur[k] != prev[k]:
@@ -253,7 +280,10 @@ PERIODIC = [  # (prikaz, perioda s, idle, max, klic statistiky, regex vady)
     ("sd test", 600, 3000, 60000, "sdtest", r"CHYB|chyba|FAIL|selhal"),
     ("screenshot sd", 1800, 3000, 60000, "shot", None),
     ("datalog verify", 3600, 6000, 60000, "dlverify", r"vadne CRC [1-9]|selhalo [1-9]"),
-    # `sdram banks` ZAMERNE NE: od v1.1.0 prepisuje oblasti logu (shist, okenni log, seglog) -- STATUS #427
+    # od v1.5.1 uklada a vraci obsah zivych logu a zapisy do U3 pozastavi (STATUS #427); kolize = "vynucene zapsalo"
+    ("sdram banks", 7200, 6000, 90000, "banks", r"chyb [1-9]|vynucene zapsalo"),
+    # linka na ~3 s spadne; po testu musi byt UP a s IP (kontroluje i hlidac `status`)
+    ("net tdr", 10800, 6000, 20000, "tdr", r"selhal|nedobehl|neodpovedela|chyba MDIO"),
 ]
 
 
@@ -265,7 +295,11 @@ def uart_worker(gap):
         for cmd, per, idle, mx, key, bad in PERIODIC:
             if now - last[cmd] >= per and not STOP.is_set():
                 last[cmd] = now
+                if cmd == "net tdr":
+                    LAST_TDR[0] = time.time()
                 out = uart(cmd, idle, mx)
+                if cmd == "net tdr":
+                    LAST_TDR[0] = time.time()
                 bump(key)
                 raw(cmd, out)
                 short = " | ".join(l.strip() for l in out.splitlines() if l.strip() and cmd not in l)[:300]
@@ -281,24 +315,31 @@ def uart_worker(gap):
 
 # ---- selftest parseru --------------------------------------------------------
 def selftest():
-    s = ("RUNNING gpsdo-ui v1.2.2 HW 2.1  uptime 97s\nReset: power-on\nHeap: free 19312 B, min-ever 19312 B   CPU 23%\n"
+    s = ("RUNNING gpsdo-ui v1.5.3 HW 2.1  uptime 97s\nReset: power-on\nHeap: free 19312 B, min-ever 19312 B   CPU 23%\n"
          "CM4: alive (IPC heartbeat), stall x0\n  NET: UP 10 Mbit full, IP 10.0.0.106\n"
          "  MAC RX: dobrych unicast 20371, chyb CRC 381, zarovnani 269\n  PHY: chybnych symbolu 44768 | BMCR 0x0100\n"
          "  stack default free 1704 B\n  stack I2C4    free 948 B\nLTDC: podteceni FIFO 21 / 1355 flipu\n"
          "DMA2D: chyb 0, timeout 0\nSEQ FPGA: diry 0 (zmeskano 0 mereni)\nUSB-C: ZARIZENI (protistrana)\n"
          "GPS UART: fronta zahozeno 0 B\nGPIO HLIDAC: 0 oprav\nI2C4: SCL=1 SDA=1 idle | TMP117 0x48 err 0 (v rade 0)\n"
          "FPGA: link OK, CRC err 0\n  FPGA HODINY 100M: OK, vypadku 0\nGPSDO: 1PPS prijato 59, odmitnuto 0, diry 0\n"
-         "DATALOG W25Q ON 743/696960 rec seq:743 err:0 skip:0\n")
+         "DATALOG W25Q ON 743/696960 rec seq:743 err:0 skip:0\n"
+         "  ETH DIAG: vypadku linky 0 (posledni pred -1 s), chybnych symbolu celkem 3, ping brany 40/41 rtt 1 ms, kabel CBLN 4\n"
+         "  U3 zapisy mimo DMA2D: odlozeno 957, vynuceno pri plne fronte 0\n")
     b = snap(s)
     exp = {"uptime": 97, "heap_min": 19312, "net_ip": "10.0.0.106", "net_10": True, "mac_good": 20371, "mac_crc": 381,
            "phy_sym": 44768, "stack_min": 948, "ltdc": 21, "dma2d_err": 0, "seq_diry": 0, "usbc": "ZARIZENI",
-           "gps_drop": 0, "gpio_fix": 0, "i2c_err": 0, "i2c_rade": 0, "crc": 0, "fpga_clk_out": 0, "pps_diry": 0, "dl_err": 0}
+           "gps_drop": 0, "gpio_fix": 0, "i2c_err": 0, "i2c_rade": 0, "crc": 0, "fpga_clk_out": 0, "pps_diry": 0, "dl_err": 0,
+           "net_up": True, "net_100": False, "eth_drops": 0, "eth_sym": 3, "ping_ok": 40, "ping_sent": 41, "u3_forced": 0}
     for k, v in exp.items():
         assert b[k] == v, (k, b[k], v)
     c = snap(s.replace("uptime 97s", "uptime 12s").replace("err:0", "err:2").replace("IP 10.0.0.106", "IP 0.0.0.0"))
     j = judge(b, b, c, b["heap_min"])
     kinds = [k for k, _ in j]
     assert kinds.count("VADA") == 2, j
+    d = snap(s.replace("vypadku linky 0", "vypadku linky 1").replace("symbolu celkem 3", "symbolu celkem 90")
+              .replace("vynuceno pri plne fronte 0", "vynuceno pri plne fronte 2"))
+    jd = [m for k, m in judge(b, b, d, b["heap_min"]) if k == "VADA"]
+    assert len(jd) == 3, jd
     assert not [k for k, _ in judge(b, b, b, b["heap_min"]) if k != "INFO"]
     print("selftest OK"); [print("  ", x) for x in j]
     return 0
@@ -341,12 +382,11 @@ def main():
         time.sleep(3)
     raw("status full (start)", s0)
     base = snap(s0)
-    if not base.get("net_10"):
-        uart("net phy 10", 1000, 5000)
-        log("nastaveno net phy 10 (STATUS #426)")
-        time.sleep(20)
+    if not base.get("net_up") or not base.get("net_ip") or base.get("net_ip") == "0.0.0.0":
+        log("POZOR: na startu neni linka s IP (net_up=%s ip=%s), test pobezi a hlasi vadu linky" % (base.get("net_up"), base.get("net_ip")))
+    log("sit: %s" % ("100 Mbit" if base.get("net_100") else "10 Mbit / jina rychlost (zkontroluj kabel a switch)"))
     log("baseline: " + repr({k: base.get(k) for k in ("uptime", "reset_cause", "heap_min", "ltdc", "dl_err", "net_ip",
-                                                        "mac_good", "mac_crc", "phy_sym", "usbc", "stack_min")}))
+                                                        "mac_good", "mac_crc", "phy_sym", "usbc", "stack_min", "net_100", "eth_drops", "eth_sym")}))
     prev = dict(base); heap_floor = base.get("heap_min") or 10 ** 9
     th = [threading.Thread(target=http_worker, args=(a.ip,), daemon=True) for _ in range(a.web_threads)]
     th += [threading.Thread(target=sse_worker, args=(a.ip,), daemon=True) for _ in range(2)]
@@ -372,15 +412,21 @@ def main():
             if full:
                 raw("status full", txt); last_raw = time.time()
             cur = snap(txt)
+            with L:
+                ntdr = STATS["tdr"]
+            if cur.get("eth_drops") is not None:        # kazdy `net tdr` zamerne shodi linku: nepocitat jako vypadek
+                cur["eth_drops"] = max(0, cur["eth_drops"] - ntdr)
+            tdr_recent = (time.time() - LAST_TDR[0]) < 25
             for kind, msg in judge(base, prev, cur, heap_floor):
+                if tdr_recent and msg.startswith(("linka DOWN", "linka UP, ale bez IP", "linka spadla")):
+                    continue                              # probihajici / prave dokonceny TDR
                 log("[%s] %s" % (kind, msg))
                 if kind == "VADA":
                     vady += 1
                     if msg.startswith("RESET"):
                         resets += 1
                         raw("status full po resetu", uart("status full", 3000, 15000))
-                        uart("net phy 10", 1000, 5000)
-                        log("po resetu znovu net phy 10")
+                        log("po resetu: PHY se vraci do autonegociace sam (v1.5.2), kontrola v dalsim cyklu")
             if cur.get("uptime"):
                 if cur.get("heap_min") is not None:
                     heap_floor = min(heap_floor, cur["heap_min"])
@@ -401,7 +447,8 @@ def main():
              "VADY: %d (z toho resetu desky %d)" % (vady, resets),
              "start: %r" % {k: base.get(k) for k in ("uptime", "heap_min", "ltdc", "mac_good", "mac_crc", "phy_sym")},
              "konec: %r" % {k: end.get(k) for k in ("uptime", "reset_cause", "heap_min", "ltdc", "mac_good", "mac_crc",
-                                                     "phy_sym", "dl_err", "seq_diry", "pps_diry", "i2c_err", "usbc", "stack_min")},
+                                                     "phy_sym", "dl_err", "seq_diry", "pps_diry", "i2c_err", "usbc", "stack_min", "net_100", "eth_drops",
+                                                     "eth_sym", "ping_ok", "ping_sent", "u3_forced")},
              "tally: %r" % ta]
     with open(os.path.join(a.out, "souhrn.txt"), "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
