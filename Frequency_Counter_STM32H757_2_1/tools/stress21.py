@@ -124,6 +124,9 @@ def snap(txt):
     d["mac_crc"] = gi(r"MAC RX: [^\n]*?chyb CRC\s+(\d+)")
     d["phy_sym"] = gi(r"PHY: chybnych symbolu\s+(\d+)")
     d["usbc"] = gs(r"USB-C: (\w+)")
+    d["mac_fifo"] = gi(r"ETH MAC: fifo\s+(\d+)")
+    d["mac_oth"] = gi(r"ETH MAC: fifo[^\n]*?ostatni\s+(\d+)")
+
     d["vbat_missing"] = bool(re.search(r"VBAT: BATERIE CHYBI", txt))
     d["net_up"] = bool(re.search(r"NET: UP", txt))
     d["net_100"] = bool(re.search(r"NET: UP 100 Mbit", txt))
@@ -185,6 +188,10 @@ def judge(b0, prev, cur, heap_floor):
         out.append(("POZOR", "linka UP, ale bez IP"))
     if prev.get("net_100") and cur.get("net_up") and not cur.get("net_100"):
         out.append(("VADA", "linka spadla z 100 Mbit na nizsi rychlost"))
+    if prev.get("mac_fifo") is not None and cur.get("mac_fifo") is not None and cur["mac_fifo"] > prev["mac_fifo"]:
+        out.append(("POZOR", "MAC RX FIFO preteklo +%d (DMA nestihl odebirat = firmware pomaly)" % (cur["mac_fifo"] - prev["mac_fifo"])))
+    if prev.get("mac_oth") is not None and cur.get("mac_oth") is not None and cur["mac_oth"] > prev["mac_oth"]:
+        out.append(("POZOR", "MAC jine chyby (runt/jabber/delka/wdog/rxerr/TX podteceni) +%d" % (cur["mac_oth"] - prev["mac_oth"])))
     for k, label in (("eth_drops", "vypadku linky (ETH DIAG)"), ("u3_forced", "U3 vynucene zapisy (fronta mala)")):
         if prev.get(k) is not None and cur.get(k) is not None and cur[k] > prev[k]:
             out.append(("VADA", "%s %s -> %s" % (label, prev[k], cur[k])))
@@ -336,7 +343,8 @@ def selftest():
          "FPGA: link OK, CRC err 0\n  FPGA HODINY 100M: OK, vypadku 0\nGPSDO: 1PPS prijato 59, odmitnuto 0, diry 0\n"
          "DATALOG W25Q ON 743/696960 rec seq:743 err:0 skip:0\n"
          "  ETH DIAG: vypadku linky 0 (posledni pred -1 s), chybnych symbolu celkem 3, ping brany 40/41 rtt 1 ms, kabel CBLN 4\n"
-         "  U3 zapisy mimo DMA2D: odlozeno 957, vynuceno pri plne fronte 0\n")
+         "  U3 zapisy mimo DMA2D: odlozeno 957, vynuceno pri plne fronte 0\n"
+         "  ETH MAC: fifo 0, ostatni 0 (runt 0 jabber 0 delka 0 wdog 0 rxerr 0 txunder 0), pauzy 0\n")
     assert not snap(s)["vbat_missing"]
     assert snap(s + "VBAT: BATERIE CHYBI (809 mV < 1500 mV) -> x\n")["vbat_missing"]
     vb = PERIODIC[-1][5]
@@ -347,7 +355,7 @@ def selftest():
     exp = {"uptime": 97, "heap_min": 19312, "net_ip": "10.0.0.106", "net_10": True, "mac_good": 20371, "mac_crc": 381,
            "phy_sym": 44768, "stack_min": 948, "ltdc": 21, "dma2d_err": 0, "seq_diry": 0, "usbc": "ZARIZENI",
            "gps_drop": 0, "gpio_fix": 0, "i2c_err": 0, "i2c_rade": 0, "crc": 0, "fpga_clk_out": 0, "pps_diry": 0, "dl_err": 0,
-           "net_up": True, "net_100": False, "eth_drops": 0, "eth_sym": 3, "ping_ok": 40, "ping_sent": 41, "u3_forced": 0}
+           "mac_fifo": 0, "mac_oth": 0, "net_up": True, "net_100": False, "eth_drops": 0, "eth_sym": 3, "ping_ok": 40, "ping_sent": 41, "u3_forced": 0}
     for k, v in exp.items():
         assert b[k] == v, (k, b[k], v)
     c = snap(s.replace("uptime 97s", "uptime 12s").replace("err:0", "err:2").replace("IP 10.0.0.106", "IP 0.0.0.0"))
@@ -404,7 +412,7 @@ def main():
         log("POZOR: na startu neni linka s IP (net_up=%s ip=%s), test pobezi a hlasi vadu linky" % (base.get("net_up"), base.get("net_ip")))
     log("sit: %s" % ("100 Mbit" if base.get("net_100") else "10 Mbit / jina rychlost (zkontroluj kabel a switch)"))
     log("baseline: " + repr({k: base.get(k) for k in ("uptime", "reset_cause", "heap_min", "ltdc", "dl_err", "net_ip",
-                                                        "mac_good", "mac_crc", "phy_sym", "usbc", "stack_min", "net_100", "eth_drops", "eth_sym")}))
+                                                        "mac_good", "mac_crc", "phy_sym", "usbc", "stack_min", "net_100", "eth_drops", "eth_sym", "mac_fifo", "mac_oth")}))
     prev = dict(base); heap_floor = base.get("heap_min") or 10 ** 9
     th = [threading.Thread(target=http_worker, args=(a.ip,), daemon=True) for _ in range(a.web_threads)]
     th += [threading.Thread(target=sse_worker, args=(a.ip,), daemon=True) for _ in range(2)]
@@ -466,7 +474,7 @@ def main():
              "start: %r" % {k: base.get(k) for k in ("uptime", "heap_min", "ltdc", "mac_good", "mac_crc", "phy_sym")},
              "konec: %r" % {k: end.get(k) for k in ("uptime", "reset_cause", "heap_min", "ltdc", "mac_good", "mac_crc",
                                                      "phy_sym", "dl_err", "seq_diry", "pps_diry", "i2c_err", "usbc", "stack_min", "net_100", "eth_drops",
-                                                     "eth_sym", "ping_ok", "ping_sent", "u3_forced")},
+                                                     "eth_sym", "ping_ok", "ping_sent", "u3_forced", "mac_fifo", "mac_oth")},
              "tally: %r" % ta]
     with open(os.path.join(a.out, "souhrn.txt"), "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
