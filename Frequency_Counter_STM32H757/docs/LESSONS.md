@@ -7114,3 +7114,15 @@ bitstream 0x0420 (ab_test/) + Si5356 CLK0/1 zpet na 100 MHz (REGMAP z HEAD). Ved
 - **Detekce:** `usbc` (události `init (0/1/2)`, NOVBUS), `status` řádek `USB-C`.
 - **Commit:** 7e525e0
 - **Stav:** opraveno; ✅ HW (power-cyklus, role zařízení); zdroj VBUS ⬜ (U13 neosazen)
+
+## L-0336 — Diagnostický příkaz psal do produkční oblasti flash: `qspispeed` přes začátek datalogu (v0.45.56)
+- **Datum:** 2026-12-20
+- **Oblast:** `freertos_task_uart.c` (`qspispeed`), `datalog.c` (`datalog verify`), W25Q DATA region
+- **Symptom:** (nalezeno na desce rev. 2.1, STATUS #428/#430) `datalog verify` hlásí 2 048 záznamů s vadným CRC v blocích 0–15.
+- **Příčina:** `qspispeed` zapisoval 64 kB vzoru (bajt = adresa & 0xFF) na `W25Q_DATA_BASE` = začátek datalogu.
+- **Oprava:** `c55cb1f` (přenos `a5f6790` z rev. 2.1) — vzor do `W25Q_BENCH`, `verify` počítá starý vzor zvlášť.
+- **Pravidlo:** destruktivní test paměti píše jen do oblasti, kterou mapa vyhrazuje pro testy; při přidání úložiště projdi
+  diagnostické příkazy s pevnými adresami. Shodná lekce v `Frequency_Counter_STM32H757_2_1/docs/LESSONS.md` (L-0336).
+- **Detekce:** `datalog verify` → `vzor qspispeed N`.
+- **Commit:** c55cb1f
+- **Stav:** opraveno; ⬜ neověřeno na HW (stará deska zatím nenahrána)
