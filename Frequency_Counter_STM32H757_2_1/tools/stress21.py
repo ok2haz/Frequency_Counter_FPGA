@@ -42,7 +42,7 @@ UART_LOCK = threading.Lock()
 STOP = threading.Event()
 STATS = {k: 0 for k in ("uart_cmds", "uart_err", "uart_empty", "http_ok", "http_err", "http_503", "sse_lines",
                         "sse_reconn", "scpi_ok", "scpi_err", "ping_ok", "ping_lost", "sdtest", "sdtest_bad",
-                        "shot", "dlverify", "dlverify_bad", "sdtest_bad2", "banks", "banks_bad", "tdr", "tdr_bad", "vbat", "vbat_bad", "seglog", "seglog_bad")}
+                        "shot", "dlverify", "dlverify_bad", "sdtest_bad2", "banks", "banks_bad", "tdr", "tdr_bad", "vbat", "vbat_bad", "seglog", "seglog_bad", "sfull", "sfull_bad")}
 SEG = {"n": 0, "first": None, "last": None, "gaps0": None, "gaps": None}   # `seglog`: celkem zapsanych segmentu do U3, mezery
 VBAT_LAST = [None]   # posledni VBAT [mV] ze `sensors` (jen informativne do souhrnu)
 OUT = {"log": None, "raw": None}
@@ -310,6 +310,8 @@ PERIODIC = [  # (prikaz, perioda s, idle, max, klic statistiky, regex vady)
     ("datalog verify", 3600, 6000, 60000, "dlverify", r"vadne CRC [1-9]|selhalo [1-9]"),
     # od v1.5.1 uklada a vraci obsah zivych logu a zapisy do U3 pozastavi (STATUS #427); kolize = "vynucene zapsalo"
     ("sdram banks", 1800, 6000, 90000, "banks", r"chyb [1-9]|vynucene zapsalo"),
+    # od v1.5.6: plny test volnych 12 MB U2 (4 vzory); FAIL nebo jakakoli chyba slov = vada
+    ("sdram full", 1200, 8000, 90000, "sfull", r"FAIL|chyb [1-9]"),
     # kruh segmentu v3 v U3 (D1000000, 16 MB): musi nepretrzite rust (celkem) a mezery se jen hlasi
     ("seglog", 1800, 1500, 10000, "seglog", r"nedostupne"),
     # linka na ~3 s spadne; po testu musi byt UP a s IP (kontroluje i hlidac `status`)
@@ -417,7 +419,7 @@ def verdict(base, end, ta, vady, resets):
     rate(ta["scpi_err"], ta["scpi_ok"], 0.01, "SCPI chyby")
     rate(ta["ping_lost"], ta["ping_ok"], 0.01, "ping ztraty", 30)
     rate(ta["uart_empty"] + ta["uart_err"], ta["uart_cmds"], 0.01, "UART prazdne/chyby", 50)
-    for k, label in (("sdtest_bad", "SD test"), ("sdtest_bad2", "SD test2"), ("dlverify_bad", "datalog verify"),
+    for k, label in (("sfull_bad", "sdram full"), ("sdtest_bad", "SD test"), ("sdtest_bad2", "SD test2"), ("dlverify_bad", "datalog verify"),
                      ("banks_bad", "sdram banks"), ("tdr_bad", "net tdr"), ("vbat_bad", "VBAT")):
         if ta.get(k):
             f.append("%s: %d x vada" % (label, ta[k]))
