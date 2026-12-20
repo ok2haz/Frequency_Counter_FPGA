@@ -1428,6 +1428,49 @@ static int svc_arg(uint8_t flag, ipc_target_t *t, uint16_t defport, int has_peri
     return 0;
 }
 
+/* Vypis jednoho paru z registru 25 LAN8742A (TDR Control/Status): 10:9 typ, 7:0 elektricka delka.
+ * Vzdalenost = delka x konstanta pro neznamy typ kabelu (DS00001989A tab. 3-8: rozpojeni 0,769, zkrat 0,793 m),
+ * typicka chyba +-5 az 13 m (tab. 3-9/3-10). Pri "zakonceno" se delka nehodnoti (pozn. pod tab. 3-11). */
+static void net_tdr_pair(const char *name, uint16_t r25)
+{
+    static const char *const TYP[4] = { "neurceno (zadny odraz)", "ZKRAT", "ROZPOJENO", "zakonceno (v poradku)" };
+    const unsigned typ = (r25 >> 9) & 3u, len = r25 & 0xFFu;
+    printf("  %s: %s", name, TYP[typ]);
+    if (typ == 1u || typ == 2u) {
+        const unsigned dm = (len * (typ == 1u ? 793u : 769u) + 50u) / 100u;   /* decimetry */
+        printf(", delka %u -> asi %u.%u m", len, dm / 10u, dm % 10u);
+    }
+    printf("  (reg25 0x%04X)\n", (unsigned)r25);
+}
+
+/* `net tdr` (v36): CM4 provede TDR test TX a RX paru PHY. Ceka max. 4 s, ustupuje scheduleru (UartTask). */
+static void net_tdr_run(void)
+{
+    static const uint8_t CBLN_M[16] = { 0, 0, 0, 0, 6, 17, 27, 38, 49, 59, 70, 81, 91, 102, 113, 123 };  /* tab. 3-11 */
+    if (!g_ipc.eth.valid) { printf("TDR: CM4 neposila diagnostiku PHY (CM4 nebezi nebo starsi obraz)\n"); return; }
+    const uint8_t r = (uint8_t)(g_ipc.eth.tdr_done + 1u);
+    g_ipc.eth.tdr_req = r;
+    printf("TDR: test kabelu, linka na ~3 s spadne...\n");
+    uint32_t w = 0;
+    while (g_ipc.eth.tdr_done != r && w < 4000u) { osDelay(10); w += 10u; }
+    if (g_ipc.eth.tdr_done != r) {
+        printf("TDR: CM4 neodpovedela do 4 s (obraz CM4 bez `net tdr`? IPC v%u)\n", (unsigned)IPC_VERSION);
+        return;
+    }
+    static const char *const ERR[4] = { "OK", "chyba MDIO", "TX par nedobehl", "RX par nedobehl" };
+    printf("TDR: %s\n", ERR[g_ipc.eth.tdr_err & 3u]);
+    net_tdr_pair("TX par PHY (TXP/TXN, MDI) ", g_ipc.eth.tdr_mdi);
+    net_tdr_pair("RX par PHY (RXP/RXN, MDIX)", g_ipc.eth.tdr_mdix);
+    if (g_ipc.eth.tdr_link100) {
+        const unsigned c = (g_ipc.eth.cbln >> 12) & 0xFu;
+        printf("  delka kabelu z linky 100 Mbit (reg28 CBLN %u): asi %u m (+-20 m)\n", c, (unsigned)CBLN_M[c]);
+    } else {
+        printf("  delka kabelu z linky: neplati (pred testem nebyla linka 100 Mbit)\n");
+    }
+    printf("  Pozn.: s pripojenym protejskem ruseji vysledek jeho pulzy; spolehlive merit i s kabelem odpojenym\n"
+           "  na druhem konci (pak ocekavej ROZPOJENO na delce kabelu u obou paru).\n");
+}
+
 void netsvc_uart_cmd(const char *args)
 {
     const char *a = skip_sp(args);
@@ -1435,9 +1478,10 @@ void netsvc_uart_cmd(const char *args)
     if (a[0] == '\0') {
         netsvc_print_status();
         printf("pouziti: net dhcp | static <ip> <maska> <brana> | telnet on|off | ntp on|off|offset <ms> | influx|syslog|mqtt <ip[:port]>|on|off"
-               "|period <s> | mqtt user <jmeno> | mqtt pass <heslo> | phy [auto|10|100]\n");
+               "|period <s> | mqtt user <jmeno> | mqtt pass <heslo> | phy [auto|10|100] | tdr\n");
         return;
     }
+    if (strcmp(a, "tdr") == 0) { net_tdr_run(); return; }               /* v36: TDR diagnostika kabelu */
     if (strncmp(a, "phy", 3) == 0 && (a[3] == '\0' || a[3] == ' ')) {   /* v35: diagnostika PHY, nic se neuklada */
         const char *m = skip_sp(a + 3);
         if (strcmp(m, "auto") == 0)     g_ipc.eth.phy_req = IPC_PHY_AUTO;

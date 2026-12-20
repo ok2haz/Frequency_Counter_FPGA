@@ -59,7 +59,8 @@ static inline uint8_t ipc_uicfg_norm(uint8_t c)
     return c;
 }
 
-#define IPC_VERSION  35u          /* v35 (2026-12-19, STATUS #426): blok `eth` na konci (diagnostika PHY + vynuceny rezim 10/100);
+#define IPC_VERSION  36u          /* v36 (2026-12-20, STATUS #426): blok `eth` +12 B (TDR diagnostika kabelu, `net tdr`);
+                                       v35 (2026-12-19, STATUS #426): blok `eth` na konci (diagnostika PHY + vynuceny rezim 10/100);
                                        v2: plna sada senzoru+kalibrace; v3 (2026-08-09): Math/limit
                                        cfg mirror ve snapshotu + IPC_CMD_CFG_SET (config sync CM4<->CM7);
                                        v4 (2026-08-13): sens_valid (maska platnosti) + t_fpga_c100;
@@ -855,8 +856,18 @@ typedef struct {
     volatile uint16_t symerr;        /* registr 26 (citac chybnych symbolu prijmu 100BASE-TX), surova hodnota */
     volatile uint16_t _pad2;
     volatile uint32_t polls;         /* pocet cteni (zivost) */
+    /* v36: TDR diagnostika kabelu (LAN8742A DS00001989A kap. 3.8.9, UART `net tdr`). CM7 zvysi `tdr_req`, CM4 provede
+     * test obou paru, vyplni vysledky a nastavi `tdr_done = tdr_req`. Behem testu linka spadne (~1-3 s). */
+    volatile uint8_t  tdr_req;       /* CM7 -> CM4: cislo pozadavku */
+    volatile uint8_t  tdr_done;      /* CM4 -> CM7: cislo posledniho dokonceneho */
+    volatile uint8_t  tdr_err;       /* CM4: 0 OK, 1 MDIO chyba, 2 TX par nedokoncen, 3 RX par nedokoncen */
+    volatile uint8_t  tdr_link100;   /* CM4: 1 = pred testem byla linka 100 Mbit (pak plati `cbln`) */
+    volatile uint16_t tdr_mdi;       /* registr 25 po testu v rezimu MDI = TX par PHY (TXP/TXN) */
+    volatile uint16_t tdr_mdix;      /* registr 25 po testu v rezimu MDIX = RX par PHY (RXP/RXN) */
+    volatile uint16_t cbln;          /* registr 28 pred testem (odhad delky kabelu, jen pri lince 100 Mbit) */
+    volatile uint16_t _pad3;
 } ipc_ethdiag_t;
-_Static_assert(sizeof(ipc_ethdiag_t) == 20u, "ipc_ethdiag_t zmenil layout");
+_Static_assert(sizeof(ipc_ethdiag_t) == 32u, "ipc_ethdiag_t zmenil layout");
 
 /* ── Cela sdilena struktura (musi se vejit do 64 KB SRAM4). */
 typedef struct {

@@ -611,9 +611,72 @@ void ethernet_link_check_state(struct netif *netif)
  * autonegociaci, linka spadne a `ethernet_link_check_state` pri dalsim pruchodu nastavi MAC podle PHY. Registr 26 =
  * citac chybnych symbolu prijmu (jen 100BASE-TX): roste-li, vadi analogova strana (kabel, TR1, zakonceni R29/R30);
  * zustava-li 0 pri chybach CRC v MAC, poskozuje ramce cesta RMII PHY -> MCU. */
+/* Jeden pruchod TDR v rezimu MDI (reg27 = 0x8000, TX par) nebo MDIX (0xA000, RX par). Vraci registr 25 po dokonceni,
+ * -1 pri chybe MDIO, -2 kdyz test do 500 ms nedobehl. Postup podle obr. 3-16 datasheetu LAN8742A. */
+static int32_t eth_tdr_pair(uint32_t reg27)
+{
+  uint32_t v;
+  if (ETH_PHY_IO_WriteReg(LAN8742.DevAddr, 27u, reg27) < 0) return -1;
+  if (ETH_PHY_IO_WriteReg(LAN8742.DevAddr, 25u, 0x8000u) < 0) return -1;   /* TDR Enable */
+  const uint32_t t0 = HAL_GetTick();
+  for (;;) {
+    if (ETH_PHY_IO_ReadReg(LAN8742.DevAddr, 25u, &v) < 0) return -1;
+    if (v & 0x0100u) break;                                                /* 25.8 = TDR Channel Status: hotovo */
+    if ((HAL_GetTick() - t0) > 1000u) { v = 0xFFFFu; break; }
+    HAL_Delay(1);
+  }
+  (void)ETH_PHY_IO_WriteReg(LAN8742.DevAddr, 25u, 0u);                     /* TDR vypnout */
+  return (v == 0xFFFFu) ? -2 : (int32_t)(v & 0xFFFFu);
+}
+
+/* TDR diagnostika kabelu (v36, UART `net tdr`). Vyzaduje vypnutou autonegociaci a Auto-MDIX a vynucenych 100 Mbit FD;
+ * linka po dobu testu spadne. Potom se obnovi registr 27 a BMCR podle `phy_act`, `ethernet_link_check_state` linku
+ * znovu nahodi. Blokuje CM4 jednotky ms (max ~1 s pri nedobehnuti); IWDG2 je vypnuty. */
+static void eth_tdr(void)
+{
+  uint32_t v, r27 = 0u;
+  int ok = 1;
+  g_ipc.eth.tdr_link100 = 0u;
+  g_ipc.eth.cbln = 0u;
+  g_ipc.eth.tdr_mdi = g_ipc.eth.tdr_mdix = 0u;
+  if (ETH_PHY_IO_ReadReg(LAN8742.DevAddr, 31u, &v) >= 0 &&
+      ((v >> 2) & 3u) == 2u) {                                              /* SCSR HCDSPEED x10 = 100BASE-TX */
+    uint32_t bs;
+    if (ETH_PHY_IO_ReadReg(LAN8742.DevAddr, 1u, &bs) >= 0 && ETH_PHY_IO_ReadReg(LAN8742.DevAddr, 1u, &bs) >= 0 &&
+        (bs & 0x0004u)) {                                                   /* BMSR.2 = linka (cteno 2x, latch) */
+      g_ipc.eth.tdr_link100 = 1u;
+      if (ETH_PHY_IO_ReadReg(LAN8742.DevAddr, 28u, &v) >= 0) g_ipc.eth.cbln = (uint16_t)v;
+    }
+  }
+  uint32_t r0 = 0x1000u;
+  if (ETH_PHY_IO_ReadReg(LAN8742.DevAddr, 27u, &r27) < 0) ok = 0;
+  if (ETH_PHY_IO_ReadReg(LAN8742.DevAddr, 0u, &r0) < 0) ok = 0;
+  int32_t a = -1, b = -1;
+  if (ok && ETH_PHY_IO_WriteReg(LAN8742.DevAddr, 0u, 0x2100u) >= 0) {       /* bez AN, 100 Mbit FD */
+    HAL_Delay(100);   /* zmereno: hned po prepnuti z 10 Mbit TX par do 500 ms nedobehl */
+    a = eth_tdr_pair(0x8000u);                                              /* MDI:  TX par */
+    b = eth_tdr_pair(0xA000u);                                              /* MDIX: RX par */
+  } else ok = 0;
+  if (ok) (void)ETH_PHY_IO_WriteReg(LAN8742.DevAddr, 27u, r27);
+  /* Vratit BMCR, ktery byl pred testem (ne odvozeny z `phy_act`: PHY prezije reset STM ve vynucenem rezimu).
+   * Bez soft resetu a power-down; pri zapnute AN ji restartovat. */
+  r0 &= ~(0x8000u | 0x0800u | 0x0200u);
+  if (r0 & 0x1000u) r0 |= 0x0200u;
+  (void)ETH_PHY_IO_WriteReg(LAN8742.DevAddr, 0u, r0);
+  if (a >= 0) g_ipc.eth.tdr_mdi  = (uint16_t)a;
+  if (b >= 0) g_ipc.eth.tdr_mdix = (uint16_t)b;
+  g_ipc.eth.tdr_err = (uint8_t)(!ok || a == -1 || b == -1 ? 1u : (a == -2) ? 2u : (b == -2) ? 3u : 0u);
+}
+
 static void eth_phy_diag(struct netif *netif)
 {
   uint32_t v;
+  if (g_ipc.eth.tdr_req != g_ipc.eth.tdr_done) {                            /* v36: `net tdr` z CM7 */
+    const uint8_t r = g_ipc.eth.tdr_req;
+    eth_tdr();
+    __DMB();
+    g_ipc.eth.tdr_done = r;
+  }
   /* Automaticky ústup na 10 Mbit (v1.2.3, STATUS #426): na desce rev. 2.1 je příjem při 100 Mbit poškozený. Když linka
    * 100 Mbit drží ETH_FALLBACK_MS a síť pořád nemá IP adresu, požádá CM4 sám o 10 Mbit. Po vynucení se už nevrací
    * (phy_act != AUTO); další start zkusí 100 Mbit znovu. */
