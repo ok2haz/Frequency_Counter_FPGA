@@ -4922,7 +4922,12 @@ void UartTask_run(void *argument)
 					  	      : (fu ? "  (v poradku - jen naběh)" : "  (v poradku)");
 					  	  printf("LTDC: podteceni FIFO %lu / %lu flipu = %lu na 1000%s\n",
 					  	         (unsigned long)fu, (unsigned long)fl,
-					  	         (unsigned long)per1k, verd); }
+					  	         (unsigned long)per1k, verd);
+					  	  if (g_sdram2_state == SDRAM2_PRESENT) {   /* STATUS #429 */
+					  	      uint32_t u3d, u3f; sdram_log_u3_stat(&u3d, &u3f);
+					  	      printf("  U3 zapisy mimo DMA2D: odlozeno %lu, vynuceno pri plne fronte %lu%s\n",
+					  	             (unsigned long)u3d, (unsigned long)u3f, u3f ? "  <== fronta mala" : "");
+					  	  } }
 					  	/* Diagnostika DMA2D (audit F-0033). Do 2026-09-10 se chyba prenosu
 					  	 * MAZALA, aniz by ji kdo precetl — poskozeny obdelnik tak nezanechal
 					  	 * zadnou stopu a pri vysetrovani vypadal jako vada pameti nebo panelu.

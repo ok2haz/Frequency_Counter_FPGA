@@ -67,6 +67,33 @@ static uint8_t  s_sim;       /* 1 = obsah je z emulatoru `fpgasim` (viz sdram_lo
 static uint64_t s_gate_ns;   /* brana teto epochy = tau0; zmena vynuluje ring */
 static char     s_fail[48];
 
+/* ── Zapis do U3 jen mimo beh DMA2D (STATUS #429, L-0335) ──────────────────────
+ * Zmereno 2026-12-20 na rev. 2.1: pristup CPU do U3 (SDNE1) v dobe, kdy DMA2D
+ * kopiruje v U2 (copy-forward) a LTDC soucasne cte snimek z U2, podtece FIFO LTDC.
+ * Kruh segmentu (40 zaznamu/s) dal ~22 podteceni na 1000 flipu, po zablokovani
+ * zapisu do U3 0; samotne zapnuti banky 2 i obnova obou cipu podteceni nezpusobi.
+ * Proto se zaznam do U3 pri bezicim DMA2D jen zaradi do fronty v interni RAM
+ * a zapise se, az DMA2D skonci. Producent je FpgaTask (Normal) a DMA2D spousti
+ * UiTask (BelowNormal), takze behem zapisu novy prenos nezacne.
+ * ⚠️ U3 je WBWA cacheovatelny: zapsany radek se hned zapise zpet (`clean`), jinak
+ * by se do U3 zapsal az pri vyhozeni z cache — v nahodnou chvili, i behem DMA2D. */
+static uint32_t s_u3_deferred;   /* zaznamu odlozenych kvuli DMA2D */
+static uint32_t s_u3_forced;     /* zapsano i behem DMA2D (plna fronta) */
+
+static int u3_busy(void) { return (DMA2D->CR & DMA2D_CR_START) != 0u; }
+
+/* Zaznam 32 B zarovnany na 32 B = jeden radek cache. */
+static void u3_line_done(volatile void *p)
+{
+    SCB_CleanDCache_by_Addr((uint32_t *)(uintptr_t)p, 32);
+}
+
+void sdram_log_u3_stat(uint32_t *deferred, uint32_t *forced)
+{
+    if (deferred) *deferred = s_u3_deferred;
+    if (forced)   *forced   = s_u3_forced;
+}
+
 /* ── Overeni pameti regionu ───────────────────────────────────────────────────
  * `membench` testuje adresni aliasing jen do 2 MB, ale tenhle region zacina az
  * na 0xC1000000. Kdyby se adresy opakovaly (otevrene podezreni na pajku
@@ -239,10 +266,9 @@ static int gate_changed(uint64_t a, uint64_t b)
 
 static uint32_t epoch_step(uint32_t e);   /* nize u rec_still_valid (F-0238) */
 
-void sdram_log_put(uint32_t seq, uint64_t fa_uhz, uint64_t fb_uhz, uint32_t flags,
-                   uint32_t t_ms, uint64_t gate_ns, uint8_t sim)
+static void log_write(uint32_t seq, uint64_t fa_uhz, uint64_t fb_uhz, uint32_t flags,
+                      uint32_t t_ms, uint64_t gate_ns, uint8_t sim)
 {
-    if (!s_ready) { s_dropped++; return; }
     /* Pozadavek na reset z cizi ulohy — konzumuje ho VYHRADNE producent, aby
      * `s_head` nemel dva zapisovatele (audit F-0118). Musi to byt PRED `h = s_head`
      * nize, jinak by prave vznikl ten race, ktery to ma odstranit. */
@@ -269,8 +295,42 @@ void sdram_log_put(uint32_t seq, uint64_t fa_uhz, uint64_t fb_uhz, uint32_t flag
     r->seq = seq; r->t_ms = t_ms;
     r->fa_uhz = fa_uhz; r->fb_uhz = fb_uhz;
     r->flags = flags;   r->reserved = 0;
+    if (s_buf != s_buf_u2) u3_line_done(r);   /* v U3: radek hned zpet, viz u3_busy() */
     __DMB();                 /* zaznam viditelny PRED zvednutim head (viz .h) */
     s_head = h + 1u;
+}
+
+/* Fronta zaznamu, ktere prisly behem DMA2D (jen pri logu v U3, viz u3_busy()). */
+typedef struct { uint32_t seq, flags, t_ms; uint64_t fa, fb, gate; uint8_t sim; } log_q_t;
+#define LOG_Q 16u
+static log_q_t  s_log_q[LOG_Q];
+static uint32_t s_log_qr, s_log_qn;
+
+static void log_drain(int force)
+{
+    while (s_log_qn != 0u && (force || !u3_busy())) {
+        const log_q_t *q = &s_log_q[s_log_qr];
+        log_write(q->seq, q->fa, q->fb, q->flags, q->t_ms, q->gate, q->sim);
+        s_log_qr = (s_log_qr + 1u) % LOG_Q; s_log_qn--;
+    }
+}
+
+void sdram_log_put(uint32_t seq, uint64_t fa_uhz, uint64_t fb_uhz, uint32_t flags,
+                   uint32_t t_ms, uint64_t gate_ns, uint8_t sim)
+{
+    if (!s_ready) { s_dropped++; return; }
+    if (s_buf != s_buf_u2) {                    /* log v U3: nezapisovat behem DMA2D */
+        log_drain(0);
+        if (s_log_qn != 0u || u3_busy()) {
+            if (s_log_qn == LOG_Q) { log_drain(1); s_u3_forced++; }
+            log_q_t *q = &s_log_q[(s_log_qr + s_log_qn) % LOG_Q];
+            q->seq = seq; q->flags = flags; q->t_ms = t_ms;
+            q->fa = fa_uhz; q->fb = fb_uhz; q->gate = gate_ns; q->sim = sim;
+            s_log_qn++; s_u3_deferred++;
+            return;
+        }
+    }
+    log_write(seq, fa_uhz, fb_uhz, flags, t_ms, gate_ns, sim);
 }
 
 /* Je zkopirovany zaznam s absolutnim indexem `a` jeste platny, kdyz po kopii hlava ukazuje `head`?
@@ -685,16 +745,50 @@ static uint8_t           s_seg_ready;
 _Static_assert(sizeof(seg_log_rec_t) == 32u, "zaznam kruhu segmentu musi mit 32 B");
 _Static_assert((SEG_CAP & (SEG_CAP - 1u)) == 0u, "SEG_CAP musi byt mocnina 2");
 
+/* Zapis hotoveho zaznamu do U3. Sklada se v interni RAM, aby se do U3 nepsalo po bajtech. */
+static void seg_write(const seg_log_rec_t *rec)
+{
+    const uint32_t h = s_seg_head;
+    seg_log_rec_t *d = &s_seg[h & (SEG_CAP - 1u)];
+    *d = *rec;
+    u3_line_done(d);
+    __DMB();
+    s_seg_head = h + 1u;
+}
+
+/* Fronta pri bezicim DMA2D (viz u3_busy()): 40 zaznamu/s, kopie snimku trva jednotky ms. */
+#define SEG_Q 64u
+static seg_log_rec_t s_seg_q[SEG_Q];
+static uint32_t      s_seg_qr, s_seg_qn;
+
+static void seg_drain(int force)
+{
+    while (s_seg_qn != 0u && (force || !u3_busy())) {
+        seg_write(&s_seg_q[s_seg_qr]);
+        s_seg_qr = (s_seg_qr + 1u) % SEG_Q; s_seg_qn--;
+    }
+}
+
 void seg_log_put(const fpga_v3_rec_t *r, int gap)
 {
     if (!s_seg_ready || r == NULL) return;
-    const uint32_t h = s_seg_head;
-    seg_log_rec_t *d = &s_seg[h & (SEG_CAP - 1u)];
-    fpga_v3_rec_pack(d->raw, r);
-    d->stm = gap ? SEG_LOG_F_GAP : 0u;
+    seg_log_rec_t rec;
+    fpga_v3_rec_pack(rec.raw, r);
+    rec.stm = gap ? SEG_LOG_F_GAP : 0u;
     if (gap) s_seg_gaps++;
-    __DMB();
-    s_seg_head = h + 1u;
+    seg_drain(0);
+    if (s_seg_qn != 0u || u3_busy()) {
+        if (s_seg_qn == SEG_Q) { seg_drain(1); s_u3_forced++; }
+        s_seg_q[(s_seg_qr + s_seg_qn) % SEG_Q] = rec;
+        s_seg_qn++; s_u3_deferred++;
+        return;
+    }
+    seg_write(&rec);
+}
+
+void sdram_log_u3_service(void)
+{
+    if (!u3_busy()) { seg_drain(0); log_drain(0); }
 }
 
 int seg_log_get(uint32_t i, fpga_v3_rec_t *out, uint8_t *stm)

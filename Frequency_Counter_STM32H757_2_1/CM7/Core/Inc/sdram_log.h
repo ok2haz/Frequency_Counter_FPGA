@@ -179,6 +179,11 @@ void seg_log_put(const fpga_v3_rec_t *r, int gap);
 int  seg_log_get(uint32_t i, fpga_v3_rec_t *out, uint8_t *stm);   /* i = 0 nejnovejsi; 0 = neni / prepsano */
 void seg_log_stat(seg_log_stat_t *s);
 
+/** Zapisy do U3 se behem DMA2D odkladaji (podteceni LTDC, STATUS #429). `service` dopise
+ *  frontu, kdyz DMA2D nebezi; vola ho VYHRADNE FpgaTask (producent). `stat` = pocitadla. */
+void sdram_log_u3_service(void);
+void sdram_log_u3_stat(uint32_t *deferred, uint32_t *forced);
+
 /** Historie GPSDO po 1 s: jeden zaznam na prijaty interval 1PPS. Producent VYHRADNE defaultTask (gpsdo_tick). */
 typedef struct {
     uint32_t t_s;        /* uptime [s] */

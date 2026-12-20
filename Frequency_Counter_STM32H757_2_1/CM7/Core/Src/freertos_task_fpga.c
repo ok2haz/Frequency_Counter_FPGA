@@ -118,6 +118,7 @@ void StartFpgaTask(void *argument)
   uint8_t  chan_prev  = 0xFFu;      /* kanal predchoziho zpracovaneho okna (FW >= 0x041E) */
   for (;;) {
     watchdog_kick_fpga();   /* heartbeat pro IWDG (zatuhnuti FpgaTasku -> reset) */
+    sdram_log_u3_service(); /* dopsat zaznamy do U3 odlozene kvuli DMA2D (STATUS #429) */
     /* Vybrany kanal a hradlo = `g_ui_cfg` (tlacitka GATE/CHAN, SCPI, web; vsechny jdou pres UiTask). */
     const uint8_t ui_cfg    = ipc_uicfg_norm(g_ui_cfg);
     const uint8_t want_chan = (uint8_t)((ui_cfg >> 1) & 1u);

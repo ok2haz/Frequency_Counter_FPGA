@@ -394,11 +394,12 @@
  * SINK az bez Rp i VBUS, vychozi rezim jen SINK (zdroj VBUS az po `usbc mode drp`). */
 /* v1.2.2 (2026-12-19) = diagnostika prijmu ETH (STATUS #426): `status` radky MAC RX (citace MMC) a PHY (symboly, BMCR/BMSR/SCSR),
  * UART `net phy auto|10|100` (vynuceni rychlosti PHY do resetu). IPC v35 (blok `eth` na konci) -> flashnout OBE banky. */
+/* v1.2.5 (2026-12-20) = zapisy do U3 jen mimo beh DMA2D (STATUS #429): podteceni LTDC 20-38 -> 0 na 1000 flipu. */
 #include "board_rev.h"
 #define FW_NAME          "gpsdo-ui"
 #define FW_VERSION_MAJOR 1
 #define FW_VERSION_MINOR 2
-#define FW_VERSION_PATCH 4
+#define FW_VERSION_PATCH 5
 /* retezec se ODVOZUJE z cisel (v0.39.1 hlasil "v0.39.0", protoze se zvysilo jen PATCH) */
 #define FW_VER_S_(x)     #x
 #define FW_VER_S(x)      FW_VER_S_(x)
