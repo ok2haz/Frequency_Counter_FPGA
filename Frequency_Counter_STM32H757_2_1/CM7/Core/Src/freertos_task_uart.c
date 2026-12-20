@@ -87,6 +87,18 @@
                                           * FB0/FB1/FB2). Drive bylo 0x1C0000 = uvnitr
                                           * region 0 -> kolidovalo by s FB1/FB2. */
 
+/* Vzory pro `sdram full` (v1.5.6): 0 = adresa v adrese, 1 = jeji negace, 2 = pseudonahodny hash adresy (deterministicky,
+ * bez stavu -> verifikace ho dopocita znovu), 3 = stridani 0x55/0xAA po slovech (zkrat sousednich datovych linek). */
+static uint32_t sdf_pat(int p, uint32_t addr)
+{
+	switch (p) {
+	case 0: return addr;
+	case 1: return ~addr;
+	case 2: { uint32_t x = addr * 2654435761u; x ^= x >> 15; x *= 2246822519u; x ^= x >> 13; return x; }
+	default: return (addr & 4u) ? 0xAAAAAAAAu : 0x55555555u;
+	}
+}
+
 #include "ws_panel.h"   /* ws_panel_probe/power_on/set_backlight (prikaz `panel`) */
 #include "tc358762.h"   /* tc358762_init (prikaz `panel`) */
 #include "usb_console.h"   /* usb_console_tx/rx_dropped — radek KONZOLE ve `status` */
@@ -1642,6 +1654,49 @@ void UartTask_run(void *argument)
 			  		}
 			  		if (keep) printf("  obsah banky vracen (zivy log / kopie RAW zachovany)\n");
 			  	}
+			  }
+			  else if (strcmp(RxBuffer, "sdram full") == 0) {
+			  	/* v1.5.6: plny test VOLNYCH casti U2 (12 MB), ktere nikdo nepouziva: 0xC0C00000 (4 MB, za koncem linkerove
+			  	 * oblasti SDRAM 0xC0800000 + 4M) a 0xC1800000 (8 MB, za koncem `.measlog`). Obe lezi mimo vsechny MPU oblasti
+			  	 * = Device pamet (necacheovana, cache maintenance neni treba). Sdili je jen `sdram banks` (B1 + B3 + zaloha
+			  	 * C1C00000), a to bezi ve stejnem tasku, takze se nepotkaji. Ctyri vzory (sdf_pat), kazdy: zapsat CELOU oblast,
+			  	 * pak CELOU overit (zachyti aliasing adres i vazani radku). Po 32 kB se ustupuje (LTDC cte z teze SDRAM) a
+			  	 * na konci se vypise narust citace podteceni LTDC. Bezi z UartTasku (nehlidany watchdogem). */
+			  	static const uint32_t ab[2] = { 0xC0C00000u, 0xC1800000u };
+			  	static const uint32_t as[2] = { 4u << 20, 8u << 20 };
+			  	static const char *const pn[4] = { "adr ", "neg ", "prng", "5A  " };
+			  	const uint32_t u0 = g_ltdc_underrun;
+			  	uint32_t errall = 0;
+			  	for (int a = 0; a < 2; a++) {
+			  		volatile uint32_t *m = (volatile uint32_t *)ab[a];
+			  		const uint32_t nw = as[a] / 4u;
+			  		for (int p = 0; p < 4; p++) {
+			  			for (uint32_t i = 0; i < nw; i++) {
+			  				m[i] = sdf_pat(p, ab[a] + 4u * i);
+			  				if ((i & 0x1FFFu) == 0x1FFFu) osDelay(1);
+			  			}
+			  			uint32_t err = 0, orx = 0, fa = 0, fg = 0, fw = 0, rows = 0, lastrow = 0xFFFFFFFFu;
+			  			for (uint32_t i = 0; i < nw; i++) {
+			  				const uint32_t addr = ab[a] + 4u * i, want = sdf_pat(p, addr), got = m[i];
+			  				if ((i & 0x1FFFu) == 0x1FFFu) osDelay(1);
+			  				if (got != want) {
+			  					if (err == 0u) { fa = addr; fg = got; fw = want; }
+			  					err++; orx |= got ^ want;
+			  					const uint32_t row = (addr >> 10) & 0x1FFFu;
+			  					if (row != lastrow) { rows++; lastrow = row; }
+			  				}
+			  			}
+			  			printf("SDRAM full @%08lX %2lu MB %s: chyb %lu slov, radku s chybou %lu, xor-maska %08lX",
+			  			       (unsigned long)ab[a], (unsigned long)(as[a] >> 20), pn[p], (unsigned long)err, (unsigned long)rows,
+			  			       (unsigned long)orx);
+			  			if (err) printf(" | prvni @%08lX cteno %08lX chtel %08lX", (unsigned long)fa, (unsigned long)fg, (unsigned long)fw);
+			  			printf("\n");
+			  			errall += err;
+			  			osDelay(5);
+			  		}
+			  	}
+			  	printf("SDRAM FULL: %s | 12 MB U2 (C0C00000 4 MB, C1800000 8 MB), 4 vzory | chyb celkem %lu | LTDC podteceni behem testu +%lu\n",
+			  	       errall ? "FAIL" : "PASS", (unsigned long)errall, (unsigned long)(g_ltdc_underrun - u0));
 			  }
 #if HW_REV_STM >= 21
 			  else if (strcmp(RxBuffer, "usbc") == 0 || strncmp(RxBuffer, "usbc ", 5) == 0) {
