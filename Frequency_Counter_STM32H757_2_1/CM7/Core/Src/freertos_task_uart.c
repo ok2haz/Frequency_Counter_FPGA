@@ -4814,6 +4814,13 @@ void UartTask_run(void *argument)
 								     hcdsp == 6u ? "100 FD" : hcdsp == 2u ? "100 HD" : hcdsp == 5u ? "10 FD" : hcdsp == 1u ? "10 HD" : "?",
 								     (unsigned)g_ipc.eth.mcsr,
 								     g_ipc.eth.phy_act == IPC_PHY_10FD ? "vynuceno 10" : g_ipc.eth.phy_act == IPC_PHY_100FD ? "vynuceno 100" : "auto");
+							  /* v1.5.3: souhrn okna SIT > DIAGNOSTIKA pro nocni test (tools/stress21.py). */
+							  printf("  ETH DIAG: vypadku linky %u (posledni pred %ld s), chybnych symbolu celkem %lu, ping brany %u/%u rtt %d ms, kabel CBLN %d\n",
+								     (unsigned)g_ipc.eth.link_drops,
+								     g_ipc.eth.since_drop_s == 0xFFFFFFFFu ? -1L : (long)g_ipc.eth.since_drop_s,
+								     (unsigned long)g_ipc.eth.symerr_total, (unsigned)g_ipc.eth.ping_ok, (unsigned)g_ipc.eth.ping_sent,
+								     g_ipc.eth.ping_rtt_ms == 0xFFFFu ? -1 : (int)g_ipc.eth.ping_rtt_ms,
+								     g_ipc.eth.cbln_now == 0xFFFFu ? -1 : (int)((g_ipc.eth.cbln_now >> 12) & 0xFu));
 						  } else {
 							  printf("  PHY: diagnostika z CM4 zatim neni (CM4 starsi nez v1.2.2?)\n");
 						  }
