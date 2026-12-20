@@ -60,6 +60,11 @@ void ipc_cm4_init(void)
      * SAMOSTATNEM RESETU CM7 uz ho nikdo nesmaze, takze zaznam prezije. */
     for (uint32_t i = 0; i < sizeof g_ipc.cm4; i++)
         ((volatile uint8_t *)&g_ipc.cm4)[i] = 0u;
+    /* v1.2.4: blok `eth` (diagnostika PHY, v35) nulovala PO STUDENEM STARTU jen nahoda: SRAM4 je nahodna, takze
+     * `phy_req`/`phy_act` mely smeti a automaticky ustup na 10 Mbit se nespustil (`net phy` hlasil 100 Mbit FD).
+     * CM4 je jediny zapisovatel pred prvnim UART prikazem `net phy` z CM7, takze race tu neni. */
+    for (uint32_t i = 0; i < sizeof g_ipc.eth; i++)
+        ((volatile uint8_t *)&g_ipc.eth)[i] = 0u;
     IPC_DMB();
 }
 
