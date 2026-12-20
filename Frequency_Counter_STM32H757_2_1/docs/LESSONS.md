@@ -7100,3 +7100,22 @@ bitstream 0x0420 (ab_test/) + Si5356 CLK0/1 zpet na 100 MHz (REGMAP z HEAD). Ved
 - **Detekce:** `sdram banks` (chyby závislé na bance/BA), `status` řádek `SDRAM:`.
 - **Commit:** c8101f7
 - **Stav:** opraveno; ✅ HW (power-cyklus)
+
+## L-0335 — Malý tok dat do druhé SDRAM během DMA2D vyhladověl LTDC (v1.2.5 HW 2.1)
+- **Datum:** 2026-12-20
+- **Oblast:** FMC SDRAM U2 (SDNE0) + U3 (SDNE1), `sdram_log.c` (kruh segmentů v3, okenní záznam v U3), `prim_stm32_hal.c` (copy-forward)
+- **Symptom:** podtečení FIFO LTDC 20–38 na 1000 flipů (noční test 80 → 7 711), občas poskočí obraz; `fbdiff`: vše ve fázi COPY-FORWARD.
+  Ladění `d2ddt` (0 → 219, 240/255 → ~28) ani `sdrtr` nepomohlo; delší perioda obnovy pomáhala, ale je mimo datasheet.
+- **Příčina:** FpgaTask zapisoval do U3 (cacheovatelný WBWA) kruh segmentů 40×/s a záznam měření 4×/s — dohromady jen pár kB/s,
+  ale každý zápis = načtení řádku cache z U3 + pozdější zápis zpět. Když to padlo do kopie DMA2D v U2 (při současném čtení snímku
+  LTDC), FIFO LTDC podteklo. Rozhodly pokusy: bez U3 0, banka 2 zapnutá bez použití 0, blokovaný jen kruh segmentů 0.
+- **Oprava:** `b3135dc` — zápis do U3 jen když `DMA2D_CR.START` = 0, jinak fronta v interní RAM; řádek cache se hned `clean`uje.
+  Výsledek 0 / 2 548 flipů, odloženo ~40 % zápisů, fronta nikdy plná.
+- **Pravidlo:** u podtečení LTDC neměř jen objem přenosů — i malý tok do JINÉ paměti na téže sběrnici FMC (jiný čip, jiný CS)
+  vadí, když padne do kopie DMA2D. Rozhoduje souběh, ne propustnost. Postup: vypínat zdroje přístupu jeden po druhém
+  (runtime přepínač, delta podtečení na 1000 flipů), ne ladit časování.
+  ⚠️ Poměr podtečení počítej z **rozdílu** dvou čtení `status` (čítače jsou od startu) a jen s probuzeným displejem
+  (spořič zastaví flipy).
+- **Detekce:** `status` → `LTDC: podteceni FIFO`, pod ním `U3 zapisy mimo DMA2D: odlozeno N, vynuceno M` (M > 0 = malá fronta).
+- **Commit:** b3135dc
+- **Stav:** opraveno; ⬜ neověřeno po power-cyklu (ověřeno po HW resetu)
