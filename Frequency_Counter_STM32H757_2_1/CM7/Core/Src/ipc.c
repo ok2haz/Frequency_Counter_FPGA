@@ -1454,7 +1454,8 @@ int ipc_eth_cable_text(char *b, unsigned n, int link_up, unsigned speed)
         const uint16_t cb = g_ipc.eth.cbln_now;
         if (speed != 100u || cb == 0xFFFFu) { snprintf(b, n, "odhad délky jen při 100 Mbit"); return 0; }
         const unsigned c = (cb >> 12) & 0xFu;
-        if (c < 4u) snprintf(b, n, "kratší než ~6 m (z útlumu)");
+        /* Kroky CBLN jsou hrube (4 = 6 m, 5 = 17 m, +-20 m): pri 3 m kabelu desky rev. 2.1 hlasil 4 -> "6 m" klamalo. */
+        if (c <= 4u) snprintf(b, n, "krátký, do ~10 m (z útlumu)");
         else        snprintf(b, n, "asi %u m (z útlumu, ±20 m)", (unsigned)CBLN_M[c]);
         return 0;
     }
@@ -1472,7 +1473,9 @@ int ipc_eth_cable_text(char *b, unsigned n, int link_up, unsigned speed)
     if (op == 2u && dop < 50u) { snprintf(b, n, "kabel nezapojen (u přístroje)"); return 1; }
     if (op == 2u) { snprintf(b, n, "rozpojeno asi %u m (nezapojeno?)", (dop + 5u) / 10u); return 1; }
     if (op == 1u) { snprintf(b, n, "PŘERUŠENÍ páru asi %u m", (dop + 5u) / 10u); return 2; }
-    snprintf(b, n, "bez odrazu, protějšek mlčí?");
+    /* TDR LAN8742A na kratke vzdalenosti odraz nevidi: 3 m kabel bez protejsku i konektor vytazeny primo z pristroje
+     * davaji oba "bez odrazu" (zmereno 2026-12-20), takze se to rozlisit neda. */
+    snprintf(b, n, "bez odrazu (nezapojeno, nebo krátký kabel)");
     return 1;
 }
 
