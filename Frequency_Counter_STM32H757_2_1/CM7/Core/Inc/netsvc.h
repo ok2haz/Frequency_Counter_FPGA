@@ -52,6 +52,21 @@ int ipc_eth_cable_text(char *b, unsigned n, int link_up, unsigned speed);
 /** Vysledek posledniho TDR po parech (v38, okno SIT > DIAGNOSTIKA). */
 void ipc_eth_tdr_pairs_text(char *b, unsigned n);
 
+/** Citace MAC (MMC), ktera nejsou chybami kabelu (v1.5.5): rozlisuje „PHY/kabel“ od „firmware nestiha“. Cte CM7 primo (ETH_BASE). */
+typedef struct {
+    uint32_t rx_fifo;       /* 0x7D4 prijate ramce ztracene pretecenim RX FIFO (DMA nestihl odebirat) */
+    uint32_t rx_pause;      /* 0x7D0 prijate PAUSE ramce (switch brzdi vysilani) */
+    uint32_t tx_underflow;  /* 0x748 ramce odeslane chybne pro podteceni TX FIFO */
+    uint32_t rx_runt;       /* 0x79C prilis kratke ramce s chybou */
+    uint32_t rx_jabber;     /* 0x7A0 prilis dlouhe ramce s chybou */
+    uint32_t rx_length;     /* 0x7C8 ramce s chybnou delkou v hlavicce */
+    uint32_t rx_wdog;       /* 0x7DC ramce nad limit watchdogu prijmu */
+    uint32_t rx_rxerr;      /* 0x7E0 ramce s chybou RX_ER z PHY */
+} ipc_eth_mac_t;
+void ipc_eth_mac_read(ipc_eth_mac_t *m);
+/** Soucet chyb krome FIFO a PAUSE (runt, jabber, delka, watchdog, RX_ER, TX underflow). */
+uint32_t ipc_eth_mac_other(const ipc_eth_mac_t *m);
+
 /** UART `net ...`: zpracuje argumenty za slovem `net` (viz napoveda ve vystupu). */
 void netsvc_uart_cmd(const char *args);
 

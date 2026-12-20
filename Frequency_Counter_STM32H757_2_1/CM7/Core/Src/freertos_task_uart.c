@@ -4821,6 +4821,18 @@ void UartTask_run(void *argument)
 								     (unsigned long)g_ipc.eth.symerr_total, (unsigned)g_ipc.eth.ping_ok, (unsigned)g_ipc.eth.ping_sent,
 								     g_ipc.eth.ping_rtt_ms == 0xFFFFu ? -1 : (int)g_ipc.eth.ping_rtt_ms,
 								     g_ipc.eth.cbln_now == 0xFFFFu ? -1 : (int)((g_ipc.eth.cbln_now >> 12) & 0xFu));
+							  {   /* v1.5.5: ENERGYON, ANER, strap PHY a citace MAC mimo CRC (rozlisuji kabel/PHY od „firmware nestiha“) */
+								  const unsigned pm = g_ipc.eth.phy_misc;
+								  const uint32_t r18 = (pm >> 5) & 0xFFu;
+								  printf("  ETH DIAG2: energon %u, ANER 0x%02X (paralelni detekce chyba %u), strap PHYAD %u MODE %u%s\n",
+									     (unsigned)((g_ipc.eth.mcsr >> 1) & 1u), (unsigned)(pm & 0x1Fu), (unsigned)((pm >> 4) & 1u),
+									     (unsigned)(r18 & 0x1Fu), (unsigned)(r18 >> 5), (pm & 0x2000u) ? "" : " (nepreteno)");
+								  ipc_eth_mac_t mm; ipc_eth_mac_read(&mm);
+								  printf("  ETH MAC: fifo %lu, ostatni %lu (runt %lu jabber %lu delka %lu wdog %lu rxerr %lu txunder %lu), pauzy %lu\n",
+									     (unsigned long)mm.rx_fifo, (unsigned long)ipc_eth_mac_other(&mm), (unsigned long)mm.rx_runt,
+									     (unsigned long)mm.rx_jabber, (unsigned long)mm.rx_length, (unsigned long)mm.rx_wdog,
+									     (unsigned long)mm.rx_rxerr, (unsigned long)mm.tx_underflow, (unsigned long)mm.rx_pause);
+							  }
 						  } else {
 							  printf("  PHY: diagnostika z CM4 zatim neni (CM4 starsi nez v1.2.2?)\n");
 						  }

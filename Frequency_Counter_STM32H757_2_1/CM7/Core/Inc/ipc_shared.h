@@ -869,7 +869,10 @@ typedef struct {
     volatile uint16_t tdr_mdi;       /* registr 25 po testu v rezimu MDI = TX par PHY (TXP/TXN) */
     volatile uint16_t tdr_mdix;      /* registr 25 po testu v rezimu MDIX = RX par PHY (RXP/RXN) */
     volatile uint16_t cbln;          /* registr 28 pred testem (odhad delky kabelu, jen pri lince 100 Mbit) */
-    volatile uint16_t _pad3;
+    /* v1.5.5 (bez zmeny layoutu i IPC_VERSION; `_pad3` -> `phy_misc`): bity 4:0 = registr 6 ANER (0 LP AN able, 1 prijata stranka,
+     * 2 next page able, 3 LP next page able, 4 chyba paralelni detekce; bity 1 a 4 jsou v PHY latch-clear, CM4 je drzi do dalsiho
+     * vypadku linky), bity 12:5 = registr 18 (Special Modes: bity 7:5 MODE, 4:0 PHYAD), bit 13 = obe cteni platna. */
+    volatile uint16_t phy_misc;
     /* v38: podokno SIT > DIAGNOSTIKA (s_view 60). Vse plni CM4 (5x/s, ping 1x / 10 s). */
     volatile uint16_t anlpar;        /* registr 5: schopnosti protejsku z autonegociace (0 = neohlasil) */
     volatile uint16_t r27;           /* registr 27: bit4 XPOL = otocena polarita prijmu (plati jen 10BASE-T) */

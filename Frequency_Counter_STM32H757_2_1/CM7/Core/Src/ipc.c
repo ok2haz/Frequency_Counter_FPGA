@@ -1480,6 +1480,25 @@ int ipc_eth_cable_text(char *b, unsigned n, int link_up, unsigned speed)
 }
 
 /* Vysledek posledniho TDR po parech pro okno SIT > DIAGNOSTIKA (v38): "TX: ROZPOJENO ~12 m | RX: zakonceno". */
+void ipc_eth_mac_read(ipc_eth_mac_t *m)
+{
+    /* Offsety standardni mapy MMC (Synopsys GMAC4, RM0399 kap. Ethernet MMC); 0x794/0x798/0x7C4 uz pouziva `status`. */
+    const volatile uint32_t *r = (const volatile uint32_t *)ETH_BASE;
+    m->rx_fifo      = r[0x7D4u / 4u];
+    m->rx_pause     = r[0x7D0u / 4u];
+    m->tx_underflow = r[0x748u / 4u];
+    m->rx_runt      = r[0x79Cu / 4u];
+    m->rx_jabber    = r[0x7A0u / 4u];
+    m->rx_length    = r[0x7C8u / 4u];
+    m->rx_wdog      = r[0x7DCu / 4u];
+    m->rx_rxerr     = r[0x7E0u / 4u];
+}
+
+uint32_t ipc_eth_mac_other(const ipc_eth_mac_t *m)
+{
+    return m->tx_underflow + m->rx_runt + m->rx_jabber + m->rx_length + m->rx_wdog + m->rx_rxerr;
+}
+
 void ipc_eth_tdr_pairs_text(char *b, unsigned n)
 {
     static const char *const TYP[4] = { "bez odrazu", "ZKRAT", "ROZPOJENO", "zakončeno" };

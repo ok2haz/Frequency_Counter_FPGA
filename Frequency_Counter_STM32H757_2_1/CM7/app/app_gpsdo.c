@@ -8630,15 +8630,17 @@ static void app_gpsdo_render_net(void)
     if (drew) present_now();
 }
 
-/* ═══ Okno SIT > DIAGNOSTIKA (s_view 60, v1.5.0) ═══════════════════════════════════════════════════════════════════════════
+/* ═══ Okno SIT > DIAGNOSTIKA (s_view 60, v1.5.0; v1.5.5 + citace MAC, ANER, strap PHY, ENERGYON) ═════════════════════════════
  * Zive udaje z PHY a lwIP na CM4 (blok IPC `eth`, v38) a z citacu MAC (MMC, cte CM7 primo jako UART `status`). Chyby prijmu jsou
  * celkem od startu a za poslednich 10 s (cerveně, kdyz pribyvaji). TEST KABELU = TDR (`tdr_req`), linka pri nem ~3 s spadne. */
-#define ND_N 10
+#define ND_N  12
+#define ND_Y0 108                    /* prvni radek; v1.5.5 rozteč 26 px (bylo 30, radku je 12 misto 10) */
+#define ND_DY 26
 static char c_nd[ND_N][64];
 static uint8_t s_nd_tdr_req, s_nd_tdr_busy, s_nd_tdr_have, s_nd_tdr_tmo;
 static uint32_t s_nd_tdr_t0;
-static uint32_t s_nd_t10, s_nd_sym10, s_nd_crc10, s_nd_good10;   /* snimek na zacatku 10s okna */
-static uint32_t s_nd_dsym, s_nd_dcrc, s_nd_dgood;                  /* prirustky za posledni uplne okno */
+static uint32_t s_nd_t10, s_nd_sym10, s_nd_crc10, s_nd_good10, s_nd_fifo10, s_nd_oth10;   /* snimek na zacatku 10s okna */
+static uint32_t s_nd_dsym, s_nd_dcrc, s_nd_dgood, s_nd_dfifo, s_nd_doth;                  /* prirustky za posledni uplne okno */
 static uint8_t s_nd_have10;
 
 static void nd_dur(char *b, size_t n, uint32_t s)
@@ -8665,15 +8667,15 @@ static void nd_tdr_btn(void)
 
 static void app_gpsdo_render_netdiag(void)
 {
-    static const char *const LBL[ND_N] = { "Linka", "Výpadky", "Chyb. symboly", "MAC CRC/zarov.", "Protějšek",
-                                           "Polarita RX", "Brána / ping", "DHCP", "Kabel", "Test kabelu" };
+    static const char *const LBL[ND_N] = { "Linka", "Výpadky", "Chyb. symboly", "MAC CRC/zarov.", "MAC ostatní", "Protějšek",
+                                           "Polarita RX", "Brána / ping", "DHCP", "Kabel", "Test kabelu", "Strap PHY" };
     int first = window_first(60);
     if (first) {
         view_set(60);
         window_chrome("SÍŤ  diagnostika", WIN_TITLE_Y);
         ui_card_t c = {.rect = {18, 58, 764, 352}, .header_label = "PHY LAN8742A a lwIP na CM4 (živě)"};
         ui_card_render_chrome(&c);
-        for (int i = 0; i < ND_N; i++) { dlabel(40, (int16_t)(108 + 30 * i), LBL[i]); c_nd[i][0] = '\0'; }
+        for (int i = 0; i < ND_N; i++) { dlabel(40, (int16_t)(ND_Y0 + ND_DY * i), LBL[i]); c_nd[i][0] = '\0'; }
         nd_tdr_btn();
     }
     int drew = first;
@@ -8685,26 +8687,30 @@ static void app_gpsdo_render_netdiag(void)
     prim_color_t col[ND_N];
     for (int i = 0; i < ND_N; i++) col[i] = UI_COLOR_INK_2;
 
-    /* 10s okno chyb prijmu (chybne symboly z CM4, CRC/zarovnani a dobre ramce z MMC MAC). */
+    /* 10s okno chyb prijmu (chybne symboly z CM4, CRC/zarovnani a dobre ramce z MMC MAC, v1.5.5 i FIFO a ostatni chyby MAC). */
     const volatile uint32_t *mmc = (const volatile uint32_t *)(ETH_BASE + 0x794u);
     const uint32_t crc = mmc[0] + mmc[1], good = *(const volatile uint32_t *)(ETH_BASE + 0x7C4u), sym = e->symerr_total;
+    ipc_eth_mac_t mac; ipc_eth_mac_read(&mac);
+    const uint32_t fifo = mac.rx_fifo, oth = ipc_eth_mac_other(&mac);
     const uint32_t now = HAL_GetTick();
-    if (first || s_nd_t10 == 0u) { s_nd_t10 = now ? now : 1u; s_nd_sym10 = sym; s_nd_crc10 = crc; s_nd_good10 = good; }
+    if (first || s_nd_t10 == 0u) { s_nd_t10 = now ? now : 1u; s_nd_sym10 = sym; s_nd_crc10 = crc; s_nd_good10 = good; s_nd_fifo10 = fifo; s_nd_oth10 = oth; }
     else if ((now - s_nd_t10) >= 10000u) {
-        s_nd_dsym = sym - s_nd_sym10; s_nd_dcrc = crc - s_nd_crc10; s_nd_dgood = good - s_nd_good10; s_nd_have10 = 1u;
-        s_nd_t10 = now ? now : 1u; s_nd_sym10 = sym; s_nd_crc10 = crc; s_nd_good10 = good;
+        s_nd_dsym = sym - s_nd_sym10; s_nd_dcrc = crc - s_nd_crc10; s_nd_dgood = good - s_nd_good10;
+        s_nd_dfifo = fifo - s_nd_fifo10; s_nd_doth = oth - s_nd_oth10; s_nd_have10 = 1u;
+        s_nd_t10 = now ? now : 1u; s_nd_sym10 = sym; s_nd_crc10 = crc; s_nd_good10 = good; s_nd_fifo10 = fifo; s_nd_oth10 = oth;
     }
 
     char r[ND_N][64];
-    /* 0 Linka */
+    /* 0 Linka (bez linky navic ENERGYON z registru 17: je na kabelu signal protejsku?) */
     if (!val)     { snprintf(r[0], sizeof r[0], "CM4 neposílá diagnostiku PHY"); col[0] = UI_COLOR_INK_3; }
     else if (up)  { nd_dur(t, sizeof t, e->up_s); snprintf(r[0], sizeof r[0], "UP %u Mbit %s, drží %s", (unsigned)sp, dx ? "full" : "half", t); col[0] = UI_COLOR_OK; }
-    else          { snprintf(r[0], sizeof r[0], "DOWN"); col[0] = UI_COLOR_WARN; }
+    else          { snprintf(r[0], sizeof r[0], (e->mcsr & 0x0002u) ? "DOWN, na kabelu je signál protějšku" : "DOWN, na kabelu žádný signál");
+                    col[0] = UI_COLOR_WARN; }
     /* 1 Vypadky */
     if (e->since_drop_s == 0xFFFFFFFFu) snprintf(r[1], sizeof r[1], "0 od startu");
     else { nd_dur(t, sizeof t, e->since_drop_s); snprintf(r[1], sizeof r[1], "%u od startu, poslední před %s", (unsigned)e->link_drops, t);
            if (e->since_drop_s < 600u) col[1] = UI_COLOR_WARN; }
-    /* 2 Chybne symboly, 3 MAC */
+    /* 2 Chybne symboly, 3 MAC CRC */
     if (s_nd_have10) {
         snprintf(r[2], sizeof r[2], "%lu celkem, %lu za 10 s", (unsigned long)sym, (unsigned long)s_nd_dsym);
         snprintf(r[3], sizeof r[3], "%lu celkem, %lu za 10 s (dobrých %lu)", (unsigned long)crc, (unsigned long)s_nd_dcrc, (unsigned long)s_nd_dgood);
@@ -8714,52 +8720,77 @@ static void app_gpsdo_render_netdiag(void)
         snprintf(r[2], sizeof r[2], "%lu celkem (10 s okno se plní)", (unsigned long)sym);
         snprintf(r[3], sizeof r[3], "%lu celkem (dobrých %lu)", (unsigned long)crc, (unsigned long)good);
     }
-    /* 4 Protejsek (registr 5) */
+    /* 4 MAC ostatni: FIFO (DMA nestihl odebirat = firmware pomaly), jine chyby (runt, jabber, delka, watchdog, RX_ER, TX podteceni), pauzy */
+    if (s_nd_have10) {
+        snprintf(r[4], sizeof r[4], "FIFO %lu (+%lu), jiné %lu (+%lu), pauzy %lu", (unsigned long)fifo, (unsigned long)s_nd_dfifo,
+                 (unsigned long)oth, (unsigned long)s_nd_doth, (unsigned long)mac.rx_pause);
+        if (s_nd_dfifo || s_nd_doth) col[4] = UI_COLOR_BAD;
+        else if (fifo || oth)        col[4] = UI_COLOR_WARN;
+    } else {
+        snprintf(r[4], sizeof r[4], "FIFO %lu, jiné %lu, pauzy %lu", (unsigned long)fifo, (unsigned long)oth, (unsigned long)mac.rx_pause);
+    }
+    /* 5 Protejsek (registr 5 + registr 6 ANER) */
     {
         const unsigned a = e->anlpar;
-        if (!up || !(a & 0x01E0u)) snprintf(r[4], sizeof r[4], up ? "neohlásil (bez autonegociace)" : "--");
-        else snprintf(r[4], sizeof r[4], "%s%s%s%s%s%s", (a & 0x0100u) ? "100FD " : "", (a & 0x0080u) ? "100HD " : "",
-                      (a & 0x0040u) ? "10FD " : "", (a & 0x0020u) ? "10HD " : "", (a & 0x0C00u) ? "pause " : "",
-                      (a & 0x2000u) ? "REMOTE FAULT" : "");
-        if (a & 0x2000u) col[4] = UI_COLOR_BAD;
+        const unsigned an = e->phy_misc & 0x1Fu;
+        const int an_ok = (e->phy_misc & 0x2000u) != 0u;
+        if (!up || !(a & 0x01E0u)) {
+            if (!up)                       snprintf(r[5], sizeof r[5], "--");
+            else if (an_ok && !(an & 1u))  snprintf(r[5], sizeof r[5], "bez autonegociace (paralelní detekce)");
+            else                           snprintf(r[5], sizeof r[5], "neohlásil schopnosti");
+        } else {
+            snprintf(r[5], sizeof r[5], "%s%s%s%s%s%s", (a & 0x0100u) ? "100FD " : "", (a & 0x0080u) ? "100HD " : "",
+                     (a & 0x0040u) ? "10FD " : "", (a & 0x0020u) ? "10HD " : "", (a & 0x0C00u) ? "pause " : "",
+                     (a & 0x2000u) ? "REMOTE FAULT" : "");
+        }
+        if (up && an_ok && (an & 0x10u) && strlen(r[5]) + 8u < sizeof r[5]) { strcat(r[5], " PDF!"); col[5] = UI_COLOR_WARN; }   /* chyba paralelni detekce */
+        if (a & 0x2000u) col[5] = UI_COLOR_BAD;
     }
-    /* 5 Polarita (jen 10BASE-T) */
-    if (!up)            snprintf(r[5], sizeof r[5], "--");
-    else if (sp != 10u) snprintf(r[5], sizeof r[5], "PHY ji hlásí jen při 10 Mbit");
-    else if (e->r27 & 0x0010u) { snprintf(r[5], sizeof r[5], "OTOČENÁ (PHY ji opravil, prohozené vodiče)"); col[5] = UI_COLOR_WARN; }
-    else                snprintf(r[5], sizeof r[5], "normální");
-    /* 6 Brana + ping */
-    if (!up || !e->gw) snprintf(r[6], sizeof r[6], "--");
+    /* 6 Polarita (jen 10BASE-T) */
+    if (!up)            snprintf(r[6], sizeof r[6], "--");
+    else if (sp != 10u) snprintf(r[6], sizeof r[6], "PHY ji hlásí jen při 10 Mbit");
+    else if (e->r27 & 0x0010u) { snprintf(r[6], sizeof r[6], "OTOČENÁ (PHY ji opravil, prohozené vodiče)"); col[6] = UI_COLOR_WARN; }
+    else                snprintf(r[6], sizeof r[6], "normální");
+    /* 7 Brana + ping */
+    if (!up || !e->gw) snprintf(r[7], sizeof r[7], "--");
     else {
         char g[18]; nd_ip(g, sizeof g, e->gw);
         const unsigned lost = (unsigned)(uint16_t)(e->ping_sent - e->ping_ok);
-        if (e->ping_sent == 0u)              snprintf(r[6], sizeof r[6], "%s, ping čeká", g);
-        else if (e->ping_rtt_ms == 0xFFFFu)  { snprintf(r[6], sizeof r[6], "%s NEODPOVÍDÁ, ztráty %u/%u", g, lost, (unsigned)e->ping_sent); col[6] = UI_COLOR_BAD; }
-        else { snprintf(r[6], sizeof r[6], "%s, %u ms, ztráty %u/%u", g, (unsigned)e->ping_rtt_ms, lost, (unsigned)e->ping_sent);
-               col[6] = lost ? UI_COLOR_WARN : UI_COLOR_OK; }
+        if (e->ping_sent == 0u)              snprintf(r[7], sizeof r[7], "%s, ping čeká", g);
+        else if (e->ping_rtt_ms == 0xFFFFu)  { snprintf(r[7], sizeof r[7], "%s NEODPOVÍDÁ, ztráty %u/%u", g, lost, (unsigned)e->ping_sent); col[7] = UI_COLOR_BAD; }
+        else { snprintf(r[7], sizeof r[7], "%s, %u ms, ztráty %u/%u", g, (unsigned)e->ping_rtt_ms, lost, (unsigned)e->ping_sent);
+               col[7] = lost ? UI_COLOR_WARN : UI_COLOR_OK; }
     }
-    /* 7 DHCP */
-    if (!up || !ip)        snprintf(r[7], sizeof r[7], "--");
-    else if (!e->lease_s)  snprintf(r[7], sizeof r[7], "adresa bez pronájmu DHCP");
-    else { nd_dur(t, sizeof t, e->lease_s); snprintf(r[7], sizeof r[7], "pronájem ještě %s", t); }
-    /* 8 Kabel (jako karta SIT) */
-    { const int lev = ipc_eth_cable_text(r[8], sizeof r[8], up, sp);
-      col[8] = lev == 2 ? UI_COLOR_BAD : lev == 1 ? UI_COLOR_WARN : lev == 0 ? UI_COLOR_INK_2 : UI_COLOR_INK_3; }
-    /* 9 Test kabelu (TDR na vyzadani) */
+    /* 8 DHCP */
+    if (!up || !ip)        snprintf(r[8], sizeof r[8], "--");
+    else if (!e->lease_s)  snprintf(r[8], sizeof r[8], "adresa bez pronájmu DHCP");
+    else { nd_dur(t, sizeof t, e->lease_s); snprintf(r[8], sizeof r[8], "pronájem ještě %s", t); }
+    /* 9 Kabel (jako karta SIT) */
+    { const int lev = ipc_eth_cable_text(r[9], sizeof r[9], up, sp);
+      col[9] = lev == 2 ? UI_COLOR_BAD : lev == 1 ? UI_COLOR_WARN : lev == 0 ? UI_COLOR_INK_2 : UI_COLOR_INK_3; }
+    /* 10 Test kabelu (TDR na vyzadani) */
     if (s_nd_tdr_busy && e->tdr_done == s_nd_tdr_req) { s_nd_tdr_busy = 0u; s_nd_tdr_have = 1u; s_nd_tdr_tmo = 0u; nd_tdr_btn(); drew = 1; }
     else if (s_nd_tdr_busy && (now - s_nd_tdr_t0) > 6000u) { s_nd_tdr_busy = 0u; s_nd_tdr_have = 1u; s_nd_tdr_tmo = 1u; nd_tdr_btn(); drew = 1; }
-    if (s_nd_tdr_busy)       { snprintf(r[9], sizeof r[9], "probíhá, linka na ~3 s spadne..."); col[9] = UI_COLOR_WARN; }
-    else if (!s_nd_tdr_have) snprintf(r[9], sizeof r[9], "nespuštěn (tlačítko vlevo dole)");
-    else if (s_nd_tdr_tmo)   { snprintf(r[9], sizeof r[9], "CM4 neodpověděla do 6 s"); col[9] = UI_COLOR_BAD; }
-    else if (e->tdr_err)     { snprintf(r[9], sizeof r[9], "selhal (chyba %u)", (unsigned)e->tdr_err); col[9] = UI_COLOR_BAD; }
+    if (s_nd_tdr_busy)       { snprintf(r[10], sizeof r[10], "probíhá, linka na ~3 s spadne..."); col[10] = UI_COLOR_WARN; }
+    else if (!s_nd_tdr_have) snprintf(r[10], sizeof r[10], "nespuštěn (tlačítko vlevo dole)");
+    else if (s_nd_tdr_tmo)   { snprintf(r[10], sizeof r[10], "CM4 neodpověděla do 6 s"); col[10] = UI_COLOR_BAD; }
+    else if (e->tdr_err)     { snprintf(r[10], sizeof r[10], "selhal (chyba %u)", (unsigned)e->tdr_err); col[10] = UI_COLOR_BAD; }
     else {
-        ipc_eth_tdr_pairs_text(r[9], sizeof r[9]);
-        if (strstr(r[9], "ZKRAT")) col[9] = UI_COLOR_BAD;
+        ipc_eth_tdr_pairs_text(r[10], sizeof r[10]);
+        if (strstr(r[10], "ZKRAT")) col[10] = UI_COLOR_BAD;
+    }
+    /* 11 Strap PHY (registr 18 Special Modes: MODE 7:5 + PHYAD 4:0, nastaveno vyvody pri resetu) */
+    if (!(e->phy_misc & 0x2000u)) snprintf(r[11], sizeof r[11], "nepřečteno");
+    else {
+        static const char *const MODE[8] = { "10HD bez AN", "10FD bez AN", "100HD bez AN", "100FD bez AN", "100HD s AN", "repeater", "power-down", "vše s AN" };
+        const unsigned m18 = (e->phy_misc >> 5) & 0xFFu;
+        snprintf(r[11], sizeof r[11], "adresa PHY %u, režim %u = %s", m18 & 0x1Fu, m18 >> 5, MODE[(m18 >> 5) & 7u]);
+        if ((m18 >> 5) != 7u) col[11] = UI_COLOR_WARN;
     }
 
     for (int i = 0; i < ND_N; i++) {
         snprintf(b, sizeof b, "%s", r[i]);
-        if (first || dchg(c_nd[i], sizeof c_nd[i], b)) { dtext(230, (int16_t)(108 + 30 * i), 540, b, col[i], &ui_font_mono_18); drew = 1; }
+        if (first || dchg(c_nd[i], sizeof c_nd[i], b)) { dtext(230, (int16_t)(ND_Y0 + ND_DY * i), 540, b, col[i], &ui_font_mono_18); drew = 1; }
     }
     if (drew) present_now();
 }

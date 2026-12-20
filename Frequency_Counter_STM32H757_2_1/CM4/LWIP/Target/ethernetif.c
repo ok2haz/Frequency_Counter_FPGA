@@ -734,11 +734,20 @@ static void eth_phy_diag(struct netif *netif)
     static uint8_t sym_have;
     if (lk && !lk_prev) t_up = now ? now : 1u;
     if (!lk && lk_prev) { g_ipc.eth.link_drops++; t_drop = now ? now : 1u; t_up = 0u; }
+    static uint16_t s_aner_sticky;                        /* v1.5.5: latch-clear bity ANER drzene do dalsiho vypadku linky */
+    if (!lk) s_aner_sticky = 0u;
     lk_prev = (uint8_t)lk;
     g_ipc.eth.up_s = (lk && t_up) ? (now - t_up) / 1000u : 0u;
     g_ipc.eth.since_drop_s = t_drop ? (now - t_drop) / 1000u : 0xFFFFFFFFu;
     if (ETH_PHY_IO_ReadReg(LAN8742.DevAddr, 5u, &v) >= 0)  g_ipc.eth.anlpar = (uint16_t)v;
     if (ETH_PHY_IO_ReadReg(LAN8742.DevAddr, 27u, &v) >= 0) g_ipc.eth.r27 = (uint16_t)v;
+    {   /* v1.5.5: registr 6 (ANER) a 18 (Special Modes) do `phy_misc` */
+      uint32_t a6 = 0u, a18 = 0u;
+      if (ETH_PHY_IO_ReadReg(LAN8742.DevAddr, 6u, &a6) >= 0 && ETH_PHY_IO_ReadReg(LAN8742.DevAddr, 18u, &a18) >= 0) {
+        s_aner_sticky |= (uint16_t)(a6 & 0x0012u);
+        g_ipc.eth.phy_misc = (uint16_t)(((a6 & 0x000Du) | s_aner_sticky) | ((a18 & 0xFFu) << 5) | 0x2000u);
+      }
+    }
     if (ok) {                                             /* registr 26 je 16b a pretece: scitat prirustky */
       const uint16_t se = g_ipc.eth.symerr;
       if (sym_have) g_ipc.eth.symerr_total += (uint16_t)(se - sym_prev);
