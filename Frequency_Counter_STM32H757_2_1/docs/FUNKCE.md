@@ -158,7 +158,7 @@
 | Kanárek v ITCM: zápisy přes nulový ukazatel (`ITCM KANAREK` ve `status`, errlog druh ITCM, `itcm test`; v0.45.54) | 🟡 ověřeno po flashi, ne po power‑cyklu |
 | Sítové služby CM4: telnet konzole, NTP server, InfluxDB (UDP), syslog, MQTT + Home Assistant, statická IP, LXI/mDNS DNS-SD (`net ...`, v0.45.55) | 🟡 ověřeno po flashi (bez telnetu), ne po power‑cyklu |
 | Okno SÍŤOVÉ SLUŽBY na displeji (Síť > SLUŽBY: zap/vyp, cíl IP/port/perioda, korekce NTP; v0.45.56) | 🟡 zobrazení i dotyk ověřeny (2026-12-18), ne po power‑cyklu |
-| Diagnostika kabelu a sítě (HW 2.1): UART `net tdr` (TDR obou párů, v1.3.0), karta SÍŤ řádek Kabel (délka z útlumu při 100 Mbit, bez linky automatický TDR, v1.4.0/v1.4.1), okno SÍŤ > DIAGNOSTIKA (chyby příjmu, výpadky, protějšek, polarita, brána + ping, DHCP, TEST KABELU; v1.5.0) | 🟡 ověřeno po flashi (TDR na 3 m kabelu neprůkazný), ne po power‑cyklu |
+| Diagnostika kabelu a sítě (HW 2.1): UART `net tdr` (TDR obou párů, v1.3.0), karta SÍŤ řádek Kabel (délka z útlumu při 100 Mbit, bez linky automatický TDR, v1.4.0/v1.4.1), okno SÍŤ > DIAGNOSTIKA (chyby příjmu, výpadky, protějšek, polarita, brána + ping, DHCP, TEST KABELU; v1.5.0) | 🟡 okno i TEST KABELU ověřeny na displeji (2026-12-20, v1.5.2; TDR na 3 m kabelu neprůkazný), ne po power‑cyklu |
 | PHY se po resetu STM vrátí do autonegociace, i když předtím byl vynucený 10/100 Mbit (v1.5.2) | 🟡 ověřeno po resetu (ne power‑cyklus) |
 | UART `sdram banks` (test 4 bank U2 + 4 bank U3; obsazené oblasti uloží a vrátí, zápisy do U3 pozastaví; v1.5.1) | 🟡 ověřeno po flashi, ne po power‑cyklu |
 | `datalog verify` rozlišuje starý vzor `qspispeed`; `qspispeed` píše jen do W25Q_BENCH (v1.3.1) | 🟡 ověřeno po flashi |
