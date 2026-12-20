@@ -407,9 +407,10 @@
 /* v1.5.1 (2026-12-20) = UART `sdram banks` uz neprepisuje zive logy (STATUS #427): volne oblasti primo, obsazene ulozit/vratit, U3 se zapisy pozastavenymi. */
 /* v1.5.2 (2026-12-20) = PHY se po resetu STM vraci do autonegociace (drzel vynuceny rezim z minuleho behu, L-0338). */
 /* v1.5.3 (2026-12-20) = UART `status`: radek `ETH DIAG` (vypadky linky, chybne symboly celkem, ping brany, kabel) pro nocni test. */
+/* v1.5.4 (2026-12-20) = bargrafy VBAT (PREHLED KANALU i GRAFY): nominal 3,3 V ve 2/3 stopy, zelena od 2,7 V. */
 #define FW_VERSION_MAJOR 1
 #define FW_VERSION_MINOR 5
-#define FW_VERSION_PATCH 3
+#define FW_VERSION_PATCH 4
 /* retezec se ODVOZUJE z cisel (v0.39.1 hlasil "v0.39.0", protoze se zvysilo jen PATCH) */
 #define FW_VER_S_(x)     #x
 #define FW_VER_S(x)      FW_VER_S_(x)

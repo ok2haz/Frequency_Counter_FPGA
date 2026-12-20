@@ -1498,6 +1498,10 @@ static prim_color_t graph_line_col(int i)
                  case 2: return UI_COLOR_WARN; default: return UI_COLOR_BAD; }
 }
 
+/* v1.5.4: baterie VBAT je v bargrafech ZELENA od 2,7 V (= vychozi prah vystrahy `mon_cfg`), ne jen v pasmu +-15 % kolem nominalu:
+ * clanek CR2032 je za zivota 3,3 -> 2,7 V a obvykly stav nema svitit zlute. Pod 2,7 V (vybita) a bez baterie (~0,8 V) je zluta. */
+#define VBAT_GREEN_MIN_MV 2700.f
+
 /* Vertikalni bargrafy vpravo — napajeci vetve + Vc, s nominalni hodnotou.
  * 🔴 2026-10-02: AIN2 label/meze preskalovany z "12V" na "+3V3" (viz calib.c
  * pro plne zduvodneni netlistem FPGA_Module_2_1). */
@@ -1505,7 +1509,8 @@ static const struct { uint8_t id; const char *lab; float lo, hi, nom; } GRAPH_BA
     { SENS_ADS2, "3V3", 2970.f, 3630.f, 3300.f },
     { SENS_ADS3, "5V",   4500.f,  5500.f,  5000.f },
     { SENS_VDDA, "REF",  2300.f,  2700.f,  2500.f },
-    { SENS_VBAT, "BAT",  2500.f,  3400.f,  3000.f },   /* CR2032, nominal 3,0 V (napeti baterie) */
+    /* v1.5.4: baterie ma nominal 3,3 V (rev. 2.1) presne ve 2/3 stopy (2,1 + 1,8 * 2/3 = 3,3 V); zelena od 2,7 V (viz graph_bar_ok). */
+    { SENS_VBAT, "BAT",  2100.f,  3900.f,  3300.f },
     { SENS_ADS0, "Vc",      0.f,  3300.f,  1650.f },
 };
 
@@ -1686,7 +1691,8 @@ static void graph_render_bars(void)
         if (pct > 100) pct = 100;
         int16_t nomp = (int16_t)((nom - lo) * 100.f / (hi - lo));
         int ok = s->valid && s->samples &&
-                 (val > nom - (hi - lo) * 0.15f) && (val < nom + (hi - lo) * 0.15f);
+                 (GRAPH_BAR[k].id == SENS_VBAT ? (val >= VBAT_GREEN_MIN_MV)
+                  : ((val > nom - (hi - lo) * 0.15f) && (val < nom + (hi - lo) * 0.15f)));
         /* 55 segmentu (3 px, VGAP 1 -> plni stopu 219 px presne) = jemne rozliseni. */
         ui_bargraph_t bar = {
             .rect = {bx, 118, 22, 219}, .value_pct = s->samples ? pct : 0,
@@ -1822,7 +1828,7 @@ static const struct {
     { SENS_ADS2,   "AIN2 +3V3", 2.97f,  3.63f,  3.30f,  0.001f, 3, " V",   0 },
     { SENS_ADS3,   "AIN3 5V",     4.5f,   5.5f,   5.0f,  0.001f, 3, " V",   0 },
     { SENS_VDDA,   "REF 2V5",     2.3f,   2.7f,   2.5f,  0.001f, 3, " V",   0 },
-    { SENS_VBAT,   "VBAT",        2.5f,   3.4f,   3.0f,  0.001f, 3, " V",   0 },   /* CR2032, nominal 3,0 V (napeti baterie) */
+    { SENS_VBAT,   "VBAT",        2.1f,   3.9f,   3.3f,  0.001f, 3, " V",   0 },   /* v1.5.4: nominal 3,3 V presne ve 2/3 stopy; zelena od 2,7 V (hbar_row_draw) */
     { SENS_ADS0,   "AIN0 OCXO Vc", 0.0f,   3.3f,   1.65f, 0.001f, 3, " V",   0 },
     { SENS_ADS1,   "RF level",    -80.f,   10.f,  -100.f, 1.f,     1, " dBm", 1 },  /* nom < lo = zadny REF marker (RF nema ocekavanou hodnotu) */
 };
@@ -1951,6 +1957,7 @@ static void hbar_row_bar(int r, int16_t pct, int16_t minp, int16_t maxp,
             float dev  = (HBAR[r].hi - HBAR[r].lo) * 0.15f;
             float disp = HBAR[r].lo + (HBAR[r].hi - HBAR[r].lo) * pct / 100.f;
             ok = (disp > HBAR[r].nom - dev) && (disp < HBAR[r].nom + dev);
+            if (HBAR[r].id == SENS_VBAT) ok = (disp >= VBAT_GREEN_MIN_MV / 1000.f);   /* v1.5.4: baterie zelena od 2,7 V */
         }
         /* AKTUALNI = vyplneny usek segmentu (zelena/amber dle odchylky). */
         prim_color_t base = valid ? (ok ? UI_COLOR_OK : UI_COLOR_WARN) : UI_COLOR_INK_4;
