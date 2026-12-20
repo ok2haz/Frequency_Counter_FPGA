@@ -4126,9 +4126,11 @@ void UartTask_run(void *argument)
 			  	  }
 			  }
 			  else if (strcmp(RxBuffer, "qspispeed") == 0) {
-				  /* Propustnost cteni pri aktualni SCK (60 MHz quad). Zapise 64 KB pattern
-				   * do DATA regionu, pak CASOVANY read (DWT) + verify. ⚠️ DESTRUKTIVNI na
-				   * DATA[0..64KB). Zapis je pomaly (erase+PP ~1-2 s), meri se jen cteni. */
+				  /* Propustnost cteni pri aktualni SCK (60 MHz quad). Zapise vzor do vyhrazene
+				   * testovaci oblasti W25Q_BENCH (32 KB, sdili ji `membench`), pak CASOVANY read
+				   * (DWT) + verify. Do 2026-12-20 psal na zacatek DATA regionu = do datalogu
+				   * (16 bloku po 4 KB = 2048 "vadnych" zaznamu v `datalog verify`). Zapis je
+				   * pomaly (erase+PP ~1 s), meri se jen cteni. */
 				  if (osMutexAcquire(qspiMutexHandle, QSPI_CMD_LOCK_MS) != osOK) {
 					  printf("QSPI: sbernice zaneprazdnena, zkus znovu\n");
 				  } else if (!w25q_init()) {
@@ -4138,7 +4140,7 @@ void UartTask_run(void *argument)
 					  /* `static` ze stejneho duvodu jako `resp` u prikazu `scpi`
 					   * (F-0074 + F-0077a) — 512 B v ramci VSECH cest `UartTask_run`. */
 					  static uint8_t buf[512];
-					  uint32_t base = W25Q_DATA_BASE, total = 64u * 1024u;
+					  uint32_t base = W25Q_BENCH_BASE, total = W25Q_BENCH_SIZE;
 					  for (uint32_t a = 0; a < total; a += W25Q_SECTOR_SIZE) w25q_erase_sector(base + a);
 					  for (uint32_t off = 0; off < total; off += sizeof(buf)) {
 						  for (int i = 0; i < (int)sizeof(buf); i++) buf[i] = (uint8_t)((off + i) & 0xFF);

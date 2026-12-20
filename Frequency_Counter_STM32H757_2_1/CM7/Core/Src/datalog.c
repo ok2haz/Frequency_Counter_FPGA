@@ -920,31 +920,37 @@ void datalog_verify_report(void)
     if (!s_ready || be == NULL || be->erase_size == 0u) { printf("DATALOG verify: nedostupne\n"); return; }
     const uint32_t nblk = be->capacity / be->erase_size;
     const uint32_t chunk = sizeof s_bulk;
-    uint32_t ok = 0, bad = 0, empty = 0, rdfail = 0, shown = 0;
+    uint32_t ok = 0, bad = 0, empty = 0, rdfail = 0, shown = 0, pat = 0;
     const uint32_t t0 = HAL_GetTick();
     for (uint32_t i = 0; i < nblk; i++) {
         for (uint32_t off = 0; off < be->erase_size; off += chunk) {
             if (osMutexAcquire(qspiMutexHandle, DL_LOCK_READ_MS) != osOK) { rdfail++; continue; }
             bool rd = be->read(i * be->erase_size + off, s_bulk, chunk);
-            uint32_t nb = 0, ne = 0, no = 0;
+            uint32_t nb = 0, ne = 0, no = 0, np = 0;
             if (rd) {
                 for (uint32_t k = 0; k + DATALOG_REC_SIZE <= chunk; k += DATALOG_REC_SIZE) {
                     datalog_rec_t r;
                     if (unpack_rec(&s_bulk[k], &r)) { no++; continue; }
                     bool ff = true;
                     for (unsigned j = 0; j < DATALOG_REC_SIZE; j++) if (s_bulk[k + j] != 0xFFu) { ff = false; break; }
-                    if (ff) ne++; else nb++;
+                    if (ff) { ne++; continue; }
+                    /* Vzor stareho `qspispeed` (bajt = adresa & 0xFF), ktery do 2026-12-20 psal do
+                     * zacatku logu: neni to chyba cteni, pocita se zvlast. */
+                    const uint32_t a0 = i * be->erase_size + off + k;
+                    bool qp = true;
+                    for (unsigned j = 0; j < DATALOG_REC_SIZE; j++) if (s_bulk[k + j] != (uint8_t)((a0 + j) & 0xFFu)) { qp = false; break; }
+                    if (qp) np++; else nb++;
                 }
             }
             osMutexRelease(qspiMutexHandle);
             if (!rd) { rdfail++; continue; }
-            ok += no; empty += ne; bad += nb;
+            ok += no; empty += ne; bad += nb; pat += np;
             if (nb && shown < 8u) { printf("  blok %lu +%lu: vadnych %lu\n", (unsigned long)i, (unsigned long)off, (unsigned long)nb); shown++; }
         }
         if ((i & 31u) == 31u) osDelay(1);
     }
-    printf("DATALOG verify: zaznamu OK %lu, vadne CRC %lu, prazdne %lu, cteni selhalo %lu | %lu ms, QSPI presc %lu\n",
-           (unsigned long)ok, (unsigned long)bad, (unsigned long)empty, (unsigned long)rdfail,
+    printf("DATALOG verify: zaznamu OK %lu, vadne CRC %lu, prazdne %lu, vzor qspispeed %lu, cteni selhalo %lu | %lu ms, QSPI presc %lu\n",
+           (unsigned long)ok, (unsigned long)bad, (unsigned long)empty, (unsigned long)pat, (unsigned long)rdfail,
            (unsigned long)(HAL_GetTick() - t0), (unsigned long)hqspi.Init.ClockPrescaler);
 }
 

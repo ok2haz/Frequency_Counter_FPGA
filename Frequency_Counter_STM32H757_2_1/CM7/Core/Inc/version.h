@@ -398,9 +398,10 @@
 /* v1.3.0 (2026-12-20) = UART `net tdr`: TDR diagnostika kabelu z PHY LAN8742A (STATUS #426). IPC v36 -> flashnout OBE banky. */
 #include "board_rev.h"
 #define FW_NAME          "gpsdo-ui"
+/* v1.3.1 (2026-12-20) = UART `qspispeed` uz nepise do datalogu (pouziva W25Q_BENCH); `datalog verify` pocita vzor qspispeed zvlast. */
 #define FW_VERSION_MAJOR 1
 #define FW_VERSION_MINOR 3
-#define FW_VERSION_PATCH 0
+#define FW_VERSION_PATCH 1
 /* retezec se ODVOZUJE z cisel (v0.39.1 hlasil "v0.39.0", protoze se zvysilo jen PATCH) */
 #define FW_VER_S_(x)     #x
 #define FW_VER_S(x)      FW_VER_S_(x)
