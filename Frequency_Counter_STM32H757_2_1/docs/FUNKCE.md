@@ -160,6 +160,7 @@
 | Okno SÍŤOVÉ SLUŽBY na displeji (Síť > SLUŽBY: zap/vyp, cíl IP/port/perioda, korekce NTP; v0.45.56) | 🟡 zobrazení i dotyk ověřeny (2026-12-18), ne po power‑cyklu |
 | Diagnostika kabelu a sítě (HW 2.1): UART `net tdr` (TDR obou párů, v1.3.0), karta SÍŤ řádek Kabel (délka z útlumu při 100 Mbit, bez linky automatický TDR, v1.4.0/v1.4.1), okno SÍŤ > DIAGNOSTIKA (chyby příjmu, výpadky, protějšek + ANER, polarita, brána + ping, DHCP, TEST KABELU; v1.5.0; od v1.5.5 i čítače MAC (přetečení RX FIFO, runt/jabber/délka, pauzy), strap PHY a ENERGYON) | 🟡 okno i TEST KABELU ověřeny na displeji (2026-12-20, v1.5.2; TDR na 3 m kabelu neprůkazný), ne po power‑cyklu |
 | PHY se po resetu STM vrátí do autonegociace, i když předtím byl vynucený 10/100 Mbit (v1.5.2) | 🟡 ověřeno po resetu (ne power‑cyklus) |
+| UART `sdram full` (plný test volných 12 MB U2: `0xC0C00000` 4 MB + `0xC1800000` 8 MB, vzory adresa/negace/hash/5A, výpis podtečení LTDC; v1.5.6) | ⬜ neověřeno na HW |
 | UART `sdram banks` (test 4 bank U2 + 4 bank U3; obsazené oblasti uloží a vrátí, zápisy do U3 pozastaví; v1.5.1) | 🟡 ověřeno po flashi, ne po power‑cyklu |
 | `datalog verify` rozlišuje starý vzor `qspispeed`; `qspispeed` píše jen do W25Q_BENCH (v1.3.1) | 🟡 ověřeno po flashi |
 | Černá skříňka CM4 (2 kruhy po 192 vzorcích, přežije reset; web `/api/bb`, export CSV `/api/export.csv`) | 🟡 ověřeno po flashi, ne po power‑cyklu |
