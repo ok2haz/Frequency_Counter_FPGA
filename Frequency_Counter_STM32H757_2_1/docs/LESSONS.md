@@ -7119,3 +7119,61 @@ bitstream 0x0420 (ab_test/) + Si5356 CLK0/1 zpet na 100 MHz (REGMAP z HEAD). Ved
 - **Detekce:** `status` → `LTDC: podteceni FIFO`, pod ním `U3 zapisy mimo DMA2D: odlozeno N, vynuceno M` (M > 0 = malá fronta).
 - **Commit:** b3135dc
 - **Stav:** opraveno; ✅ HW (power-cyklus 2026-12-20: 0 / 3 140 flipů od studeného startu)
+
+## L-0336 — Diagnostický příkaz psal do produkční oblasti flash: `qspispeed` přes začátek datalogu (v1.3.1 HW 2.1)
+- **Datum:** 2026-12-20
+- **Oblast:** `freertos_task_uart.c` (`qspispeed`), `datalog.c` (`datalog verify`), W25Q DATA region
+- **Symptom:** noční test (#428) hlásil při každém `datalog verify` 1 920–2 048 záznamů s vadným CRC, vždy bloky 0–15
+  (přesně 64 kB), přitom zápisy hlásily 0 chyb a `datalog scan` „stejná data, jiný verdikt“ (= stabilní obsah, ne chyba čtení).
+- **Příčina:** `qspispeed` zapisoval testovací vzor 64 kB (bajt = adresa & 0xFF) na `W25Q_DATA_BASE` = začátek datalogu.
+  Noční test ho pouštěl pravidelně. Komentář u příkazu „DESTRUKTIVNÍ na DATA[0..64KB)“ pochází z doby, kdy tam log ještě nebyl.
+- **Oprava:** `a5f6790` — vzor jde do vyhrazené `W25Q_BENCH` (32 kB, sdílí ji `membench`); `verify` počítá starý vzor zvlášť.
+- **Pravidlo:** každý destruktivní test paměti musí psát jen do oblasti, kterou mapa (`w25q_map.h`, `sdram_map.h`, linker)
+  vyhrazuje pro testy — nikdy na „začátek volné oblasti“. Při přidání nového úložiště projdi všechny diagnostické příkazy,
+  které píšou na pevné adresy (grep `_BASE` v `freertos_task_uart.c`).
+- **Detekce:** `datalog verify` → `vzor qspispeed N` (ne vadné CRC).
+- **Commit:** a5f6790
+- **Stav:** opraveno; 🟡 ověřeno po flashi (`verify`: vadné CRC 0, vzor 2048)
+
+## L-0337 — Test bank SDRAM přepisoval živé logy (v1.5.1 HW 2.1)
+- **Datum:** 2026-12-20
+- **Oblast:** `freertos_task_uart.c` (`sdram banks`), `sdram_log.c` (fronta zápisů do U3)
+- **Symptom:** STATUS #427 — `sdram banks` psal vzor do historie GPSDO (C1080000), okenního záznamu (D0000000/D0800000)
+  a kruhu segmentů (D1000000/D1800000).
+- **Příčina:** adresy testu vybrané podle rozložení před `sdram_map.h` (v1.1.0 přibyl U3 a logy se přestěhovaly); komentář
+  „jen volné oblasti“ přestal platit a nic to nehlídalo.
+- **Oprava:** volné oblasti (B0 C0440000, B1 C0C00000, B3 C1880000) přímo; obsazené (U2 B2 kopie RAW, U3 logy) se uloží do volné
+  C1C00000, otestují a vrátí; po dobu banky U3 jdou zápisy do fronty (`sdram_log_u3_hold`), fronty zvětšeny (log 64, segmenty 256),
+  aby pozastavení vydrželo — kolize se hlásí podle čítače vynucených zápisů.
+- **Pravidlo:** jako L-0336 — test paměti bere adresy z mapy, ne z konstant v komentáři. Kde volné místo není, ulož a vrať
+  a zastav zapisovatele; ověř, že se zastavení opravdu dodrželo (čítač), ne jen že test prošel.
+- **Detekce:** výstup `sdram banks` → `obsah banky vrácen`, varování `vynucene zapsalo N`.
+- **Stav:** opraveno; 🟡 ověřeno po flashi (8 bank 0 chyb, vynuceno 0), ne po power-cyklu
+
+## L-0338 — PHY přežije reset STM ve vynuceném režimu (v1.5.2 HW 2.1)
+- **Datum:** 2026-12-20
+- **Oblast:** `ethernetif.c` (`eth_phy_diag`)
+- **Symptom:** po resetu samotného STM (sonda, NRST) linka 10 Mbit, `status` přitom hlásil režim „auto“.
+- **Příčina:** LAN8742A má vlastní napájení a hodiny (TCXO), reset STM ho neresetuje; BMCR drží vynucených 10 Mbit
+  z předchozího běhu (`net phy 10` nebo automatický ústup), zatímco CM4 po startu vynuluje `phy_act` = AUTO.
+- **Oprava:** první průchod `eth_phy_diag` srovná BMCR s AUTO (AN zapnout + restart), když je AN vypnutá.
+- **Pravidlo:** periférie mimo reset domény MCU (PHY, I2C čipy s vlastním napájením) drží stav přes reset MCU —
+  při startu stav nevěř výchozím hodnotám ve firmwaru, ale buď ho načti, nebo vynuť.
+- **Detekce:** `status` → řádek `PHY:` (BMCR bit 12 = AN) proti `rezim`.
+- **Stav:** opraveno; 🟡 ověřeno na HW (`net phy 10` → reset → BMCR 0x1100, 100 Mbit auto), ne po power-cyklu
+
+## L-0339 — Úbytek na středu transformátoru Ethernetu je proud vysílače, ne svod (HW 2.1, STATUS #426)
+- **Datum:** 2026-12-20
+- **Oblast:** HW deska STM rev. 2.1, TR1 (TG110-E050N5) + LAN8742A
+- **Symptom:** příjem 10/100 Mbit s chybami (CBLN 8–9 = „49–59 m“ na 3 m kabelu, ~1 350 chybných symbolů/s); na jednom páru
+  15 mV mezi středem a vývody TR1, na staré desce na „stejném“ páru 0.
+- **Chybná cesta:** úbytek jsem vyložil jako svod do vstupů PHY → přetavení U4, výměna U4 (zbytečná). Vysílač LAN8742A je
+  proudový a bere proud ze střední odbočky; Auto-MDIX volí pár náhodně, takže nová a stará deska vysílaly na RŮZNÝCH párech
+  a „přijímaný signál“ na nové desce byl ve skutečnosti její vlastní vysílání.
+- **Příčina:** přerušená polovina vinutí TR1 6–7 (RXN strana PHY): ohmmetr ukázal jen paralelní 49,9 Ω, ostatní poloviny ~0,35 Ω.
+  RXN měl 100 mVpp proti 1,3 Vpp na RXP. Po výměně TR1: 0 chyb, CBLN 4, 100 Mbit.
+- **Pravidlo:** u chyb příjmu Ethernetu nejdřív (bez napájení) **ohmmetrem všechny poloviny vinutí transformátoru** na straně
+  PHY — minuta práce. Před porovnáváním signálu dvou desek zjisti, na kterém páru každá vysílá (stejnosměrný úbytek na
+  středu = vysílací pár). TDR LAN8742A na kabelu ~3 m odraz nevidí (ani rozpojený konektor u přístroje).
+- **Detekce:** okno SÍŤ > DIAGNOSTIKA (chybné symboly za 10 s), karta SÍŤ řádek Kabel (útlum).
+- **Stav:** vyřešeno výměnou TR1; ✅ HW
