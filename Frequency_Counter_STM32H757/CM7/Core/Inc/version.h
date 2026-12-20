@@ -382,9 +382,10 @@
 /* v0.45.35 (2026-11-28, U27) = s_inl (48 kB) a sbuf (32 kB, test SD) z RAM_D1 do SRAM1 (sekce .sram1_bss, `sram1.h`, linker, nulovani v main()); 
  * membench a `ram write/read` pouzivaji volnou cast SRAM1 za sekci. IPC beze zmeny. */
 #define FW_NAME          "gpsdo-ui"
+/* v0.45.56 (2026-12-20) = UART `qspispeed` uz nepise do datalogu (pouziva W25Q_BENCH); `datalog verify` pocita vzor qspispeed zvlast (STATUS #430). */
 #define FW_VERSION_MAJOR 0
 #define FW_VERSION_MINOR 45
-#define FW_VERSION_PATCH 55
+#define FW_VERSION_PATCH 56
 /* retezec se ODVOZUJE z cisel (v0.39.1 hlasil "v0.39.0", protoze se zvysilo jen PATCH) */
 #define FW_VER_S_(x)     #x
 #define FW_VER_S(x)      FW_VER_S_(x)
