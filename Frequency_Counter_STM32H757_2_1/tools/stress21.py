@@ -139,6 +139,8 @@ def snap(txt):
     d["gpio_fix"] = gi(r"GPIO HLIDAC:\s*(\d+)")
     d["dma2d_err"] = gi(r"DMA2D: chyb\s+(\d+)")
     d["fpga_clk_out"] = gi(r"FPGA HODINY 100M: \w+, vypadku\s+(\d+)")
+    d["ltdc_flips"] = gi(r"LTDC: podteceni FIFO\s+\d+\s*/\s*(\d+)")
+    d["fpga_epoch"] = gi(r"chybnych epoch\s+(\d+)")
     return d
 
 
@@ -203,6 +205,8 @@ def judge(b0, prev, cur, heap_floor):
         ds = cur["ping_sent"] - prev["ping_sent"]; dok = (cur.get("ping_ok") or 0) - (prev.get("ping_ok") or 0)
         if ds >= 2 and dok < ds - 1:
             out.append(("POZOR", "ping brany z CM4: %d z %d odpovedi" % (dok, ds)))
+    if prev.get("fpga_epoch") is not None and cur.get("fpga_epoch") is not None and cur["fpga_epoch"] > prev["fpga_epoch"]:
+        out.append(("POZOR", "FPGA chybne epochy koherence 100/10 MHz %s -> %s" % (prev["fpga_epoch"], cur["fpga_epoch"])))
     for k, label in (("crc", "FPGA CRC err"), ("seq_diry", "SEQ diry (fpgaloop)"), ("pps_diry", "1PPS diry"),
                      ("i2c_err", "I2C4 err"), ("mac_crc", "MAC RX CRC"), ("phy_sym", "PHY symboly")):
         if prev.get(k) is not None and cur.get(k) is not None and cur[k] != prev[k]:
@@ -290,11 +294,11 @@ UART_CYCLE = [
     ("fpgaloop", 1500, 12000), ("freq", 500, 4000), ("clear", 300, 3000), ("screen main", 300, 4000),
 ]
 PERIODIC = [  # (prikaz, perioda s, idle, max, klic statistiky, regex vady)
-    ("sd test", 600, 3000, 60000, "sdtest", r"CHYB|chyba|FAIL|selhal"),
-    ("screenshot sd", 1800, 3000, 60000, "shot", None),
+    ("sd test", 300, 3000, 60000, "sdtest", r"CHYB|chyba|FAIL|selhal"),
+    ("screenshot sd", 900, 3000, 60000, "shot", None),
     ("datalog verify", 3600, 6000, 60000, "dlverify", r"vadne CRC [1-9]|selhalo [1-9]"),
     # od v1.5.1 uklada a vraci obsah zivych logu a zapisy do U3 pozastavi (STATUS #427); kolize = "vynucene zapsalo"
-    ("sdram banks", 7200, 6000, 90000, "banks", r"chyb [1-9]|vynucene zapsalo"),
+    ("sdram banks", 3600, 6000, 90000, "banks", r"chyb [1-9]|vynucene zapsalo"),
     # linka na ~3 s spadne; po testu musi byt UP a s IP (kontroluje i hlidac `status`)
     ("net tdr", 10800, 6000, 20000, "tdr", r"selhal|nedobehl|neodpovedela|chyba MDIO"),
     # prvni cislo radku VBAT = posledni mereni [mV]; vada pod 2700 mV (vybita/chybi). Meri se jen 1x/600 s.
@@ -355,9 +359,12 @@ def selftest():
     exp = {"uptime": 97, "heap_min": 19312, "net_ip": "10.0.0.106", "net_10": True, "mac_good": 20371, "mac_crc": 381,
            "phy_sym": 44768, "stack_min": 948, "ltdc": 21, "dma2d_err": 0, "seq_diry": 0, "usbc": "ZARIZENI",
            "gps_drop": 0, "gpio_fix": 0, "i2c_err": 0, "i2c_rade": 0, "crc": 0, "fpga_clk_out": 0, "pps_diry": 0, "dl_err": 0,
-           "mac_fifo": 0, "mac_oth": 0, "net_up": True, "net_100": False, "eth_drops": 0, "eth_sym": 3, "ping_ok": 40, "ping_sent": 41, "u3_forced": 0}
+           "ltdc_flips": 1355, "mac_fifo": 0, "mac_oth": 0, "net_up": True, "net_100": False, "eth_drops": 0, "eth_sym": 3, "ping_ok": 40, "ping_sent": 41, "u3_forced": 0}
     for k, v in exp.items():
         assert b[k] == v, (k, b[k], v)
+    assert verdict(b, b, {k: 0 for k in STATS}, 0, 0) == []
+    z = {k: 0 for k in STATS}; z["http_ok"] = 90; z["http_err"] = 20
+    assert len(verdict(b, b, z, 1, 1)) == 3, verdict(b, b, z, 1, 1)
     c = snap(s.replace("uptime 97s", "uptime 12s").replace("err:0", "err:2").replace("IP 10.0.0.106", "IP 0.0.0.0"))
     j = judge(b, b, c, b["heap_min"])
     kinds = [k for k, _ in j]
@@ -369,6 +376,41 @@ def selftest():
     assert not [k for k, _ in judge(b, b, b, b["heap_min"]) if k != "INFO"]
     print("selftest OK"); [print("  ", x) for x in j]
     return 0
+
+
+def verdict(base, end, ta, vady, resets):
+    """Prisne limity na konci testu; vraci seznam poruseni (prazdny = PASS)."""
+    f = []
+    if vady:
+        f.append("VADY %d" % vady)
+    if resets:
+        f.append("resety desky %d" % resets)
+    def rate(bad, good, lim, label, minn=100):
+        tot = bad + good
+        if tot >= minn and bad * 1.0 / tot > lim:
+            f.append("%s %.1f %% (%d z %d) > %.1f %%" % (label, 100.0 * bad / tot, bad, tot, 100 * lim))
+    rate(ta["http_err"], ta["http_ok"] + ta["http_503"], 0.05, "HTTP chyby")
+    rate(ta["scpi_err"], ta["scpi_ok"], 0.01, "SCPI chyby")
+    rate(ta["ping_lost"], ta["ping_ok"], 0.01, "ping ztraty", 30)
+    rate(ta["uart_empty"] + ta["uart_err"], ta["uart_cmds"], 0.01, "UART prazdne/chyby", 50)
+    for k, label in (("sdtest_bad", "SD test"), ("sdtest_bad2", "SD test2"), ("dlverify_bad", "datalog verify"),
+                     ("banks_bad", "sdram banks"), ("tdr_bad", "net tdr"), ("vbat_bad", "VBAT")):
+        if ta.get(k):
+            f.append("%s: %d x vada" % (label, ta[k]))
+    if base.get("ltdc_flips") is not None and end.get("ltdc_flips") is not None and end.get("ltdc") is not None:
+        fl = end["ltdc_flips"] - base["ltdc_flips"]; dl = end["ltdc"] - (base.get("ltdc") or 0)
+        if fl >= 500 and dl * 1000.0 / fl > 10:
+            f.append("LTDC podteceni %.1f na 1000 flipu > 10" % (dl * 1000.0 / fl))
+    for k, label in (("mac_fifo", "MAC RX FIFO"), ("mac_oth", "MAC jine chyby"), ("eth_drops", "vypadky linky")):
+        if end.get(k) is not None and base.get(k) is not None and end[k] > base[k]:
+            f.append("%s %s -> %s" % (label, base[k], end[k]))
+    if end.get("mac_crc") is not None and base.get("mac_crc") is not None and end["mac_crc"] > base["mac_crc"] + 10:
+        f.append("MAC CRC +%d" % (end["mac_crc"] - base["mac_crc"]))
+    if end.get("stack_min") is not None and end["stack_min"] < 256:
+        f.append("volny stack %d B" % end["stack_min"])
+    if end.get("heap_min") is not None and base.get("heap_min") and end["heap_min"] < base["heap_min"] - 2048:
+        f.append("heap min-ever %d -> %d" % (base["heap_min"], end["heap_min"]))
+    return f
 
 
 def until_ts(hhmm):
@@ -386,7 +428,7 @@ def main():
     ap.add_argument("--port", default="COM4")
     ap.add_argument("--out", default="")
     ap.add_argument("--mon", type=int, default=30)
-    ap.add_argument("--web-threads", type=int, default=8)
+    ap.add_argument("--web-threads", type=int, default=12)
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
     if a.selftest:
@@ -481,9 +523,13 @@ def main():
     lines.append("VBAT posledni: %s mV" % (VBAT_LAST[0] if VBAT_LAST[0] is not None else "nezmereno"))
     with open(os.path.join(a.out, "souhrn.txt"), "a", encoding="utf-8") as f:
         f.write(lines[-1] + "\n")
+    fails = verdict(base, end, ta, vady, resets)
+    lines.append("VERDIKT: " + ("FAIL - " + "; ".join(fails) if fails else "PASS (vsechny prisne limity splneny)"))
+    with open(os.path.join(a.out, "souhrn.txt"), "a", encoding="utf-8") as f:
+        f.write(lines[-1] + "\n")
     for ln in lines:
         log(ln)
-    return 0
+    return 1 if fails else 0
 
 
 if __name__ == "__main__":
