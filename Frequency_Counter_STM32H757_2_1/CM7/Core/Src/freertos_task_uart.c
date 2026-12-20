@@ -1570,15 +1570,32 @@ void UartTask_run(void *argument)
 			  }
 			  else if (strcmp(RxBuffer, "sdram banks") == 0) {
 			  	/* Test 4 vnitrnich bank SDRAM (16bit sbernice: banka = HADDR[24:23]). V kazde bance 256 kB
-			  	 * vzorem "adresa v adrese" a jeho negaci (pres radky = HADDR[22:10]). Jen oblasti, ktere jsou
-			  	 * volne nebo se po startu znovu vykresli: B0 scratch membench, B1 bg_cache (po testu prepni
-			  	 * tema), B2 sdram_log, B3 nad logem. Bezi z UartTasku (nehlidany), ~ stovky ms. */
-			  	static const uint32_t base[8] = { 0xC0440000u, 0xC0880000u, 0xC1080000u, 0xC1880000u,
+			  	 * vzorem "adresa v adrese" a jeho negaci (pres radky = HADDR[22:10]). Bezi z UartTasku (nehlidany).
+			  	 * v1.5.1 (STATUS #427): dřív psal i do zivych logu (historie GPSDO, okenni zaznam, kruh segmentu).
+			  	 * Volne oblasti (linker + sdram_map.h): B0 scratch C0440000, B1 C0C00000, B3 C1880000 se testuji primo.
+			  	 * Obsazene: U2 B2 = kopie hlubokeho RAW (C1700000, pise ji jen UartTask = tenhle task) a U3 = logy ->
+			  	 * obsah se ulozi do volne C1C00000, otestuje a vrati; u U3 jsou zapisy po dobu banky pozastavene
+			  	 * (`sdram_log_u3_hold`, fronta), kolize se pozna podle citace vynucenych zapisu. Bez U3 je B2 zivy
+			  	 * okenni zaznam -> netestuje se. */
+			  	static const uint32_t base[8] = { 0xC0440000u, 0xC0C00000u, 0xC1700000u, 0xC1880000u,
 			  	                                  0xD0000000u, 0xD0800000u, 0xD1000000u, 0xD1800000u };
+			  	const uint32_t save = 0xC1C00000u;                           /* volna U2 B3, mimo testovany blok */
 			  	const uint32_t nw = (256u * 1024u) / 4u;
-			  	const int nb = (g_sdram2_state == SDRAM2_PRESENT) ? 8 : 4;   /* 4..7 = U3 (0xD0000000) */
+			  	const int u3 = (g_sdram2_state == SDRAM2_PRESENT);
+			  	const int nb = u3 ? 8 : 4;   /* 4..7 = U3 (0xD0000000) */
 			  	for (int b = 0; b < nb; b++) {
 			  		volatile uint32_t *m = (volatile uint32_t *)base[b];
+			  		if (b == 2 && !u3) { printf("SDRAM U2 banka 2: netestuje se (zivy okenni zaznam mereni)\n"); continue; }
+			  		const int keep = (b == 2) || (b >= 4);
+			  		uint32_t forced0 = 0, d0 = 0;
+			  		if (b >= 4) { sdram_log_u3_hold(1); sdram_log_u3_stat(&d0, &forced0); osDelay(2); }
+			  		if (keep) {
+			  			for (uint32_t o = 0; o < nw * 4u; o += 32768u) {
+			  				if (b >= 4) SCB_CleanDCache_by_Addr((uint32_t *)(base[b] + o), 32768);
+			  				memcpy((void *)(save + o), (const void *)(base[b] + o), 32768u);
+			  				osDelay(1);
+			  			}
+			  		}
 			  		for (int pass = 0; pass < 2; pass++) {
 			  			const uint32_t inv = pass ? 0xFFFFFFFFu : 0u;
 			  			for (uint32_t i = 0; i < nw; i++) {
@@ -1608,6 +1625,22 @@ void UartTask_run(void *argument)
 			  			printf("\n");
 			  			osDelay(5);
 			  		}
+			  		if (keep) {
+			  			for (uint32_t o = 0; o < nw * 4u; o += 32768u) {
+			  				memcpy((void *)(base[b] + o), (const void *)(save + o), 32768u);
+			  				SCB_CleanDCache_by_Addr((uint32_t *)(base[b] + o), 32768);
+			  				osDelay(1);
+			  			}
+			  		}
+			  		if (b >= 4) {
+			  			uint32_t forced1 = 0, d1 = 0;
+			  			sdram_log_u3_stat(&d1, &forced1);
+			  			sdram_log_u3_hold(0);
+			  			if (forced1 != forced0)
+			  				printf("  ! behem testu banky se do U3 vynucene zapsalo %lu zaznamu (plna fronta) -> log v tomto useku muze byt poskozen\n",
+			  				       (unsigned long)(forced1 - forced0));
+			  		}
+			  		if (keep) printf("  obsah banky vracen (zivy log / kopie RAW zachovany)\n");
 			  	}
 			  }
 #if HW_REV_STM >= 21

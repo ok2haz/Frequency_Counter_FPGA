@@ -404,9 +404,10 @@
 /* v1.4.1 (2026-12-20) = karta SIT: poctivejsi texty delky kabelu (CBLN <= 4 = "do ~10 m", TDR bez odrazu = nezapojeno nebo kratky kabel). */
 /* v1.5.0 (2026-12-20) = okno SIT > DIAGNOSTIKA (s_view 60): chyby prijmu celkem a za 10 s, vypadky linky, protejsek, polarita,
  * brana + ping z CM4 (LWIP_RAW), pronajem DHCP, kabel, TEST KABELU (TDR). IPC v38 -> flashnout OBE banky. */
+/* v1.5.1 (2026-12-20) = UART `sdram banks` uz neprepisuje zive logy (STATUS #427): volne oblasti primo, obsazene ulozit/vratit, U3 se zapisy pozastavenymi. */
 #define FW_VERSION_MAJOR 1
 #define FW_VERSION_MINOR 5
-#define FW_VERSION_PATCH 0
+#define FW_VERSION_PATCH 1
 /* retezec se ODVOZUJE z cisel (v0.39.1 hlasil "v0.39.0", protoze se zvysilo jen PATCH) */
 #define FW_VER_S_(x)     #x
 #define FW_VER_S(x)      FW_VER_S_(x)

@@ -80,7 +80,12 @@ static char     s_fail[48];
 static uint32_t s_u3_deferred;   /* zaznamu odlozenych kvuli DMA2D */
 static uint32_t s_u3_forced;     /* zapsano i behem DMA2D (plna fronta) */
 
-static int u3_busy(void) { return (DMA2D->CR & DMA2D_CR_START) != 0u; }
+/* Pozastaveni zapisu do U3 (UART `sdram banks`, v1.5.1): zapisy jdou do fronty jako pri DMA2D, test tak muze obsah
+ * oblasti ulozit, prepsat vzorem a vratit, aniz by mu do ni FpgaTask zapsal. */
+static volatile uint8_t s_u3_hold;
+void sdram_log_u3_hold(int on) { s_u3_hold = on ? 1u : 0u; __DMB(); }
+
+static int u3_busy(void) { return s_u3_hold || (DMA2D->CR & DMA2D_CR_START) != 0u; }
 
 /* Zaznam 32 B zarovnany na 32 B = jeden radek cache. */
 static void u3_line_done(volatile void *p)
@@ -302,7 +307,7 @@ static void log_write(uint32_t seq, uint64_t fa_uhz, uint64_t fb_uhz, uint32_t f
 
 /* Fronta zaznamu, ktere prisly behem DMA2D (jen pri logu v U3, viz u3_busy()). */
 typedef struct { uint32_t seq, flags, t_ms; uint64_t fa, fb, gate; uint8_t sim; } log_q_t;
-#define LOG_Q 16u
+#define LOG_Q 64u   /* v1.5.1: 4 zaznamy/s -> 16 s; pokryje i pozastaveni pri `sdram banks` */
 static log_q_t  s_log_q[LOG_Q];
 static uint32_t s_log_qr, s_log_qn;
 
@@ -756,8 +761,9 @@ static void seg_write(const seg_log_rec_t *rec)
     s_seg_head = h + 1u;
 }
 
-/* Fronta pri bezicim DMA2D (viz u3_busy()): 40 zaznamu/s, kopie snimku trva jednotky ms. */
-#define SEG_Q 64u
+/* Fronta pri bezicim DMA2D (viz u3_busy()): 40 zaznamu/s, kopie snimku trva jednotky ms. v1.5.1: 64 -> 256 (6,4 s),
+ * aby pozastaveni zapisu pri `sdram banks` (jedna banka ~2 s) nevynutilo zapis (8 kB RAM). */
+#define SEG_Q 256u
 static seg_log_rec_t s_seg_q[SEG_Q];
 static uint32_t      s_seg_qr, s_seg_qn;
 

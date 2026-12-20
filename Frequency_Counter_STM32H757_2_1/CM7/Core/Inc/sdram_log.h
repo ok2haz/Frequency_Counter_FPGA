@@ -183,6 +183,8 @@ void seg_log_stat(seg_log_stat_t *s);
  *  frontu, kdyz DMA2D nebezi; vola ho VYHRADNE FpgaTask (producent). `stat` = pocitadla. */
 void sdram_log_u3_service(void);
 void sdram_log_u3_stat(uint32_t *deferred, uint32_t *forced);
+/** Pozastavi (1) / uvolni (0) zapisy do U3; mezitim jdou do fronty (16 zaznamu logu, 64 segmentu = ~1,6 s). Jen kratce. */
+void sdram_log_u3_hold(int on);
 
 /** Historie GPSDO po 1 s: jeden zaznam na prijaty interval 1PPS. Producent VYHRADNE defaultTask (gpsdo_tick). */
 typedef struct {
