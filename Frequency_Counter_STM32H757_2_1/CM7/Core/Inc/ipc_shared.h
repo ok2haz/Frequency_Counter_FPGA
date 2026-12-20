@@ -59,7 +59,9 @@ static inline uint8_t ipc_uicfg_norm(uint8_t c)
     return c;
 }
 
-#define IPC_VERSION  37u          /* v37 (2026-12-20): v bloku `eth` vyuzita vycpavka (cbln_now = delka kabelu za behu,
+#define IPC_VERSION  38u          /* v38 (2026-12-20): blok `eth` 32 -> 64 B (podokno SIT > DIAGNOSTIKA: protejsek, vypadky,
+                                       brana + ping, DHCP pronajem, chybne symboly celkem);
+                                       v37 (2026-12-20): v bloku `eth` vyuzita vycpavka (cbln_now = delka kabelu za behu,
                                        tdr_auto_n = automaticky TDR pri vypadku linky), velikost beze zmeny;
                                        v36 (2026-12-20, STATUS #426): blok `eth` +12 B (TDR diagnostika kabelu, `net tdr`);
                                        v35 (2026-12-19, STATUS #426): blok `eth` na konci (diagnostika PHY + vynuceny rezim 10/100);
@@ -868,8 +870,20 @@ typedef struct {
     volatile uint16_t tdr_mdix;      /* registr 25 po testu v rezimu MDIX = RX par PHY (RXP/RXN) */
     volatile uint16_t cbln;          /* registr 28 pred testem (odhad delky kabelu, jen pri lince 100 Mbit) */
     volatile uint16_t _pad3;
+    /* v38: podokno SIT > DIAGNOSTIKA (s_view 60). Vse plni CM4 (5x/s, ping 1x / 10 s). */
+    volatile uint16_t anlpar;        /* registr 5: schopnosti protejsku z autonegociace (0 = neohlasil) */
+    volatile uint16_t r27;           /* registr 27: bit4 XPOL = otocena polarita prijmu (plati jen 10BASE-T) */
+    volatile uint16_t link_drops;    /* vypadky linky od startu CM4 */
+    volatile uint16_t ping_rtt_ms;   /* posledni odezva brany [ms], 0xFFFF = zadna / vyprsel cas */
+    volatile uint32_t up_s;          /* jak dlouho linka drzi [s], 0 = linka dole */
+    volatile uint32_t since_drop_s;  /* od posledniho vypadku [s], 0xFFFFFFFF = zadny nebyl */
+    volatile uint32_t gw;            /* brana, oktety a.b.c.d v poradi bajtu (jako `net_ip`), 0 = zadna */
+    volatile uint32_t lease_s;       /* zbyvajici doba pronajmu DHCP [s], 0 = neplati (bez DHCP / bez adresy) */
+    volatile uint32_t symerr_total;  /* chybne symboly PHY od startu CM4 (akumulace 16b registru 26) */
+    volatile uint16_t ping_sent;     /* odeslane pingy na branu */
+    volatile uint16_t ping_ok;       /* zodpovezene */
 } ipc_ethdiag_t;
-_Static_assert(sizeof(ipc_ethdiag_t) == 32u, "ipc_ethdiag_t zmenil layout");
+_Static_assert(sizeof(ipc_ethdiag_t) == 64u, "ipc_ethdiag_t zmenil layout");
 
 /* ── Cela sdilena struktura (musi se vejit do 64 KB SRAM4). */
 typedef struct {

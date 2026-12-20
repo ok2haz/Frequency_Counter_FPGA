@@ -118,6 +118,9 @@ a lot of data that needs to be copied, this should be set high. */
 
 /* ---------- ICMP options ---------- */
 #define LWIP_ICMP                       1
+/* v38: ping brany v okne SIT > DIAGNOSTIKA (lwip_app.c ping_tick) potrebuje raw pcb. */
+#define LWIP_RAW                        1
+#define MEMP_NUM_RAW_PCB                2
 
 
 /* ---------- DHCP options ---------- */

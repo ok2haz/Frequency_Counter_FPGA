@@ -402,9 +402,11 @@
 /* v1.4.0 (2026-12-20) = karta SIT: delka kabelu za behu (reg28 pri 100 Mbit), bez linky automaticky TDR (zkrat / preruseni
  * + vzdalenost). IPC v37 -> flashnout OBE banky. */
 /* v1.4.1 (2026-12-20) = karta SIT: poctivejsi texty delky kabelu (CBLN <= 4 = "do ~10 m", TDR bez odrazu = nezapojeno nebo kratky kabel). */
+/* v1.5.0 (2026-12-20) = okno SIT > DIAGNOSTIKA (s_view 60): chyby prijmu celkem a za 10 s, vypadky linky, protejsek, polarita,
+ * brana + ping z CM4 (LWIP_RAW), pronajem DHCP, kabel, TEST KABELU (TDR). IPC v38 -> flashnout OBE banky. */
 #define FW_VERSION_MAJOR 1
-#define FW_VERSION_MINOR 4
-#define FW_VERSION_PATCH 1
+#define FW_VERSION_MINOR 5
+#define FW_VERSION_PATCH 0
 /* retezec se ODVOZUJE z cisel (v0.39.1 hlasil "v0.39.0", protoze se zvysilo jen PATCH) */
 #define FW_VER_S_(x)     #x
 #define FW_VER_S(x)      FW_VER_S_(x)

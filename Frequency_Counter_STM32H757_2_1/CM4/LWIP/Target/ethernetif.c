@@ -24,6 +24,7 @@
 #include "lwip/netif.h"
 #include "netif/etharp.h"
 #include "lwip/netifapi.h"
+#include "lwip/dhcp.h"   /* v38: zbyvajici pronajem pro SIT > DIAGNOSTIKA */
 #include "ethernetif.h"
 #include "eth.h"      /* heth — ETH handle vlastni generovany eth.c */
 #include "lan8742.h"
@@ -715,6 +716,31 @@ static void eth_phy_diag(struct netif *netif)
     g_ipc.eth.cbln_now = cb;
     static uint32_t t_down, t_tdr;
     const uint32_t now = HAL_GetTick();
+    /* v38: vypadky linky, doba drzeni, protejsek, polarita, chybne symboly celkem, brana a pronajem DHCP. */
+    static uint8_t lk_prev;
+    static uint32_t t_up, t_drop;
+    static uint16_t sym_prev;
+    static uint8_t sym_have;
+    if (lk && !lk_prev) t_up = now ? now : 1u;
+    if (!lk && lk_prev) { g_ipc.eth.link_drops++; t_drop = now ? now : 1u; t_up = 0u; }
+    lk_prev = (uint8_t)lk;
+    g_ipc.eth.up_s = (lk && t_up) ? (now - t_up) / 1000u : 0u;
+    g_ipc.eth.since_drop_s = t_drop ? (now - t_drop) / 1000u : 0xFFFFFFFFu;
+    if (ETH_PHY_IO_ReadReg(LAN8742.DevAddr, 5u, &v) >= 0)  g_ipc.eth.anlpar = (uint16_t)v;
+    if (ETH_PHY_IO_ReadReg(LAN8742.DevAddr, 27u, &v) >= 0) g_ipc.eth.r27 = (uint16_t)v;
+    if (ok) {                                             /* registr 26 je 16b a pretece: scitat prirustky */
+      const uint16_t se = g_ipc.eth.symerr;
+      if (sym_have) g_ipc.eth.symerr_total += (uint16_t)(se - sym_prev);
+      sym_prev = se; sym_have = 1u;
+    }
+    g_ipc.eth.gw = lk ? netif_ip4_gw(netif)->addr : 0u;
+    {
+      const struct dhcp *d = netif_dhcp_data(netif);
+      uint32_t ls = 0u;
+      if (lk && d && !ip4_addr_isany_val(*netif_ip4_addr(netif)) && d->t0_timeout > d->lease_used)
+        ls = (uint32_t)(d->t0_timeout - d->lease_used) * DHCP_COARSE_TIMER_SECS;
+      g_ipc.eth.lease_s = ls;
+    }
     if (lk || !ok) {
       t_down = 0u;
     } else if (t_down == 0u) {

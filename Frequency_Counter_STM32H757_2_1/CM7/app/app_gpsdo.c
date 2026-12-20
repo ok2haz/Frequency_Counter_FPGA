@@ -3144,7 +3144,7 @@ static void btnreg_observer(const prim_rect_t *r)
 }
 
 /* ── PAMET FOKUSU PER OKNO (zadani UI §7 „menu si pamatuje posledni volbu") ── */
-#define S_VIEW_MAX 60   /* 0..57; 59 = SITOVE SLUZBY; 49 = FUNKCE, 50 = NAPOVEDA, 51 = CHYBY, 52 = GENERATOR, 53 = NASTAVENI GPS, 54 = ADRET FAZE, 55 = UDALOSTI, 56 = SPOJITE, 57 = AUTOKALIBRACE, 58 = PRUVODCE KALIBRACE */
+#define S_VIEW_MAX 61   /* 0..57; 59 = SITOVE SLUZBY; 60 = SIT DIAGNOSTIKA; 49 = FUNKCE, 50 = NAPOVEDA, 51 = CHYBY, 52 = GENERATOR, 53 = NASTAVENI GPS, 54 = ADRET FAZE, 55 = UDALOSTI, 56 = SPOJITE, 57 = AUTOKALIBRACE, 58 = PRUVODCE KALIBRACE */
 static int8_t s_focus_of[S_VIEW_MAX];
 static int8_t s_focus;                        /* fokus AKTUALNIHO okna */
 /* Okno, ve kterem uz je znacka fokusu vykreslena (0xFF = zadne). Prvni otoceni
@@ -7920,8 +7920,10 @@ static const prim_rect_t NET_DHCP_RECT  = { 40, 284, 190, 64};   /* DHCP ZAP/VYP
 static const prim_rect_t NET_FIELD_RECT = {246, 284, 176, 64};   /* IP / MASKA / BRANA */
 static const prim_rect_t NET_OCT_RECT   = {438, 284, 130, 64};   /* vyber oktetu 1..4 */
 /* Okno PRISTUP (s_view=42, WEB_UI_PLAN W0) — tlacitko v okne SIT + jeho vlastni ovladace. */
-static const prim_rect_t NET_ACCESS_RECT = {18, 417, 250, 56};   /* SIT -> PRISTUP */
-static const prim_rect_t NET_SVC_RECT    = {284, 417, 250, 56};  /* SIT -> SITOVE SLUZBY (v0.45.56) */
+static const prim_rect_t NET_ACCESS_RECT = {18, 417, 200, 56};   /* SIT -> PRISTUP */
+static const prim_rect_t NET_SVC_RECT    = {226, 417, 200, 56};  /* SIT -> SITOVE SLUZBY (v0.45.56) */
+static const prim_rect_t NET_DIAG_RECT   = {434, 417, 206, 56};  /* SIT -> DIAGNOSTIKA (v1.5.0, s_view 60) */
+static const prim_rect_t ND_TDR_RECT     = {18, 417, 260, 56};   /* DIAGNOSTIKA: TEST KABELU (TDR) */
 /* Okno SITOVE SLUZBY (s_view=59): vyber sluzby, zap/vyp, cil (IP, port, perioda) / korekce NTP. Bez klavesnice: hodnoty se meni
  * tlacitky -/+ s volitelnym krokem (stejny princip jako staticka IP v okne SIT). Jmeno a heslo MQTT jde jen pres UART (`net mqtt user|pass`). */
 static const prim_rect_t NS_SEL_RECT  = { 40,  98, 220, 60};
@@ -8575,6 +8577,8 @@ static void app_gpsdo_render_net(void)
         ui_button_render(&ab);
         ui_button_t sbtn = {.rect = NET_SVC_RECT, .variant = UI_BUTTON_NORMAL, .label = "SLUŽBY >"};
         ui_button_render(&sbtn);
+        ui_button_t dbtn = {.rect = NET_DIAG_RECT, .variant = UI_BUTTON_NORMAL, .label = "DIAGNOSTIKA >"};
+        ui_button_render(&dbtn);
     }
 
     /* ── Zivy stav z lwIP na CM4 (F5). Publikuje ho `lwip_app_process()` pres IPC,
@@ -8616,6 +8620,140 @@ static void app_gpsdo_render_net(void)
                     &ui_font_mono_18); drew = 1; }
     }
 
+    if (drew) present_now();
+}
+
+/* ═══ Okno SIT > DIAGNOSTIKA (s_view 60, v1.5.0) ═══════════════════════════════════════════════════════════════════════════
+ * Zive udaje z PHY a lwIP na CM4 (blok IPC `eth`, v38) a z citacu MAC (MMC, cte CM7 primo jako UART `status`). Chyby prijmu jsou
+ * celkem od startu a za poslednich 10 s (cerveně, kdyz pribyvaji). TEST KABELU = TDR (`tdr_req`), linka pri nem ~3 s spadne. */
+#define ND_N 10
+static char c_nd[ND_N][64];
+static uint8_t s_nd_tdr_req, s_nd_tdr_busy, s_nd_tdr_have, s_nd_tdr_tmo;
+static uint32_t s_nd_tdr_t0;
+static uint32_t s_nd_t10, s_nd_sym10, s_nd_crc10, s_nd_good10;   /* snimek na zacatku 10s okna */
+static uint32_t s_nd_dsym, s_nd_dcrc, s_nd_dgood;                  /* prirustky za posledni uplne okno */
+static uint8_t s_nd_have10;
+
+static void nd_dur(char *b, size_t n, uint32_t s)
+{
+    if (s < 120u)        snprintf(b, n, "%lu s", (unsigned long)s);
+    else if (s < 7200u)  snprintf(b, n, "%lu min", (unsigned long)(s / 60u));
+    else if (s < 172800u) snprintf(b, n, "%lu h %lu min", (unsigned long)(s / 3600u), (unsigned long)((s / 60u) % 60u));
+    else                 snprintf(b, n, "%lu d %lu h", (unsigned long)(s / 86400u), (unsigned long)((s / 3600u) % 24u));
+}
+
+static void nd_ip(char *b, size_t n, uint32_t ip)
+{
+    snprintf(b, n, "%u.%u.%u.%u", (unsigned)(ip & 0xFFu), (unsigned)((ip >> 8) & 0xFFu),
+             (unsigned)((ip >> 16) & 0xFFu), (unsigned)((ip >> 24) & 0xFFu));
+}
+
+static void nd_tdr_btn(void)
+{
+    ui_button_t tb = {.rect = ND_TDR_RECT, .variant = s_nd_tdr_busy ? UI_BUTTON_ACTIVE : UI_BUTTON_NORMAL,
+                      .label = s_nd_tdr_busy ? "MĚŘÍM..." : "TEST KABELU"};
+    prim_fill_rect(ND_TDR_RECT, UI_COLOR_BG_0, PRIM_BLEND_REPLACE);
+    ui_button_render(&tb);
+}
+
+static void app_gpsdo_render_netdiag(void)
+{
+    static const char *const LBL[ND_N] = { "Linka", "Výpadky", "Chyb. symboly", "MAC CRC/zarov.", "Protějšek",
+                                           "Polarita RX", "Brána / ping", "DHCP", "Kabel", "Test kabelu" };
+    int first = window_first(60);
+    if (first) {
+        view_set(60);
+        window_chrome("SÍŤ  diagnostika", WIN_TITLE_Y);
+        ui_card_t c = {.rect = {18, 58, 764, 352}, .header_label = "PHY LAN8742A a lwIP na CM4 (živě)"};
+        ui_card_render_chrome(&c);
+        for (int i = 0; i < ND_N; i++) { dlabel(40, (int16_t)(108 + 30 * i), LBL[i]); c_nd[i][0] = '\0'; }
+        nd_tdr_btn();
+    }
+    int drew = first;
+    const volatile ipc_ethdiag_t *e = &g_ipc.eth;
+    uint8_t sp = 0, dx = 0; uint32_t ip = 0;
+    const int up = g_cm4_alive ? ipc_cm4_net(&sp, &dx, &ip) : 0;
+    const int val = e->valid != 0u;
+    char b[64], t[24];
+    prim_color_t col[ND_N];
+    for (int i = 0; i < ND_N; i++) col[i] = UI_COLOR_INK_2;
+
+    /* 10s okno chyb prijmu (chybne symboly z CM4, CRC/zarovnani a dobre ramce z MMC MAC). */
+    const volatile uint32_t *mmc = (const volatile uint32_t *)(ETH_BASE + 0x794u);
+    const uint32_t crc = mmc[0] + mmc[1], good = *(const volatile uint32_t *)(ETH_BASE + 0x7C4u), sym = e->symerr_total;
+    const uint32_t now = HAL_GetTick();
+    if (first || s_nd_t10 == 0u) { s_nd_t10 = now ? now : 1u; s_nd_sym10 = sym; s_nd_crc10 = crc; s_nd_good10 = good; }
+    else if ((now - s_nd_t10) >= 10000u) {
+        s_nd_dsym = sym - s_nd_sym10; s_nd_dcrc = crc - s_nd_crc10; s_nd_dgood = good - s_nd_good10; s_nd_have10 = 1u;
+        s_nd_t10 = now ? now : 1u; s_nd_sym10 = sym; s_nd_crc10 = crc; s_nd_good10 = good;
+    }
+
+    char r[ND_N][64];
+    /* 0 Linka */
+    if (!val)     { snprintf(r[0], sizeof r[0], "CM4 neposílá diagnostiku PHY"); col[0] = UI_COLOR_INK_3; }
+    else if (up)  { nd_dur(t, sizeof t, e->up_s); snprintf(r[0], sizeof r[0], "UP %u Mbit %s, drží %s", (unsigned)sp, dx ? "full" : "half", t); col[0] = UI_COLOR_OK; }
+    else          { snprintf(r[0], sizeof r[0], "DOWN"); col[0] = UI_COLOR_WARN; }
+    /* 1 Vypadky */
+    if (e->since_drop_s == 0xFFFFFFFFu) snprintf(r[1], sizeof r[1], "0 od startu");
+    else { nd_dur(t, sizeof t, e->since_drop_s); snprintf(r[1], sizeof r[1], "%u od startu, poslední před %s", (unsigned)e->link_drops, t);
+           if (e->since_drop_s < 600u) col[1] = UI_COLOR_WARN; }
+    /* 2 Chybne symboly, 3 MAC */
+    if (s_nd_have10) {
+        snprintf(r[2], sizeof r[2], "%lu celkem, %lu za 10 s", (unsigned long)sym, (unsigned long)s_nd_dsym);
+        snprintf(r[3], sizeof r[3], "%lu celkem, %lu za 10 s (dobrých %lu)", (unsigned long)crc, (unsigned long)s_nd_dcrc, (unsigned long)s_nd_dgood);
+        if (s_nd_dsym) col[2] = UI_COLOR_BAD;
+        if (s_nd_dcrc) col[3] = UI_COLOR_BAD;
+    } else {
+        snprintf(r[2], sizeof r[2], "%lu celkem (10 s okno se plní)", (unsigned long)sym);
+        snprintf(r[3], sizeof r[3], "%lu celkem (dobrých %lu)", (unsigned long)crc, (unsigned long)good);
+    }
+    /* 4 Protejsek (registr 5) */
+    {
+        const unsigned a = e->anlpar;
+        if (!up || !(a & 0x01E0u)) snprintf(r[4], sizeof r[4], up ? "neohlásil (bez autonegociace)" : "--");
+        else snprintf(r[4], sizeof r[4], "%s%s%s%s%s%s", (a & 0x0100u) ? "100FD " : "", (a & 0x0080u) ? "100HD " : "",
+                      (a & 0x0040u) ? "10FD " : "", (a & 0x0020u) ? "10HD " : "", (a & 0x0C00u) ? "pause " : "",
+                      (a & 0x2000u) ? "REMOTE FAULT" : "");
+        if (a & 0x2000u) col[4] = UI_COLOR_BAD;
+    }
+    /* 5 Polarita (jen 10BASE-T) */
+    if (!up)            snprintf(r[5], sizeof r[5], "--");
+    else if (sp != 10u) snprintf(r[5], sizeof r[5], "PHY ji hlásí jen při 10 Mbit");
+    else if (e->r27 & 0x0010u) { snprintf(r[5], sizeof r[5], "OTOČENÁ (PHY ji opravil, prohozené vodiče)"); col[5] = UI_COLOR_WARN; }
+    else                snprintf(r[5], sizeof r[5], "normální");
+    /* 6 Brana + ping */
+    if (!up || !e->gw) snprintf(r[6], sizeof r[6], "--");
+    else {
+        char g[18]; nd_ip(g, sizeof g, e->gw);
+        const unsigned lost = (unsigned)(uint16_t)(e->ping_sent - e->ping_ok);
+        if (e->ping_sent == 0u)              snprintf(r[6], sizeof r[6], "%s, ping čeká", g);
+        else if (e->ping_rtt_ms == 0xFFFFu)  { snprintf(r[6], sizeof r[6], "%s NEODPOVÍDÁ, ztráty %u/%u", g, lost, (unsigned)e->ping_sent); col[6] = UI_COLOR_BAD; }
+        else { snprintf(r[6], sizeof r[6], "%s, %u ms, ztráty %u/%u", g, (unsigned)e->ping_rtt_ms, lost, (unsigned)e->ping_sent);
+               col[6] = lost ? UI_COLOR_WARN : UI_COLOR_OK; }
+    }
+    /* 7 DHCP */
+    if (!up || !ip)        snprintf(r[7], sizeof r[7], "--");
+    else if (!e->lease_s)  snprintf(r[7], sizeof r[7], "adresa bez pronájmu DHCP");
+    else { nd_dur(t, sizeof t, e->lease_s); snprintf(r[7], sizeof r[7], "pronájem ještě %s", t); }
+    /* 8 Kabel (jako karta SIT) */
+    { const int lev = ipc_eth_cable_text(r[8], sizeof r[8], up, sp);
+      col[8] = lev == 2 ? UI_COLOR_BAD : lev == 1 ? UI_COLOR_WARN : lev == 0 ? UI_COLOR_INK_2 : UI_COLOR_INK_3; }
+    /* 9 Test kabelu (TDR na vyzadani) */
+    if (s_nd_tdr_busy && e->tdr_done == s_nd_tdr_req) { s_nd_tdr_busy = 0u; s_nd_tdr_have = 1u; s_nd_tdr_tmo = 0u; nd_tdr_btn(); drew = 1; }
+    else if (s_nd_tdr_busy && (now - s_nd_tdr_t0) > 6000u) { s_nd_tdr_busy = 0u; s_nd_tdr_have = 1u; s_nd_tdr_tmo = 1u; nd_tdr_btn(); drew = 1; }
+    if (s_nd_tdr_busy)       { snprintf(r[9], sizeof r[9], "probíhá, linka na ~3 s spadne..."); col[9] = UI_COLOR_WARN; }
+    else if (!s_nd_tdr_have) snprintf(r[9], sizeof r[9], "nespuštěn (tlačítko vlevo dole)");
+    else if (s_nd_tdr_tmo)   { snprintf(r[9], sizeof r[9], "CM4 neodpověděla do 6 s"); col[9] = UI_COLOR_BAD; }
+    else if (e->tdr_err)     { snprintf(r[9], sizeof r[9], "selhal (chyba %u)", (unsigned)e->tdr_err); col[9] = UI_COLOR_BAD; }
+    else {
+        ipc_eth_tdr_pairs_text(r[9], sizeof r[9]);
+        if (strstr(r[9], "ZKRAT")) col[9] = UI_COLOR_BAD;
+    }
+
+    for (int i = 0; i < ND_N; i++) {
+        snprintf(b, sizeof b, "%s", r[i]);
+        if (first || dchg(c_nd[i], sizeof c_nd[i], b)) { dtext(230, (int16_t)(108 + 30 * i), 540, b, col[i], &ui_font_mono_18); drew = 1; }
+    }
     if (drew) present_now();
 }
 
@@ -9196,6 +9334,7 @@ static void render_view(uint8_t v)
     case 41: app_gpsdo_render_analyza();   break;
     case 42: app_gpsdo_render_access();    break;
     case 59: app_gpsdo_render_netsvc();    break;
+    case 60: app_gpsdo_render_netdiag();   break;
     case 43: app_gpsdo_render_membench();  break;
     case 44: app_gpsdo_render_meas_menu(); break;
     case 45: app_gpsdo_render_ti();        break;
@@ -9723,6 +9862,7 @@ void app_gpsdo_tick(void)
     else if (s_view == 19) app_gpsdo_render_counter();   /* Citac (zivy detail mereni FPGA) */
     else if (s_view == 35) app_gpsdo_render_net();       /* Sit (zivy link + IP z DHCP, F5) */
     else if (s_view == 59) app_gpsdo_render_netsvc();    /* Sitove sluzby (zivy stav) */
+    else if (s_view == 60) app_gpsdo_render_netdiag();   /* Sit diagnostika (zive PHY/lwIP, v1.5.0) */
     else if (s_view == 21) app_gpsdo_render_commdiag();  /* Komunikace: blokove schema (zive) */
     else if (s_view == 22) app_gpsdo_render_cas();       /* Cas / zona (zivy UTC + lokalni) */
     else if (s_view == 26) waterfall_tick();             /* Spektrogram Δf (novy sloupec) */
@@ -11381,6 +11521,19 @@ bool app_gpsdo_handle_touch(int16_t x, int16_t y)
         }
         if (s_view == 35 && in_rect(x, y, NET_SVC_RECT)) {      /* Sit -> Sitove sluzby */
             nav_push(35); app_gpsdo_render_netsvc(); return true;
+        }
+        if (s_view == 35 && in_rect(x, y, NET_DIAG_RECT)) {     /* Sit -> Diagnostika (v1.5.0) */
+            nav_push(35); app_gpsdo_render_netdiag(); return true;
+        }
+        if (s_view == 60 && in_rect(x, y, ND_TDR_RECT)) {       /* Diagnostika: TEST KABELU */
+            if (!s_nd_tdr_busy && g_ipc.eth.valid) {
+                s_nd_tdr_req = (uint8_t)(g_ipc.eth.tdr_done + 1u);
+                g_ipc.eth.tdr_req = s_nd_tdr_req;
+                s_nd_tdr_busy = 1u;
+                s_nd_tdr_t0 = HAL_GetTick();
+                nd_tdr_btn(); present_now();
+            }
+            return true;
         }
         if (s_view == 59) {                                /* Sitove sluzby: vyber, zap/vyp, pole, krok, -/+ */
             int hit = 0;

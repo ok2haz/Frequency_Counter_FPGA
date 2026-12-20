@@ -349,6 +349,81 @@ static void publish_state(void)
     }
 }
 
+/* ══ Ping brany (v38, okno SIT > DIAGNOSTIKA) ════════════════════════════════════════════════════════════════════════════════
+ * Kazdych 10 s ICMP echo na branu z DHCP (raw lwIP, LWIP_RAW). Odezva -> `ping_rtt_ms` (rozliseni 1 ms, HAL tick), bez odezvy do
+ * 2 s -> 0xFFFF. Ztraty = `ping_sent - ping_ok`. Odlisi "linka je, ale sit nefunguje" od vypadku linky. Prijem: raw pcb dostane
+ * KAZDY ICMP paket drive nez icmp_input; sezere jen svou odpoved (ICMP_ER + nase id + posledni seq), ostatni vrati lwIP (0). */
+#include "lwip/raw.h"
+#include "lwip/icmp.h"
+#include "lwip/inet_chksum.h"
+#include "lwip/prot/ip4.h"
+
+#define PING_ID         0x4750u          /* "GP" */
+#define PING_PERIOD_MS  10000u
+#define PING_TMO_MS     2000u
+#define PING_DATA       16u
+
+static struct raw_pcb *s_png;
+static uint16_t s_png_seq;
+static uint32_t s_png_t0, s_png_last;
+static uint8_t  s_png_wait;
+
+static u8_t png_recv(void *arg, struct raw_pcb *pcb, struct pbuf *p, const ip_addr_t *addr)
+{
+    (void)arg; (void)pcb; (void)addr;
+    if (p->tot_len >= (PBUF_IP_HLEN + sizeof(struct icmp_echo_hdr)) && p->len >= PBUF_IP_HLEN) {
+        const struct ip_hdr *ih = (const struct ip_hdr *)p->payload;
+        const u16_t hl = (u16_t)(IPH_HL(ih) * 4u);
+        if (p->len >= hl + sizeof(struct icmp_echo_hdr)) {
+            const struct icmp_echo_hdr *e = (const struct icmp_echo_hdr *)((const u8_t *)p->payload + hl);
+            if (e->type == ICMP_ER && e->id == PING_ID && e->seqno == lwip_htons(s_png_seq)) {
+                if (s_png_wait) {
+                    const uint32_t rtt = HAL_GetTick() - s_png_t0;
+                    g_ipc.eth.ping_rtt_ms = (uint16_t)(rtt < 0xFFFEu ? rtt : 0xFFFEu);
+                    g_ipc.eth.ping_ok++;
+                    s_png_wait = 0u;
+                }
+                pbuf_free(p);
+                return 1;                                   /* nase odpoved: spotrebovana */
+            }
+        }
+    }
+    return 0;
+}
+
+static void ping_tick(uint32_t now)
+{
+    if (s_png_wait && (now - s_png_t0) > PING_TMO_MS) { s_png_wait = 0u; g_ipc.eth.ping_rtt_ms = 0xFFFFu; }
+    const ip4_addr_t *gw = netif_ip4_gw(&s_netif);
+    if (!netif_is_link_up(&s_netif) || ip4_addr_isany_val(*netif_ip4_addr(&s_netif)) || ip4_addr_isany(gw)) return;
+    if (s_png_last && (now - s_png_last) < PING_PERIOD_MS) return;
+    if (s_png == NULL) {
+        s_png = raw_new(IP_PROTO_ICMP);
+        if (s_png == NULL) return;
+        raw_recv(s_png, png_recv, NULL);
+        raw_bind(s_png, IP_ADDR_ANY);
+    }
+    s_png_last = now ? now : 1u;
+    struct pbuf *p = pbuf_alloc(PBUF_IP, (u16_t)(sizeof(struct icmp_echo_hdr) + PING_DATA), PBUF_RAM);
+    if (p == NULL) return;
+    struct icmp_echo_hdr *e = (struct icmp_echo_hdr *)p->payload;
+    ICMPH_TYPE_SET(e, ICMP_ECHO);
+    ICMPH_CODE_SET(e, 0);
+    e->chksum = 0;
+    e->id = PING_ID;
+    e->seqno = lwip_htons(++s_png_seq);
+    for (u16_t i = 0; i < PING_DATA; i++) ((u8_t *)e)[sizeof(struct icmp_echo_hdr) + i] = (u8_t)i;
+    e->chksum = inet_chksum(e, (u16_t)(sizeof(struct icmp_echo_hdr) + PING_DATA));
+    ip_addr_t dst;
+    ip_addr_copy_from_ip4(dst, *gw);
+    if (raw_sendto(s_png, p, &dst) == ERR_OK) {
+        s_png_t0 = HAL_GetTick();
+        s_png_wait = 1u;
+        g_ipc.eth.ping_sent++;
+    }
+    pbuf_free(p);
+}
+
 void lwip_app_process(void)
 {
     uint32_t now;
@@ -369,6 +444,7 @@ void lwip_app_process(void)
         s_link_next_ms = now + LINK_CHECK_MS;
         ethernet_link_check_state(&s_netif);
         publish_state();
+        ping_tick(now);
     }
 }
 

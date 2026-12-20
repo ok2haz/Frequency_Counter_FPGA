@@ -49,6 +49,8 @@ void netsvc_evt_put(uint8_t kind, uint8_t sev, uint32_t t_unix, const char *text
 /** Delka kabelu / zavada pro kartu SIT (v37): text do `b`, vraci 0 info, 1 upozorneni, 2 zavada, -1 bez dat.
  *  `link_up` a `speed` [Mbit] z `ipc_cm4_net`. */
 int ipc_eth_cable_text(char *b, unsigned n, int link_up, unsigned speed);
+/** Vysledek posledniho TDR po parech (v38, okno SIT > DIAGNOSTIKA). */
+void ipc_eth_tdr_pairs_text(char *b, unsigned n);
 
 /** UART `net ...`: zpracuje argumenty za slovem `net` (viz napoveda ve vystupu). */
 void netsvc_uart_cmd(const char *args);

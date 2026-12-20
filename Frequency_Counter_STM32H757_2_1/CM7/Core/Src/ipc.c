@@ -1479,6 +1479,24 @@ int ipc_eth_cable_text(char *b, unsigned n, int link_up, unsigned speed)
     return 1;
 }
 
+/* Vysledek posledniho TDR po parech pro okno SIT > DIAGNOSTIKA (v38): "TX: ROZPOJENO ~12 m | RX: zakonceno". */
+void ipc_eth_tdr_pairs_text(char *b, unsigned n)
+{
+    static const char *const TYP[4] = { "bez odrazu", "ZKRAT", "ROZPOJENO", "zakončeno" };
+    const uint16_t r[2] = { g_ipc.eth.tdr_mdi, g_ipc.eth.tdr_mdix };
+    char p[2][28];
+    for (int i = 0; i < 2; i++) {
+        const unsigned typ = (r[i] >> 9) & 3u, len = r[i] & 0xFFu;
+        if (typ == 1u || typ == 2u) {
+            const unsigned dm = (len * (typ == 1u ? 793u : 769u) + 50u) / 100u;
+            snprintf(p[i], sizeof p[i], "%s ~%u m", TYP[typ], (dm + 5u) / 10u);
+        } else {
+            snprintf(p[i], sizeof p[i], "%s", TYP[typ]);
+        }
+    }
+    snprintf(b, n, "TX: %s | RX: %s", p[0], p[1]);
+}
+
 /* `net tdr` (v36): CM4 provede TDR test TX a RX paru PHY. Ceka max. 4 s, ustupuje scheduleru (UartTask). */
 static void net_tdr_run(void)
 {
