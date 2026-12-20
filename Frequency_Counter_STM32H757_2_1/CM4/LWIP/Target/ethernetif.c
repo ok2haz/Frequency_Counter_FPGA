@@ -693,6 +693,17 @@ static void eth_phy_diag(struct netif *netif)
       g_ipc.eth.phy_req = IPC_PHY_10FD;
     }
   }
+  /* v1.5.1: PHY prezije reset STM (napajeni i hodiny bezi dal), takze si drzi vynuceny rezim z minuleho behu (`net phy 10`
+   * nebo automaticky ustup na 10 Mbit), zatimco `phy_act` po startu CM4 hlasi AUTO. Prvni pruchod proto srovna BMCR s AUTO. */
+  {
+    static uint8_t s_bmcr_sync;
+    if (!s_bmcr_sync) {
+      s_bmcr_sync = 1u;
+      if (g_ipc.eth.phy_req == IPC_PHY_AUTO && g_ipc.eth.phy_act == IPC_PHY_AUTO &&
+          ETH_PHY_IO_ReadReg(LAN8742.DevAddr, 0u, &v) >= 0 && !(v & 0x1000u))
+        (void)ETH_PHY_IO_WriteReg(LAN8742.DevAddr, 0u, 0x1200u);           /* AN zapnout + restart */
+    }
+  }
   const uint8_t req = g_ipc.eth.phy_req;
   if (req != g_ipc.eth.phy_act &&
       (req == IPC_PHY_AUTO || req == IPC_PHY_10FD || req == IPC_PHY_100FD)) {
