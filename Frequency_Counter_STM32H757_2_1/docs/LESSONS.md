@@ -7118,4 +7118,4 @@ bitstream 0x0420 (ab_test/) + Si5356 CLK0/1 zpet na 100 MHz (REGMAP z HEAD). Ved
   (spořič zastaví flipy).
 - **Detekce:** `status` → `LTDC: podteceni FIFO`, pod ním `U3 zapisy mimo DMA2D: odlozeno N, vynuceno M` (M > 0 = malá fronta).
 - **Commit:** b3135dc
-- **Stav:** opraveno; ⬜ neověřeno po power-cyklu (ověřeno po HW resetu)
+- **Stav:** opraveno; ✅ HW (power-cyklus 2026-12-20: 0 / 3 140 flipů od studeného startu)
