@@ -11,6 +11,9 @@ Vychazi z tools/soak.py (rev. 2.0), rozsireno o veci desky rev. 2.1:
   - Periodicky tezke: `sd test` (zapis + cteni SD) 1x/10 min, `screenshot sd` 1x/30 min, `datalog verify`
     (cela W25Q) 1x/60 min, `sdram banks` 1x/2 h (od v1.5.1 uklada a vraci zive logy, STATUS #427) a
     `net tdr` 1x/3 h (linka spadne na ~3 s a vrati se; kontrola, ze se sit sama obnovi).
+  - Pameti: U2 (32 MB, framebuffery + scratch + cache + GPSDO/RAW) a U3 (32 MB: 16 MB okenni zaznam + 16 MB kruh
+    segmentu v3) se zatezuji zivymi logy + `membench`, `bgcheck`, `sdram banks` (po 30 min, 256 kB z kazde z 8 bank = jen ~0,8 %
+    kapacity!), `seglog` (po 30 min, celkem musi rust). Hlidac: U2/U3 nesmi prestat byt hlaseny jako OK/osazeny.
   - Zalozni baterie CR2032 (VBAT): `sensors` 1x/10 min (vada pod 2,70 V, tj. vybita nebo chybi) + hlaska
     `BATERIE CHYBI` ze `status` (vada, objevi-li se behem testu). Posledni VBAT je v souhrnu.
   - Sit / CM4 (autonegociace, od v1.5.x 100 Mbit po vymene TR1, STATUS #426): HTTP vlakna na /api/*, SSE,
@@ -39,7 +42,8 @@ UART_LOCK = threading.Lock()
 STOP = threading.Event()
 STATS = {k: 0 for k in ("uart_cmds", "uart_err", "uart_empty", "http_ok", "http_err", "http_503", "sse_lines",
                         "sse_reconn", "scpi_ok", "scpi_err", "ping_ok", "ping_lost", "sdtest", "sdtest_bad",
-                        "shot", "dlverify", "dlverify_bad", "sdtest_bad2", "banks", "banks_bad", "tdr", "tdr_bad", "vbat", "vbat_bad")}
+                        "shot", "dlverify", "dlverify_bad", "sdtest_bad2", "banks", "banks_bad", "tdr", "tdr_bad", "vbat", "vbat_bad", "seglog", "seglog_bad")}
+SEG = {"n": 0, "first": None, "last": None, "gaps0": None, "gaps": None}   # `seglog`: celkem zapsanych segmentu do U3, mezery
 VBAT_LAST = [None]   # posledni VBAT [mV] ze `sensors` (jen informativne do souhrnu)
 OUT = {"log": None, "raw": None}
 LAST_TDR = [0.0]   # cas posledniho `net tdr` (linka pri nem zamerne na ~3 s spadne)
@@ -141,6 +145,9 @@ def snap(txt):
     d["fpga_clk_out"] = gi(r"FPGA HODINY 100M: \w+, vypadku\s+(\d+)")
     d["ltdc_flips"] = gi(r"LTDC: podteceni FIFO\s+\d+\s*/\s*(\d+)")
     d["fpga_epoch"] = gi(r"chybnych epoch\s+(\d+)")
+    d["u2_ok"] = bool(re.search(r"SDRAM: U2 32 MB @C0000000 OK", txt))
+    d["u3_present"] = bool(re.search(r"U3 \(SDNE1\) osazen", txt))
+    d["seg_count"] = gi(r"segmenty\s+(\d+)/")
     return d
 
 
@@ -205,6 +212,10 @@ def judge(b0, prev, cur, heap_floor):
         ds = cur["ping_sent"] - prev["ping_sent"]; dok = (cur.get("ping_ok") or 0) - (prev.get("ping_ok") or 0)
         if ds >= 2 and dok < ds - 1:
             out.append(("POZOR", "ping brany z CM4: %d z %d odpovedi" % (dok, ds)))
+    if b0.get("u2_ok") and not cur.get("u2_ok"):
+        out.append(("VADA", "SDRAM U2 uz neni OK (test pri startu prosel)"))
+    if b0.get("u3_present") and not cur.get("u3_present"):
+        out.append(("VADA", "SDRAM U3 uz neni hlasen jako osazeny (detekce pri startu prosla)"))
     if prev.get("fpga_epoch") is not None and cur.get("fpga_epoch") is not None and cur["fpga_epoch"] > prev["fpga_epoch"]:
         out.append(("POZOR", "FPGA chybne epochy koherence 100/10 MHz %s -> %s" % (prev["fpga_epoch"], cur["fpga_epoch"])))
     for k, label in (("crc", "FPGA CRC err"), ("seq_diry", "SEQ diry (fpgaloop)"), ("pps_diry", "1PPS diry"),
@@ -298,7 +309,9 @@ PERIODIC = [  # (prikaz, perioda s, idle, max, klic statistiky, regex vady)
     ("screenshot sd", 900, 3000, 60000, "shot", None),
     ("datalog verify", 3600, 6000, 60000, "dlverify", r"vadne CRC [1-9]|selhalo [1-9]"),
     # od v1.5.1 uklada a vraci obsah zivych logu a zapisy do U3 pozastavi (STATUS #427); kolize = "vynucene zapsalo"
-    ("sdram banks", 3600, 6000, 90000, "banks", r"chyb [1-9]|vynucene zapsalo"),
+    ("sdram banks", 1800, 6000, 90000, "banks", r"chyb [1-9]|vynucene zapsalo"),
+    # kruh segmentu v3 v U3 (D1000000, 16 MB): musi nepretrzite rust (celkem) a mezery se jen hlasi
+    ("seglog", 1800, 1500, 10000, "seglog", r"nedostupne"),
     # linka na ~3 s spadne; po testu musi byt UP a s IP (kontroluje i hlidac `status`)
     ("net tdr", 10800, 6000, 20000, "tdr", r"selhal|nedobehl|neodpovedela|chyba MDIO"),
     # prvni cislo radku VBAT = posledni mereni [mV]; vada pod 2700 mV (vybita/chybi). Meri se jen 1x/600 s.
@@ -325,6 +338,14 @@ def uart_worker(gap):
                     m = re.search(r"(?m)^VBAT\s+(\d+(?:\.\d+)?)", out)
                     if m:
                         VBAT_LAST[0] = float(m.group(1))
+                if cmd == "seglog":
+                    m = re.search(r"celkem\s+(\d+),\s*mezer\s+(\d+)", out)
+                    if m:
+                        tot, gp = int(m.group(1)), int(m.group(2))
+                        with L:
+                            SEG["n"] += 1; SEG["last"] = tot; SEG["gaps"] = gp
+                            if SEG["first"] is None:
+                                SEG["first"] = tot; SEG["gaps0"] = gp
                 short = " | ".join(l.strip() for l in out.splitlines() if l.strip() and cmd not in l)[:300]
                 if bad and re.search(bad, out):
                     bump(key + "_bad") if key + "_bad" in STATS else None
@@ -348,7 +369,8 @@ def selftest():
          "DATALOG W25Q ON 743/696960 rec seq:743 err:0 skip:0\n"
          "  ETH DIAG: vypadku linky 0 (posledni pred -1 s), chybnych symbolu celkem 3, ping brany 40/41 rtt 1 ms, kabel CBLN 4\n"
          "  U3 zapisy mimo DMA2D: odlozeno 957, vynuceno pri plne fronte 0\n"
-         "  ETH MAC: fifo 0, ostatni 0 (runt 0 jabber 0 delka 0 wdog 0 rxerr 0 txunder 0), pauzy 0\n")
+         "  ETH MAC: fifo 0, ostatni 0 (runt 0 jabber 0 delka 0 wdog 0 rxerr 0 txunder 0), pauzy 0\n"
+         "SDRAM: U2 32 MB @C0000000 OK | U3 (SDNE1) osazen, 32 MB @D0000000 | segmenty 13614/524288, GPSDO 1 s 127/262144, RAW 0\n")
     assert not snap(s)["vbat_missing"]
     assert snap(s + "VBAT: BATERIE CHYBI (809 mV < 1500 mV) -> x\n")["vbat_missing"]
     vb = PERIODIC[-1][5]
@@ -359,12 +381,14 @@ def selftest():
     exp = {"uptime": 97, "heap_min": 19312, "net_ip": "10.0.0.106", "net_10": True, "mac_good": 20371, "mac_crc": 381,
            "phy_sym": 44768, "stack_min": 948, "ltdc": 21, "dma2d_err": 0, "seq_diry": 0, "usbc": "ZARIZENI",
            "gps_drop": 0, "gpio_fix": 0, "i2c_err": 0, "i2c_rade": 0, "crc": 0, "fpga_clk_out": 0, "pps_diry": 0, "dl_err": 0,
-           "ltdc_flips": 1355, "mac_fifo": 0, "mac_oth": 0, "net_up": True, "net_100": False, "eth_drops": 0, "eth_sym": 3, "ping_ok": 40, "ping_sent": 41, "u3_forced": 0}
+           "ltdc_flips": 1355, "u2_ok": True, "u3_present": True, "seg_count": 13614, "mac_fifo": 0, "mac_oth": 0, "net_up": True, "net_100": False, "eth_drops": 0, "eth_sym": 3, "ping_ok": 40, "ping_sent": 41, "u3_forced": 0}
     for k, v in exp.items():
         assert b[k] == v, (k, b[k], v)
     assert verdict(b, b, {k: 0 for k in STATS}, 0, 0) == []
     z = {k: 0 for k in STATS}; z["http_ok"] = 90; z["http_err"] = 20
     assert len(verdict(b, b, z, 1, 1)) == 3, verdict(b, b, z, 1, 1)
+    e = snap(s.replace("U3 (SDNE1) osazen", "U3 (SDNE1) neosazen"))
+    assert [m for k, m in judge(b, b, e, b["heap_min"]) if k == "VADA"], "ztrata U3 se nepozna"
     c = snap(s.replace("uptime 97s", "uptime 12s").replace("err:0", "err:2").replace("IP 10.0.0.106", "IP 0.0.0.0"))
     j = judge(b, b, c, b["heap_min"])
     kinds = [k for k, _ in j]
@@ -410,6 +434,8 @@ def verdict(base, end, ta, vady, resets):
         f.append("volny stack %d B" % end["stack_min"])
     if end.get("heap_min") is not None and base.get("heap_min") and end["heap_min"] < base["heap_min"] - 2048:
         f.append("heap min-ever %d -> %d" % (base["heap_min"], end["heap_min"]))
+    if SEG["n"] >= 2 and SEG["last"] <= SEG["first"]:
+        f.append("kruh segmentu v U3 neroste (celkem %d -> %d)" % (SEG["first"], SEG["last"]))
     return f
 
 
