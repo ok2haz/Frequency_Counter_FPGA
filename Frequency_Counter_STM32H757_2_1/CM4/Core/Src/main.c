@@ -34,6 +34,7 @@
  * na tu -I. */
 #include "../../../CM7/Core/Inc/scpi.h"      /* scpi_selftest — dukaz, ze SCPI jadro na CM4 skutecne BEZI (W2) */
 #include "netsvc.h"    /* v34: sitove sluzby CM4 */
+#include "../../../CM7/Core/Inc/led_pattern.h"  /* LED_MODE_* pro led2_status_set */
 #include "httpd_min.h" /* httpd_min_selftest — dukaz pro HTTP parser (W4) */
 /* USER CODE END Includes */
 
@@ -341,12 +342,10 @@ int main(void)
 
 	  /* LED_2 = VIDITELNY dukaz mezijaderneho ctení: sviti trvale pri GPS fixu ze
 	   * snapshotu CM7; jinak (bez IPC / bez fixu) pomalu blika = holy heartbeat. */
-	  if (cm4_gps) {
-		  HAL_GPIO_WritePin(LED_2_GPIO_Port, LED_2_Pin, GPIO_PIN_SET);
-	  } else if ((int32_t)(now - cm4_led_ms) >= 400) {
-		  cm4_led_ms = now;
-		  HAL_GPIO_TogglePin(LED_2_GPIO_Port, LED_2_Pin);
-	  }
+	  /* Od v1.5.9 dychani (OK) / pomale blikani (bez GPS fixu nebo bez IPC) / rychle blikani (CM7 mlci, tj. IPC bylo a
+	   * snapshot prestal rust) — PWM v obsluze TIM14 s nejnizsi prioritou, viz led2_status_set v tim.c. */
+	  (void)cm4_led_ms;
+	  led2_status_set(cm4_gps ? LED_MODE_OK : ((ipc_cm4_ready() && !cm4_have) ? LED_MODE_ERR : LED_MODE_WARN));
 
 	  /* Zmer VLASTNI zatez: work-cykly teto iterace (vse KROME nasledneho HAL_Delay,
 	   * ktere je "idle"). Kazdou ~1 s spocitej pomer busy/total -> cm4_pct.

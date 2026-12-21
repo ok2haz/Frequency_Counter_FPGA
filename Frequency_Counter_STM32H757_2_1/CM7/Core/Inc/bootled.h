@@ -65,6 +65,9 @@ uint8_t bootled_step_get(void);
  *  while(1){}. */
 void bootled_fail(void) __attribute__((noreturn));
 
+/* Stavova LED D1: LED_MODE_OK dychani / WARN pomale / ERR rychle blikani (led_pattern.h). Poprve spusti casovac TIM13. */
+void led_status_set(uint8_t mode);
+
 /* Jako `bootled_fail`, ale zopakuje vzor jen `repeats`x a VRATI SE.
  * ⚠️ Vzniklo proto, ze `Error_Handler` blikal donekonecna, a kdyz selhal init
  * PRED `watchdog_init()`, nemel pristroj jak z toho stavu ven. Volajici po

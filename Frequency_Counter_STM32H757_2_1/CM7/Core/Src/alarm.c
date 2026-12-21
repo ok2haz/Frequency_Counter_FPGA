@@ -13,6 +13,10 @@
  */
 #include "alarm.h"
 #include "beeper.h"
+#include "bootled.h"        /* led_status_set: stavova LED D1 */
+#include "led_pattern.h"
+#include "si5356.h"
+#include "freertos_shared.h"  /* g_si5356_status / g_si5356_ok */
 #include "gps.h"
 #include "meas_math.h"       /* g_meas_verdict + g_meas_cfg — limit pass/fail alarm (#44) */
 #include "sensor_stat.h"     /* g_sensors[] — prahovy monitor VBAT/OCXO */
@@ -387,6 +391,16 @@ void alarm_tick(void)
      * hodnote nezpusobi pipnuti (az prechod PASS->FAIL). Vypnuti limitu resetuje. */
     unsigned char meas_active = (g_meas_cfg.limit_en && g_meas_cfg.alarm_en) ? 1 : 0;
     unsigned char meas_fail = (g_meas_verdict == MEAS_LO || g_meas_verdict == MEAS_HI) ? 1 : 0;
+
+    /* Stavova LED D1 (bootled.c, led_pattern.h): dychani = zdravy provoz, pomale blikani = varovani, rychle = chyba.
+     * Nezavisle na mute (LED je opticky vystup). ERR: ztrata signalu / ztrata reference Si5356 / limit FAIL.
+     * WARN: GPS bez fixu nebo nektery prahovy monitor mimo mez. */
+    {
+        unsigned char ref_bad = (g_si5356_ok && (g_si5356_status & SI5356_FAULT_MASK)) ? 1 : 0;
+        unsigned char mon_bad = (g_mon_vbat_bad || g_mon_ocxo_bad || g_mon_ocxo_dt_bad || g_mon_adev_bad) ? 1 : 0;
+        led_status_set((fpga_bad || ref_bad || (meas_active && meas_fail)) ? LED_MODE_ERR
+                       : ((!lock || mon_bad) ? LED_MODE_WARN : LED_MODE_OK));
+    }
 
     if (g_sound_muted) {
         /* drz prev stavy aktualni, aby po odmuteni nepipl na starou (davno proslou) hranu */

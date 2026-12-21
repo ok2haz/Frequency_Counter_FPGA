@@ -147,6 +147,7 @@ def main():
     ap.add_argument("--out", default="")
     ap.add_argument("--sec", type=int, default=40, help="delka jedne faze [s]")
     ap.add_argument("--only", default="", help="jen faze, jejichz jmeno obsahuje nektery z podretezcu (carkou)")
+    ap.add_argument("--pre", default="", help="prikazy UART pred merenim, oddelene strednikem (napr. 'qos ltdc 15')")
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
     if a.selftest:
@@ -166,6 +167,9 @@ def main():
     plan.append(("cmd", "klid (na konci)", None, 0, 0))
     print("faz:", len(plan), "x", a.sec, "s + klid mezi nimi 8 s -> asi %d min" % (len(plan) * (a.sec + 20) // 60), flush=True)
 
+    for pc in [x.strip() for x in a.pre.split(";") if x.strip()]:
+        s21.uart(pc, 600, 4000)
+        print("pre:", pc, flush=True)
     rows = []
     prev = snapshot()
     if not prev[0]:

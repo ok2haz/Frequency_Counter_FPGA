@@ -100,6 +100,56 @@ void HAL_TIM_Base_MspDeInit(TIM_HandleTypeDef* tim_baseHandle)
 }
 
 /* USER CODE BEGIN 1 */
+#include "../../../CM7/Core/Inc/led_pattern.h"   /* sdileny vzor dychani/blikani (stejny jako D1 na CM7) */
 
+/* ── Stavova LED D2 (PG7): dychani / blikani (PWM v obsluze casovace TIM14) ─────────────────────
+ * Zrcadlo `led_status_set` z CM7 `bootled.c`: casovac 5 ms, UPDATE zapne, CC1 vypne po strid, priorita preruseni 15
+ * (nejnizsi). Zapis jen pres BSRR; GPIOG sdili FMC a CM7 -> nikdy `HAL_GPIO_Init` za behu (trida PG8/PG11).
+ * LED_2 sviti pri vysoke urovni PG7 (stejne jako drivejsi logika v main.c). */
+#define LED2T           TIM14
+#define LED2_PWM_ARR    4999u            /* 1 MHz / 5000 = 200 Hz */
+static volatile uint8_t  s_led2_mode;
+static volatile uint8_t  s_led2_run;
+static volatile uint8_t  s_led2_duty;
+static uint8_t           s_led2_div;
+static uint32_t          s_led2_t_ms;
+
+void TIM8_TRG_COM_TIM14_IRQHandler(void)
+{
+    uint32_t sr = LED2T->SR;
+    LED2T->SR = ~(sr & (TIM_SR_UIF | TIM_SR_CC1IF));
+    if (sr & TIM_SR_UIF) {
+        if (++s_led2_div >= 8u) {                        /* vzor se prepocita kazdych 40 ms */
+            s_led2_div = 0u;
+            s_led2_t_ms += 40u;
+            uint8_t d = led_pattern_duty(s_led2_mode, s_led2_t_ms);
+            s_led2_duty = d;
+            LED2T->CCR1 = (d >= 255u) ? (LED2_PWM_ARR + 1u) : ((uint32_t)d * LED2_PWM_ARR / 255u);   /* 255 = nikdy nevypnout */
+        }
+        if (s_led2_duty) LED_2_GPIO_Port->BSRR = LED_2_Pin;                       /* svit */
+    }
+    if ((sr & TIM_SR_CC1IF) && s_led2_duty < 255u) LED_2_GPIO_Port->BSRR = (uint32_t)LED_2_Pin << 16;   /* zhasni */
+}
+
+void led2_status_set(uint8_t mode)
+{
+    if (!s_led2_run) {
+        __HAL_RCC_TIM14_CLK_ENABLE();
+        uint32_t pclk = HAL_RCC_GetPCLK1Freq();
+        if (RCC->D2CFGR & RCC_D2CFGR_D2PPRE1_2) pclk *= 2u;      /* casovace bezi na 2x PCLK pri deliči APB > 1 */
+        LED2T->PSC  = pclk / 1000000u - 1u;
+        LED2T->ARR  = LED2_PWM_ARR;
+        LED2T->CCR1 = 0u;
+        LED2T->EGR  = TIM_EGR_UG;
+        LED2T->SR   = 0u;
+        LED2T->DIER = TIM_DIER_UIE | TIM_DIER_CC1IE;
+        HAL_NVIC_SetPriority(TIM8_TRG_COM_TIM14_IRQn, 15, 0);   /* nejnizsi priorita */
+        HAL_NVIC_EnableIRQ(TIM8_TRG_COM_TIM14_IRQn);
+        s_led2_mode = mode;
+        LED2T->CR1  = TIM_CR1_CEN;
+        s_led2_run  = 1u;
+    }
+    s_led2_mode = mode;
+}
 /* USER CODE END 1 */
 

@@ -4,6 +4,7 @@
  */
 #include "bootled.h"
 #include "main.h"
+#include "led_pattern.h"
 
 static volatile uint8_t s_step = 0;
 
@@ -102,6 +103,68 @@ static void blink_pattern(uint8_t count)
     }
 }
 
+/* ── Stavova LED D1: dychani / blikani (PWM v obsluze casovace TIM13) ────────────────────────────
+ * Rezim nastavuje `led_status_set` (volá alarm_tick ~5x/s), vzor viz `led_pattern.h`. Casovac bezi s periodou 5 ms
+ * (200 Hz): preruseni UPDATE zapne LED, preruseni CC1 ji vypne po strid. Dve preruseni za 5 ms = ~400/s, zatez CPU
+ * radu 0,03 %. Priorita preruseni je NEJNIZSI (15), takze nikdy nezdrzi SPI2 k FPGA, LTDC ani USB.
+ * ⚠️ Spousti se az z defaultTasku (lazy init v `led_status_set`), aby se nehybalo s casovanim bootu (CLAUDE.md 4c).
+ * ⚠️ Zapis jen pres BSRR (atomicky); GPIOG sdili FMC a CM4 -> nikdy `HAL_GPIO_Init` za behu (trida PG8/PG11).
+ * ⚠️ `bootled_fail*` casovac pred sebou zastavi (bezi s vypnutymi preruseními, LED se tam ridi primo). */
+#define LEDT            TIM13
+#define LED_PWM_ARR     4999u            /* 1 MHz / 5000 = 200 Hz */
+static volatile uint8_t  s_led_mode;
+static volatile uint8_t  s_led_run;
+static volatile uint8_t  s_led_duty;
+static uint8_t           s_led_div;
+static uint32_t          s_led_t_ms;
+
+void TIM8_UP_TIM13_IRQHandler(void)
+{
+    uint32_t sr = LEDT->SR;
+    LEDT->SR = ~(sr & (TIM_SR_UIF | TIM_SR_CC1IF));
+    if (sr & TIM_SR_UIF) {
+        if (++s_led_div >= 8u) {                         /* vzor se prepocita kazdych 40 ms */
+            s_led_div = 0u;
+            s_led_t_ms += 40u;
+            uint8_t d = led_pattern_duty(s_led_mode, s_led_t_ms);
+            s_led_duty = d;
+            LEDT->CCR1 = (d >= 255u) ? (LED_PWM_ARR + 1u) : ((uint32_t)d * LED_PWM_ARR / 255u);   /* 255 = nikdy nevypnout */
+        }
+        if (s_led_duty) LED_1_GPIO_Port->BSRR = (uint32_t)LED_1_Pin << 16;      /* svit (aktivni LOW) */
+    }
+    if ((sr & TIM_SR_CC1IF) && s_led_duty < 255u) LED_1_GPIO_Port->BSRR = LED_1_Pin;   /* zhasni */
+}
+
+void led_status_set(uint8_t mode)
+{
+    if (!s_led_run) {
+        led_gpio_init();
+        __HAL_RCC_TIM13_CLK_ENABLE();
+        uint32_t pclk = HAL_RCC_GetPCLK1Freq();
+        if (RCC->D2CFGR & RCC_D2CFGR_D2PPRE1_2) pclk *= 2u;      /* casovace bezi na 2x PCLK pri deliči APB > 1 */
+        LEDT->PSC  = pclk / 1000000u - 1u;
+        LEDT->ARR  = LED_PWM_ARR;
+        LEDT->CCR1 = 0u;
+        LEDT->EGR  = TIM_EGR_UG;
+        LEDT->SR   = 0u;
+        LEDT->DIER = TIM_DIER_UIE | TIM_DIER_CC1IE;
+        HAL_NVIC_SetPriority(TIM8_UP_TIM13_IRQn, 15, 0);        /* nejnizsi priorita */
+        HAL_NVIC_EnableIRQ(TIM8_UP_TIM13_IRQn);
+        s_led_mode = mode;
+        LEDT->CR1  = TIM_CR1_CEN;
+        s_led_run  = 1u;
+    }
+    s_led_mode = mode;
+}
+
+static void led_status_stop(void)
+{
+    if (!s_led_run) return;
+    LEDT->CR1  = 0u;
+    LEDT->DIER = 0u;
+    s_led_run  = 0u;
+}
+
 void bootled_step(uint8_t step)
 {
     s_step = step;
@@ -116,6 +179,7 @@ void bootled_fail_n(uint8_t repeats)
      * pri selhani pred `MX_GPIO_Init` (HSE v `SystemClock_Config`) nema LED ani
      * pipak takt a DWT necita — prvni `delay` by cekal navzdy a pristroj by
      * zustal temny, nemy a bez resetu (rev. 2.1 bez R63, 2026-12-19, L-0332). */
+    led_status_stop();   /* dychani/blikani pryc: dal se LED ridi primo */
     led_gpio_init();
     beep_gpio_init();
     dwt_enable();
@@ -141,6 +205,7 @@ void bootled_blink_once(uint8_t count)
 
 void bootled_fail(void)
 {
+    led_status_stop();
     led_gpio_init();
     beep_gpio_init();
     dwt_enable();

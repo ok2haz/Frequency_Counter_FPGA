@@ -42,6 +42,7 @@ extern TIM_HandleTypeDef htim12;
 void MX_TIM12_Init(void);
 
 /* USER CODE BEGIN Prototypes */
+void led2_status_set(uint8_t mode);   /* LED_2: LED_MODE_OK dychani / WARN / ERR blikani, spusti TIM14 */
 
 /* USER CODE END Prototypes */
 
