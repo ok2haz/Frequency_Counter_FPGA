@@ -4389,7 +4389,7 @@ void UartTask_run(void *argument)
 			   *
 			   * Vyssi cislo = RIDSI obnova (delsi perioda), nizsi = CASTEJSI.
 			   *   perioda_matice = (n + 20) * 8192 / SDCLK   [s]
-			   * Pri SDCLK 50 MHz: n=371 -> 64 ms (spec maximum), n=175 -> 32 ms (2x rezerva); pri 66,7 MHz (od v1.5.21): n=495 -> ~63 ms.
+			   * Pri SDCLK 50 MHz: n=371 -> 64 ms (spec maximum), n=175 -> 32 ms (2x rezerva); pri 66,7 MHz (v1.5.21): n=495 -> ~63 ms; pri 100 MHz (od v1.5.22): n=761 -> ~64 ms.
 			   * ⚠️ Obnovovat se smi vzdy CASTEJI, nikdy rideji — snizovani `n` je bezpecne
 			   * z principu, zvysovani nad `REFRESH_COUNT_SPEC_MAX` (fmc.h) uz je mimo spec.
 			   * ⚠️ Nepersistuje se: po resetu plati `REFRESH_COUNT_EXPECTED` z `fmc.h`. */
