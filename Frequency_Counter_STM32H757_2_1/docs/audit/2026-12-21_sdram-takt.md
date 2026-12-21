@@ -130,5 +130,6 @@ pred krokem 100 MHz je dohledat a dosadit, jinak je okno jen horni mez.
 | SDCLK | kernel | datum | verze | `membench` zapis/cteni [kB/s] | chyby | `rpipe` 0/1/2 | podteceni `ltdc_bisect` (membench / screenshot sd) | poznamka |
 |---|---|---|---|---|---|---|---|---|
 | 50 MHz | 100 MHz | 2026-12-21 | v1.5.20 | 36 691 / 23 470 | 0 | (neprohnano) | 54 / 19 | vychozi |
-| 66,7 MHz | 200 MHz | 2026-12-21 | v1.5.21 | 80 678 / 53 673 | 0 | 3 ze 3 | 0 / 0 | po flashi (reset), studeny start ceka |
+| 66,7 MHz | 200 MHz | 2026-12-21 | v1.5.21 | 80 678 / 53 673 | 0 | 3 ze 3 | 0 / 0 | po flashi (reset) |
+| 66,7 MHz | 200 MHz | 2026-12-21 | v1.5.21 | 71 586 / 46 015 | 0 | - | - | **po power-cyklu (studeny start): OK** - displej, U2, U3, CM4, FPGA, `sdram full`/`banks`/`bgcheck` bez chyby; data `docs/audit/data/2026-12-21_66MHz_studeny_start.txt` |
 | 100 MHz | 200 MHz | - | - | - | - | - | - | zatim neprovedeno, vyzaduje souhlas a power-cyklus |
