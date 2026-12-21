@@ -409,6 +409,7 @@
 /* v1.5.3 (2026-12-20) = UART `status`: radek `ETH DIAG` (vypadky linky, chybne symboly celkem, ping brany, kabel) pro nocni test. */
 /* v1.5.4 (2026-12-20) = bargrafy VBAT (PREHLED KANALU i GRAFY): nominal 3,3 V ve 2/3 stopy, zelena od 2,7 V. */
 /* v1.5.7 (2026-12-21) = okno SIT > SLUZBY jako rozbalovaci seznam: radek pro kazdou sluzbu (NAZEV, ZAPNOUT/VYPNOUT, zivy stav), pod rozbalenou jeji menu. */
+/* v1.5.20 (2026-12-21) = `help` upozornuje, ktere prikazy ruší displej (podteceni LTDC): membench, bgcheck, sdram full/banks, screenshot sd, sd test. */
 /* v1.5.19 (2026-12-21) = `help` uvadi `led [reset|hold <us>]` (diagnostika LED D1 zustava jako ladici nastroj). */
 /* v1.5.18 (2026-12-21) = `status`: radek `CM4 uptime` (overeni rychlosti ms tiku CM4, STATUS #436). */
 /* v1.5.17 (2026-12-21) = LED D2 dycha stejne rychle jako D1: cas z citace cyklu CM4 (DWT) a skutecne frekvence jadra, ne z HAL_GetTick (SysTick CM4 je nastaven podle vychozich 64 MHz). */
@@ -425,7 +426,7 @@
 /* v1.5.5 (2026-12-20) = SIT > DIAGNOSTIKA a `status`: citace MAC (FIFO, jine chyby, pauzy), ANER, strap PHY, ENERGYON. */
 #define FW_VERSION_MAJOR 1
 #define FW_VERSION_MINOR 5
-#define FW_VERSION_PATCH 19
+#define FW_VERSION_PATCH 20
 /* retezec se ODVOZUJE z cisel (v0.39.1 hlasil "v0.39.0", protoze se zvysilo jen PATCH) */
 #define FW_VER_S_(x)     #x
 #define FW_VER_S(x)      FW_VER_S_(x)
