@@ -117,17 +117,44 @@ static volatile uint8_t  s_led_run;
 static volatile uint32_t s_led_ccr;
 static led_pwm_t         s_led_pwm;
 
+/* Diagnostika zpozdeni obsluhy (UART `led`): `CNT` casovace je v us od preteceni, takze jeho hodnota na zacatku UPDATE
+ * obsluhy = o kolik us se preruseni zpozdilo za sve idealni misto. Pulz LED trva 30 us az 5 ms; zpozdeni nad ~30 us znamena,
+ * ze by se u nejnizsiho jasu cely pulz ztratil nebo zkratil — to je podezrelý pricina problikavani D1 (nejnizsi priorita). */
+static volatile uint32_t s_led_lat_max, s_led_lat_n, s_led_late30, s_led_late100, s_led_late1000;
+
+void led_status_diag(uint32_t *lat_max, uint32_t *n, uint32_t *l30, uint32_t *l100, uint32_t *l1000)
+{
+    *lat_max = s_led_lat_max; *n = s_led_lat_n; *l30 = s_led_late30; *l100 = s_led_late100; *l1000 = s_led_late1000;
+}
+
+void led_status_diag_reset(void)
+{
+    s_led_lat_max = s_led_lat_n = s_led_late30 = s_led_late100 = s_led_late1000 = 0u;
+}
+
 void TIM8_UP_TIM13_IRQHandler(void)
 {
-    uint32_t sr = LEDT->SR;
+    uint32_t sr  = LEDT->SR;
+    uint32_t lat = LEDT->CNT;                                  /* us od zacatku periody = zpozdeni obsluhy */
     LEDT->SR = ~(sr & (TIM_SR_UIF | TIM_SR_CC1IF));
+    /* 1) NEJDRIV vypnuti stareho pulzu (zpozdene CC1 z minule periody), pak teprve zapnuti noveho — jinak by pri zpozdene
+     *    obsluze (obe vlajky najednou) novy pulz zhasl hned po zapnuti a perioda by se ztratila. */
+    if ((sr & TIM_SR_CC1IF) && s_led_ccr < LED_PWM_PERIOD_US) LED_1_GPIO_Port->BSRR = LED_1_Pin;
     if (sr & TIM_SR_UIF) {
+        s_led_lat_n++;
+        if (lat > s_led_lat_max) s_led_lat_max = lat;
+        if (lat > 30u)   s_led_late30++;
+        if (lat > 100u)  s_led_late100++;
+        if (lat > 1000u) s_led_late1000++;
         uint32_t c = led_pwm_next(&s_led_pwm, s_led_mode);   /* delka pulzu [us] pro tuto periodu */
-        s_led_ccr  = c;
-        LEDT->CCR1 = c;
-        if (c) LED_1_GPIO_Port->BSRR = (uint32_t)LED_1_Pin << 16;      /* svit (aktivni LOW) */
+        s_led_ccr = c;
+        if (c) {
+            /* Konec pulzu = ted + c, ne pevne c od zacatku periody: pulz ma presne pozadovanou delku i pri zpozdene obsluze. */
+            uint32_t t = lat + c;
+            LEDT->CCR1 = (c >= LED_PWM_PERIOD_US || t > LED_PWM_ARR) ? (LED_PWM_ARR + 1u) : t;
+            LED_1_GPIO_Port->BSRR = (uint32_t)LED_1_Pin << 16;      /* svit (aktivni LOW) */
+        }
     }
-    if ((sr & TIM_SR_CC1IF) && s_led_ccr < LED_PWM_PERIOD_US) LED_1_GPIO_Port->BSRR = LED_1_Pin;   /* zhasni */
 }
 
 void led_status_set(uint8_t mode)

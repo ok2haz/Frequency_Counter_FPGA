@@ -67,6 +67,9 @@ void bootled_fail(void) __attribute__((noreturn));
 
 /* Stavova LED D1: LED_MODE_OK dychani / WARN pomale / ERR rychle blikani (led_pattern.h). Poprve spusti casovac TIM13. */
 void led_status_set(uint8_t mode);
+/* Diagnostika zpozdeni obsluhy casovace LED (UART `led`): nejvetsi zpozdeni [us], pocet period, zpozdeni > 30 / 100 / 1000 us. */
+void led_status_diag(uint32_t *lat_max, uint32_t *n, uint32_t *l30, uint32_t *l100, uint32_t *l1000);
+void led_status_diag_reset(void);
 
 /* Jako `bootled_fail`, ale zopakuje vzor jen `repeats`x a VRATI SE.
  * ⚠️ Vzniklo proto, ze `Error_Handler` blikal donekonecna, a kdyz selhal init

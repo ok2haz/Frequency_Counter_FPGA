@@ -4496,6 +4496,15 @@ void UartTask_run(void *argument)
 			  	}
 			  }
 			  #undef BGCHK_BLOCKS
+			  /* `led [reset]` — zpozdeni obsluhy casovace stavove LED D1 (TIM13, priorita 15). Kdyz je `> 30 us` nenulove, pulz u
+			   * nejnizsiho jasu se zkracuje/ztraci a LED problikava (STATUS #435). `reset` vynuluje pocitadla. */
+			  else if (strncmp(RxBuffer, "led", 3) == 0 && (RxBuffer[3] == '\0' || RxBuffer[3] == ' ')) {
+				  if (strstr(RxBuffer, "reset")) led_status_diag_reset();
+				  uint32_t mx, n, a30, a100, a1000;
+				  led_status_diag(&mx, &n, &a30, &a100, &a1000);
+				  printf("LED D1: obsluha casovace %lu period, nejvetsi zpozdeni %lu us, > 30 us %lu, > 100 us %lu, > 1000 us %lu\n",
+				         (unsigned long)n, (unsigned long)mx, (unsigned long)a30, (unsigned long)a100, (unsigned long)a1000);
+			  }
 			  /* `qos [ltdc|dma2d|cpu|mdma <0..15>|reset]` — priorita iniciatoru AXI propojeni (STATUS #435, krok 1 planu LTDC).
 			   * PROC: AXI matice (RM0399 kap. 2.2.2) rozhoduje o souteze vice masteru o tentyz slave (zde FMC = SDRAM) podle
 			   * QoS 0..15; vychozi 0 u vsech, takze mezi LTDC, DMA2D a CPU rozhoduje jen LRU. LTDC (INI6) ma pevny pozadavek

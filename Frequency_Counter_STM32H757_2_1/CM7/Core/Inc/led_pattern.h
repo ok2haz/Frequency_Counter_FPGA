@@ -32,7 +32,7 @@ static inline uint16_t led_pattern_duty16(uint8_t mode, uint32_t t_ms)
 
 /* Stav generatoru pulzu pro obsluhu casovace (jedno volani za periodu 5 ms). */
 typedef struct {
-    uint8_t  div;        /* delic: vzor se prepocita kazdych 8 period = 40 ms */
+    uint8_t  div;        /* (nepouzito od v1.5.14, ponechano kvuli rozlozeni struktury) */
     uint32_t t_ms;       /* cas vzoru */
     uint32_t target_q8;  /* cilova delka pulzu [us] * 256 */
 } led_pwm_t;
@@ -44,11 +44,11 @@ typedef struct {
  * (blikani) potrebuji skutecne nuly a plny svit, ty se nemeni. Gama je ve 16 bitech, takze nahoru od dna jsou kroky jemne. */
 static inline uint32_t led_pwm_next(led_pwm_t *s, uint8_t mode)
 {
-    if (++s->div >= 8u) {
-        s->div = 0u;
-        s->t_ms += 40u;
-        s->target_q8 = ((uint32_t)led_pattern_duty16(mode, s->t_ms) * LED_PWM_PERIOD_US) >> 8;
-    }
+    /* 🔴 Vzor se prepocita KAZDOU periodu (5 ms), ne po 40 ms: u dna je gama kvadraticka, takze relativni skok jasu mezi
+     * dvema kroky je 2*dt/t — pri 40 ms to u dna davalo +40...+100 % na krok (viditelne „skokove problikne"), pri 5 ms jen
+     * jednotky procent. Zpozdeni obsluhy se zmerilo (UART `led`): nejvetsi 7 us, tedy PWM samo problikavani nedela. */
+    s->t_ms += LED_PWM_PERIOD_US / 1000u;
+    s->target_q8 = ((uint32_t)led_pattern_duty16(mode, s->t_ms) * LED_PWM_PERIOD_US) >> 8;
     if (s->target_q8 >= (LED_PWM_PERIOD_US - 10u) * 256u) return LED_PWM_PERIOD_US;
     uint32_t us = s->target_q8 >> 8;
     if (mode == LED_MODE_OK && us < LED_PWM_MIN_US) us = LED_PWM_MIN_US;
