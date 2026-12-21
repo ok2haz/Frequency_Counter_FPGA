@@ -4857,6 +4857,9 @@ void UartTask_run(void *argument)
 					     g_cm4_absent ? "ABSENT (nenabootoval - bank2/BCM4)" :
 					     (g_cm4_alive ? "alive (IPC heartbeat)" : "SILENT (D2 ready, IPC ticho)"),
 					     (unsigned long)g_cm4_stall_count);
+				  if (!g_cm4_absent)
+					  printf("  CM4 uptime %lu s (z jejiho HAL_GetTick) proti CM7 %lu s\n",
+					         (unsigned long)ipc_cm4_uptime_s(), (unsigned long)g_uptime_s);
 				  /* ETH bring-up NA CM4 (v6, F3) — odlisuj od UART `eth`, ktery je bit-bang
 				   * diagnostika z CM7. Tohle rika, jestli ethernet obsluhuje to spravne jadro.
 				   * init=no obvykle znamena, ze nebezi RMII REF_CLK (SW reset MAC timeoutne). */

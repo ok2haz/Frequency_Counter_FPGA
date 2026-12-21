@@ -1036,6 +1036,7 @@ void ipc_errlog_service(void); /* v17: obsluz errlog transfer (req_gen != resp_g
 void ipc_raw_service(void);    /* v26: obsluz raw transfer -> naplni raw.rec[] ze sdram_log. VOLA defaultTask (jen kopie z SDRAM, desitky µs) */
 int  ipc_cm4_alive(void);   /* 1 = CM4 heartbeat ziva (< ~3 s); bez CM4 vraci 0 */
 uint32_t ipc_cm4_cpu_pct(void); /* CM4 vlastni zatez [%] z heartbeatu (0..100); 0 bez CM4 */
+uint32_t ipc_cm4_uptime_s(void); /* uptime CM4 [s] z jejiho HAL_GetTick (STATUS #436: overeni rychlosti ms tiku CM4); 0 bez CM4 */
 /* Velikost obrazu CM4 (FLASH/RAM, v16). @return 1 = platne (CM4 zapsala magic),
  * 0 = bez CM4 (oba vystupy vynulovany). Pro okno PAMET (CM7), viz app_gpsdo.c. */
 int ipc_cm4_mem(uint32_t *flash_bytes, uint32_t *ram_bytes);

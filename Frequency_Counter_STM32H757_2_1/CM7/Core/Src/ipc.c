@@ -895,6 +895,14 @@ uint32_t ipc_cm4_cpu_pct(void)
     return (p > 100u) ? 100u : p;
 }
 
+/* ── Uptime CM4 [s] z heartbeatu (`now / 1000` z jejiho HAL_GetTick). Slouzi k OVERENI, zda ms tik CM4 bezi spravne (STATUS #436).
+ * Bez CM4 (magic nezapsan) vraci 0. */
+uint32_t ipc_cm4_uptime_s(void)
+{
+    if (g_ipc.cm4.magic != IPC_MAGIC) return 0u;
+    return g_ipc.cm4.cm4_uptime_s;
+}
+
 /* ── Velikost obrazu CM4 (v16) — pro okno PAMET, viz app_gpsdo.c. Bez CM4
  * (magic nezapsan) vraci 0 a vynuluje oba vystupy (degradovane "--"). */
 int ipc_cm4_mem(uint32_t *flash_bytes, uint32_t *ram_bytes)
