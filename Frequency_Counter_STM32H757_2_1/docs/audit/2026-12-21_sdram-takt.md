@@ -1,6 +1,6 @@
 # SDRAM: zvyseni taktu SDCLK (50 -> 66,7 -> 100 MHz) - mereni, rozbor, postup
 
-Stav 2026-12-21. Navazuje na `2026-12-21_plan-ltdc-podteceni.md` (krok 4) a STATUS #435, #440, #441.
+Stav 2026-12-21: **100 MHz provedeno (v1.5.22) a zmereno; po flashi vse v poradku, studeny start ceka na power-cyklus.** Navazuje na `2026-12-21_plan-ltdc-podteceni.md` (krok 4) a STATUS #435, #440, #441.
 Surova data: `docs/audit/data/2026-12-21_baseline_sdram_50MHz_*` (50 MHz) a `docs/audit/data/2026-12-21_66MHz_*` (66,7 MHz).
 
 ## 1. Co se zmenilo (v1.5.21, commit `7131443`)
@@ -43,6 +43,26 @@ Tj. cteci cesta ma pri 66,7 MHz sirokou rezervu (3 ze 3 nastaveni projdou). Toto
 projde jen jedno nastaveni, rezerva je nulova; kdyz zadne, takt je vyssi nez deska snese.
 (`rpipe` se nastavuje za behu a po testu se vraci na 1.)
 
+## 2b. Srovnani 50 / 66,7 / 100 MHz (vse stejne prikazy, stejny stroj, `rpipe` 1; v1.5.20 / v1.5.21 / v1.5.22)
+
+| Mereni | 50 MHz | 66,7 MHz | **100 MHz** |
+|---|---|---|---|
+| `membench` SDRAM zapis [kB/s] | 36 691 | 80 678 (74-81 tis.) | **131 151** (127-134 tis. pri rpipe 0/1/2) |
+| `membench` SDRAM cteni [kB/s] | 23 470 | 53 673 (46-54 tis.) | **92 319** (93-101 tis.) |
+| zrychleni oproti 50 MHz (zapis / cteni) | 1,0 / 1,0 | 2,2 / 2,3 | **3,6 / 3,9** |
+| zrychleni oproti 66,7 MHz (zapis / cteni) | - | 1,0 / 1,0 | **1,6 / 1,7** |
+| chybne bity (`membench`, retence po 1 s) | 0 | 0 | 0 |
+| `sdram full` U2 (12 MB, 4 vzory) | PASS, 0 chyb | PASS, 0 chyb | PASS, 0 chyb |
+| `sdram banks` U3 (4 banky) / `bgcheck` | 0 chyb / beze zmeny | 0 chyb / beze zmeny | 0 chyb / beze zmeny |
+| `rpipe` 0 / 1 / 2 (kolik projde) | neprohnano | 3 ze 3 | **3 ze 3** |
+| podteceni LTDC `membench` (40 s) | 54 (117,6 / 1000) | 0 | **0** |
+| podteceni LTDC `screenshot sd` (40 s) | 19 (32,7 / 1000) | 0 | **0** |
+| `ltdc_bisect` verdikt | VADY: 2 | VADY: 0 | **VADY: 0** |
+| `status` LTDC po behu | 0 / 4 507 | 0 / 1 039 | 0 / 10 820 |
+| teplota jadra MCU (`temp_mcu_c`, klid) | ~50,5 C | ~50,1-50,5 C | ~51,1 C (okolni TMP117 31,0 C) |
+
+Data: `docs/audit/data/2026-12-21_baseline_sdram_50MHz_*`, `..._66MHz_*`, `..._100MHz_*`.
+
 ## 3. Overeni domnenky "rychlost narostla, protoze se zrychlilo FMC jadro" - VYSLEDEK: NEPOTVRZENO, jen castecne
 
 Puvodni domnenka: nacitani 2,2-2,3x rychlejsi nez cekanych +33 % vznikla tim, ze FMC jadro (kernel) jede na 200 MHz misto 100 MHz.
@@ -52,7 +72,12 @@ samo nestaci** a musi se uplatnit dalsi vliv. Znamy dalsi vliv: LTDC bere z teze
 (`spicka - 44`): pri 100 MB/s spicce zbyva ~56, pri 133 MB/s ~89 MB/s (pomer 1,6x) a nelinearita pri soubehu muze zrychleni dale zvysit.
 Merenou hodnotou ale nelze oddelit jednotlive prispevky, protoze se zmenily dve veci naraz (kernel a SDCLK) a LTDC je zapnute.
 
-**Co by to rozhodlo (a bude k dispozici pri kroku 100 MHz):** zadny dalsi stupen nema jiny kernel, takze dalsi krok
+**ROZHODNUTO MERENIM PRI 100 MHZ (v1.5.22):** kernel zustal 200 MHz a SDCLK 66,7 -> 100 MHz (x1,5). CPU propustnost narostla **x1,6 (zapis) a x1,7 (cteni)**, tj. **zhruba umerne SDCLK**
+(a o neco vic, protoze LTDC zere z pevne 44 MB/s mensi podil). Kdyby ji urcoval kernel, zustala by skoro stejna. **Domnenka "zrychleni je kvuli kernelu" je tedy VYVRACENA:**
+propustnost urcuje SDCLK; zrychleni 50 -> 66,7 MHz o 2,2x vysvetluje jen castecne SDCLK (x1,33) a zbytek je pravdepodobne odlehceni od LTDC a od rezie obnovy/prepnuti radku
+(presny podil neumime oddelit). Pro dalsi uvahy tedy plati: **vyssi SDCLK dava vic, kernel ne**.
+
+(Puvodni uvaha pred merenim pri 100 MHz, ponechana pro historii:) **Co by to rozhodlo:** zadny dalsi stupen nema jiny kernel, takze dalsi krok
 (kernel 200 MHz zustava, SDCLK 66,7 -> 100) je presne ten pokus, ktery oddeli vlivy:
 - Kdyz se CPU propustnost (`membench`) pri 100 MHz zvysi ~1,5x, urcuje ji SDCLK (+ rezerva po odecteni LTDC).
 - Kdyz zustane skoro stejna (~80 MB/s), urcuje ji kernel/latence radice a vyssi SDCLK zlepsi jen proudovy tok (LTDC, DMA), ne CPU.
@@ -137,6 +162,10 @@ Dusledek pro 100 MHz: cteci cesta **jeste funguje, ale rezerva se zmensi na pas 
 a (b) v `fmc.c` nastavit prostredni z nich (dnes `FMC_SDRAM_RPIPE_DELAY_1`; pokud projde jen 0 a 1, zustane 1; pokud jen 1 a 2, taky 1; pokud jen jedna, nastavit ji).
 Predpoved je modelova (nezahrnuje dobehove zpozdeni na desce a skew hodin); skutecny pocet projitych hodnot dostaneme merenim.
 
+**ZMERENO pri 100 MHz (v1.5.22): projdou vsechny tri hodnoty `rpipe` (0, 1, 2) bez jedine chyby** (`membench`, `sdram full`, `sdram banks`, `bgcheck`). Model byl tedy
+pesimisticky (predpoved 1-2 ze 3): skutecna rezerva cteci cesty je vetsi (dobehove zpozdeni desky/zpozdeni vstupu STM32 posouvaji okno, jak model pripoustel).
+Dusledek: `rpipe` zustava 1 (prostredni, dnes v `fmc.c`), neni treba ho menit.
+
 ## 5. Postup pro dalsi zvyseni taktu (nejprve 100 MHz, pripadne dal)
 
 0. **Predpoklady (SPLNENO 2026-12-21):** datasheet STM32H757 (DS12931 Rev 5) precten - max SDCLK 110 MHz, tsu 3 ns, th 0 (kap. 4b); trida cipu -6A (potvrzeno
@@ -160,4 +189,4 @@ Predpoved je modelova (nezahrnuje dobehove zpozdeni na desce a skew hodin); skut
 | 50 MHz | 100 MHz | 2026-12-21 | v1.5.20 | 36 691 / 23 470 | 0 | (neprohnano) | 54 / 19 | vychozi |
 | 66,7 MHz | 200 MHz | 2026-12-21 | v1.5.21 | 80 678 / 53 673 | 0 | 3 ze 3 | 0 / 0 | po flashi (reset) |
 | 66,7 MHz | 200 MHz | 2026-12-21 | v1.5.21 | 71 586 / 46 015 | 0 | - | - | **po power-cyklu (studeny start): OK** - displej, U2, U3, CM4, FPGA, `sdram full`/`banks`/`bgcheck` bez chyby; data `docs/audit/data/2026-12-21_66MHz_studeny_start.txt` |
-| 100 MHz | 200 MHz | - | - | - | - | - | - | zatim neprovedeno, vyzaduje souhlas a power-cyklus |
+| 100 MHz | 200 MHz | 2026-12-21 | v1.5.22 | 131 151 / 92 319 | 0 | 3 ze 3 | 0 / 0 | po flashi (reset); `ltdc_bisect` VADY 0; studeny start (power-cyklus) viz nize |
