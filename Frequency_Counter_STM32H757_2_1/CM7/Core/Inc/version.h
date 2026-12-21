@@ -409,6 +409,7 @@
 /* v1.5.3 (2026-12-20) = UART `status`: radek `ETH DIAG` (vypadky linky, chybne symboly celkem, ping brany, kabel) pro nocni test. */
 /* v1.5.4 (2026-12-20) = bargrafy VBAT (PREHLED KANALU i GRAFY): nominal 3,3 V ve 2/3 stopy, zelena od 2,7 V. */
 /* v1.5.7 (2026-12-21) = okno SIT > SLUZBY jako rozbalovaci seznam: radek pro kazdou sluzbu (NAZEV, ZAPNOUT/VYPNOUT, zivy stav), pod rozbalenou jeji menu. */
+/* v1.5.11 (2026-12-21) = LED D1/D2: u nejnizsiho jasu uz neproblikava (gama v 16 bitech misto 8, pulz pod 30 us se vysila v ulomku period). */
 /* v1.5.10 (2026-12-21) = priorita LTDC na AXI (QoS 15) pri startu: screenshot 277 -> 21, HTTP 60 -> 0 podteceni LTDC za 40 s (STATUS #435). */
 /* v1.5.9 (2026-12-21) = stavove LED D1 (CM7) a D2 (CM4): dychani PWM v zdravem provozu, blikani pri varovani / chybe (TIM13 / TIM14, nejnizsi priorita). POST a pipani beze zmeny. */
 /* v1.5.8 (2026-12-21) = UART `qos`: priorita iniciatoru AXI (LTDC/DMA2D/CPU/MDMA) za behu, krok 1 planu opravy podteceni LTDC. */
@@ -416,7 +417,7 @@
 /* v1.5.5 (2026-12-20) = SIT > DIAGNOSTIKA a `status`: citace MAC (FIFO, jine chyby, pauzy), ANER, strap PHY, ENERGYON. */
 #define FW_VERSION_MAJOR 1
 #define FW_VERSION_MINOR 5
-#define FW_VERSION_PATCH 10
+#define FW_VERSION_PATCH 11
 /* retezec se ODVOZUJE z cisel (v0.39.1 hlasil "v0.39.0", protoze se zvysilo jen PATCH) */
 #define FW_VER_S_(x)     #x
 #define FW_VER_S(x)      FW_VER_S_(x)

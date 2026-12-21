@@ -107,28 +107,23 @@ void HAL_TIM_Base_MspDeInit(TIM_HandleTypeDef* tim_baseHandle)
  * (nejnizsi). Zapis jen pres BSRR; GPIOG sdili FMC a CM7 -> nikdy `HAL_GPIO_Init` za behu (trida PG8/PG11).
  * LED_2 sviti pri vysoke urovni PG7 (stejne jako drivejsi logika v main.c). */
 #define LED2T           TIM14
-#define LED2_PWM_ARR    4999u            /* 1 MHz / 5000 = 200 Hz */
+#define LED2_PWM_ARR    (LED_PWM_PERIOD_US - 1u)   /* 1 MHz / 5000 = 200 Hz */
 static volatile uint8_t  s_led2_mode;
 static volatile uint8_t  s_led2_run;
-static volatile uint8_t  s_led2_duty;
-static uint8_t           s_led2_div;
-static uint32_t          s_led2_t_ms;
+static volatile uint32_t s_led2_ccr;
+static led_pwm_t         s_led2_pwm;
 
 void TIM8_TRG_COM_TIM14_IRQHandler(void)
 {
     uint32_t sr = LED2T->SR;
     LED2T->SR = ~(sr & (TIM_SR_UIF | TIM_SR_CC1IF));
     if (sr & TIM_SR_UIF) {
-        if (++s_led2_div >= 8u) {                        /* vzor se prepocita kazdych 40 ms */
-            s_led2_div = 0u;
-            s_led2_t_ms += 40u;
-            uint8_t d = led_pattern_duty(s_led2_mode, s_led2_t_ms);
-            s_led2_duty = d;
-            LED2T->CCR1 = (d >= 255u) ? (LED2_PWM_ARR + 1u) : ((uint32_t)d * LED2_PWM_ARR / 255u);   /* 255 = nikdy nevypnout */
-        }
-        if (s_led2_duty) LED_2_GPIO_Port->BSRR = LED_2_Pin;                       /* svit */
+        uint32_t c = led_pwm_next(&s_led2_pwm, s_led2_mode);   /* delka pulzu [us] pro tuto periodu */
+        s_led2_ccr = c;
+        LED2T->CCR1 = c;
+        if (c) LED_2_GPIO_Port->BSRR = LED_2_Pin;                      /* svit */
     }
-    if ((sr & TIM_SR_CC1IF) && s_led2_duty < 255u) LED_2_GPIO_Port->BSRR = (uint32_t)LED_2_Pin << 16;   /* zhasni */
+    if ((sr & TIM_SR_CC1IF) && s_led2_ccr < LED_PWM_PERIOD_US) LED_2_GPIO_Port->BSRR = (uint32_t)LED_2_Pin << 16;   /* zhasni */
 }
 
 void led2_status_set(uint8_t mode)

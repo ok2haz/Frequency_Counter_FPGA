@@ -111,28 +111,23 @@ static void blink_pattern(uint8_t count)
  * ⚠️ Zapis jen pres BSRR (atomicky); GPIOG sdili FMC a CM4 -> nikdy `HAL_GPIO_Init` za behu (trida PG8/PG11).
  * ⚠️ `bootled_fail*` casovac pred sebou zastavi (bezi s vypnutymi preruseními, LED se tam ridi primo). */
 #define LEDT            TIM13
-#define LED_PWM_ARR     4999u            /* 1 MHz / 5000 = 200 Hz */
+#define LED_PWM_ARR     (LED_PWM_PERIOD_US - 1u)   /* 1 MHz / 5000 = 200 Hz */
 static volatile uint8_t  s_led_mode;
 static volatile uint8_t  s_led_run;
-static volatile uint8_t  s_led_duty;
-static uint8_t           s_led_div;
-static uint32_t          s_led_t_ms;
+static volatile uint32_t s_led_ccr;
+static led_pwm_t         s_led_pwm;
 
 void TIM8_UP_TIM13_IRQHandler(void)
 {
     uint32_t sr = LEDT->SR;
     LEDT->SR = ~(sr & (TIM_SR_UIF | TIM_SR_CC1IF));
     if (sr & TIM_SR_UIF) {
-        if (++s_led_div >= 8u) {                         /* vzor se prepocita kazdych 40 ms */
-            s_led_div = 0u;
-            s_led_t_ms += 40u;
-            uint8_t d = led_pattern_duty(s_led_mode, s_led_t_ms);
-            s_led_duty = d;
-            LEDT->CCR1 = (d >= 255u) ? (LED_PWM_ARR + 1u) : ((uint32_t)d * LED_PWM_ARR / 255u);   /* 255 = nikdy nevypnout */
-        }
-        if (s_led_duty) LED_1_GPIO_Port->BSRR = (uint32_t)LED_1_Pin << 16;      /* svit (aktivni LOW) */
+        uint32_t c = led_pwm_next(&s_led_pwm, s_led_mode);   /* delka pulzu [us] pro tuto periodu */
+        s_led_ccr  = c;
+        LEDT->CCR1 = c;
+        if (c) LED_1_GPIO_Port->BSRR = (uint32_t)LED_1_Pin << 16;      /* svit (aktivni LOW) */
     }
-    if ((sr & TIM_SR_CC1IF) && s_led_duty < 255u) LED_1_GPIO_Port->BSRR = LED_1_Pin;   /* zhasni */
+    if ((sr & TIM_SR_CC1IF) && s_led_ccr < LED_PWM_PERIOD_US) LED_1_GPIO_Port->BSRR = LED_1_Pin;   /* zhasni */
 }
 
 void led_status_set(uint8_t mode)
