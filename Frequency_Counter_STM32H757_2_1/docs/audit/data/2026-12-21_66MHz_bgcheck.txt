@@ -1,0 +1,4 @@
+===== > bgcheck
+bgcheck
+bgcheck: bg_cache @C08403E0, 750 kB, 120 blok(u) po 6400 B
+  po 1 s BEZE ZMENY -> bg_cache drzi, problikavani hledej jinde

@@ -19,6 +19,8 @@ Zbytek podteceni vznika jen behem tezkych prikazu (`membench`, `sdram full`, `sd
 streamuji SDRAM naplno. V beznem provozu je 0. Rozhodnuti 2026-12-21: `help` na ne upozornuje (v1.5.20), ustupovani po blocich
 se nedela (odhad: prikaz 2-3x pomalejsi, bez zaruky odstraneni, neodzkouseno).
 
+**Krok 4a (66,7 MHz) PROVEDEN 2026-12-21 (v1.5.21): `ltdc_bisect` VADY 0, membench 54 -> 0, screenshot sd 19 -> 0. Rozbor, tabulky a postup pro 100 MHz: `docs/audit/2026-12-21_sdram-takt.md` (STATUS #441).**
+
 ## Vychozi stav pred krokem 4 (SDCLK 50 MHz, v1.5.20, zmereno 2026-12-21)
 
 | Mereni | Hodnota |

@@ -1,0 +1,85 @@
+===== > status
+status
+RUNNING gpsdo-ui v1.5.21 HW 2.1  uptime 96s
+Reset: NRST pin
+  RSR=0x00460000
+Heap: free 19312 B, min-ever 19312 B   CPU 21%
+CM4: alive (IPC heartbeat), stall x0
+  CM4 uptime 96 s (z jejiho HAL_GetTick) proti CM7 96 s
+  ETH(CM4): init OK, PHY ID 0x0007C131 (LAN8742A)
+  SCPI(CM4): selftest PASS
+  HTTP(CM4): selftest PASS
+  NET: UP 100 Mbit full, IP 10.0.0.107
+  TX(CM4): odeslano 33, zahozeno 0
+  MAC RX: dobrych unicast 26, chyb CRC 0, zarovnani 0
+  PHY: chybnych symbolu 4 | BMCR 0x3100 BMSR 0x782D SCSR 0x1058 (100 FD) MCSR 0x0002 | rezim auto
+  ETH DIAG: vypadku linky 0 (posledni pred -1 s), chybnych symbolu celkem 0, ping brany 9/9 rtt 2 ms, kabel CBLN 4
+  ETH DIAG2: energon 1, ANER 0x0D (paralelni detekce chyba 0), strap PHYAD 0 MODE 7
+  ETH MAC: fifo 0, ostatni 0 (runt 0 jabber 0 delka 0 wdog 0 rxerr 0 txunder 0), pauzy 0
+  stack default free 1672 B
+  stack Uart    free 5820 B
+  stack I2C4    free 916 B
+  stack Ui      free 5376 B
+  stack Fpga    free 1284 B
+VAROVANI: prio 7  TEPLOTA NEUSTALENA  - OCXO se zahr¡v , presnost sn¡zena  (celkem 1)
+UI: encoder delic=4 | fokus tlacitek max 9/24
+UI: navigace (ZPET) max 0/6
+ADEV rekonstrukce: hotova, vlozeno 67 z 15005 zaznamu
+REFERENCE: bez vypadku od vynulovani (sticky 247 = 0)
+REFERENCE: auto re-init Si5356 zadny (zamceno od startu)
+DAC OCXO: AD5693R 0x4C, ctrl OK | kod 24965 = 1905 mV | readback 24965 (pred 2 s)
+DAC OCXO: zapisu 1200, chyb I2C 0, readback nesedi 0 (kontrol za behu 2) | pin VC (AIN0) 1922 mV
+DAC OCXO: Vc prumer 10 s 1922.906 mV (n 20)
+DAC OCXO: dither 100 Hz (DacTask 5 ms) | kroky bez mutexu 0, vynechano po chybe 0
+DAC OCXO: obnova po startu: DAC uz drzel kod (reset jen STM32), ponechan | ulozeny kod 24966 = 1905 mV
+GPSDO: FLL | 63 s | y +0.508 ppb | faze +0 ns | TIE +0 ns | kod 24964.99 | K 3.85e-11 | tau 1000 s
+GPSDO: 1PPS prijato 64, odmitnuto 0, diry 0, roztrzena cteni 0 | FLL okno 64 s | sawtooth bez dat TIM-TP (rozptyl ns2: bez 0 / +q 0 / -q 0, rozhodnuti 0)
+GPSDO: kvalita GNSS OK | fix 3D, druzic 9, HDOP 0.9 | meze: 3D, druzic >= 5, HDOP <= 2.5 (navrat 6 / 2.0 po 30 s) | poklesu 0
+GPSDO: nejistota reference 0.512 ppb (zmereno) | ADEV faze -- | sklon faze -- | drift kodu -- | prochazka kodu -- | pred vstupem do stavu --
+GPSDO: 1PPS prvni videna hrana: PSEQ 121, 29094.045 ms od startu FPGA, dalsi za 999.999 ms
+GPSDO: start FPGA (PSEQ 1->2): interval nezmeren (STM nevidelo PSEQ 1 a 2 za sebou) -> bez vlivu na smycku
+GPSDO: tau min. -- (malo dat: 0 bodu LOCK po 10 s od zamceni/zmeny tau, potreba 180 = 30 min)
+DISPLEJ: bring-up OK
+DSI: HW 2.1, regulator ZAP (REGEN=1, RRS=1, PLL zamek 1)
+LTDC: podteceni FIFO 0 / 1039 flipu = 0 na 1000  (v poradku)
+  U3 zapisy mimo DMA2D: odlozeno 1891, vynuceno pri plne fronte 0
+DMA2D: chyb 0, timeout 0 | flip timeout 0 | max cekani 200.775 ms (mez 500)  (v poradku)
+DIGITS: podle signalu
+DMA2D: pomala vetev cekani (yield) 3308 x
+FONTY: preskocenych glyfu 0  (v poradku)
+FORMAT: omezenych desetin 0  (v poradku)
+ULOZISTE: syscfg OK | calib OK | sestavy OK | flightrec OK | errlog OK
+SEQ FPGA: diry 1 (zmeskano 5 mereni), preruseni 5 (13 oken: posun mrizky, gen, ...), resync 0  <== FpgaTask nestihal
+NAPAJENI/HODINY: OK SYSCLK 480 MHz HCLK 240 MHz WRHIGHFREQ=3
+SDRAM: U2 32 MB @C0000000 OK | U3 (SDNE1) osazen, 32 MB @D0000000 | segmenty 8104/524288, GPSDO 1 s 64/262144, RAW 0
+USB-C: ZARIZENI (protistrana = host/zdroj), CC2, Rp vychozi USB | VBUS EN 0, VBUSOK 1, /FLT 0 | pripojeni 1, odpojeni 0, nadproud 0 | rezim JEN ZARIZENI
+KONZOLE: host pritomen (DTR 1), zahozeno nejstarsich 0 B
+GPS UART: fronta zahozeno 0 B | ORE 1 FE 0 NE 0
+VBAT nabijeni: VYP (VBE=0) | mustek jen pri prevodu, perioda 600 s | korekce na baterii -28 mV
+VREFBUF: CSR=0x09 VRR ok | pri startu ok, opakovanych zapnuti 0 | VREF+ mimo 2400-2600 mV: 0 x
+WATCHDOG: PR=4 RLR=2000 -> 4002 ms | pipak ok
+GPIO HLIDAC: 0 oprav (hlida 10 pinu na GPIOA/B/C/G)
+ITCM KANAREK: 0 zapisu pres nulovy ukazatel (hlida 64 kB od adresy 0, 1x/s)
+SIT SLUZBY: telnet VYP, NTP ZAP (0/0), influx VYP (0/0), syslog VYP (0), mqtt VYP | `net` = podrobnosti
+I2C4: SCL=1 SDA=1 idle | TMP117 0x48 err 0 (v rade 0)
+  EXPERIMENT: recovery nesaha na ATTINY (bez HW resetu TP); jas funguje
+FPGA: link OK, CRC err 0
+  FPGA FW:0x050D CAPS:0x7E32 CLK:0x03 REGR:neni (`regr` = detail)
+  FPGA BUILD: 2026-10-24 13:58:50 UTC git 0000000
+  FPGA REFERENCE: OCXO | externi vstup: bez hran (`ref` = detail)
+  FPGA HODINY 100M: OK, vypadku 4  <== hodiny FPGA vypadly nebo zmenily kmitocet (reset STM / Si5356?)
+  FPGA SAMOKONTROLA: zamitnuto oken: citani 0, hodiny 0, delka okna 0 | posledni rozdil 0
+  TDC: cal A:1 B:1 busy:0 fail:0 | retez kratky A:0 B:0 | okno 250000 us (`tdc` = detail)
+  TDC: teplot. rekal 0x (cal pri 37.7 C) | po ustaleni hodin 1x | spike-reject 0 oken (obri bin)
+  TDC REZERVA: koncovy bin A 25.4 ps OK | B 22.4 ps OK | rezerva A 0 B 0 tapu z 268, za koncem A 2664 B 2357 ud. (cal #2)
+  TDC KALIBRACE (STM): OK | behu 4, selhani 0, opakovani zapisu 0 | posledni 25 ms, 512 adres/kanal | zdroj A RO, B RO
+  TDC HISTOGRAM: spatny soucet 0, z toho novy sber 0
+  KOREKCE FAZE (#369): vyp | A bez tabulky | B bez tabulky (`fpga lin cal`)
+  ZAZNEJ S REFERENCI (#406, pasmo 0.15-8.0 Hz): | A 10000000.000 Hz: 0.000 Hz od 1 x 10 MHz | B bez mereni
+  TDC SUM ZNACKY: A -- (koherentni signal, segmentu 0) | B -- (koherentni signal, segmentu 0) | pouzito konstanta 105 ps
+  CITANI HRAN: okno s hranou navic 0, s chybejici 0 (nezobrazeno, mimo statistiku)
+  FPGA DIAG: koherence 100/10 MHz OK, chybnych epoch 0 | bubliny okna P 0 S 0 | znacky pri CS P 0 S 0
+  FPGA KONTROLY E0: okno nad mezi primeho mereni 0, chyba koherence 0 (odmitnuto)
+  REGR MEZ: aktualne 50.00 ppb (adaptivni) | sum odectu 1PPS 2.90 ns (za behu)
+  FAZOVY ZAZNAM: selftest OK | usek 321 bodu, useku 6, predano 387, pouzito 387 | ADEV z faze e-15: m4 11308.0 (313) m40 1280.0 (241) m400 0.0 (0)
+DATALOG W25Q ON 15014/696960 rec seq:15900 err:0 skip:0

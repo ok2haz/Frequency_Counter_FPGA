@@ -1,0 +1,134 @@
+# SDRAM: zvyseni taktu SDCLK (50 -> 66,7 -> 100 MHz) - mereni, rozbor, postup
+
+Stav 2026-12-21. Navazuje na `2026-12-21_plan-ltdc-podteceni.md` (krok 4) a STATUS #435, #440, #441.
+Surova data: `docs/audit/data/2026-12-21_baseline_sdram_50MHz_*` (50 MHz) a `docs/audit/data/2026-12-21_66MHz_*` (66,7 MHz).
+
+## 1. Co se zmenilo (v1.5.21, commit `7131443`)
+
+| Misto | Pred | Po |
+|---|---|---|
+| PLL2R (`main.c` `PeriphCommonClock_Config`, `.ioc` `RCC.DIVR2`) | 2 -> FMC jadro 100 MHz | **1 -> 200 MHz** |
+| `SDClockPeriod` (`fmc.c`, `.ioc` `FMC.SDClockPeriod1`) | `PERIOD_2` | **`PERIOD_3`** -> SDCLK = 200/3 = **66,7 MHz** |
+| `REFRESH_COUNT_EXPECTED` (`fmc.h`) | 371 | **495** (`FMC_SDCLK_MHZ` 66, `FMC_SDCLK_KHZ` 66667; `sdrtr` pocita periodu z `FMC_SDCLK_KHZ`) |
+| Casovani radice (TMRD/TXSR/TRAS/TRC/TWR/TRP/TRCD) | 2/7/4/7/3/2/2 | **beze zmeny** (viz kap. 4) |
+
+PLL2R napaji jen FMC: SPI2 jede z PLL2P (200 MHz), ADC a LTDC z PLL3 - zmena je neovlivnila. `.ioc` je srovnany s kodem
+(`RCC.DIVR2=1`, `RCC.DIVR2Freq_Value`/`RCC.FMCFreq_Value` 200000000, `FMC.SDClockPeriod1`), takze "Generate Code" zmenu neprepise.
+Zaloha puvodniho `.ioc` neni v repu (je v gitu: `git show 5ea7417:Frequency_Counter_STM32H757_2_1/H757_21.ioc`).
+⚠️ Neoverene v samotnem CubeMX (otevreni a regenerace): `.ioc` jsem upravil rucne podle klicu, ktere CubeMX pro tyto veci pouziva.
+Po otevreni `.ioc` v CubeMX zkontrolovat v zalozce Clock, ze PLL2R = 1 (200 MHz) a FMC = 200 MHz, a pred "Generate Code" udelat `git diff`.
+
+## 2. Namerene (pred -> po)
+
+| Mereni | 50 MHz (v1.5.20) | 66,7 MHz (v1.5.21) |
+|---|---|---|
+| `membench` SDRAM zapis | 36 691 kB/s | 80 678 kB/s (dalsi behy 80 365 / 74 257) |
+| `membench` SDRAM cteni | 23 470 kB/s | 53 673 kB/s (dalsi behy 47 417 / 47 796) |
+| retence po 1 s / chybne bity | 0 / 0 | 0 / 0 |
+| `sdram full` U2 (12 MB, 4 vzory) | PASS, 0 chyb | PASS, 0 chyb (rpipe 0, 1 i 2) |
+| `sdram banks` U3 (4 banky) | 0 chyb | 0 chyb |
+| `bgcheck` | BEZE ZMENY | BEZE ZMENY |
+| **podteceni LTDC `membench` (40 s)** | **54 (117,6 / 1000 flipu)** | **0** |
+| **podteceni LTDC `screenshot sd` (40 s)** | **19 (32,7 / 1000)** | **0** |
+| podteceni LTDC ostatni faze (klid, tap, bgcheck, scanner, sd test) | 0 | 0 |
+| verdikt `ltdc_bisect` | VADY: 2 (membench, screenshot sd) | **VADY: 0** |
+
+Mezi behy `membench` je rozptyl asi 10 % (zapis 74-81 MB/s) - `membench` bezi souhlasne s LTDC a dalsi zatezi, jeden beh neni presne cislo.
+Pozn.: `sdram full` mel i na 50 MHz po v1.5.12 +0 podteceni, ale `ltdc_bisect` je pri 50 MHz s `membench` a `screenshot sd` videl.
+Teplota a stabilita po delsim behu: sledovat `data/teplota_mcu.csv` (nasazeni chladice je zvlast, STATUS #439).
+
+### Okno vzorkovani cteni (`rpipe`) pri 66,7 MHz
+`rpipe 0`, `1` (vychozi) i `2` (takty HCLK zpozdeni vzorkovani cteni): vsechny tri `membench` + `sdram full` + `sdram banks` **bez chyby**.
+Tj. cteci cesta ma pri 66,7 MHz sirokou rezervu (3 ze 3 nastaveni projdou). Toto je mereny **ukazatel rezervy**: kdyz pri dalsim zvyseni
+projde jen jedno nastaveni, rezerva je nulova; kdyz zadne, takt je vyssi nez deska snese.
+(`rpipe` se nastavuje za behu a po testu se vraci na 1.)
+
+## 3. Overeni domnenky "rychlost narostla, protoze se zrychlilo FMC jadro" - VYSLEDEK: NEPOTVRZENO, jen castecne
+
+Puvodni domnenka: nacitani 2,2-2,3x rychlejsi nez cekanych +33 % vznikla tim, ze FMC jadro (kernel) jede na 200 MHz misto 100 MHz.
+**Rozbor:** zmerene zrychleni je 2,19x (zapis) a 2,29x (cteni). Kdyby rychlost urcoval jen kernel, mohlo by byt nejvyse 2,0x.
+Kdyby rychlost urcoval jen SDCLK (puvodne 50 -> 66,7), bylo by 1,33x. Zmereno je vic nez obe cisla, tedy **ani jedno vysvetleni
+samo nestaci** a musi se uplatnit dalsi vliv. Znamy dalsi vliv: LTDC bere z teze SDRAM pevnych ~44 MB/s a CPU dostane zbytek
+(`spicka - 44`): pri 100 MB/s spicce zbyva ~56, pri 133 MB/s ~89 MB/s (pomer 1,6x) a nelinearita pri soubehu muze zrychleni dale zvysit.
+Merenou hodnotou ale nelze oddelit jednotlive prispevky, protoze se zmenily dve veci naraz (kernel a SDCLK) a LTDC je zapnute.
+
+**Co by to rozhodlo (a bude k dispozici pri kroku 100 MHz):** zadny dalsi stupen nema jiny kernel, takze dalsi krok
+(kernel 200 MHz zustava, SDCLK 66,7 -> 100) je presne ten pokus, ktery oddeli vlivy:
+- Kdyz se CPU propustnost (`membench`) pri 100 MHz zvysi ~1,5x, urcuje ji SDCLK (+ rezerva po odecteni LTDC).
+- Kdyz zustane skoro stejna (~80 MB/s), urcuje ji kernel/latence radice a vyssi SDCLK zlepsi jen proudovy tok (LTDC, DMA), ne CPU.
+Pro LTDC je podstatny proudovy tok (cteni radku po burstech), ne CPU `membench` - proto se vedle `membench` sleduje **podteceni LTDC**.
+
+## 4. Casovani cipu (z datasheetu Micron MT48LC16M16A2, Table 19 a 20, rev. M 1/09)
+
+Osazeny cip je `MT48LC16M16A2TG` (`A2` = `tWR` = "2 CLK"). Trida rychlosti (-6A, -7E, -75) z oznaceni na desce neni znama;
+pocita se s **nejpomalejsi (-75)**, ktera ma vetsi minima, takze plati pro vsechny tri.
+
+| Parametr | -6A | -7E | **-75 (pouzito)** |
+|---|---|---|---|
+| tCK (CL3) min | 6 ns | 7 ns | 7,5 ns (133 MHz) |
+| tAC(3) max | 5,4 ns | 5,4 ns | 5,4 ns |
+| tOH (zatizeny vystup) min | 3 ns | 3 ns | 3 ns |
+| tRAS min | 42 | 37 | **44** |
+| tRC min (= tRFC) | 60 | 60 / 66 | **66** |
+| tRCD min | 18 | 15 | **20** |
+| tRP min | 18 | 15 | **20** |
+| tXSR min | 67 | 67 | **75** |
+| tWR | 12 ns nebo 1 CLK + 6 ns | 14 ns / 1 CLK + 7 ns | 15 ns / 1 CLK + 7,5 ns; **varianta `A2`: 2 CLK** |
+| tMRD | 2 CLK | 2 CLK | 2 CLK |
+| tREF (8192 radku) | 64 ms | 64 ms | 64 ms |
+| tDS / tDH (vstup) | 1,5 / 0,8 | 1,5 / 0,8 | 1,5 / 0,8 |
+
+### Potrebne takty FMC (zaokrouhleno nahoru) a co je nastaveno
+
+| Parametr FMC | 50 MHz (20 ns) | **66,7 MHz (15 ns)** | **100 MHz (10 ns)** | 133 MHz (7,5 ns) | Nastaveno dnes |
+|---|---|---|---|---|---|
+| TMRD (tMRD) | 2 | 2 | 2 | 2 | 2 |
+| TXSR (tXSR 75 ns) | 4 | 5 | **8** | 10 | 7 |
+| TRAS (tRAS 44 ns) | 3 | 3 | 5 | 6 | 4 |
+| TRC (tRC 66 ns) | 4 | 5 | 7 | 9 | 7 |
+| TRP (tRP 20 ns) | 1 | 2 | 2 | 3 | 2 |
+| TRCD (tRCD 20 ns) | 1 | 2 | 2 | 3 | 2 |
+| TWR (FMC: >= TRAS - TRCD; cip 2 CLK) | 2 | 2 | **3** | 3 | 3 |
+| REFRESH (64 ms, -20) | 371 | **495** | **761** | ~1 020 | 495 |
+
+**Dusledek:** pri 66,7 MHz nastavene hodnoty vsechna minima splnuji (zadna zmena). **Pri 100 MHz je nutne zvysit TXSR ze 7 na 8**
+(7 x 10 ns = 70 ns < 75 ns) a TRAS na 5, TRC zustava 7, TRP a TRCD 2 jsou presne na minimu (20 ns, nulova rezerva), REFRESH 761.
+Predchozi plan (TRC 6, TXSR 7) byl pro tridu -75 spatne a opraven.
+
+### Okno platnych dat pri cteni (z datasheetu cipu, bez desky a bez vstupu STM32)
+Data jsou platna od `tAC(max)` = 5,4 ns po hrane SDCLK az do `tOH` = 3 ns po dalsi hrane, tj. sirka okna = T - 2,4 ns:
+
+| SDCLK | perioda | okno cipu |
+|---|---|---|
+| 50 MHz | 20 ns | 17,6 ns |
+| 66,7 MHz | 15 ns | 12,6 ns |
+| 100 MHz | 10 ns | **7,6 ns** |
+| 133 MHz | 7,5 ns | 5,1 ns |
+
+Od toho se na kazde strane odecita setup/hold vstupu STM32 (FMC) a zpozdeni desky (hodiny ven a data zpet, dvoji nabijeni zatizeni
+dvema cipy U2+U3 na sdilene sbernici). Tyto hodnoty z datasheetu STM32H757 (tabulky "SDRAM read timings" kapitoly FMC) ZATIM NEMAM -
+pred krokem 100 MHz je dohledat a dosadit, jinak je okno jen horni mez.
+
+## 5. Postup pro dalsi zvyseni taktu (nejprve 100 MHz, pripadne dal)
+
+0. **Predpoklady:** dohledat v datasheetu STM32H757 (DS12294) max. SDCLK FMC pro VOS0 a read timing (setup/hold, zpozdeni), spocitat okno a
+   rezervu; tridu rychlosti cipu zjistit z potisku (rozhodne o dalsim zvysovani nad 100 MHz; -6A snese az 167 MHz, -75 133 MHz).
+1. **Zmena (a vse najednou, aby se nerozjel `.ioc`):** `SDClockPeriod` (kernel 200 MHz: 3 = 66,7 MHz, 2 = 100 MHz), casovani z tabulky vyse,
+   `REFRESH_COUNT_EXPECTED`, `FMC_SDCLK_MHZ`, `FMC_SDCLK_KHZ`; `.ioc` v tomtez kroku. `REFRESH_COUNT_SPEC_MAX` v `fmc.h` hlida `_Static_assert`
+   proti zapomenuti refreshe pri zvyseni (pri SNIZENI taktu build spadne).
+2. **Studeny start:** po flashi POWER-CYKLUS (ne jen reset) - SDRAM nabiha s nahodnym obsahem, FMC inicializace jde po zapnuti napajeni.
+3. **Sada mereni (kazde zopakovat 3x):** `membench`, `sdram full`, `sdram banks`, `bgcheck`; a **okno `rpipe`**: `rpipe 0`, `2`, `1` s `membench`
+   a `sdram full` (zaznam: kolik ze 3 nastaveni projde). Pro jisteni: `sdrtr` ma ukazat novou hodnotu refreshe.
+4. **LTDC:** `ltdc_bisect` se stejnou sadou fazi (`--only klid,membench,bgcheck,sd test,screenshot sd,http4,tap 3 (cyklus),scanner (I2C4)`, 40 s).
+5. **Delka:** hodinovy `stress21 --no-heavy` a pul hodiny s tezkymi prikazy (`--web-threads 2 --sse-threads 1 --log-threads 1`), vse po power-cyklu.
+6. **Teplota:** porovnat `data/teplota_mcu.csv` (rozdil `temp_mcu_c - temp_board_c`) pred/po; vyssi takt zvysuje prikon FMC/SDRAM.
+7. **Zastavit a vratit predchozi takt, kdyz:** `membench`/`sdram full`/`bgcheck` maji i jen jednu chybu; z `rpipe 0/1/2` projde jen jedno nastaveni
+   (nulova rezerva); `LTDC podteceni` se zhorsi; po studenem startu nenabehne displej nebo U3; `status` ukaze `FMC init` kroky != 0.
+8. **Zapsat** do tabulky nize (jeden radek na krok) a do STATUS; casovani a okno z kap. 4 doplnit o namerene.
+
+### Tabulka behu (doplnovat)
+| SDCLK | kernel | datum | verze | `membench` zapis/cteni [kB/s] | chyby | `rpipe` 0/1/2 | podteceni `ltdc_bisect` (membench / screenshot sd) | poznamka |
+|---|---|---|---|---|---|---|---|---|
+| 50 MHz | 100 MHz | 2026-12-21 | v1.5.20 | 36 691 / 23 470 | 0 | (neprohnano) | 54 / 19 | vychozi |
+| 66,7 MHz | 200 MHz | 2026-12-21 | v1.5.21 | 80 678 / 53 673 | 0 | 3 ze 3 | 0 / 0 | po flashi (reset), studeny start ceka |
+| 100 MHz | 200 MHz | - | - | - | - | - | - | zatim neprovedeno, vyzaduje souhlas a power-cyklus |
