@@ -3,7 +3,8 @@
 
 Nepouziva COM port, takze bezi soubezne s UART testy. Jedna radka za --period s (vychozi 60):
 cas,uptime_s,temp_mcu_c,temp_ocxo_c,temp_board_c,temp_fpga_c. Soubor se pripisuje (append), hlavicka se zapise jen do noveho.
-Ucel: teplota jadra MCU bez chladice (2026-12-21); po nasazeni chladice porovnat. Poznamku o zmene (napr. "chladic nasazen") pridat
+Sloupec temp_board_c = TMP117 0x48 na desce STM (okolni teplota u MCU, presny senzor 0,0078 C/LSB): rozdil temp_mcu_c - temp_board_c
+vyradi zmeny okolni teploty a je hlavni ukazatel ucinku chladice. Ucel: teplota jadra MCU bez chladice (2026-12-21); po nasazeni chladice porovnat. Poznamku o zmene (napr. "chladic nasazen") pridat
 parametrem --note, zapise se jako radek s textem ve sloupci note.
 
 Pouziti: python -I tools/templog.py [--ip 10.0.0.107] [--period 60] [--out data/teplota_mcu.csv] [--note "text"]
