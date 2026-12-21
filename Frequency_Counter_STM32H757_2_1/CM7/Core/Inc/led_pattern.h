@@ -35,14 +35,13 @@ typedef struct {
     uint8_t  div;        /* delic: vzor se prepocita kazdych 8 period = 40 ms */
     uint32_t t_ms;       /* cas vzoru */
     uint32_t target_q8;  /* cilova delka pulzu [us] * 256 */
-    uint32_t acc_q8;     /* akumulator pro slabe jasy */
 } led_pwm_t;
 
 /* Vrati delku pulzu pro dalsi periodu v us (0 = zadny pulz, LED_PWM_PERIOD_US = trvale svit).
- * 🔴 Pod `LED_PWM_MIN_US` se pulz NEZKRACUJE (v jitteru preruseni by se jas chaoticky menil a LED by u nejnizsiho
- * jasu "problikavala"), ale vysila se jen v ulomku period (akumulator, hustotni modulace) — prumerny jas je spravny,
- * kazdy pulz ma stabilni delku. Gama je pocitana v 16 bitech, takze u dna nevznikaji velke skoky (drive 8 bitu: 0 -> 1
- * z 255 = viditelny skok uprostred dychani). */
+ * 🔴 Dychani (OK) NIKDY nekleso pod `LED_PWM_MIN_US` (slaby zbytkovy svit ~0,6 %), misto aby se vypnulo. Duvod: pulz kratsi nez
+ * ~30 us se v jitteru preruseni chaoticky meni, a vypinat/zapinat LED na dne (ani skokem, ani hustotni modulaci pulzu
+ * v ulomku period — ta davala viditelne blikani ~6 Hz) se u nejnizsiho jasu projevi jako problikavani. Varovani/chyba
+ * (blikani) potrebuji skutecne nuly a plny svit, ty se nemeni. Gama je ve 16 bitech, takze nahoru od dna jsou kroky jemne. */
 static inline uint32_t led_pwm_next(led_pwm_t *s, uint8_t mode)
 {
     if (++s->div >= 8u) {
@@ -50,11 +49,10 @@ static inline uint32_t led_pwm_next(led_pwm_t *s, uint8_t mode)
         s->t_ms += 40u;
         s->target_q8 = ((uint32_t)led_pattern_duty16(mode, s->t_ms) * LED_PWM_PERIOD_US) >> 8;
     }
-    if (s->target_q8 >= (LED_PWM_PERIOD_US - 10u) * 256u) { s->acc_q8 = 0u; return LED_PWM_PERIOD_US; }
-    if (s->target_q8 >= LED_PWM_MIN_US * 256u)            { s->acc_q8 = 0u; return s->target_q8 >> 8; }
-    s->acc_q8 += s->target_q8;
-    if (s->acc_q8 >= LED_PWM_MIN_US * 256u) { s->acc_q8 -= LED_PWM_MIN_US * 256u; return LED_PWM_MIN_US; }
-    return 0u;
+    if (s->target_q8 >= (LED_PWM_PERIOD_US - 10u) * 256u) return LED_PWM_PERIOD_US;
+    uint32_t us = s->target_q8 >> 8;
+    if (mode == LED_MODE_OK && us < LED_PWM_MIN_US) us = LED_PWM_MIN_US;
+    return us;
 }
 
 #endif /* LED_PATTERN_H */
