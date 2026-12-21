@@ -8582,9 +8582,9 @@ static void ns_draw_full(void)
     for (unsigned i = 0; i < NS_N; i++) ns_row_draw(i);
     ns_ctl_draw();
     const char *h1, *h2 = "Změny se ukládají samy a CM4 je přebírá do ~0,5 s. Podrobnosti: UART `net`.";
-    if (s_ns_sel == NS_MQTT)        h1 = "MQTT: jméno a heslo brokeru zadej přes UART: net mqtt user <jméno>, net mqtt pass <heslo>.";
-    else if (s_ns_sel == NS_TELNET) h1 = "Telnet vyžaduje povolené ovládání (Síť > PŘÍSTUP); nešifrovaný, bez hesla pustí kohokoli v síti.";
-    else                            h1 = "Klepnutím na název služby se rozbalí její nastavení, ZAPNOUT / VYPNOUT ji spustí.";
+    if (s_ns_sel == NS_MQTT)        h1 = "MQTT: jméno a heslo zadej přes UART (net mqtt user / net mqtt pass).";
+    else if (s_ns_sel == NS_TELNET) h1 = "Telnet je nešifrovaný a vyžaduje povolené ovládání (Síť > PŘÍSTUP).";
+    else                            h1 = "Klepnutím na název se rozbalí nastavení, ZAPNOUT / VYPNOUT službu spustí.";
     prim_draw_text((prim_point_t){18, 436}, h1, &ui_font_sans_16, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
     prim_draw_text((prim_point_t){18, 458}, h2, &ui_font_sans_16, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
 }
