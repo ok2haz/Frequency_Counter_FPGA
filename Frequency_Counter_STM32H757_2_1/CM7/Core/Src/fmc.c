@@ -29,9 +29,10 @@
  * misto 64 ms — tedy 4,7x pomaleji, nez SDRAM snese.
  *
  * Prepocet pro TUHLE desku:
- *   PLL2 VCO 200 MHz / R=2 -> FMC kernel 100 MHz, SDClockPeriod_2 -> SDCLK 50 MHz.
+ *   PLL2 VCO 200 MHz / R=1 -> FMC kernel 200 MHz, SDClockPeriod_3 -> SDCLK 66,7 MHz (od v1.5.21, STATUS #441; dřive R=2, perioda 2 = 50 MHz).
+ *   Casovani (cykly) je navrzene pro 50 MHz a je 2x volnejsi nez minimum cipu; pri 66,7 MHz (15 ns) porad splnuje minima i nejpomalejsi tridy -75.
  *   REFRESH_COUNT = tREF * SDCLK / pocet_radku - 20
- *                 = 64e-3 * 50e6 / 8192 - 20 = 371   (RowBitsNumber = 13 -> 8192 radku)
+ *                 = 64e-3 * 66e6 / 8192 - 20 = 495   (RowBitsNumber = 13 -> 8192 radku; pocita se s 66 MHz, skutecne 66,7)
  *
  * ⚠️ PROC SE TO NEPOZNALO DRIV: framebuffery se prepisuji kazdy snimek a LTDC je
  * navic porad cte (cteni radku ho zaroven obnovi), takze displej „fungoval".
@@ -300,7 +301,7 @@ void MX_FMC_Init(void)
   hsdram1.Init.InternalBankNumber = FMC_SDRAM_INTERN_BANKS_NUM_4;
   hsdram1.Init.CASLatency = FMC_SDRAM_CAS_LATENCY_3;
   hsdram1.Init.WriteProtection = FMC_SDRAM_WRITE_PROTECTION_DISABLE;
-  hsdram1.Init.SDClockPeriod = FMC_SDRAM_CLOCK_PERIOD_2;
+  hsdram1.Init.SDClockPeriod = FMC_SDRAM_CLOCK_PERIOD_3;
   hsdram1.Init.ReadBurst = FMC_SDRAM_RBURST_ENABLE;
   hsdram1.Init.ReadPipeDelay = FMC_SDRAM_RPIPE_DELAY_1;
   /* SdramTiming */

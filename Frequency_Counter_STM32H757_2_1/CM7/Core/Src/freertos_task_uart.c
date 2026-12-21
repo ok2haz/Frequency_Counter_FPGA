@@ -4389,9 +4389,9 @@ void UartTask_run(void *argument)
 			   *
 			   * Vyssi cislo = RIDSI obnova (delsi perioda), nizsi = CASTEJSI.
 			   *   perioda_matice = (n + 20) * 8192 / SDCLK   [s]
-			   * Pri SDCLK 50 MHz: n=371 -> 64 ms (spec maximum), n=175 -> 32 ms (2x rezerva).
+			   * Pri SDCLK 50 MHz: n=371 -> 64 ms (spec maximum), n=175 -> 32 ms (2x rezerva); pri 66,7 MHz (od v1.5.21): n=495 -> ~63 ms.
 			   * ⚠️ Obnovovat se smi vzdy CASTEJI, nikdy rideji — snizovani `n` je bezpecne
-			   * z principu, zvysovani nad 371 uz je mimo spec.
+			   * z principu, zvysovani nad `REFRESH_COUNT_SPEC_MAX` (fmc.h) uz je mimo spec.
 			   * ⚠️ Nepersistuje se: po resetu plati `REFRESH_COUNT_EXPECTED` z `fmc.h`. */
 			  else if (strncmp(RxBuffer, "sdrtr", 5) == 0) {
 			  	const char *p = RxBuffer + 5;
@@ -4409,15 +4409,15 @@ void UartTask_run(void *argument)
 			  			uint32_t rd = (FMC_Bank5_6_R->SDRTR >> 1) & 0x1FFFu;
 			  			printf("sdrtr: %lu -> potvrzeno %lu  (perioda matice ~%lu ms)\r\n",
 			  			       (unsigned long)v, (unsigned long)rd,
-			  			       (unsigned long)(((rd + 20u) * 8192u) / 50000u));
-			  			if (rd > 371u)
-			  				printf("  ⚠️ nad 371 = perioda > 64 ms = MIMO SPEC, bunky se rozpadnou\r\n");
+			  			       (unsigned long)(((rd + 20u) * 8192u) / FMC_SDCLK_KHZ));
+			  			if (rd > REFRESH_COUNT_SPEC_MAX + 1u)
+			  				printf("  ⚠️ nad mez (REFRESH_COUNT_SPEC_MAX) = perioda > 64 ms = MIMO SPEC, bunky se rozpadnou\r\n");
 			  			printf("  over: `bgcheck` (BEZE ZMENY) a `status` -> LTDC podteceni FIFO\r\n");
 			  		}
 			  	} else {
 			  		uint32_t rd = (FMC_Bank5_6_R->SDRTR >> 1) & 0x1FFFu;
 			  		printf("sdrtr: %lu (perioda matice ~%lu ms), ve zdrojaku %u\r\n",
-			  		       (unsigned long)rd, (unsigned long)(((rd + 20u) * 8192u) / 50000u),
+			  		       (unsigned long)rd, (unsigned long)(((rd + 20u) * 8192u) / FMC_SDCLK_KHZ),
 			  		       (unsigned)REFRESH_COUNT_EXPECTED);
 			  		printf("  pouziti: sdrtr <41..8191>, nizsi = CASTEJSI obnova\r\n");
 			  	}
@@ -5219,7 +5219,7 @@ void UartTask_run(void *argument)
 					  	 * jako cerny/problikavajici displej — framebuffery lezi v SDRAM a jejich
 					  	 * obsah vyhasina. Bez tohohle radku se nedalo odlisit „konstanta ve
 					  	 * zdrojaku je spatne" od „spravna konstanta se do HW nedostala".
-					  	 * Spravne pro SDCLK 50 MHz a 8192 radku: 64e-3*50e6/8192 - 20 = 371.
+					  	 * Pro SDCLK 66 MHz a 8192 radku: 64e-3*66e6/8192 - 20 = 495 (371 pri 50 MHz).
 					  	 * ⚠️ Pri zmene SDCLK se to MUSI prepocitat (pri 100 MHz vychazi 761). */
 					  	{ /* 🔴 Crash CM4: dosud se ztratil UPLNE (tichy `while(1)`, IWDG2
 					  	   * vypnuty), CM7 videl jen `stall:CM4`. Od v14 chodi pres IPC. */

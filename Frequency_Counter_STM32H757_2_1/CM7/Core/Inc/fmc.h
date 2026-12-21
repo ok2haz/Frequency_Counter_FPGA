@@ -66,7 +66,7 @@ void HAL_SDRAM_MspDeInit(SDRAM_HandleTypeDef* hsdram);
  * by to vyrazne zlepsil. Nezlepsil -> obnova to NENI a hleda se ve CTECI CESTE
  * (viz `ReadPipeDelay` ve fmc.c). Vraceno na spec hodnotu, at castejsi obnova
  * zbytecne nebere pasmo LTDC, ktere podteka. */
-#define REFRESH_COUNT_EXPECTED 371
+#define REFRESH_COUNT_EXPECTED 495   /* 371 pri SDCLK 50 MHz; 495 pri 66 MHz (v1.5.21) */
 
 /* 🔑 F-0151 (2026-09-25): hodnota vyse NENI volne cislo, ale vysledek vzorce —
  * a ted to hlida prekladac. Do teto zmeny stal ve `fmc.c` `_Static_assert`,
@@ -93,7 +93,8 @@ void HAL_SDRAM_MspDeInit(SDRAM_HandleTypeDef* hsdram);
  * `_Static_assert` nedosahne a kde by regen upravu smazal. Kdyz tam nekdo sahne,
  * MUSI to prenest sem — jinak assert nize projde, ale bude pocitat s jinou
  * geometrii, nez jakou ma radic (L-0018). */
-#define FMC_SDCLK_MHZ           50u     /* PLL2R 100 MHz / SDClockPeriod_2, viz fmc.c:212 */
+#define FMC_SDCLK_MHZ           66u     /* PLL2R 200 MHz / SDClockPeriod_3 = 66,7 MHz (zaokrouhleno dolu), viz fmc.c */
+#define FMC_SDCLK_KHZ         66667u    /* skutecny SDCLK [kHz] = 200 MHz / 3; pro vypis periody obnovy (`sdrtr`) */
 #define SDRAM_ROWS            8192u     /* RowBitsNumber = 13 -> 2^13 radku, viz fmc.c:207 */
 #define SDRAM_TREF_US        64000u     /* tREF cele matice, MT48LC16M16A2 do 85 C */
 #define REFRESH_COUNT_SPEC_MAX \
