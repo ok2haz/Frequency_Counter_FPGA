@@ -42,7 +42,7 @@ UART_LOCK = threading.Lock()
 STOP = threading.Event()
 STATS = {k: 0 for k in ("uart_cmds", "uart_err", "uart_empty", "http_ok", "http_err", "http_503", "sse_lines",
                         "sse_reconn", "scpi_ok", "scpi_err", "ping_ok", "ping_lost", "sdtest", "sdtest_bad",
-                        "shot", "dlverify", "dlverify_bad", "sdtest_bad2", "banks", "banks_bad", "tdr", "tdr_bad", "vbat", "vbat_bad", "seglog", "seglog_bad", "sfull", "sfull_bad")}
+                        "shot", "dlverify", "dlverify_bad", "sdtest_bad2", "banks", "banks_bad", "tdr", "tdr_bad", "vbat", "vbat_bad", "seglog", "seglog_bad", "sfull", "sfull_bad", "fbd", "fbd_bad")}
 SEG = {"n": 0, "first": None, "last": None, "gaps0": None, "gaps": None}   # `seglog`: celkem zapsanych segmentu do U3, mezery
 VBAT_LAST = [None]   # posledni VBAT [mV] ze `sensors` (jen informativne do souhrnu)
 OUT = {"log": None, "raw": None}
@@ -312,6 +312,8 @@ PERIODIC = [  # (prikaz, perioda s, idle, max, klic statistiky, regex vady)
     ("sdram banks", 1800, 6000, 90000, "banks", r"chyb [1-9]|vynucene zapsalo"),
     # od v1.5.6: plny test volnych 12 MB U2 (4 vzory); FAIL nebo jakakoli chyba slov = vada
     ("sdram full", 1200, 8000, 90000, "sfull", r"FAIL|chyb [1-9]"),
+    # rozklad podteceni LTDC po fazich (kresleni | cekani | flip | COPY-FORWARD), kumulativne; nic se nevyhodnocuje, jen se loguje
+    ("fbdiff", 1800, 1500, 8000, "fbd", None),
     # kruh segmentu v3 v U3 (D1000000, 16 MB): musi nepretrzite rust (celkem) a mezery se jen hlasi
     ("seglog", 1800, 1500, 10000, "seglog", r"nedostupne"),
     # linka na ~3 s spadne; po testu musi byt UP a s IP (kontroluje i hlidac `status`)
@@ -458,7 +460,7 @@ def main():
     ap.add_argument("--port", default="COM4")
     ap.add_argument("--out", default="")
     ap.add_argument("--mon", type=int, default=30)
-    ap.add_argument("--web-threads", type=int, default=12)
+    ap.add_argument("--web-threads", type=int, default=5)
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
     if a.selftest:
