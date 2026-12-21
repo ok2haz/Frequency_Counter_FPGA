@@ -175,7 +175,7 @@ static void ipc_ext_publish(const fpga_meas_t *m, int have_meas)
     uint32_t now = osKernelGetTickCount();
     if ((uint32_t)(now - s_ms) < 1000u) return;
     s_ms = now;
-    strncpy((char *)g_ipc.ext.cm7_ver, FW_VERSION_FULL, sizeof g_ipc.ext.cm7_ver - 1u);
+    strncpy((char *)g_ipc.ext.cm7_ver, FW_VERSION_FULL, sizeof g_ipc.ext.cm7_ver);   /* FW_VERSION_FULL max. 23 znaku (+NUL se vejde); od v1.5.10 ma presne 23 */
     if (have_meas) {
         char bb[40];
         fpga_freq_format_build(m->build_time, m->build_git, bb, sizeof bb);
