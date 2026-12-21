@@ -428,8 +428,10 @@ def verdict(base, end, ta, vady, resets):
         if fl >= 500 and dl * 1000.0 / fl > 10:
             f.append("LTDC podteceni %.1f na 1000 flipu > 10" % (dl * 1000.0 / fl))
     for k, label in (("mac_fifo", "MAC RX FIFO"), ("mac_oth", "MAC jine chyby"), ("eth_drops", "vypadky linky")):
-        if end.get(k) is not None and base.get(k) is not None and end[k] > base[k]:
-            f.append("%s %s -> %s" % (label, base[k], end[k]))
+        # kazdy `net tdr` zamerne shodi linku: u vypadku se odecita jejich pocet (jinak by verdikt padal na vlastnim testu)
+        ev = (end[k] - ta.get("tdr", 0)) if (k == "eth_drops" and end.get(k) is not None) else end.get(k)
+        if ev is not None and base.get(k) is not None and ev > base[k]:
+            f.append("%s %s -> %s" % (label, base[k], ev))
     if end.get("mac_crc") is not None and base.get("mac_crc") is not None and end["mac_crc"] > base["mac_crc"] + 10:
         f.append("MAC CRC +%d" % (end["mac_crc"] - base["mac_crc"]))
     if end.get("stack_min") is not None and end["stack_min"] < 256:
