@@ -1,0 +1,12 @@
+===== > membench
+membench
+MEMBENCH: bezi, jednotky sekund...
+pamet        testovano    celkem      zapis      cteni  vysledek
+DTCM             64 kB    128 kB 1248171 kB/s 789210 kB/s  OK
+AXI SRAM         32 kB    512 kB 1069935 kB/s 498863 kB/s  OK
+SRAM1 D2         64 kB    128 kB 625012 kB/s 439246 kB/s  OK
+SDRAM           512 kB  32768 kB 36691 kB/s 23470 kB/s  OK
+      retence po 1 s: 0 chybnych bitu
+FLASH bank1     256 kB   1024 kB          - 213657 kB/s  cteni stabilni
+W25Q QSPI        32 kB  65536 kB   245 kB/s  6400 kB/s  OK
+MEMBENCH: OK (celkem 0 chybnych bitu)
