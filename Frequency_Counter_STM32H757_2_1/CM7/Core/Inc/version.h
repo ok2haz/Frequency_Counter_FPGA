@@ -409,6 +409,7 @@
 /* v1.5.3 (2026-12-20) = UART `status`: radek `ETH DIAG` (vypadky linky, chybne symboly celkem, ping brany, kabel) pro nocni test. */
 /* v1.5.4 (2026-12-20) = bargrafy VBAT (PREHLED KANALU i GRAFY): nominal 3,3 V ve 2/3 stopy, zelena od 2,7 V. */
 /* v1.5.7 (2026-12-21) = okno SIT > SLUZBY jako rozbalovaci seznam: radek pro kazdou sluzbu (NAZEV, ZAPNOUT/VYPNOUT, zivy stav), pod rozbalenou jeji menu. */
+/* v1.5.16 (2026-12-21) = LED D1 a D2 dychaji stejne rychle: cas vzoru z HAL_GetTick (ms tik), ne z poctu period casovace; stejny nejmensi pulz 100 us. */
 /* v1.5.15 (2026-12-21) = LED D2 (CM4) u dna neproblikava: obsluha casovace jako u D1 (nejdriv vypnout stary pulz, konec = CNT + delka), nejmensi pulz 100 us. UART `led hold`/`led` diagnostika D1. */
 /* v1.5.14 (2026-12-21) = LED D1/D2: vzor dychani se pocita kazdych 5 ms misto 40 ms (u dna skoky jasu), UART `led` = zpozdeni obsluhy casovace D1. */
 /* v1.5.13 (2026-12-21) = LED D1/D2: dychani nikdy nekleso pod slaby zbytkovy svit (30 us z 5 ms), konec problikavani u dna. */
@@ -421,7 +422,7 @@
 /* v1.5.5 (2026-12-20) = SIT > DIAGNOSTIKA a `status`: citace MAC (FIFO, jine chyby, pauzy), ANER, strap PHY, ENERGYON. */
 #define FW_VERSION_MAJOR 1
 #define FW_VERSION_MINOR 5
-#define FW_VERSION_PATCH 15
+#define FW_VERSION_PATCH 16
 /* retezec se ODVOZUJE z cisel (v0.39.1 hlasil "v0.39.0", protoze se zvysilo jen PATCH) */
 #define FW_VER_S_(x)     #x
 #define FW_VER_S(x)      FW_VER_S_(x)

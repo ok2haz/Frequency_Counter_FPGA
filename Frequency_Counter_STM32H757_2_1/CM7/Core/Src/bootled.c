@@ -168,7 +168,7 @@ void TIM8_UP_TIM13_IRQHandler(void)
         if (lat > 30u)   s_led_late30++;
         if (lat > 100u)  s_led_late100++;
         if (lat > 1000u) s_led_late1000++;
-        uint32_t c = led_pwm_next(&s_led_pwm, s_led_mode);   /* delka pulzu [us] pro tuto periodu */
+        uint32_t c = led_pwm_next(&s_led_pwm, s_led_mode, HAL_GetTick());   /* delka pulzu [us] pro tuto periodu */
         if (s_led_hold) c = (s_led_hold >= LED_PWM_PERIOD_US) ? LED_PWM_PERIOD_US : s_led_hold;   /* UART `led hold` */
         s_led_ccr = c;
         if (c) {

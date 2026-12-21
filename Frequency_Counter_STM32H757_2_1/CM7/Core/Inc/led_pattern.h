@@ -17,7 +17,7 @@
 
 /* Perioda PWM = 5 ms (casovac 1 MHz, ARR 4999), `CCR1` = delka pulzu v us (0..5000; 5000 = trvale svit). */
 #define LED_PWM_PERIOD_US   5000u
-#define LED_PWM_MIN_US      30u    /* nejkratsi pulz, ktery se vubec vysila (kratsi by zmizel v jitteru preruseni) */
+#define LED_PWM_MIN_US      100u   /* nejkratsi pulz, ktery se vubec vysila (kratsi by zmizel v jitteru preruseni) */
 
 /* Stridu 0..65535 pro dany rezim a cas. Dychani = trojuhelnik s kvadratickou gama (oko vnima jas nelinearne). */
 static inline uint16_t led_pattern_duty16(uint8_t mode, uint32_t t_ms)
@@ -43,12 +43,13 @@ typedef struct {
  * ~30 us se v jitteru preruseni chaoticky meni, a vypinat/zapinat LED na dne (ani skokem, ani hustotni modulaci pulzu
  * v ulomku period — ta davala viditelne blikani ~6 Hz) se u nejnizsiho jasu projevi jako problikavani. Varovani/chyba
  * (blikani) potrebuji skutecne nuly a plny svit, ty se nemeni. Gama je ve 16 bitech, takze nahoru od dna jsou kroky jemne. */
-static inline uint32_t led_pwm_next(led_pwm_t *s, uint8_t mode)
+static inline uint32_t led_pwm_next(led_pwm_t *s, uint8_t mode, uint32_t now_ms)
 {
     /* 🔴 Vzor se prepocita KAZDOU periodu (5 ms), ne po 40 ms: u dna je gama kvadraticka, takze relativni skok jasu mezi
      * dvema kroky je 2*dt/t — pri 40 ms to u dna davalo +40...+100 % na krok (viditelne „skokove problikne"), pri 5 ms jen
      * jednotky procent. Zpozdeni obsluhy se zmerilo (UART `led`): nejvetsi 7 us, tedy PWM samo problikavani nedela. */
-    s->t_ms += LED_PWM_PERIOD_US / 1000u;
+    s->t_ms = now_ms;   /* cas ze SPOLECNEHO ms tiku (HAL_GetTick), ne z poctu period casovace: obe jadra dychaji stejne rychle
+                         * bez ohledu na presny kmitocet casovace a zpozdeni obsluhy (v1.5.16) */
     s->target_q8 = ((uint32_t)led_pattern_duty16(mode, s->t_ms) * LED_PWM_PERIOD_US) >> 8;
     if (s->target_q8 >= (LED_PWM_PERIOD_US - 10u) * 256u) return LED_PWM_PERIOD_US;
     uint32_t us = s->target_q8 >> 8;
