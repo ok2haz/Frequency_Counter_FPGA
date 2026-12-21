@@ -463,10 +463,15 @@ def main():
     ap.add_argument("--web-threads", type=int, default=5)
     ap.add_argument("--sse-threads", type=int, default=2)
     ap.add_argument("--log-threads", type=int, default=1)
+    ap.add_argument("--no-heavy", action="store_true", help="bez zateze SDRAM z CPU (membench, bgcheck, sdram full/banks, screenshot sd): meri jen bezny provoz")
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
     if a.selftest:
         return selftest()
+    if a.no_heavy:
+        heavy = ("membench", "bgcheck", "sdram full", "sdram banks", "screenshot sd")
+        UART_CYCLE[:] = [c for c in UART_CYCLE if c[0] not in heavy]
+        PERIODIC[:] = [p for p in PERIODIC if p[0] not in heavy]
     PORT[0] = a.port
     os.makedirs(a.out, exist_ok=True)
     OUT["log"] = open(os.path.join(a.out, "stress.log"), "a", encoding="utf-8")
