@@ -461,6 +461,8 @@ def main():
     ap.add_argument("--out", default="")
     ap.add_argument("--mon", type=int, default=30)
     ap.add_argument("--web-threads", type=int, default=5)
+    ap.add_argument("--sse-threads", type=int, default=2)
+    ap.add_argument("--log-threads", type=int, default=1)
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
     if a.selftest:
@@ -489,8 +491,8 @@ def main():
                                                         "mac_good", "mac_crc", "phy_sym", "usbc", "stack_min", "net_100", "eth_drops", "eth_sym", "mac_fifo", "mac_oth")}))
     prev = dict(base); heap_floor = base.get("heap_min") or 10 ** 9
     th = [threading.Thread(target=http_worker, args=(a.ip,), daemon=True) for _ in range(a.web_threads)]
-    th += [threading.Thread(target=sse_worker, args=(a.ip,), daemon=True) for _ in range(2)]
-    th += [threading.Thread(target=log_hammer, args=(a.ip,), daemon=True)]
+    th += [threading.Thread(target=sse_worker, args=(a.ip,), daemon=True) for _ in range(a.sse_threads)]
+    th += [threading.Thread(target=log_hammer, args=(a.ip,), daemon=True) for _ in range(a.log_threads)]
     th += [threading.Thread(target=scpi_worker, args=(a.ip,), daemon=True) for _ in range(2)]
     th += [threading.Thread(target=ping_worker, args=(a.ip,), daemon=True)]
     th += [threading.Thread(target=uart_worker, args=(0.1,), daemon=True)]

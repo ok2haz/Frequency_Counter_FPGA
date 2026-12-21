@@ -30,6 +30,9 @@ PH_RE = re.compile(r"kresleni\s+(\d+)\s*\|\s*cekani\s+(\d+)\s*\|\s*flip\s+(\d+)\
 # (jmeno, prikaz nebo None pro webovou zatez, idle ms, max ms)
 CMD_PHASES = [
     ("klid", None, 0, 0),
+    ("PREPINANI OKEN (view cyklus)", ("view 23", "view 0", "view 45", "view 0", "view 47", "view 6", "view 3", "view 0"), 300, 3000),
+    ("hlavni + clear", ("screen main", "clear"), 300, 4000),
+    ("tap 3 + hlavni", ("tap 3", "view 0"), 300, 3000),
     ("view 23 (Allan)", "view 23", 300, 3000), ("view 6 (histogram)", "view 6", 300, 3000),
     ("view 45 (GPSDO TIE)", "view 45", 300, 3000), ("view 47 (odchylka)", "view 47", 300, 3000),
     ("view 3 (health)", "view 3", 300, 3000), ("view 0 (hlavni)", "view 0", 300, 3000),
@@ -73,8 +76,9 @@ def snapshot():
 def run_cmd_phase(cmd, idle, mx, sec):
     t_end = time.time() + sec
     n = 0
+    cmds = cmd if isinstance(cmd, tuple) else (cmd,)
     while time.time() < t_end:
-        s21.uart(cmd, idle, mx)
+        s21.uart(cmds[n % len(cmds)], idle, mx)
         n += 1
         time.sleep(0.1)
     return n
@@ -114,10 +118,8 @@ def fmt_row(r):
         if w["scpi_ok"] + w["scpi_err"]:
             extra += " SCPI ok %d err %d" % (w["scpi_ok"], w["scpi_err"])
     flag = ""
-    if per is not None and per > LIM_PER_1000:
+    if r["dltdc"] >= 5 or (per is not None and per > LIM_PER_1000):
         flag = "<== VADA"
-    elif per is None and r["dltdc"] > 5:
-        flag = "<== VADA (malo flipu)"
     return ("| %-38s | %5d | %6d | %6d | %8s | %5d %5d %4d %5d | %s %s |" %
             (r["name"], r.get("runs", 0), flips, r["dltdc"], ("%.1f" % per) if per is not None else "-",
              ph[0], ph[1], ph[2], ph[3], extra, flag))
@@ -170,6 +172,9 @@ def main():
         print("status bez LTDC radku - konec"); return 2
     for ph in plan:
         name = ph[1]
+        s21.uart("screen main", 300, 4000)
+        time.sleep(3)
+        prev = snapshot()
         w0 = dict(s21.STATS)
         t0 = time.time()
         runs = 0
