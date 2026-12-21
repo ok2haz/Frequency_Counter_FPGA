@@ -2431,7 +2431,7 @@ void UartTask_run(void *argument)
 					  printf("     ZADNA UDALOST — encoder klidny (nebo nezapojen: konektor J2)\r\n");
 				  }
 			  else if (strcmp(RxBuffer, "help") == 0) {
-				  printf("ping | screen main | clear | version | help | ui | freq | gps | gpsraw | gps glonass|ack|gnss gps|gnss multi|survey on|survey off|nav5 stationary|nav5 auto | rtc | adcraw | stats | status | sensors [reset] | temperature | beep [on|off|test] | spi [MHz|err|poll|pins|dma] | selftest | scpi [ipc] <cmd> | datalog [on|off|erase|dump|csv] | meas reset | meas gate [on|off] | meas outlier [on|off] | allan log | fpgasim [on|off|fault] | flightrec [test] | screenshot [sd|all] | view <n> | autocal | membench | sdramlog [dump N|reset] | stacktest | eth [clk] | enc | d2ddt [0..255] | bgcheck | itcm [test] | fbdiff | tap <0-4> | sdrtr [n] | rpipe [0-2] | dac [probe|<kod>|mv <mV>] | gpsdo [on|off|tau|kdac|test] | ref [ext|int] | fpga v3|ev|ab [zero|clear]|pw [cal|clear]|raw\r\n");
+				  printf("ping | screen main | clear | version | help | ui | freq | gps | gpsraw | gps glonass|ack|gnss gps|gnss multi|survey on|survey off|nav5 stationary|nav5 auto | rtc | adcraw | stats | status | sensors [reset] | temperature | beep [on|off|test] | spi [MHz|err|poll|pins|dma] | selftest | scpi [ipc] <cmd> | datalog [on|off|erase|dump|csv] | meas reset | meas gate [on|off] | meas outlier [on|off] | allan log | fpgasim [on|off|fault] | flightrec [test] | screenshot [sd|all] | view <n> | autocal | membench | sdramlog [dump N|reset] | stacktest | eth [clk] | enc | d2ddt [0..255] | qos [ltdc|dma2d|cpu|mdma n|reset] | bgcheck | itcm [test] | fbdiff | tap <0-4> | sdrtr [n] | rpipe [0-2] | dac [probe|<kod>|mv <mV>] | gpsdo [on|off|tau|kdac|test] | ref [ext|int] | fpga v3|ev|ab [zero|clear]|pw [cal|clear]|raw\r\n");
 			  }
 			  else if (strcmp(RxBuffer, "selftest") == 0) {
 				  /* Ciste-logicke unit testy (zadny HW, zadny sdileny stav) — bezpecne za
@@ -4496,6 +4496,48 @@ void UartTask_run(void *argument)
 			  	}
 			  }
 			  #undef BGCHK_BLOCKS
+			  /* `qos [ltdc|dma2d|cpu|mdma <0..15>|reset]` — priorita iniciatoru AXI propojeni (STATUS #435, krok 1 planu LTDC).
+			   * PROC: AXI matice (RM0399 kap. 2.2.2) rozhoduje o souteze vice masteru o tentyz slave (zde FMC = SDRAM) podle
+			   * QoS 0..15; vychozi 0 u vsech, takze mezi LTDC, DMA2D a CPU rozhoduje jen LRU. LTDC (INI6) ma pevny pozadavek
+			   * ~44 MB/s a FIFO jen 512 B (~10 us obrazu), proto ma mit nejvyssi prioritu. Ladi se ZA BEHU jako `d2ddt`:
+			   * `qos ltdc 15`, pak `fbdiff` / `status` (LTDC podteceni) proti nulovemu stavu. Nastavi se cteci i zapisovy kanal.
+			   * ⚠️ Registry GPV jsou dostupne jen z CM7. Vysoka priorita CPU (INI2) muze zablokovat ostatni mastery (RM0399).
+			   * ⚠️ Nepersistuje se: po resetu plati vsude 0 (reset hodnota). INI: 2 = Cortex-M7, 4 = MDMA, 5 = DMA2D, 6 = LTDC. */
+			  else if (strncmp(RxBuffer, "qos", 3) == 0 && (RxBuffer[3] == '\0' || RxBuffer[3] == ' ')) {
+				  static const struct { const char *nm; uint8_t ini; } qi[] = { {"ltdc", 6}, {"dma2d", 5}, {"cpu", 2}, {"mdma", 4} };
+				  #define QOS_RD(x) (*(volatile uint32_t *)(0x51000000u + 0x41100u + 0x1000u * (x)))
+				  #define QOS_WR(x) (*(volatile uint32_t *)(0x51000000u + 0x41104u + 0x1000u * (x)))
+				  const char *p = RxBuffer + 3;
+				  while (*p == ' ') p++;
+				  int done = 0;
+				  if (strncmp(p, "reset", 5) == 0) {
+					  for (unsigned k = 0; k < 4u; k++) { QOS_RD(qi[k].ini) = 0u; QOS_WR(qi[k].ini) = 0u; }
+					  done = 1;
+				  } else {
+					  for (unsigned k = 0; k < 4u && !done; k++) {
+						  size_t n = strlen(qi[k].nm);
+						  if (strncmp(p, qi[k].nm, n) != 0 || p[n] != ' ') continue;
+						  const char *q = p + n;
+						  while (*q == ' ') q++;
+						  if (*q < '0' || *q > '9') continue;
+						  uint32_t v = 0;
+						  while (*q >= '0' && *q <= '9') { v = v * 10u + (uint32_t)(*q - '0'); q++; }
+						  if (v > 15u) v = 15u;
+						  QOS_RD(qi[k].ini) = v; QOS_WR(qi[k].ini) = v;
+						  done = 1;
+					  }
+				  }
+				  if (done) {                     /* mereni se ma pocitat az od teto zmeny */
+					  g_ltdc_underrun = 0;
+				  }
+				  for (unsigned k = 0; k < 4u; k++)
+					  printf("QOS %-5s (INI%u): cteni %lu zapis %lu\n", qi[k].nm, (unsigned)qi[k].ini,
+					         (unsigned long)(QOS_RD(qi[k].ini) & 0xFu), (unsigned long)(QOS_WR(qi[k].ini) & 0xFu));
+				  if (done) printf("QOS: pocitadlo podteceni LTDC vynulovano\n");
+				  else      printf("pouziti: qos ltdc|dma2d|cpu|mdma <0..15> | qos reset (vychozi vse 0)\n");
+				  #undef QOS_RD
+				  #undef QOS_WR
+			  }
 			  /* Mrtvy cas DMA2D proti podteceni LTDC (#139). Ladi se ZA BEHU, aby
 			   * se spravna hodnota dala najit bez preflashovani: nastav, chvili
 			   * koukej na displej a porovnej `LTDC: podteceni FIFO` ve `status`.
