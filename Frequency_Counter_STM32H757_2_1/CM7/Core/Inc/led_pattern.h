@@ -33,6 +33,7 @@ static inline uint16_t led_pattern_duty16(uint8_t mode, uint32_t t_ms)
 /* Stav generatoru pulzu pro obsluhu casovace (jedno volani za periodu 5 ms). */
 typedef struct {
     uint8_t  div;        /* (nepouzito od v1.5.14, ponechano kvuli rozlozeni struktury) */
+    uint16_t min_us;     /* nejmensi pulz dychani [us]; 0 = vychozi LED_PWM_MIN_US (CM4 ma vetsi: zpozdeni obsluhy desitky us) */
     uint32_t t_ms;       /* cas vzoru */
     uint32_t target_q8;  /* cilova delka pulzu [us] * 256 */
 } led_pwm_t;
@@ -51,7 +52,8 @@ static inline uint32_t led_pwm_next(led_pwm_t *s, uint8_t mode)
     s->target_q8 = ((uint32_t)led_pattern_duty16(mode, s->t_ms) * LED_PWM_PERIOD_US) >> 8;
     if (s->target_q8 >= (LED_PWM_PERIOD_US - 10u) * 256u) return LED_PWM_PERIOD_US;
     uint32_t us = s->target_q8 >> 8;
-    if (mode == LED_MODE_OK && us < LED_PWM_MIN_US) us = LED_PWM_MIN_US;
+    uint32_t mn = s->min_us ? s->min_us : LED_PWM_MIN_US;
+    if (mode == LED_MODE_OK && us < mn) us = mn;
     return us;
 }
 

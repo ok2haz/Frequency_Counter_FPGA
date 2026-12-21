@@ -113,17 +113,29 @@ static volatile uint8_t  s_led2_run;
 static volatile uint32_t s_led2_ccr;
 static led_pwm_t         s_led2_pwm;
 
+/* Nejmensi pulz dychani D2 [us]. CM4 vykonava lwIP a obsluhu ETH, takze obsluha casovace se muze zpozdit o desitky us; pulz
+ * kratsi nez zpozdeni se pri starem zpusobu (konec = pevny cas od zacatku periody) ztratil cely a D2 u dna problikavala. */
+#define LED2_MIN_US     100u
+
 void TIM8_TRG_COM_TIM14_IRQHandler(void)
 {
-    uint32_t sr = LED2T->SR;
+    uint32_t sr  = LED2T->SR;
+    uint32_t lat = LED2T->CNT;                                 /* us od zacatku periody = zpozdeni obsluhy */
     LED2T->SR = ~(sr & (TIM_SR_UIF | TIM_SR_CC1IF));
+    /* 1) NEJDRIV vypnuti stareho pulzu (zpozdene CC1 z minule periody), pak zapnuti noveho — jinak by pri zpozdene
+     *    obsluze (obe vlajky najednou) novy pulz zhasl hned po zapnuti a perioda by se ztratila. */
+    if ((sr & TIM_SR_CC1IF) && s_led2_ccr < LED_PWM_PERIOD_US) LED_2_GPIO_Port->BSRR = (uint32_t)LED_2_Pin << 16;
     if (sr & TIM_SR_UIF) {
+        s_led2_pwm.min_us = LED2_MIN_US;
         uint32_t c = led_pwm_next(&s_led2_pwm, s_led2_mode);   /* delka pulzu [us] pro tuto periodu */
         s_led2_ccr = c;
-        LED2T->CCR1 = c;
-        if (c) LED_2_GPIO_Port->BSRR = LED_2_Pin;                      /* svit */
+        if (c) {
+            /* Konec pulzu = ted + c, ne pevne c od zacatku periody: pulz ma presne pozadovanou delku i pri zpozdene obsluze. */
+            uint32_t t = lat + c;
+            LED2T->CCR1 = (c >= LED_PWM_PERIOD_US || t > LED2_PWM_ARR) ? (LED2_PWM_ARR + 1u) : t;
+            LED_2_GPIO_Port->BSRR = LED_2_Pin;                  /* svit */
+        }
     }
-    if ((sr & TIM_SR_CC1IF) && s_led2_ccr < LED_PWM_PERIOD_US) LED_2_GPIO_Port->BSRR = (uint32_t)LED_2_Pin << 16;   /* zhasni */
 }
 
 void led2_status_set(uint8_t mode)

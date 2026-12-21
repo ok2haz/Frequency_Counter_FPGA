@@ -4500,10 +4500,22 @@ void UartTask_run(void *argument)
 			   * nejnizsiho jasu se zkracuje/ztraci a LED problikava (STATUS #435). `reset` vynuluje pocitadla. */
 			  else if (strncmp(RxBuffer, "led", 3) == 0 && (RxBuffer[3] == '\0' || RxBuffer[3] == ' ')) {
 				  if (strstr(RxBuffer, "reset")) led_status_diag_reset();
+				  const char *hp = strstr(RxBuffer, "hold");
+				  if (hp) {                       /* `led hold <us>` = konstantni jas (30 = nejslabsi dychani, 5000 = plny), `led hold 0` = zpet */
+					  hp += 4; while (*hp == ' ') hp++;
+					  uint32_t v = 0; while (*hp >= '0' && *hp <= '9') { v = v * 10u + (uint32_t)(*hp - '0'); hp++; }
+					  led_status_hold(v);
+					  printf("LED D1: %s\n", v ? "konstantni pulz" : "zpet na dychani");
+				  }
 				  uint32_t mx, n, a30, a100, a1000;
 				  led_status_diag(&mx, &n, &a30, &a100, &a1000);
 				  printf("LED D1: obsluha casovace %lu period, nejvetsi zpozdeni %lu us, > 30 us %lu, > 100 us %lu, > 1000 us %lu\n",
 				         (unsigned long)n, (unsigned long)mx, (unsigned long)a30, (unsigned long)a100, (unsigned long)a1000);
+				  uint32_t tr, cn[5]; uint8_t md, cl;
+				  led_status_diag2(&tr, cn, &md, &cl);
+				  printf("LED D1: rezim %u (0 dychani, 1 varovani, 2 chyba), zmen rezimu %lu | splneno pri %lu vyhodnocenich: signal %lu, reference %lu, limit %lu, bez GPS %lu, monitor %lu\n",
+				         (unsigned)md, (unsigned long)tr, (unsigned long)(n / 40u),
+				         (unsigned long)cn[0], (unsigned long)cn[1], (unsigned long)cn[2], (unsigned long)cn[3], (unsigned long)cn[4]);
 			  }
 			  /* `qos [ltdc|dma2d|cpu|mdma <0..15>|reset]` — priorita iniciatoru AXI propojeni (STATUS #435, krok 1 planu LTDC).
 			   * PROC: AXI matice (RM0399 kap. 2.2.2) rozhoduje o souteze vice masteru o tentyz slave (zde FMC = SDRAM) podle

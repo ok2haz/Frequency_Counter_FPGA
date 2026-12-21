@@ -120,6 +120,11 @@ static led_pwm_t         s_led_pwm;
 /* Diagnostika zpozdeni obsluhy (UART `led`): `CNT` casovace je v us od preteceni, takze jeho hodnota na zacatku UPDATE
  * obsluhy = o kolik us se preruseni zpozdilo za sve idealni misto. Pulz LED trva 30 us az 5 ms; zpozdeni nad ~30 us znamena,
  * ze by se u nejnizsiho jasu cely pulz ztratil nebo zkratil — to je podezrelý pricina problikavani D1 (nejnizsi priorita). */
+static volatile uint32_t s_led_trans, s_led_cause_n[5];
+static volatile uint32_t s_led_hold;   /* 0 = normalni vzor, jinak konstantni delka pulzu [us] (diagnostika) */
+
+void led_status_hold(uint32_t us) { s_led_hold = us; }
+static volatile uint8_t  s_led_cause_last;
 static volatile uint32_t s_led_lat_max, s_led_lat_n, s_led_late30, s_led_late100, s_led_late1000;
 
 void led_status_diag(uint32_t *lat_max, uint32_t *n, uint32_t *l30, uint32_t *l100, uint32_t *l1000)
@@ -130,6 +135,23 @@ void led_status_diag(uint32_t *lat_max, uint32_t *n, uint32_t *l30, uint32_t *l1
 void led_status_diag_reset(void)
 {
     s_led_lat_max = s_led_lat_n = s_led_late30 = s_led_late100 = s_led_late1000 = 0u;
+    s_led_trans = 0u;
+    for (unsigned i = 0; i < 5u; i++) s_led_cause_n[i] = 0u;
+}
+
+/* Diagnostika prepinani rezimu (UART `led`): kolikrat se rezim zmenil a kolikrat kazda podminka (bit 0 signal, 1 reference,
+ * 2 limit, 3 bez GPS fixu, 4 prahovy monitor) byla pri vyhodnoceni splnena. Rezim mimo OK = LED plne sviti/zhasina v rytmu
+ * blikani, tedy kratke prepnuti uprostred dychani je viditelny zablesk. */
+void led_status_note(uint8_t cause_mask)
+{
+    for (unsigned i = 0; i < 5u; i++) if (cause_mask & (1u << i)) s_led_cause_n[i]++;
+    s_led_cause_last = cause_mask;
+}
+
+void led_status_diag2(uint32_t *trans, uint32_t cause_n[5], uint8_t *mode, uint8_t *cause_last)
+{
+    *trans = s_led_trans; *mode = s_led_mode; *cause_last = s_led_cause_last;
+    for (unsigned i = 0; i < 5u; i++) cause_n[i] = s_led_cause_n[i];
 }
 
 void TIM8_UP_TIM13_IRQHandler(void)
@@ -147,6 +169,7 @@ void TIM8_UP_TIM13_IRQHandler(void)
         if (lat > 100u)  s_led_late100++;
         if (lat > 1000u) s_led_late1000++;
         uint32_t c = led_pwm_next(&s_led_pwm, s_led_mode);   /* delka pulzu [us] pro tuto periodu */
+        if (s_led_hold) c = (s_led_hold >= LED_PWM_PERIOD_US) ? LED_PWM_PERIOD_US : s_led_hold;   /* UART `led hold` */
         s_led_ccr = c;
         if (c) {
             /* Konec pulzu = ted + c, ne pevne c od zacatku periody: pulz ma presne pozadovanou delku i pri zpozdene obsluze. */
@@ -176,6 +199,7 @@ void led_status_set(uint8_t mode)
         LEDT->CR1  = TIM_CR1_CEN;
         s_led_run  = 1u;
     }
+    if (s_led_mode != mode) s_led_trans++;
     s_led_mode = mode;
 }
 

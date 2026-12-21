@@ -398,6 +398,7 @@ void alarm_tick(void)
     {
         unsigned char ref_bad = (g_si5356_ok && (g_si5356_status & SI5356_FAULT_MASK)) ? 1 : 0;
         unsigned char mon_bad = (g_mon_vbat_bad || g_mon_ocxo_bad || g_mon_ocxo_dt_bad || g_mon_adev_bad) ? 1 : 0;
+        led_status_note((uint8_t)((fpga_bad ? 1u : 0u) | (ref_bad ? 2u : 0u) | ((meas_active && meas_fail) ? 4u : 0u) | (!lock ? 8u : 0u) | (mon_bad ? 16u : 0u)));
         led_status_set((fpga_bad || ref_bad || (meas_active && meas_fail)) ? LED_MODE_ERR
                        : ((!lock || mon_bad) ? LED_MODE_WARN : LED_MODE_OK));
     }
