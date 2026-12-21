@@ -218,6 +218,8 @@ uint32_t prim_stm32_fb_full_copies(void);
  * 3 = BEHEM copy-forwardu. Rozlisuje „aplikace kresli moc" od „copy-forward
  * zabira sbernici" — tedy dve UPLNE jine opravy. */
 uint32_t prim_stm32_ur_phase(int i);
+/* Kolikrat se seznam dirty obdelniku slucoval na pasy misto plne kopie snimku (`fbdiff`, STATUS #435 krok 2). */
+uint32_t prim_stm32_fb_coalesced(void);
 /* Kolikrat se glow nevykreslil, protoze oblast prekrocila strop masky
  * (`glow.c`). ⚠️ MUSI zustat 0 — prekroceni je jinak TICHE. Vypisuje `status`. */
 extern uint32_t g_prim_glow_skipped;

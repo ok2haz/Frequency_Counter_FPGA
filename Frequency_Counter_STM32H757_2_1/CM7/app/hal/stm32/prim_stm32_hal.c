@@ -90,12 +90,54 @@ uint32_t g_fb_back_count[NUM_FB];
 uint32_t g_fb_last_copy_rects;
 uint32_t g_fb_full_copies;
 
+/* Pocet slouceni seznamu dirty obdelniku pri jeho preteceni (diagnostika, `fbdiff`). */
+uint32_t g_fb_coalesced;
+
+/* Seznam dirty obdelniku se pri preteceni `MAX_DIRTY` SLOUCI na pasy po ose Y misto plne kopie snimku (STATUS #435, krok 2).
+ * PROC je to bez ztraty: `copy_forward_dedup` stejne pouziva JEN osu Y (pasy na plnou sirku, F-0140), takze x a w obdelniku
+ * nenesou zadnou informaci. Drive pretekl seznam (>48 drobnych obdelniku, typicky zivy graf + cisla) a priznak `dfull`
+ * vyvolal kopii celeho snimku (768 kB, 21 % flipu v hodinovem testu) — tedy presne tu nejtezsi zatez SDRAM pro LTDC.
+ * Slouceni: serad podle y, spoj prekryvajici se a navazujici pasy; zbyde-li jich stale vic nez pulka limitu, spojuj sousedy
+ * s nejmensi mezerou (kopie navic je bezpecna: `front` je nejnovejsi hotovy snimek a `back` je vsude o dva snimky starsi). */
+static void dirty_coalesce(void)
+{
+    for (int i = 1; i < nd_cur; i++) {
+        prim_rect_t r = d_cur[i];
+        int j = i - 1;
+        while (j >= 0 && d_cur[j].y > r.y) { d_cur[j + 1] = d_cur[j]; j--; }
+        d_cur[j + 1] = r;
+    }
+    int nm = 0;
+    for (int i = 0; i < nd_cur; i++) {
+        int16_t y0 = d_cur[i].y, y1 = (int16_t)(d_cur[i].y + d_cur[i].h);
+        if (nm > 0 && y0 <= d_cur[nm - 1].y + d_cur[nm - 1].h) {
+            if (y1 > d_cur[nm - 1].y + d_cur[nm - 1].h) d_cur[nm - 1].h = (int16_t)(y1 - d_cur[nm - 1].y);
+        } else {
+            d_cur[nm].y = y0; d_cur[nm].h = (int16_t)(y1 - y0); nm++;
+        }
+    }
+    while (nm > MAX_DIRTY / 2) {                     /* stale moc pasu: slij sousedy s nejmensi mezerou */
+        int best = 0, bgap = 0x7FFF;
+        for (int i = 0; i + 1 < nm; i++) {
+            int gap = d_cur[i + 1].y - (d_cur[i].y + d_cur[i].h);
+            if (gap < bgap) { bgap = gap; best = i; }
+        }
+        d_cur[best].h = (int16_t)(d_cur[best + 1].y + d_cur[best + 1].h - d_cur[best].y);
+        for (int i = best + 1; i + 1 < nm; i++) d_cur[i] = d_cur[i + 1];
+        nm--;
+    }
+    for (int i = 0; i < nm; i++) { d_cur[i].x = 0; d_cur[i].w = FB_W; }
+    nd_cur = nm;
+    g_fb_coalesced++;
+}
+
 static void mark_dirty(const prim_pixel_t *dst, int16_t w, int16_t h)
 {
     if (s_in_present || dfull_cur) return;
     const prim_pixel_t *base = fb_px(s_back);
     if (dst < base || dst >= base + (int)FB_W * FB_H) return;   /* neni back buffer */
-    if (nd_cur >= MAX_DIRTY) { dfull_cur = 1; return; }          /* prilis -> kopiruj cele */
+    if (nd_cur >= MAX_DIRTY) dirty_coalesce();                   /* prilis obdelniku -> slouc na pasy (viz vyse) */
+    if (nd_cur >= MAX_DIRTY) { dfull_cur = 1; return; }          /* nemelo by nastat; zaloha = kopie celeho snimku */
     int off = (int)(dst - base);
     d_cur[nd_cur].x = (int16_t)(off % FB_W);
     d_cur[nd_cur].y = (int16_t)(off / FB_W);
@@ -549,6 +591,7 @@ uint32_t prim_stm32_fb_back_count(int i)
 }
 uint32_t prim_stm32_fb_last_copy_rects(void) { return g_fb_last_copy_rects; }
 uint32_t prim_stm32_fb_full_copies(void)     { return g_fb_full_copies; }
+uint32_t prim_stm32_fb_coalesced(void)       { return g_fb_coalesced; }
 uint32_t prim_stm32_ur_phase(int i)          { return (i >= 0 && i < 4) ? g_ur_phase[i] : 0u; }
 
 /* Porovna dva framebuffery (diagnostika F-0140, popis u deklarace ve

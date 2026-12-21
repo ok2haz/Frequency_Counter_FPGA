@@ -4724,13 +4724,13 @@ void UartTask_run(void *argument)
 			   * to pozna i nekolik sekund po stisku, ne jen v okamziku vady. */
 			  else if (strcmp(RxBuffer, "fbdiff") == 0) {
 				  printf("FBDIFF: front = FB%d, back = FB%d | cil copy-forwardu: "
-				         "FB0 %lux FB1 %lux FB2 %lux | posl. kopie %ld rectu, plnych %lu\n",
+				         "FB0 %lux FB1 %lux FB2 %lux | posl. kopie %ld rectu, plnych %lu, slouceni %lu\n",
 				         prim_stm32_front_index(), prim_stm32_back_index(),
 				         (unsigned long)prim_stm32_fb_back_count(0),
 				         (unsigned long)prim_stm32_fb_back_count(1),
 				         (unsigned long)prim_stm32_fb_back_count(2),
 				         (long)(int32_t)prim_stm32_fb_last_copy_rects(),
-				         (unsigned long)prim_stm32_fb_full_copies());
+				         (unsigned long)prim_stm32_fb_full_copies(), (unsigned long)prim_stm32_fb_coalesced());
 				  printf("  podteceni po fazich: kresleni %lu | cekani %lu | flip %lu | COPY-FORWARD %lu\n",
 				         (unsigned long)prim_stm32_ur_phase(0), (unsigned long)prim_stm32_ur_phase(1),
 				         (unsigned long)prim_stm32_ur_phase(2), (unsigned long)prim_stm32_ur_phase(3));
