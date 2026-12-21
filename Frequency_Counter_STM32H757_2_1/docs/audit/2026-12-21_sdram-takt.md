@@ -60,8 +60,8 @@ Pro LTDC je podstatny proudovy tok (cteni radku po burstech), ne CPU `membench` 
 
 ## 4. Casovani cipu (z datasheetu Micron MT48LC16M16A2, Table 19 a 20, rev. M 1/09)
 
-Osazeny cip je `MT48LC16M16A2TG` (`A2` = `tWR` = "2 CLK"). Trida rychlosti (-6A, -7E, -75) z oznaceni na desce neni znama;
-pocita se s **nejpomalejsi (-75)**, ktera ma vetsi minima, takze plati pro vsechny tri.
+Osazeny cip je `MT48LC16M16A2TG` (`A2` = `tWR` = "2 CLK"). **Trida rychlosti: -6A (potvrzeno uzivatelem 2026-12-21; predpoklad: U2 i U3).**
+Tabulky nize uvadeji vsechny tri tridy; sloupec -75 je nejprisnejsi (puvodne pouzity, zbytecne konzervativni). Pro -6A viz kap. 4a.
 
 | Parametr | -6A | -7E | **-75 (pouzito)** |
 |---|---|---|---|
@@ -91,29 +91,57 @@ pocita se s **nejpomalejsi (-75)**, ktera ma vetsi minima, takze plati pro vsech
 | TWR (FMC: >= TRAS - TRCD; cip 2 CLK) | 2 | 2 | **3** | 3 | 3 |
 | REFRESH (64 ms, -20) | 371 | **495** | **761** | ~1 020 | 495 |
 
-**Dusledek:** pri 66,7 MHz nastavene hodnoty vsechna minima splnuji (zadna zmena). **Pri 100 MHz je nutne zvysit TXSR ze 7 na 8**
-(7 x 10 ns = 70 ns < 75 ns) a TRAS na 5, TRC zustava 7, TRP a TRCD 2 jsou presne na minimu (20 ns, nulova rezerva), REFRESH 761.
+**Dusledek (pro nejprisnejsi tridu -75):** pri 66,7 MHz nastavene hodnoty vsechna minima splnuji (zadna zmena). **Pri 100 MHz by pro -75 bylo nutne TXSR 8**
+(7 x 10 ns = 70 ns < 75 ns; pro osazenou tridu -6A staci 7, viz 4a) a TRAS na 5, TRC zustava 7, TRP a TRCD 2 jsou presne na minimu (20 ns, nulova rezerva), REFRESH 761.
 Predchozi plan (TRC 6, TXSR 7) byl pro tridu -75 spatne a opraven.
 
-### Okno platnych dat pri cteni (z datasheetu cipu, bez desky a bez vstupu STM32)
-Data jsou platna od `tAC(max)` = 5,4 ns po hrane SDCLK az do `tOH` = 3 ns po dalsi hrane, tj. sirka okna = T - 2,4 ns:
+### 4a. Cas pro -6A a 100 MHz (cipy -6A, takty 10 ns)
 
-| SDCLK | perioda | okno cipu |
-|---|---|---|
-| 50 MHz | 20 ns | 17,6 ns |
-| 66,7 MHz | 15 ns | 12,6 ns |
-| 100 MHz | 10 ns | **7,6 ns** |
-| 133 MHz | 7,5 ns | 5,1 ns |
+| Parametr | min -6A | potreba taktu | nastaveno dnes (66,7 MHz) | **pro 100 MHz** |
+|---|---|---|---|---|
+| TMRD | 2 CLK | 2 | 2 | 2 |
+| TXSR | 67 ns | 7 | 7 | **7** (70 ns, rezerva 3 ns; zadna zmena) |
+| TRAS | 42 ns | 5 | 4 | **5** |
+| TRC / tRFC | 60 ns | 6 (presne 60 ns, nulova rezerva) | 7 | **7** (70 ns) |
+| TRP | 18 ns | 2 | 2 | 2 (rezerva 2 ns) |
+| TRCD | 18 ns | 2 | 2 | 2 (rezerva 2 ns) |
+| TWR | 2 CLK (varianta A2), FMC >= TRAS - TRCD = 3 | 3 | 3 | 3 |
+| REFRESH | 64 ms / 8192 radku | 761 | 495 | **761** |
 
-Od toho se na kazde strane odecita setup/hold vstupu STM32 (FMC) a zpozdeni desky (hodiny ven a data zpet, dvoji nabijeni zatizeni
-dvema cipy U2+U3 na sdilene sbernici). Tyto hodnoty z datasheetu STM32H757 (tabulky "SDRAM read timings" kapitoly FMC) ZATIM NEMAM -
-pred krokem 100 MHz je dohledat a dosadit, jinak je okno jen horni mez.
+Pro -6A se tedy oproti dnesku zmeni jen **TRAS 4 -> 5** a **REFRESH 761** (a `SDClockPeriod_2`); TXSR 8 platilo jen pro tridu -75 a pro -6A neni potreba.
+
+### 4b. Limity STM32H757 (datasheet DS12931 Rev 5, leden 2026, kap. 6.3.20 FMC, tabulky 82 a 84, str. 178-180)
+
+- **Max FMC_SDCLK: 110 MHz** pri 2,7 V < VDD < 3,6 V a 20 pF (100 MHz pri 1,8 V; 100 MHz pri 1,62-1,8 V a 15 pF). **100 MHz je tedy uvnitr limitu,
+  133 MHz NE** (i kdyz cip -6A 133 MHz snese). Zatez 20 pF: U2 + U3 (kazdy 4-6 pF na DQ, 2,5-3,5 pF na CLK, Table 18 datasheetu cipu) + vedeni -
+  presny soucet je neznamy, je blizko limitu 20 pF; vyssi zatez snizuje maximum.
+- **Cteni (Table 82):** vstupni setup `tsu(SDCLKH_Data)` **3 ns**, hold `th(SDCLKH_Data)` **0 ns**.
+- **Zapis (Table 84):** vystupy platne max 1 ns (data) / 1,5 ns (adresa, WE, CS) / 1 ns (RAS, CAS) po sestupne hrane SDCLK, drzi min 0 (data) / 0,5 ns.
+
+**Zapis pri 100 MHz** (cip vzorkuje na vzestupne hrane, tj. T/2 = 5 ns po sestupne): setup na cipu = 5 - 1 = **4,0 ns (data)**, 5 - 1,5 = **3,5 ns
+(adresa/WE/CS)**, 5 - 1 = 4 ns (RAS/CAS) proti pozadavku cipu 1,5 ns (tDS, tAS, tCMS) -> **rezerva >= 2,0 ns** pred zpozdenim desky. Zapis neni limit.
+
+**Cteni pri dane frekvenci (model z datasheetu cipu a STM32, bez desky):** data cipu jsou platna od `tAC(max)` = 5,4 ns po hrane az do `tOH(min)` = 3 ns po dalsi
+hrane. FMC je vzorkuje po `RPIPE` taktech HCLK (HCLK = 240 MHz, **4,17 ns na takt**). Aby vzorek padl do platneho okna, musi pro zpozdeni vzorkovani `d` platit
+`8,4 ns - T + dobehova_zpozdeni_desky <= d <= 3 ns + dobehova_zpozdeni_desky`, tedy **sirka pripustneho rozsahu `d` je `T - 5,4 ns`** (nezavisi na desce):
+
+| SDCLK | T | sirka rozsahu `d` | kolik hodnot RPIPE (krok 4,17 ns) se do ni vejde |
+|---|---|---|---|
+| 50 MHz | 20 ns | 14,6 ns | az 3 (0, 1, 2) |
+| 66,7 MHz | 15 ns | 9,6 ns | 3 (**zmereno: 0, 1, 2 vsechny projdou**) |
+| **100 MHz** | **10 ns** | **4,6 ns** | **nejvyse 2 sousedni (predpoved: projdou 1 az 2 ze 3)** |
+| 110 MHz (limit ST) | 9,1 ns | 3,7 ns | nejvyse 1 |
+| 133 MHz | 7,5 ns | 2,1 ns | nejvyse 1, a nad limitem ST |
+
+Dusledek pro 100 MHz: cteci cesta **jeste funguje, ale rezerva se zmensi na pas ~4,6 ns**, takze po zmene je treba (a) zmerit, ktere `rpipe` hodnoty projdou,
+a (b) v `fmc.c` nastavit prostredni z nich (dnes `FMC_SDRAM_RPIPE_DELAY_1`; pokud projde jen 0 a 1, zustane 1; pokud jen 1 a 2, taky 1; pokud jen jedna, nastavit ji).
+Predpoved je modelova (nezahrnuje dobehove zpozdeni na desce a skew hodin); skutecny pocet projitych hodnot dostaneme merenim.
 
 ## 5. Postup pro dalsi zvyseni taktu (nejprve 100 MHz, pripadne dal)
 
-0. **Predpoklady:** dohledat v datasheetu STM32H757 (DS12294) max. SDCLK FMC pro VOS0 a read timing (setup/hold, zpozdeni), spocitat okno a
-   rezervu; tridu rychlosti cipu zjistit z potisku (rozhodne o dalsim zvysovani nad 100 MHz; -6A snese az 167 MHz, -75 133 MHz).
-1. **Zmena (a vse najednou, aby se nerozjel `.ioc`):** `SDClockPeriod` (kernel 200 MHz: 3 = 66,7 MHz, 2 = 100 MHz), casovani z tabulky vyse,
+0. **Predpoklady (SPLNENO 2026-12-21):** datasheet STM32H757 (DS12931 Rev 5) precten - max SDCLK 110 MHz, tsu 3 ns, th 0 (kap. 4b); trida cipu -6A (potvrzeno
+   uzivatelem). Zbyva zmerit skutecnou rezervu na desce (rpipe, krok 3). Nad 100 MHz (110 MHz je limit ST, 133 MHz je nad nim) se NEJDE.
+1. **Zmena (a vse najednou, aby se nerozjel `.ioc`):** `SDClockPeriod` (kernel 200 MHz: 3 = 66,7 MHz, 2 = 100 MHz), casovani z kap. 4a (pro -6A: TRAS 5, ostatni beze zmeny),
    `REFRESH_COUNT_EXPECTED`, `FMC_SDCLK_MHZ`, `FMC_SDCLK_KHZ`; `.ioc` v tomtez kroku. `REFRESH_COUNT_SPEC_MAX` v `fmc.h` hlida `_Static_assert`
    proti zapomenuti refreshe pri zvyseni (pri SNIZENI taktu build spadne).
 2. **Studeny start:** po flashi POWER-CYKLUS (ne jen reset) - SDRAM nabiha s nahodnym obsahem, FMC inicializace jde po zapnuti napajeni.
