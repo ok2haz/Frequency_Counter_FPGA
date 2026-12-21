@@ -7933,12 +7933,7 @@ static const prim_rect_t NET_DIAG_RECT   = {434, 417, 206, 56};  /* SIT -> DIAGN
 static const prim_rect_t ND_TDR_RECT     = {18, 417, 260, 56};   /* DIAGNOSTIKA: TEST KABELU (TDR) */
 /* Okno SITOVE SLUZBY (s_view=59): vyber sluzby, zap/vyp, cil (IP, port, perioda) / korekce NTP. Bez klavesnice: hodnoty se meni
  * tlacitky -/+ s volitelnym krokem (stejny princip jako staticka IP v okne SIT). Jmeno a heslo MQTT jde jen pres UART (`net mqtt user|pass`). */
-static const prim_rect_t NS_SEL_RECT  = { 40,  98, 220, 60};
-static const prim_rect_t NS_TOG_RECT  = {276,  98, 200, 60};
-static const prim_rect_t NS_FLD_RECT  = { 40, 178, 180, 60};
-static const prim_rect_t NS_STEP_RECT = {236, 178, 150, 60};
-static const prim_rect_t NS_MINUS_RECT= {402, 178,  90, 60};
-static const prim_rect_t NS_PLUS_RECT = {508, 178,  90, 60};
+/* (pozice prvku okna SITOVE SLUZBY jsou pohyblive: viz ns_row_y() a spol. u funkce ns_draw_full) */
 static const prim_rect_t ACC_TOGGLE_RECT = {430, 120, 300, 64};  /* ovladani ZAP/VYP */
 static const prim_rect_t ACC_NEWPASS_RECT= {430, 300, 300, 64};  /* nove heslo */
 static const prim_rect_t ACC_NOPASS_RECT = {430, 212, 300, 64};  /* heslo POZADOVAT / BEZ HESLA */
@@ -8452,83 +8447,146 @@ static const char *const NS_NAME[NS_N] = { "TELNET", "NTP", "INFLUXDB", "SYSLOG"
 static const uint8_t NS_FLAG[NS_N] = { IPC_NET_FL_TELNET, IPC_NET_FL_NTP, IPC_NET_FL_INFLUX, IPC_NET_FL_SYSLOG, IPC_NET_FL_MQTT };
 static const uint8_t NS_NFLD[NS_N] = { 0u, 1u, 3u, 2u, 3u };
 static const uint8_t NS_FLDS[NS_N][3] = { {0,0,0}, {NF_OFFSET,0,0}, {NF_IP,NF_PORT,NF_PERIOD}, {NF_IP,NF_PORT,0}, {NF_IP,NF_PORT,NF_PERIOD} };
-static uint8_t s_ns_sel = 0, s_ns_fld = 0, s_ns_step = 0;
-static char c_ns_state[40];
+#define NS_NONE 0xFFu                   /* zadna sluzba neni rozbalena */
+static uint8_t s_ns_sel = NS_NTP, s_ns_fld = 0, s_ns_step = 0;
+static char c_ns_row[NS_N][40];         /* posledni vykreslený stav kazdeho radku (zmenovy klic) */
 
 static ipc_target_t *ns_target(void)
 {
     return (s_ns_sel == NS_INFLUX) ? &g_netsvc.influx : (s_ns_sel == NS_SYSLOG) ? &g_netsvc.syslog
          : (s_ns_sel == NS_MQTT)   ? &g_netsvc.mqtt   : NULL;
 }
-static uint8_t ns_kind(void) { return (s_ns_fld < NS_NFLD[s_ns_sel]) ? NS_FLDS[s_ns_sel][s_ns_fld] : 0xFFu; }
+static uint8_t ns_kind(void)
+{
+    if (s_ns_sel >= NS_N) return 0xFFu;      /* nic rozbaleneho */
+    return (s_ns_fld < NS_NFLD[s_ns_sel]) ? NS_FLDS[s_ns_sel][s_ns_fld] : 0xFFu;
+}
 static unsigned ns_nsteps(void) { const uint8_t k = ns_kind(); return (k == NF_IP) ? 4u : (k == NF_PORT) ? 4u : (k == NF_OFFSET) ? 3u : (k == NF_PERIOD) ? 2u : 1u; }
 static unsigned ns_stepval(void) { static const unsigned P[4] = { 1u, 10u, 100u, 1000u }; return P[s_ns_step & 3u]; }
 
-/* Prekresli menici se prvky okna (tlacitka s popisky podle vyberu + hodnota + stav). */
-static void ns_upd_values(int first)
+/* ── Rozlozeni (v1.5.7): 5 radku [NAZEV][ZAPNOUT/VYPNOUT][zivy stav]; pod rozbalenym radkem jeho menu (pole, krok, -/+, hodnota).
+ * Radky pod rozbalenym se posunou o NS_CTL_H + 4. Vse se pocita z `s_ns_sel`, takze kresleni a dotyk sdili tytez funkce. */
+#define NS_Y0     62
+#define NS_ROW_H  52
+#define NS_PITCH  56
+#define NS_CTL_H  56
+static int16_t ns_row_y(unsigned i)
 {
-    char b[48];
-    const int on = (g_netsvc.flags & NS_FLAG[s_ns_sel]) != 0u;
-    ui_button_t sb = {.rect = NS_SEL_RECT, .variant = UI_BUTTON_NORMAL, .label = NS_NAME[s_ns_sel]};
-    prim_fill_rect(NS_SEL_RECT, UI_COLOR_BG_CARD, PRIM_BLEND_REPLACE);
-    ui_button_render(&sb);
-    ui_button_t tb = {.rect = NS_TOG_RECT, .variant = on ? UI_BUTTON_STOP : UI_BUTTON_RUN, .label = on ? "VYPNOUT" : "ZAPNOUT"};   /* label=AKCE */
-    prim_fill_rect(NS_TOG_RECT, UI_COLOR_BG_CARD, PRIM_BLEND_REPLACE);
-    ui_button_render(&tb);
+    return (int16_t)(NS_Y0 + (int)i * NS_PITCH + ((s_ns_sel != NS_NONE && i > s_ns_sel) ? (NS_CTL_H + 4) : 0));
+}
+static int16_t ns_ctl_y(void) { return (int16_t)(ns_row_y(s_ns_sel) + NS_PITCH); }
+static prim_rect_t ns_name_rect(unsigned i) { return (prim_rect_t){ 32, ns_row_y(i), 170, NS_ROW_H}; }
+static prim_rect_t ns_tog_rect(unsigned i)  { return (prim_rect_t){210, ns_row_y(i), 130, NS_ROW_H}; }
+static prim_rect_t ns_fld_rect(void)        { return (prim_rect_t){ 48, ns_ctl_y(), 150, NS_ROW_H}; }
+static prim_rect_t ns_step_rect(void)       { return (prim_rect_t){206, ns_ctl_y(), 140, NS_ROW_H}; }
+static prim_rect_t ns_minus_rect(void)      { return (prim_rect_t){354, ns_ctl_y(),  76, NS_ROW_H}; }
+static prim_rect_t ns_plus_rect(void)       { return (prim_rect_t){438, ns_ctl_y(),  76, NS_ROW_H}; }
 
-    const uint8_t kind = ns_kind();
-    /* Radek poli: tlacitko pole + krok + -/+ (jen kdyz sluzba nejake ma). */
-    prim_fill_rect((prim_rect_t){40, 178, 560, 60}, UI_COLOR_BG_CARD, PRIM_BLEND_REPLACE);
-    if (kind != 0xFFu) {
-        static const char *const KN[4] = { "IP", "PORT", "PERIODA", "KOREKCE" };
-        ui_button_t fb = {.rect = NS_FLD_RECT, .variant = UI_BUTTON_NORMAL, .label = KN[kind]};
-        ui_button_render(&fb);
-        if (kind == NF_IP) snprintf(b, sizeof b, "OKTET %u", (unsigned)(s_ns_step + 1u));
-        else               snprintf(b, sizeof b, "KROK %u", ns_stepval());
-        ui_button_t stb = {.rect = NS_STEP_RECT, .variant = UI_BUTTON_NORMAL, .label = b};
-        ui_button_render(&stb);
-        ui_button_t mb = {.rect = NS_MINUS_RECT, .variant = UI_BUTTON_NORMAL, .label = "-"};
-        ui_button_t pb = {.rect = NS_PLUS_RECT,  .variant = UI_BUTTON_NORMAL, .label = "+"};
-        ui_button_render(&mb); ui_button_render(&pb);
-    }
-    (void)first;
-    /* Hodnota: cil (IP:port, perioda) nebo korekce NTP; telnet nema co nastavovat. */
-    const ipc_target_t *t = ns_target();
-    if (t) {
-        char l2[24];
-        snprintf(b, sizeof b, "%u.%u.%u.%u:%u", t->ip[0], t->ip[1], t->ip[2], t->ip[3], (unsigned)t->port);
-        if (s_ns_sel == NS_SYSLOG) l2[0] = '\0'; else snprintf(l2, sizeof l2, "perioda %u s", (unsigned)t->period_s);
-        prim_fill_rect((prim_rect_t){40, 252, 700, 76}, UI_COLOR_BG_CARD, PRIM_BLEND_REPLACE);
-        prim_draw_text((prim_point_t){40, 280}, b, &ui_font_mono_25, on ? UI_COLOR_ACC : UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
-        if (l2[0]) prim_draw_text((prim_point_t){40, 316}, l2, &ui_font_mono_22, UI_COLOR_INK_2, PRIM_ALIGN_LEFT);
-    } else if (s_ns_sel == NS_NTP) {
-        prim_fill_rect((prim_rect_t){40, 252, 700, 76}, UI_COLOR_BG_CARD, PRIM_BLEND_REPLACE);
-        snprintf(b, sizeof b, "korekce %d ms", (int)g_netsvc.ntp_offset_ms);
-        prim_draw_text((prim_point_t){40, 280}, b, &ui_font_mono_22, UI_COLOR_INK_2, PRIM_ALIGN_LEFT);
-    } else {
-        prim_fill_rect((prim_rect_t){40, 252, 700, 76}, UI_COLOR_BG_CARD, PRIM_BLEND_REPLACE);
-        prim_draw_text((prim_point_t){40, 280}, "TCP 23", &ui_font_mono_22, UI_COLOR_INK_2, PRIM_ALIGN_LEFT);
+/* Zivy stav sluzby i (z `g_ipc.netst`) jako text + barva. */
+static void ns_state_str(unsigned i, char *b, size_t n, prim_color_t *col)
+{
+    const volatile ipc_netst_t *nn = &g_ipc.netst;
+    const int on = (g_netsvc.flags & NS_FLAG[i]) != 0u;
+    *col = UI_COLOR_INK_2;
+    switch (i) {
+    case NS_TELNET:
+        snprintf(b, n, "%s", on ? (nn->telnet_on ? "relace přihlášena" : "čeká na klienta") : "vypnuto");
+        if (on && nn->telnet_on) *col = UI_COLOR_OK;
+        break;
+    case NS_NTP:
+        if (on) snprintf(b, n, "odpovědí %lu", (unsigned long)nn->ntp_ok); else snprintf(b, n, "vypnuto");
+        break;
+    case NS_INFLUX:
+        if (on) snprintf(b, n, "odesláno %lu, chyb %lu", (unsigned long)nn->influx_ok, (unsigned long)nn->influx_err);
+        else snprintf(b, n, "vypnuto");
+        break;
+    case NS_SYSLOG:
+        if (on) snprintf(b, n, "odesláno %lu", (unsigned long)nn->syslog_ok); else snprintf(b, n, "vypnuto");
+        break;
+    default: {
+        static const char *const MS[4] = { "vypnuto", "připojuje...", "PŘIPOJENO", "chyba spojení" };
+        snprintf(b, n, "%s", MS[nn->mqtt_state & 3u]);
+        *col = (nn->mqtt_state == 2u) ? UI_COLOR_OK : (nn->mqtt_state == 3u) ? UI_COLOR_BAD : UI_COLOR_INK_2;
+        break; }
     }
 }
 
-/* Zivy stav sluzby (z `g_ipc.netst`): 1 radek vpravo od tlacitek. Vraci 1, kdyz se zmenil. */
-static int ns_upd_state(int first)
+/* Prekresli stav radku i; vraci 1, kdyz se zmenil (nebo force). */
+static int ns_row_state(unsigned i, int force)
 {
-    const volatile ipc_netst_t *n = &g_ipc.netst;
-    char b[40]; prim_color_t col = UI_COLOR_INK_3;
-    const int on = (g_netsvc.flags & NS_FLAG[s_ns_sel]) != 0u;
-    switch (s_ns_sel) {
-    case NS_TELNET: snprintf(b, sizeof b, on ? (n->telnet_on ? "relace přihlášena" : "čeká na klienta") : "vypnuto"); col = n->telnet_on ? UI_COLOR_OK : UI_COLOR_INK_2; break;
-    case NS_NTP:    snprintf(b, sizeof b, on ? "odpovědí %lu" : "vypnuto", (unsigned long)n->ntp_ok); col = UI_COLOR_INK_2; break;
-    case NS_INFLUX: snprintf(b, sizeof b, on ? "odesláno %lu, chyb %lu" : "vypnuto", (unsigned long)n->influx_ok, (unsigned long)n->influx_err); col = UI_COLOR_INK_2; break;
-    case NS_SYSLOG: snprintf(b, sizeof b, on ? "odesláno %lu" : "vypnuto", (unsigned long)n->syslog_ok); col = UI_COLOR_INK_2; break;
-    default: {
-        static const char *const MS[4] = { "vypnuto", "připojuje...", "PŘIPOJENO", "chyba spojení" };
-        snprintf(b, sizeof b, "%s", MS[n->mqtt_state & 3u]);
-        col = (n->mqtt_state == 2u) ? UI_COLOR_OK : (n->mqtt_state == 3u) ? UI_COLOR_BAD : UI_COLOR_INK_2; break; }
+    char b[40]; prim_color_t col;
+    ns_state_str(i, b, sizeof b, &col);
+    if (force || dchg(c_ns_row[i], sizeof c_ns_row[i], b)) {
+        dtext(356, (int16_t)(ns_row_y(i) + 33), 410, b, col, &ui_font_mono_18);
+        return 1;
     }
-    if (first || dchg(c_ns_state, sizeof c_ns_state, b)) { dtext(492, 135, 270, b, col, &ui_font_mono_18); return 1; }
     return 0;
+}
+
+/* Cely radek sluzby: tlacitko (rozbalit/sbalit), ZAPNOUT/VYPNOUT (label = AKCE) a stav. */
+static void ns_row_draw(unsigned i)
+{
+    const int on = (g_netsvc.flags & NS_FLAG[i]) != 0u;
+    prim_fill_rect((prim_rect_t){22, (int16_t)(ns_row_y(i) - 2), 756, NS_ROW_H + 4}, UI_COLOR_BG_CARD, PRIM_BLEND_REPLACE);
+    ui_button_t nb = {.rect = ns_name_rect(i), .variant = (i == s_ns_sel) ? UI_BUTTON_ACTIVE : UI_BUTTON_NORMAL, .label = NS_NAME[i]};
+    ui_button_render(&nb);
+    ui_button_t tb = {.rect = ns_tog_rect(i), .variant = on ? UI_BUTTON_STOP : UI_BUTTON_RUN, .label = on ? "VYPNOUT" : "ZAPNOUT"};
+    ui_button_render(&tb);
+    c_ns_row[i][0] = '\0';
+    (void)ns_row_state(i, 1);
+}
+
+/* Menu rozbalene sluzby: [POLE][KROK][-][+] + hodnota; telnet nema co nastavovat. */
+static void ns_ctl_draw(void)
+{
+    if (s_ns_sel >= NS_N) return;
+    const int16_t y = ns_ctl_y();
+    char b[48];
+    const int on = (g_netsvc.flags & NS_FLAG[s_ns_sel]) != 0u;
+    prim_fill_rect((prim_rect_t){22, (int16_t)(y - 2), 756, NS_CTL_H + 4}, UI_COLOR_BG_CARD, PRIM_BLEND_REPLACE);
+    const uint8_t kind = ns_kind();
+    if (kind == 0xFFu) {
+        prim_draw_text((prim_point_t){48, (int16_t)(y + 34)}, "TCP port 23, relace bez šifrování", &ui_font_sans_18, UI_COLOR_INK_2, PRIM_ALIGN_LEFT);
+        return;
+    }
+    static const char *const KN[4] = { "IP", "PORT", "PERIODA", "KOREKCE" };
+    ui_button_t fb = {.rect = ns_fld_rect(), .variant = UI_BUTTON_NORMAL, .label = KN[kind]};
+    ui_button_render(&fb);
+    if (kind == NF_IP) snprintf(b, sizeof b, "OKTET %u", (unsigned)(s_ns_step + 1u));
+    else               snprintf(b, sizeof b, "KROK %u", ns_stepval());
+    ui_button_t stb = {.rect = ns_step_rect(), .variant = UI_BUTTON_NORMAL, .label = b};
+    ui_button_render(&stb);
+    ui_button_t mb = {.rect = ns_minus_rect(), .variant = UI_BUTTON_NORMAL, .label = "-"};
+    ui_button_t pb = {.rect = ns_plus_rect(),  .variant = UI_BUTTON_NORMAL, .label = "+"};
+    ui_button_render(&mb); ui_button_render(&pb);
+    const ipc_target_t *t = ns_target();
+    if (t) {
+        snprintf(b, sizeof b, "%u.%u.%u.%u:%u", t->ip[0], t->ip[1], t->ip[2], t->ip[3], (unsigned)t->port);
+        prim_draw_text((prim_point_t){530, (int16_t)(y + 24)}, b, &ui_font_mono_18, on ? UI_COLOR_ACC : UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
+        if (s_ns_sel != NS_SYSLOG) {
+            snprintf(b, sizeof b, "perioda %u s", (unsigned)t->period_s);
+            prim_draw_text((prim_point_t){530, (int16_t)(y + 46)}, b, &ui_font_sans_16, UI_COLOR_INK_2, PRIM_ALIGN_LEFT);
+        }
+    } else {
+        snprintf(b, sizeof b, "korekce %d ms", (int)g_netsvc.ntp_offset_ms);
+        prim_draw_text((prim_point_t){530, (int16_t)(y + 34)}, b, &ui_font_mono_18, UI_COLOR_INK_2, PRIM_ALIGN_LEFT);
+    }
+}
+
+/* Cely obsah okna (pri vstupu a po rozbaleni/sbaleni; window_chrome vynuluje i registr tlacitek pro encoder). */
+static void ns_draw_full(void)
+{
+    window_chrome("SÍŤOVÉ SLUŽBY", WIN_TITLE_Y);
+    ui_card_t c = {.rect = {18, 58, 764, 344}, .header_label = NULL};
+    ui_card_render_chrome(&c);
+    for (unsigned i = 0; i < NS_N; i++) ns_row_draw(i);
+    ns_ctl_draw();
+    const char *h1, *h2 = "Změny se ukládají samy a CM4 je přebírá do ~0,5 s. Podrobnosti: UART `net`.";
+    if (s_ns_sel == NS_MQTT)        h1 = "MQTT: jméno a heslo brokeru zadej přes UART: net mqtt user <jméno>, net mqtt pass <heslo>.";
+    else if (s_ns_sel == NS_TELNET) h1 = "Telnet vyžaduje povolené ovládání (Síť > PŘÍSTUP); nešifrovaný, bez hesla pustí kohokoli v síti.";
+    else                            h1 = "Klepnutím na název služby se rozbalí její nastavení, ZAPNOUT / VYPNOUT ji spustí.";
+    prim_draw_text((prim_point_t){18, 436}, h1, &ui_font_sans_16, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
+    prim_draw_text((prim_point_t){18, 458}, h2, &ui_font_sans_16, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
 }
 
 static void app_gpsdo_render_netsvc(void)
@@ -8536,20 +8594,11 @@ static void app_gpsdo_render_netsvc(void)
     int first = window_first(59);
     if (first) {
         view_set(59);
-        window_chrome("SÍŤOVÉ SLUŽBY", WIN_TITLE_Y);
-        ui_card_t c = {.rect = {18, 58, 764, 348}, .header_label = "Telnet, NTP, InfluxDB, syslog, MQTT / Home Assistant"};
-        ui_card_render_chrome(&c);
-        c_ns_state[0] = '\0';
-        ns_upd_values(1);
-        static const char *const NOTE[3] = {
-            "MQTT: jméno a heslo brokeru zadej přes UART: net mqtt user <jméno>, net mqtt pass <heslo>.",
-            "Telnet vyžaduje povolené ovládání (Síť > PŘÍSTUP); nešifrovaný, bez hesla pustí kohokoli v síti.",
-            "Změny se ukládají samy a CM4 je přebírá do ~0,5 s. Podrobnosti: UART `net`.",
-        };
-        for (int i = 0; i < 3; i++)
-            prim_draw_text((prim_point_t){40, (int16_t)(350 + 20 * i)}, NOTE[i], &ui_font_sans_16, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
+        ns_draw_full();
     }
-    int drew = ns_upd_state(first) || first;
+    int drew = first;
+    for (unsigned i = 0; i < NS_N; i++)
+        if (ns_row_state(i, 0)) drew = 1;
     if (drew) present_now();
 }
 
@@ -11573,33 +11622,43 @@ bool app_gpsdo_handle_touch(int16_t x, int16_t y)
             }
             return true;
         }
-        if (s_view == 59) {                                /* Sitove sluzby: vyber, zap/vyp, pole, krok, -/+ */
-            int hit = 0;
-            if (in_rect(x, y, NS_SEL_RECT))      { s_ns_sel = (uint8_t)((s_ns_sel + 1u) % NS_N); s_ns_fld = 0u; s_ns_step = 0u; hit = 1; }
-            else if (in_rect(x, y, NS_TOG_RECT)) { g_netsvc.flags ^= NS_FLAG[s_ns_sel]; hit = 1; }
-            else if (ns_kind() != 0xFFu && in_rect(x, y, NS_FLD_RECT))  { s_ns_fld = (uint8_t)((s_ns_fld + 1u) % NS_NFLD[s_ns_sel]); s_ns_step = 0u; hit = 1; }
-            else if (ns_kind() != 0xFFu && in_rect(x, y, NS_STEP_RECT)) { s_ns_step = (uint8_t)((s_ns_step + 1u) % ns_nsteps()); hit = 1; }
-            else if (ns_kind() != 0xFFu && (in_rect(x, y, NS_MINUS_RECT) || in_rect(x, y, NS_PLUS_RECT))) {
-                const int up = in_rect(x, y, NS_PLUS_RECT);
-                ipc_target_t *t = ns_target(); const uint8_t kind = ns_kind();
-                if (kind == NF_OFFSET) {
-                    int v = (int)g_netsvc.ntp_offset_ms + (up ? 1 : -1) * (int)ns_stepval();
-                    g_netsvc.ntp_offset_ms = (int16_t)(v < -2000 ? -2000 : v > 2000 ? 2000 : v);
-                } else if (t && kind == NF_IP) {
-                    t->ip[s_ns_step & 3u] = (uint8_t)(up ? t->ip[s_ns_step & 3u] + 1u : t->ip[s_ns_step & 3u] - 1u);   /* wrap 0..255 jednoho oktetu */
-                } else if (t && kind == NF_PORT) {
-                    int v = (int)t->port + (up ? 1 : -1) * (int)ns_stepval();
-                    t->port = (uint16_t)(v < 1 ? 1 : v > 65535 ? 65535 : v);
-                } else if (t && kind == NF_PERIOD) {
-                    int v = (int)t->period_s + (up ? 1 : -1) * (int)(s_ns_step ? 10u : 1u);
-                    t->period_s = (uint16_t)(v < 1 ? 1 : v > 3600 ? 3600 : v);
+        if (s_view == 59) {                                /* Sitove sluzby: rozbalovaci seznam (v1.5.7) */
+            int hit = 0, full = 0, row = -1, ctl = 0;
+            for (unsigned i = 0; i < NS_N && !hit; i++) {
+                if (in_rect(x, y, ns_name_rect(i))) {          /* rozbalit / sbalit */
+                    s_ns_sel = (s_ns_sel == i) ? (uint8_t)NS_NONE : (uint8_t)i; s_ns_fld = 0u; s_ns_step = 0u;
+                    hit = 1; full = 1;
+                } else if (in_rect(x, y, ns_tog_rect(i))) {    /* ZAPNOUT / VYPNOUT teto sluzby */
+                    g_netsvc.flags ^= NS_FLAG[i]; g_sys_cfg_dirty = 1; hit = 1; row = (int)i;
                 }
-                hit = 1;
+            }
+            if (!hit && ns_kind() != 0xFFu) {
+                if (in_rect(x, y, ns_fld_rect()))       { s_ns_fld = (uint8_t)((s_ns_fld + 1u) % NS_NFLD[s_ns_sel]); s_ns_step = 0u; hit = 1; ctl = 1; }
+                else if (in_rect(x, y, ns_step_rect())) { s_ns_step = (uint8_t)((s_ns_step + 1u) % ns_nsteps()); hit = 1; ctl = 1; }
+                else if (in_rect(x, y, ns_minus_rect()) || in_rect(x, y, ns_plus_rect())) {
+                    const int up = in_rect(x, y, ns_plus_rect());
+                    ipc_target_t *t = ns_target(); const uint8_t kind = ns_kind();
+                    if (kind == NF_OFFSET) {
+                        int v = (int)g_netsvc.ntp_offset_ms + (up ? 1 : -1) * (int)ns_stepval();
+                        g_netsvc.ntp_offset_ms = (int16_t)(v < -2000 ? -2000 : v > 2000 ? 2000 : v);
+                    } else if (t && kind == NF_IP) {
+                        t->ip[s_ns_step & 3u] = (uint8_t)(up ? t->ip[s_ns_step & 3u] + 1u : t->ip[s_ns_step & 3u] - 1u);   /* wrap 0..255 jednoho oktetu */
+                    } else if (t && kind == NF_PORT) {
+                        int v = (int)t->port + (up ? 1 : -1) * (int)ns_stepval();
+                        t->port = (uint16_t)(v < 1 ? 1 : v > 65535 ? 65535 : v);
+                    } else if (t && kind == NF_PERIOD) {
+                        int v = (int)t->period_s + (up ? 1 : -1) * (int)(s_ns_step ? 10u : 1u);
+                        t->period_s = (uint16_t)(v < 1 ? 1 : v > 3600 ? 3600 : v);
+                    }
+                    g_sys_cfg_dirty = 1; hit = 1; ctl = 1;
+                }
             }
             if (hit) {
-                g_sys_cfg_dirty = 1;
                 prim_set_target(&s_fb); prim_reset_clip();
-                ns_upd_values(0); (void)ns_upd_state(1); present_now();
+                if (full)          ns_draw_full();
+                else if (row >= 0) ns_row_draw((unsigned)row);
+                else if (ctl)      ns_ctl_draw();
+                present_now();
                 return true;
             }
         }
