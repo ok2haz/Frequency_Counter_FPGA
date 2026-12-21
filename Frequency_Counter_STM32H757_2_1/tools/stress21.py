@@ -460,7 +460,7 @@ def main():
     ap.add_argument("--port", default="COM4")
     ap.add_argument("--out", default="")
     ap.add_argument("--mon", type=int, default=30)
-    ap.add_argument("--web-threads", type=int, default=5)
+    ap.add_argument("--web-threads", type=int, default=4, help="HTTPD_MAX_CONN = 5 slotu a zadne spojeni se nesmi souborne zahltit: 4 vlakna + 1 slot rezerva (SSE prohlizece), STATUS #437")
     ap.add_argument("--sse-threads", type=int, default=2)
     ap.add_argument("--log-threads", type=int, default=1)
     ap.add_argument("--no-heavy", action="store_true", help="bez zateze SDRAM z CPU (membench, bgcheck, sdram full/banks, screenshot sd): meri jen bezny provoz")
