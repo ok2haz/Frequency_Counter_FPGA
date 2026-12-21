@@ -112,6 +112,21 @@ static volatile uint8_t  s_led2_mode;
 static volatile uint8_t  s_led2_run;
 static volatile uint32_t s_led2_ccr;
 static led_pwm_t         s_led2_pwm;
+/* 🔴 Cas dychani D2 z citace cyklu jadra (DWT), NE z `HAL_GetTick`: CM4 nikde nevola `SystemCoreClockUpdate`, takze `HAL_Init` nastavil
+ * SysTick podle vychozich 64 MHz a ms tik CM4 je pravdepodobne ~3,75x rychlejsi nez realny cas (jadro bezi 240 MHz) — D2 pak dychala
+ * rychleji nez D1. DWT s frekvenci z `HAL_RCC_GetHCLKFreq()` (cte registry RCC) je na tom nezavisly. Prepocet bezi v kazde obsluze
+ * (kazdych 5 ms), takze 32bitovy citac (preteka za ~18 s) nikdy neujede o celou periodu. */
+static uint32_t          s_led2_cyc_per_ms = 240000u;
+static uint32_t          s_led2_last_cyc, s_led2_acc, s_led2_ms;
+
+static uint32_t led2_now_ms(void)
+{
+    uint32_t c = DWT->CYCCNT;
+    s_led2_acc += (uint32_t)(c - s_led2_last_cyc);
+    s_led2_last_cyc = c;
+    while (s_led2_acc >= s_led2_cyc_per_ms) { s_led2_acc -= s_led2_cyc_per_ms; s_led2_ms++; }
+    return s_led2_ms;
+}
 
 void TIM8_TRG_COM_TIM14_IRQHandler(void)
 {
@@ -122,7 +137,7 @@ void TIM8_TRG_COM_TIM14_IRQHandler(void)
      *    obsluze (obe vlajky najednou) novy pulz zhasl hned po zapnuti a perioda by se ztratila. */
     if ((sr & TIM_SR_CC1IF) && s_led2_ccr < LED_PWM_PERIOD_US) LED_2_GPIO_Port->BSRR = (uint32_t)LED_2_Pin << 16;
     if (sr & TIM_SR_UIF) {
-        uint32_t c = led_pwm_next(&s_led2_pwm, s_led2_mode, HAL_GetTick());   /* delka pulzu [us] pro tuto periodu */
+        uint32_t c = led_pwm_next(&s_led2_pwm, s_led2_mode, led2_now_ms());   /* delka pulzu [us] pro tuto periodu */
         s_led2_ccr = c;
         if (c) {
             /* Konec pulzu = ted + c, ne pevne c od zacatku periody: pulz ma presne pozadovanou delku i pri zpozdene obsluze. */
@@ -137,6 +152,10 @@ void led2_status_set(uint8_t mode)
 {
     if (!s_led2_run) {
         __HAL_RCC_TIM14_CLK_ENABLE();
+        CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;                   /* DWT bezi uz kvuli mereni CPU% — tady jen jistota */
+        DWT->CTRL        |= DWT_CTRL_CYCCNTENA_Msk;
+        s_led2_cyc_per_ms = HAL_RCC_GetHCLKFreq() / 1000u;               /* skutecna frekvence jadra z registru RCC */
+        s_led2_last_cyc   = DWT->CYCCNT;
         uint32_t pclk = HAL_RCC_GetPCLK1Freq();
         if (RCC->D2CFGR & RCC_D2CFGR_D2PPRE1_2) pclk *= 2u;      /* casovace bezi na 2x PCLK pri deliči APB > 1 */
         LED2T->PSC  = pclk / 1000000u - 1u;
