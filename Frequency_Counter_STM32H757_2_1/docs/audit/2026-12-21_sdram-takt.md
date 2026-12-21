@@ -1,6 +1,6 @@
 # SDRAM: zvyseni taktu SDCLK (50 -> 66,7 -> 100 MHz) - mereni, rozbor, postup
 
-Stav 2026-12-21: **100 MHz provedeno (v1.5.22) a zmereno; po flashi vse v poradku, studeny start ceka na power-cyklus.** Navazuje na `2026-12-21_plan-ltdc-podteceni.md` (krok 4) a STATUS #435, #440, #441.
+Stav 2026-12-21: **100 MHz provedeno (v1.5.22), zmereno a overeno po power-cyklu (studeny start OK). Zbyva delsi test (hodinovy stress21).** Navazuje na `2026-12-21_plan-ltdc-podteceni.md` (krok 4) a STATUS #435, #440, #441.
 Surova data: `docs/audit/data/2026-12-21_baseline_sdram_50MHz_*` (50 MHz) a `docs/audit/data/2026-12-21_66MHz_*` (66,7 MHz).
 
 ## 1. Co se zmenilo (v1.5.21, commit `7131443`)
@@ -189,4 +189,5 @@ Dusledek: `rpipe` zustava 1 (prostredni, dnes v `fmc.c`), neni treba ho menit.
 | 50 MHz | 100 MHz | 2026-12-21 | v1.5.20 | 36 691 / 23 470 | 0 | (neprohnano) | 54 / 19 | vychozi |
 | 66,7 MHz | 200 MHz | 2026-12-21 | v1.5.21 | 80 678 / 53 673 | 0 | 3 ze 3 | 0 / 0 | po flashi (reset) |
 | 66,7 MHz | 200 MHz | 2026-12-21 | v1.5.21 | 71 586 / 46 015 | 0 | - | - | **po power-cyklu (studeny start): OK** - displej, U2, U3, CM4, FPGA, `sdram full`/`banks`/`bgcheck` bez chyby; data `docs/audit/data/2026-12-21_66MHz_studeny_start.txt` |
-| 100 MHz | 200 MHz | 2026-12-21 | v1.5.22 | 131 151 / 92 319 | 0 | 3 ze 3 | 0 / 0 | po flashi (reset); `ltdc_bisect` VADY 0; studeny start (power-cyklus) viz nize |
+| 100 MHz | 200 MHz | 2026-12-21 | v1.5.22 | 131 151 / 92 319 | 0 | 3 ze 3 | 0 / 0 | po flashi (reset); `ltdc_bisect` VADY 0 |
+| 100 MHz | 200 MHz | 2026-12-21 | v1.5.22 | 127 052 / 97 248 | 0 | 3 ze 3 (rpipe 0: 127 219 / 108 139; rpipe 2: 166 651 / 89 413) | - | **po power-cyklu (studeny start): OK** - displej, U2, U3, CM4, FPGA, `sdram full`/`banks`/`bgcheck` bez chyby; data `docs/audit/data/2026-12-21_100MHz_studeny_start*.txt`. Prvni pokus o spojeni hned po zapnuti selhal (USB konzole jeste nenaběhla), po ~20 s v poradku. |

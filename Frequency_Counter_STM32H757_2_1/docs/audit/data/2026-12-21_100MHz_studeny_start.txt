@@ -1,0 +1,141 @@
+===== > version
+version
+gpsdo-ui v1.5.22 HW 2.1
+===== > status
+status
+RUNNING gpsdo-ui v1.5.22 HW 2.1  uptime 47s
+Reset: power-on
+  RSR=0x00FE0000
+Heap: free 19312 B, min-ever 19312 B   CPU 25%
+CM4: alive (IPC heartbeat), stall x0
+  CM4 uptime 47 s (z jejiho HAL_GetTick) proti CM7 47 s
+  ETH(CM4): init OK, PHY ID 0x0007C131 (LAN8742A)
+  SCPI(CM4): selftest PASS
+  HTTP(CM4): selftest PASS
+  NET: UP 100 Mbit full, IP 10.0.0.107
+  TX(CM4): odeslano 21, zahozeno 0
+  MAC RX: dobrych unicast 15, chyb CRC 0, zarovnani 0
+  PHY: chybnych symbolu 0 | BMCR 0x3100 BMSR 0x782D SCSR 0x1058 (100 FD) MCSR 0x0002 | rezim auto
+  ETH DIAG: vypadku linky 0 (posledni pred -1 s), chybnych symbolu celkem 0, ping brany 4/4 rtt 2 ms, kabel CBLN 4
+  ETH DIAG2: energon 1, ANER 0x0F (paralelni detekce chyba 0), strap PHYAD 0 MODE 7
+  ETH MAC: fifo 0, ostatni 0 (runt 0 jabber 0 delka 0 wdog 0 rxerr 0 txunder 0), pauzy 0
+  stack default free 1672 B
+  stack Uart    free 5868 B
+  stack I2C4    free 924 B
+  stack Ui      free 5376 B
+  stack Fpga    free 1284 B
+VAROVANI: prio 6  OCXO MIMO TEPLOTNI PASMO  (celkem 2)
+UI: encoder delic=4 | fokus tlacitek max 9/24
+UI: navigace (ZPET) max 0/6
+REFERENCE: bez vypadku od vynulovani (sticky 247 = 0)
+REFERENCE: auto re-init Si5356 zadny (zamceno od startu)
+DAC OCXO: AD5693R 0x4C, ctrl OK | kod 24968 = 1905 mV | readback 24968 (pred 14 s)
+DAC OCXO: zapisu 1, chyb I2C 0, readback nesedi 0 (kontrol za behu 1) | pin VC (AIN0) 1923 mV
+DAC OCXO: Vc prumer 10 s 1923.438 mV (n 20)
+DAC OCXO: dither 100 Hz (DacTask 5 ms) | kroky bez mutexu 0, vynechano po chybe 0
+DAC OCXO: obnova po startu: kod z flash zapsan a overen | ulozeny kod 24968 = 1905 mV
+GPSDO: FLL | 14 s | y +0.000 ppb | faze +0 ns | TIE +0 ns | kod 24968.00 | K 3.85e-11 | tau 1000 s
+GPSDO: 1PPS prijato 15, odmitnuto 107, diry 0, roztrzena cteni 0 | FLL okno 16 s | sawtooth bez dat TIM-TP (rozptyl ns2: bez 0 / +q 0 / -q 0, rozhodnuti 0)
+GPSDO: kvalita GNSS OK | fix 3D, druzic 10, HDOP 0.8 | meze: 3D, druzic >= 5, HDOP <= 2.5 (navrat 6 / 2.0 po 30 s) | poklesu 0
+GPSDO: nejistota reference 1000.000 ppb (odhad) | ADEV faze -- | sklon faze -- | drift kodu -- | prochazka kodu -- | pred vstupem do stavu --
+GPSDO: 1PPS prvni videna hrana: PSEQ 6, 1607.145 ms od startu FPGA, dalsi za 99.999 ms
+GPSDO: start FPGA (PSEQ 1->2): interval nezmeren (STM nevidelo PSEQ 1 a 2 za sebou) -> bez vlivu na smycku
+GPSDO: tau min. -- (malo dat: 0 bodu LOCK po 10 s od zamceni/zmeny tau, potreba 180 = 30 min)
+DISPLEJ: bring-up OK
+DSI: HW 2.1, regulator ZAP (REGEN=1, RRS=1, PLL zamek 1)
+LTDC: podteceni FIFO 0 / 747 flipu = 0 na 1000  (v poradku)
+  U3 zapisy mimo DMA2D: odlozeno 1017, vynuceno pri plne fronte 0
+DMA2D: chyb 0, timeout 0 | flip timeout 0 | max cekani 49.110 ms (mez 500)  (v poradku)
+DIGITS: podle signalu
+DMA2D: pomala vetev cekani (yield) 2045 x
+FONTY: preskocenych glyfu 0  (v poradku)
+FORMAT: omezenych desetin 0  (v poradku)
+ULOZISTE: syscfg OK | calib OK | sestavy OK | flightrec OK | errlog OK
+SEQ FPGA: diry 0 (zmeskano 0 mereni), preruseni 3 (6 oken: posun mrizky, gen, ...), resync 0
+NAPAJENI/HODINY: OK SYSCLK 480 MHz HCLK 240 MHz WRHIGHFREQ=3
+SDRAM: U2 32 MB @C0000000 OK | U3 (SDNE1) osazen, 32 MB @D0000000 | segmenty 3738/524288, GPSDO 1 s 15/262144, RAW 0
+USB-C: ZARIZENI (protistrana = host/zdroj), CC2, Rp vychozi USB | VBUS EN 0, VBUSOK 1, /FLT 0 | pripojeni 1, odpojeni 0, nadproud 0 | rezim JEN ZARIZENI
+KONZOLE: host pritomen (DTR 1), zahozeno nejstarsich 0 B
+GPS UART: fronta zahozeno 0 B | ORE 1 FE 0 NE 0
+VBAT nabijeni: VYP (VBE=0) | mustek jen pri prevodu, perioda 600 s | korekce na baterii -28 mV
+VREFBUF: CSR=0x09 VRR ok | pri startu ok, opakovanych zapnuti 0 | VREF+ mimo 2400-2600 mV: 0 x
+WATCHDOG: PR=4 RLR=2000 -> 4002 ms | pipak ok
+GPIO HLIDAC: 0 oprav (hlida 10 pinu na GPIOA/B/C/G)
+ITCM KANAREK: 0 zapisu pres nulovy ukazatel (hlida 64 kB od adresy 0, 1x/s)
+SIT SLUZBY: telnet VYP, NTP ZAP (0/0), influx VYP (0/0), syslog VYP (0), mqtt VYP | `net` = podrobnosti
+I2C4: SCL=1 SDA=1 idle | TMP117 0x48 err 0 (v rade 0)
+  EXPERIMENT: recovery nesaha na ATTINY (bez HW resetu TP); jas funguje
+FPGA: link OK, CRC err 0
+  FPGA FW:0x050D CAPS:0x7E32 CLK:0x01 REGR:neni (`regr` = detail)
+  FPGA BUILD: 2026-10-24 13:58:50 UTC git 0000000
+  FPGA REFERENCE: OCXO | externi vstup: bez hran (`ref` = detail)
+  FPGA HODINY 100M: OK, vypadku 0
+  FPGA SAMOKONTROLA: zamitnuto oken: citani 0, hodiny 0, delka okna 0 | posledni rozdil 0
+  TDC: cal A:1 B:1 busy:0 fail:0 | retez kratky A:0 B:0 | okno 250000 us (`tdc` = detail)
+  TDC: teplot. rekal 0x (cal pri 32.6 C) | po ustaleni hodin 1x | spike-reject 0 oken (obri bin)
+  TDC REZERVA: koncovy bin A 44.9 ps OK | B 45.6 ps OK | rezerva A 0 B 0 tapu z 268, za koncem A 4716 B 4790 ud. (cal #2)
+  TDC KALIBRACE (STM): OK | behu 4, selhani 0, opakovani zapisu 0 | posledni 25 ms, 512 adres/kanal | zdroj A RO, B RO
+  TDC HISTOGRAM: spatny soucet 0, z toho novy sber 0
+  KOREKCE FAZE (#369): vyp | A bez tabulky | B bez tabulky (`fpga lin cal`)
+  ZAZNEJ S REFERENCI (#406, pasmo 0.15-8.0 Hz): | A 10000000.000 Hz: 0.000 Hz od 1 x 10 MHz | B bez mereni
+  TDC SUM ZNACKY: A -- (koherentni signal, segmentu 0) | B -- (koherentni signal, segmentu 0) | pouzito konstanta 105 ps
+  CITANI HRAN: okno s hranou navic 0, s chybejici 0 (nezobrazeno, mimo statistiku)
+  FPGA DIAG: koherence 100/10 MHz OK, chybnych epoch 0 | bubliny okna P 0 S 0 | znacky pri CS P 0 S 0
+  FPGA KONTROLY E0: okno nad mezi primeho mereni 0, chyba koherence 0 (odmitnuto)
+  REGR MEZ: aktualne 50.00 ppb (adaptivni) | sum odectu 1PPS 2.90 ns (za behu)
+  FAZOVY ZAZNAM: selftest OK | usek 54 bodu, useku 3, predano 175, pouzito 175 | ADEV z faze e-15: m4 13893.0 (46) m40 0.0 (0) m400 0.0 (0)
+DATALOG W25Q ON 15284/696960 rec seq:16170 err:0 skip:0
+===== > sdrtr
+sdrtr
+sdrtr: 761 (perioda matice ~63 ms), ve zdrojaku 761
+  pouziti: sdrtr <41..8191>, nizsi = CASTEJSI obnova
+===== > membench
+membench
+MEMBENCH: bezi, jednotky sekund...
+pamet        testovano    celkem      zapis      cteni  vysledek
+DTCM             64 kB    128 kB 1248882 kB/s 789210 kB/s  OK
+AXI SRAM         32 kB    512 kB 1069935 kB/s 499674 kB/s  OK
+SRAM1 D2         64 kB    128 kB 625000 kB/s 441094 kB/s  OK
+SDRAM           512 kB  32768 kB 127052 kB/s 97248 kB/s  OK
+      retence po 1 s: 0 chybnych bitu
+FLASH bank1     256 kB   1024 kB          - 213998 kB/s  cteni stabilni
+W25Q QSPI        32 kB  65536 kB   244 kB/s  6400 kB/s  OK
+MEMBENCH: OK (celkem 0 chybnych bitu)
+===== > sdram full
+sdram full
+SDRAM full @C0C00000  4 MB adr : chyb 0 slov, radku s chybou 0, xor-maska 00000000
+SDRAM full @C0C00000  4 MB neg : chyb 0 slov, radku s chybou 0, xor-maska 00000000
+SDRAM full @C0C00000  4 MB prng: chyb 0 slov, radku s chybou 0, xor-maska 00000000
+SDRAM full @C0C00000  4 MB 5A  : chyb 0 slov, radku s chybou 0, xor-maska 00000000
+SDRAM full @C1800000  8 MB adr : chyb 0 slov, radku s chybou 0, xor-maska 00000000
+SDRAM full @C1800000  8 MB neg : chyb 0 slov, radku s chybou 0, xor-maska 00000000
+SDRAM full @C1800000  8 MB prng: chyb 0 slov, radku s chybou 0, xor-maska 00000000
+SDRAM full @C1800000  8 MB 5A  : chyb 0 slov, radku s chybou 0, xor-maska 00000000
+SDRAM FULL: PASS | 12 MB U2 (C0C00000 4 MB, C1800000 8 MB), 4 vzory | chyb celkem 0 | LTDC podteceni behem testu +0
+===== > sdram banks
+sdram banks
+SDRAM U2 banka 0 @C0440000 adr : chyb 0 slov, radku s chybou 0, xor-maska 00000000
+SDRAM U2 banka 0 @C0440000 neg : chyb 0 slov, radku s chybou 0, xor-maska 00000000
+SDRAM U2 banka 1 @C0C00000 adr : chyb 0 slov, radku s chybou 0, xor-maska 00000000
+SDRAM U2 banka 1 @C0C00000 neg : chyb 0 slov, radku s chybou 0, xor-maska 00000000
+SDRAM U2 banka 2 @C1700000 adr : chyb 0 slov, radku s chybou 0, xor-maska 00000000
+SDRAM U2 banka 2 @C1700000 neg : chyb 0 slov, radku s chybou 0, xor-maska 00000000
+  obsah banky vracen (zivy log / kopie RAW zachovany)
+SDRAM U2 banka 3 @C1880000 adr : chyb 0 slov, radku s chybou 0, xor-maska 00000000
+SDRAM U2 banka 3 @C1880000 neg : chyb 0 slov, radku s chybou 0, xor-maska 00000000
+SDRAM U3 banka 0 @D0000000 adr : chyb 0 slov, radku s chybou 0, xor-maska 00000000
+SDRAM U3 banka 0 @D0000000 neg : chyb 0 slov, radku s chybou 0, xor-maska 00000000
+  obsah banky vracen (zivy log / kopie RAW zachovany)
+SDRAM U3 banka 1 @D0800000 adr : chyb 0 slov, radku s chybou 0, xor-maska 00000000
+SDRAM U3 banka 1 @D0800000 neg : chyb 0 slov, radku s chybou 0, xor-maska 00000000
+  obsah banky vracen (zivy log / kopie RAW zachovany)
+SDRAM U3 banka 2 @D1000000 adr : chyb 0 slov, radku s chybou 0, xor-maska 00000000
+SDRAM U3 banka 2 @D1000000 neg : chyb 0 slov, radku s chybou 0, xor-maska 00000000
+  obsah banky vracen (zivy log / kopie RAW zachovany)
+SDRAM U3 banka 3 @D1800000 adr : chyb 0 slov, radku s chybou 0, xor-maska 00000000
+SDRAM U3 banka 3 @D1800000 neg : chyb 0 slov, radku s chybou 0, xor-maska 00000000
+  obsah banky vracen (zivy log / kopie RAW zachovany)
+===== > bgcheck
+bgcheck
+bgcheck: bg_cache @C08403E0, 750 kB, 120 blok(u) po 6400 B
+  po 1 s BEZE ZMENY -> bg_cache drzi, problikavani hledej jinde
