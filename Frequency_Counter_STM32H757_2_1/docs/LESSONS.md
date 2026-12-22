@@ -7189,4 +7189,4 @@ bitstream 0x0420 (ab_test/) + Si5356 CLK0/1 zpet na 100 MHz (REGMAP z HEAD). Ved
 - **Pravidlo:** dlouhá pollovaná smyčka v UartTasku musí ustoupit nejvýš po několika ms (platí i pro `scan`, `membench` kousky);
   pravidlo „žádný spin > ~10 ms“ platí pro CPU-bound práci i v tasku bez watchdogu, jakmile má vyšší prioritu než UiTask.
 - **Detekce:** `datalog verify` v řadě, pak `status` → `I2C4:` a v logu `recovery`.
-- **Stav:** opraveno; 🟡 ověřeno na HW (6/6 běhů čistých), ne po power-cyklu
+- **Stav:** opraveno; ✅ ověřeno na HW (6/6 běhů čistých po hard resetu, 3/3 po power-cyklu 2026-12-22, `I2C4 err 0`)
