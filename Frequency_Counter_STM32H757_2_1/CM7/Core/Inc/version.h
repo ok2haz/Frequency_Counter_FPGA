@@ -409,6 +409,8 @@
 /* v1.5.3 (2026-12-20) = UART `status`: radek `ETH DIAG` (vypadky linky, chybne symboly celkem, ping brany, kabel) pro nocni test. */
 /* v1.5.4 (2026-12-20) = bargrafy VBAT (PREHLED KANALU i GRAFY): nominal 3,3 V ve 2/3 stopy, zelena od 2,7 V. */
 /* v1.5.7 (2026-12-21) = okno SIT > SLUZBY jako rozbalovaci seznam: radek pro kazdou sluzbu (NAZEV, ZAPNOUT/VYPNOUT, zivy stav), pod rozbalenou jeji menu. */
+/* v1.5.24 (2026-12-22) = flight recorder: po odlozenem zapisu dumpu se cil posune na dalsi smazany sektor (dalsi dump uz
+ * neznici oba zaznamy, L-0341); boot splash: nejdriv obraz, pak melodie (STATUS #422). */
 /* v1.5.23 (2026-12-22) = `datalog verify` ustupuje po kazdem bloku (UiTask uz nehladoví, dotyk bez obnovy I2C4, STATUS #443,
  * L-0340); DSI: prepinace `DSI_LANES`/`DSI_NDIV`/`DSI_D1_SWAP` v tc358762.h (vychozi 1 linka 700 Mbps = beze zmeny) a UART
  * `dsi tc` (STATUS #444: dve linky na panelu Waveshare nefunguji). */
@@ -431,7 +433,7 @@
 /* v1.5.5 (2026-12-20) = SIT > DIAGNOSTIKA a `status`: citace MAC (FIFO, jine chyby, pauzy), ANER, strap PHY, ENERGYON. */
 #define FW_VERSION_MAJOR 1
 #define FW_VERSION_MINOR 5
-#define FW_VERSION_PATCH 23
+#define FW_VERSION_PATCH 24
 /* retezec se ODVOZUJE z cisel (v0.39.1 hlasil "v0.39.0", protoze se zvysilo jen PATCH) */
 #define FW_VER_S_(x)     #x
 #define FW_VER_S(x)      FW_VER_S_(x)
