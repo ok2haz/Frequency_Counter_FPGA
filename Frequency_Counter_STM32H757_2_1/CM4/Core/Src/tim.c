@@ -112,9 +112,9 @@ static volatile uint8_t  s_led2_mode;
 static volatile uint8_t  s_led2_run;
 static volatile uint32_t s_led2_ccr;
 static led_pwm_t         s_led2_pwm;
-/* 🔴 Cas dychani D2 z citace cyklu jadra (DWT), NE z `HAL_GetTick`: CM4 nikde nevola `SystemCoreClockUpdate`, takze `HAL_Init` nastavil
- * SysTick podle vychozich 64 MHz a ms tik CM4 je pravdepodobne ~3,75x rychlejsi nez realny cas (jadro bezi 240 MHz) — D2 pak dychala
- * rychleji nez D1. DWT s frekvenci z `HAL_RCC_GetHCLKFreq()` (cte registry RCC) je na tom nezavisly. Prepocet bezi v kazde obsluze
+/* 🔴 Cas dychani D2 z citace cyklu jadra (DWT), NE z `HAL_GetTick`: D2 driv dychala jinou rychlosti nez D1.
+ * Puvodni vysvetleni (ms tik CM4 ~3,75x rychlejsi) mereni VYVRATILO: uptime CM4 a CM7 se shoduji (STATUS #436).
+ * DWT s frekvenci z `HAL_RCC_GetHCLKFreq()` (cte registry RCC) je na tom nezavisly. Prepocet bezi v kazde obsluze
  * (kazdych 5 ms), takze 32bitovy citac (preteka za ~18 s) nikdy neujede o celou periodu. */
 static uint32_t          s_led2_cyc_per_ms = 240000u;
 static uint32_t          s_led2_last_cyc, s_led2_acc, s_led2_ms;

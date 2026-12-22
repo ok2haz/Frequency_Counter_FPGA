@@ -419,7 +419,7 @@
 /* v1.5.20 (2026-12-21) = `help` upozornuje, ktere prikazy ruší displej (podteceni LTDC): membench, bgcheck, sdram full/banks, screenshot sd, sd test. */
 /* v1.5.19 (2026-12-21) = `help` uvadi `led [reset|hold <us>]` (diagnostika LED D1 zustava jako ladici nastroj). */
 /* v1.5.18 (2026-12-21) = `status`: radek `CM4 uptime` (overeni rychlosti ms tiku CM4, STATUS #436). */
-/* v1.5.17 (2026-12-21) = LED D2 dycha stejne rychle jako D1: cas z citace cyklu CM4 (DWT) a skutecne frekvence jadra, ne z HAL_GetTick (SysTick CM4 je nastaven podle vychozich 64 MHz). */
+/* v1.5.17 (2026-12-21) = LED D2 dycha stejne rychle jako D1: cas z citace cyklu CM4 (DWT) a skutecne frekvence jadra, ne z HAL_GetTick (domnenka o rychlejsim ms tiku CM4 byla pozdeji vyvracena, STATUS #436). */
 /* v1.5.16 (2026-12-21) = LED D1 a D2 dychaji stejne rychle: cas vzoru z HAL_GetTick (ms tik), ne z poctu period casovace; stejny nejmensi pulz 100 us. */
 /* v1.5.15 (2026-12-21) = LED D2 (CM4) u dna neproblikava: obsluha casovace jako u D1 (nejdriv vypnout stary pulz, konec = CNT + delka), nejmensi pulz 100 us. UART `led hold`/`led` diagnostika D1. */
 /* v1.5.14 (2026-12-21) = LED D1/D2: vzor dychani se pocita kazdych 5 ms misto 40 ms (u dna skoky jasu), UART `led` = zpozdeni obsluhy casovace D1. */
@@ -438,5 +438,5 @@
 #define FW_VER_S_(x)     #x
 #define FW_VER_S(x)      FW_VER_S_(x)
 #define FW_VERSION_STR   "v" FW_VER_S(FW_VERSION_MAJOR) "." FW_VER_S(FW_VERSION_MINOR) "." FW_VER_S(FW_VERSION_PATCH)
-#define FW_VERSION_FULL  FW_NAME " " FW_VERSION_STR " HW " HW_REV_TEXT   /* max. 23 znaku: ipc_ext_t.cm7_ver[24] */
+#define FW_VERSION_FULL  FW_NAME " " FW_VERSION_STR " HW " HW_REV_TEXT   /* max. 23 znaku: ipc_ext_t.cm7_ver[24], hlida _Static_assert v ipc.c */
 #endif /* VERSION_H */

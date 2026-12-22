@@ -615,7 +615,7 @@ void ethernet_link_check_state(struct netif *netif)
  * citac chybnych symbolu prijmu (jen 100BASE-TX): roste-li, vadi analogova strana (kabel, TR1, zakonceni R29/R30);
  * zustava-li 0 pri chybach CRC v MAC, poskozuje ramce cesta RMII PHY -> MCU. */
 /* Jeden pruchod TDR v rezimu MDI (reg27 = 0x8000, TX par) nebo MDIX (0xA000, RX par). Vraci registr 25 po dokonceni,
- * -1 pri chybe MDIO, -2 kdyz test do 500 ms nedobehl. Postup podle obr. 3-16 datasheetu LAN8742A. */
+ * -1 pri chybe MDIO, -2 kdyz test do 1000 ms nedobehl. Postup podle obr. 3-16 datasheetu LAN8742A. */
 static int32_t eth_tdr_pair(uint32_t reg27)
 {
   uint32_t v;

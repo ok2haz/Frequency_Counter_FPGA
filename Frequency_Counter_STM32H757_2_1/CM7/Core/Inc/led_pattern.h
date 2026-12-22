@@ -48,7 +48,7 @@ static inline uint32_t led_pwm_next(led_pwm_t *s, uint8_t mode, uint32_t now_ms)
     /* 🔴 Vzor se prepocita KAZDOU periodu (5 ms), ne po 40 ms: u dna je gama kvadraticka, takze relativni skok jasu mezi
      * dvema kroky je 2*dt/t — pri 40 ms to u dna davalo +40...+100 % na krok (viditelne „skokove problikne"), pri 5 ms jen
      * jednotky procent. Zpozdeni obsluhy se zmerilo (UART `led`): nejvetsi 7 us, tedy PWM samo problikavani nedela. */
-    s->t_ms = now_ms;   /* cas ze SPOLECNEHO ms tiku (HAL_GetTick), ne z poctu period casovace: obe jadra dychaji stejne rychle
+    s->t_ms = now_ms;   /* realny cas v ms (CM7: HAL_GetTick, CM4: citac DWT), ne pocet period casovace: obe jadra dychaji stejne rychle
                          * bez ohledu na presny kmitocet casovace a zpozdeni obsluhy (v1.5.16) */
     s->target_q8 = ((uint32_t)led_pattern_duty16(mode, s->t_ms) * LED_PWM_PERIOD_US) >> 8;
     if (s->target_q8 >= (LED_PWM_PERIOD_US - 10u) * 256u) return LED_PWM_PERIOD_US;

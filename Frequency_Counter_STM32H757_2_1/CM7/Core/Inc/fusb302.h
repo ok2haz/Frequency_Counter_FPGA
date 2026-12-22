@@ -33,7 +33,7 @@
 #define USBC_ST_COOL      7u   /* po odpojeni / nadproudu: VBUS vypnut, ceka se na vybiti */
 
 /* Pozadavky z UART (`fusb302_request`), provede je SensorsTask v dalsim tiku. */
-#define USBC_REQ_DRP      1u   /* automaticka role (vychozi) */
+#define USBC_REQ_DRP      1u   /* automaticka role (vychozi je jen SINK, viz USBC_DEFAULT_SNK) */
 #define USBC_REQ_SNK      2u   /* jen SINK - VBUS se nikdy nezapne */
 #define USBC_REQ_RESET    3u   /* znovu inicializovat radic */
 

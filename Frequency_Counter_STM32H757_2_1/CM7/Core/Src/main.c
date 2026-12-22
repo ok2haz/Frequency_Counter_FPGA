@@ -351,7 +351,7 @@ g_cm4_absent = 1;
    *
    * PROC: cela dorovnava budici silu (slew rate) rychlych I/O proti rozptylu
    * VDD, procesu a TEPLOTY. Vsechny piny FMC jsou na `GPIO_SPEED_FREQ_VERY_HIGH`
-   * a jedou 50 MHz ven z pouzdra do SDRAM — presne trida, pro kterou ST celu
+   * a jedou 100 MHz (do v1.5.20 50 MHz) ven z pouzdra do SDRAM — presne trida, pro kterou ST celu
    * predepisuje. Bez ni jsou hrany nekompenzovane a data se vzorkuji na hrane
    * okna, coz sedi na namerenych 3 338 207 chybnych bitu na EXTERNI sbernici
    * pri 100% zdravych internich pametech.

@@ -3226,7 +3226,7 @@ void UartTask_run(void *argument)
 				  printf("BEEP: zvuk VYPNUT (mute)\n");
 			  }
 			  else if (strncmp(RxBuffer, "dsi", 3) == 0 && (RxBuffer[3] == 0 || RxBuffer[3] == ' ')) {
-			  	/* Diagnostika DSI (rev. 2.1: PHY z U10, vnitrni regulator vypnuty). `dsi reg on|off` prepne
+			  	/* Diagnostika DSI (rev. 2.1: PHY z U10, vnitrni regulator musi zustat zapnuty, L-0333). `dsi reg on|off` prepne
 			  	 * vnitrni regulator za behu (do resetu), pak `panel` zopakuje bring-up. Jen cteni/zapis WRPCR. */
 			  	const char *arg = (RxBuffer[3] == ' ') ? RxBuffer + 4 : "";
 			  	if (strcmp(arg, "reg on") == 0) {
@@ -4403,7 +4403,7 @@ void UartTask_run(void *argument)
 			  		uint32_t v = 0;
 			  		while (*p >= '0' && *p <= '9') { v = v * 10u + (uint32_t)(*p - '0'); p++; }
 			  		/* Dolni mez 41 je z RM0399 (nizsi hodnota neni platna), horni 0x1FFF
-			  		 * je sirka pole COUNT. Nad 371 se varuje — to uz je mimo tREF 64 ms. */
+			  		 * je sirka pole COUNT. Nad REFRESH_COUNT_SPEC_MAX se varuje — to uz je mimo tREF 64 ms. */
 			  		if (v < 41u) v = 41u;
 			  		if (v > 0x1FFFu) v = 0x1FFFu;
 			  		if (HAL_SDRAM_ProgramRefreshRate(&hsdram1, v) != HAL_OK) {
@@ -5227,8 +5227,8 @@ void UartTask_run(void *argument)
 					  	 * jako cerny/problikavajici displej — framebuffery lezi v SDRAM a jejich
 					  	 * obsah vyhasina. Bez tohohle radku se nedalo odlisit „konstanta ve
 					  	 * zdrojaku je spatne" od „spravna konstanta se do HW nedostala".
-					  	 * Pro SDCLK 66 MHz a 8192 radku: 64e-3*66e6/8192 - 20 = 495 (371 pri 50 MHz).
-					  	 * ⚠️ Pri zmene SDCLK se to MUSI prepocitat (pri 100 MHz vychazi 761). */
+					  	 * Pro SDCLK 100 MHz a 8192 radku: 64e-3*100e6/8192 - 20 = 761 (495 pri 66,7 MHz, 371 pri 50 MHz).
+					  	 * ⚠️ Pri zmene SDCLK se to MUSI prepocitat. */
 					  	{ /* 🔴 Crash CM4: dosud se ztratil UPLNE (tichy `while(1)`, IWDG2
 					  	   * vypnuty), CM7 videl jen `stall:CM4`. Od v14 chodi pres IPC. */
 					  	  uint32_t fpc = 0, flr = 0, fcf = 0;

@@ -79,7 +79,7 @@
  * pred `MX_FMC_Init`). Po te oprave: `membench` 0 chybnych bitu (bylo 3 338 207),
  * retence 0, `LTDC podteceni` 0/1000. Pamet byla celou dobu v poradku.
  *
- * ⚠️ Platna hodnota je a zustava **371** a jejim jedinym zdrojem je
+ * ⚠️ Platna hodnota zavisi na SDCLK (761 pri 100 MHz, 371 pri 50 MHz) a jejim jedinym zdrojem je
  * `REFRESH_COUNT_EXPECTED` ve `fmc.h`. Tam je od 2026-09-25 i mez
  * `REFRESH_COUNT_SPEC_MAX`, ktera vazbu na takt SDCLK hlida pri PREKLADU
  * (F-0151) — driv to mel hlidat `_Static_assert` zde, jenze byl tautologicky.
