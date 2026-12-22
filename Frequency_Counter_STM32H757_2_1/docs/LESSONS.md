@@ -7203,3 +7203,32 @@ bitstream 0x0420 (ab_test/) + Si5356 CLK0/1 zpet na 100 MHz (REGMAP z HEAD). Ved
 - **Pravidlo:** kdo zapíše do NOR sektoru, musí v témže kroku posunout cíl; zkoušej dva zápisy po sobě v jednom běhu.
 - **Detekce:** `stacktest yes` → po restartu `flightrec` → `flightrec test` → `flightrec` (musí ukázat test).
 - **Stav:** opraveno; 🟡 ověřeno na HW po resetu, ne po power-cyklu
+
+## L-0342 — PWM z přerušení: stav „nula“ musí výstup aktivně vypnout (v1.5.25 HW 2.1, F-0347)
+- **Datum:** 2026-12-22
+- **Oblast:** stavové LED D1 (`bootled.c`, CM7) a D2 (`tim.c`, CM4)
+- **Symptom:** LED při varování a chybě trvale svítila místo blikání; při dýchání nebylo nic vidět.
+- **Příčina:** vypnutí zajišťovala jen událost CC1. Po periodě s plným svitem (`CCR1 = ARR + 1`) CC1 nepřijde a větev pro
+  `c == 0` nedělala nic.
+- **Oprava:** `else` větev, která pin vypne, na obou jádrech.
+- **Pravidlo:** u generátoru pulzů projdi přechody mezi krajními stavy (plný → 0, 0 → plný), ne jen střed rozsahu. Každý režim
+  vzoru je potřeba vidět na desce, nejen ten, který svítí v běžném provozu.
+- **Detekce:** UART `led on`, pak `led off` → LED musí zhasnout.
+- **Stav:** opraveno; ⬜ neověřeno na HW
+
+## L-0343 — Požadavek smaž až po získání zdroje; vlastní výstup nečti jako cizí vstup (v1.5.25 HW 2.1, F-0341)
+- **Datum:** 2026-12-22
+- **Oblast:** `fusb302.c`
+- **Příčina:** (1) `s_req` se nuloval před zámkem sběrnice, takže se při obsazené I2C4 ztratil, ač UART hlásil provedení.
+  (2) Znovuinicializace četla VBUSOK se zapnutým vlastním VBUS a vyhodnotila ho jako cizí zdroj.
+- **Pravidlo:** požadavek mezi tasky se ruší až po jeho provedení. Inicializace periferie nejdřív uvede vlastní výstupy
+  do klidu a teprve pak čte stav protistrany.
+- **Stav:** opraveno; ⬜ neověřeno na HW (U13 neosazen)
+
+## L-0344 — Automatická obcházka musí testovat příznak vady, ne její následek (v1.5.25 HW 2.1, F-0342)
+- **Datum:** 2026-12-22
+- **Oblast:** `ethernetif.c`, ústup na 10 Mbit
+- **Příčina:** ústup kvůli vadnému příjmu se spouštěl chybějící IP adresou. Ta má i neškodné příčiny (DHCP server ještě nenaběhl)
+  a ústup byl do restartu trvalý.
+- **Pravidlo:** podmínka obcházky = měřený projev vady (čítače chyb). Po odstranění příčiny (zde #426) obcházku znovu posuď.
+- **Stav:** opraveno; ⬜ neověřeno na HW
