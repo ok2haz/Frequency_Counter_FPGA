@@ -85,6 +85,11 @@ static uint32_t s_u3_forced;     /* zapsano i behem DMA2D (plna fronta) */
 static volatile uint8_t s_u3_hold;
 void sdram_log_u3_hold(int on) { s_u3_hold = on ? 1u : 0u; __DMB(); }
 
+/* F-0344: po dobu pozastaveni muze byt v U3 testovaci vzor, cteni proto nevrati nic (ctenar se zepta znovu). Testuje se
+ * pred kopii i po ni, protoze pozastaveni muze prijit behem ni. */
+static int u3_unreadable(void) { return s_u3_hold != 0u; }
+static int log_unreadable(void) { return s_buf != s_buf_u2 && u3_unreadable(); }
+
 static int u3_busy(void) { return s_u3_hold || (DMA2D->CR & DMA2D_CR_START) != 0u; }
 
 /* Zaznam 32 B zarovnany na 32 B = jeden radek cache. */
@@ -366,19 +371,19 @@ static int idx_of(uint32_t head, uint32_t i, uint32_t *abs_out)
 
 int sdram_log_get(uint32_t i, sdram_log_rec_t *out)
 {
-    if (!s_ready || out == NULL) return 0;
+    if (!s_ready || out == NULL || log_unreadable()) return 0;
     uint32_t h = s_head, abs;
     if (!idx_of(h, i, &abs)) return 0;
     *out = s_buf[abs & (s_cap - 1u)];
     __DMB();                 /* kopie dat PRED kontrolou hlavy (prekladac nesmi cteni s_buf presunout za ni) */
     /* Producent mohl mezitim prepsat prave tenhle (nejstarsi) zaznam. */
-    if (!rec_still_valid(s_head, abs)) return 0;
+    if (!rec_still_valid(s_head, abs) || log_unreadable()) return 0;
     return 1;
 }
 
 uint32_t sdram_log_read_back(uint32_t i, sdram_log_rec_t *out, uint32_t n)
 {
-    if (!s_ready || out == NULL || n == 0u) return 0;
+    if (!s_ready || out == NULL || n == 0u || log_unreadable()) return 0;
     uint32_t h = s_head, abs;
     if (!idx_of(h, i, &abs)) return 0;
     /* ⚠️ Dolni mez cteni: po pretoceni uz nejstarsi platny zaznam NENI index 0,
@@ -394,7 +399,7 @@ uint32_t sdram_log_read_back(uint32_t i, sdram_log_rec_t *out, uint32_t n)
     }
     __DMB();                 /* kopie dat PRED kontrolou hlavy */
     /* Jedna kontrola na konci: prepsal producent behem cteni neco, co jsme vzali? */
-    if (!rec_still_valid(s_head, abs - (got - 1u))) return 0;
+    if (!rec_still_valid(s_head, abs - (got - 1u)) || log_unreadable()) return 0;
     return got;
 }
 
@@ -416,7 +421,7 @@ uint32_t sdram_log_read_abs(uint32_t from, sdram_log_rec_t *out, uint32_t n,
         w->gate_ns = s_gate_ns; w->sim = s_sim; w->ready = s_ready;
     }
     if (first != NULL) *first = (from < lo) ? lo : from;
-    if (!s_ready || out == NULL || n == 0u) return 0;
+    if (!s_ready || out == NULL || n == 0u || log_unreadable()) return 0;
     uint32_t a0 = (from < lo) ? lo : from;
     if (a0 >= h) return 0;                        /* nic noveho */
     uint32_t got = h - a0;
@@ -429,6 +434,7 @@ uint32_t sdram_log_read_abs(uint32_t from, sdram_log_rec_t *out, uint32_t n,
         if (w != NULL) w->epoch = s_epoch;
         return 0;
     }
+    if (log_unreadable()) return 0;
     return got;
 }
 
@@ -799,14 +805,14 @@ void sdram_log_u3_service(void)
 
 int seg_log_get(uint32_t i, fpga_v3_rec_t *out, uint8_t *stm)
 {
-    if (!s_seg_ready || out == NULL) return 0;
+    if (!s_seg_ready || out == NULL || u3_unreadable()) return 0;
     const uint32_t h = s_seg_head;
     const uint32_t have = (h < SEG_CAP) ? h : SEG_CAP;
     if (i >= have) return 0;
     const uint32_t a = h - 1u - i;
     seg_log_rec_t c = s_seg[a & (SEG_CAP - 1u)];
     __DMB();
-    if ((uint32_t)(s_seg_head - a) >= SEG_CAP) return 0;   /* mezitim prepsano */
+    if ((uint32_t)(s_seg_head - a) >= SEG_CAP || u3_unreadable()) return 0;   /* mezitim prepsano */
     fpga_v3_rec_unpack(out, c.raw);
     if (stm) *stm = c.stm;
     return 1;
