@@ -140,7 +140,9 @@ lan8742_IOCtx_t  LAN8742_IOCtx = {ETH_PHY_IO_Init,
 
 /* Private functions ---------------------------------------------------------*/
 void pbuf_free_custom(struct pbuf *p);
-#define ETH_FALLBACK_MS 20000u   /* bez IP po tak dlouhe dobe na 100 Mbit -> 10 Mbit */
+#define ETH_FALLBACK_MS 20000u   /* delka okna, ve kterem se pri lince 100 Mbit bez IP hodnoti chyby prijmu */
+#define ETH_FALLBACK_SYM  200u   /* chybnych symbolu PHY za okno (vadny TR1, STATUS #426: ~1 400/s = 28 000 za okno; zdrava linka 0) */
+#define ETH_FALLBACK_CRC   20u   /* ramcu s chybou CRC/zarovnani za okno; navic jich musi byt vic nez dobrych */
 static void eth_phy_diag(struct netif *netif);
 /*******************************************************************************
                        LL Driver Interface ( LwIP stack --> ETH)
@@ -669,6 +671,12 @@ static void eth_tdr(void)
   g_ipc.eth.tdr_err = (uint8_t)(!ok || a == -1 || b == -1 ? 1u : (a == -2) ? 2u : (b == -2) ? 3u : 0u);
 }
 
+/* Je prijem v okne skutecne vadny? Vstup = prirustky citacu za okno. */
+static int eth_rx_broken(uint32_t d_sym, uint32_t d_crc, uint32_t d_good)
+{
+  return d_sym >= ETH_FALLBACK_SYM || (d_crc >= ETH_FALLBACK_CRC && d_crc > d_good);
+}
+
 static void eth_phy_diag(struct netif *netif)
 {
   uint32_t v;
@@ -678,19 +686,34 @@ static void eth_phy_diag(struct netif *netif)
     __DMB();
     g_ipc.eth.tdr_done = r;
   }
-  /* Automaticky ústup na 10 Mbit (v1.2.3, STATUS #426): na desce rev. 2.1 je příjem při 100 Mbit poškozený. Když linka
-   * 100 Mbit drží ETH_FALLBACK_MS a síť pořád nemá IP adresu, požádá CM4 sám o 10 Mbit. Po vynucení se už nevrací
-   * (phy_act != AUTO); další start zkusí 100 Mbit znovu. */
+  /* Automatický ústup na 10 Mbit (v1.2.3, STATUS #426; od v1.5.25 F-0342): jen když linka 100 Mbit drží, síť nemá IP adresu
+   * A SOUČASNĚ příjem vykazuje chyby (`eth_rx_broken`). Samotná chybějící IP nestačí: znamená obvykle jen nedostupný DHCP
+   * server a vynucených 10 Mbit bez autonegociace by síť zbytečně zhoršilo. Hodnotí se okna po ETH_FALLBACK_MS, čítače se
+   * po každém okně berou znovu, aby se ojedinělé chyby nesčítaly hodiny. Po vynucení se už nevrací (phy_act != AUTO);
+   * další start zkusí 100 Mbit znovu. */
   {
-    static uint32_t t_up;
-    const uint32_t now = HAL_GetTick();
-    if (!netif_is_link_up(netif) || g_ipc.eth.phy_act != IPC_PHY_AUTO ||
+    static uint32_t t_up, sym0, crc0, good0;
+    static uint8_t  bad;                                     /* vadna okna za sebou */
+    const uint32_t now  = HAL_GetTick();
+    const uint32_t sym  = g_ipc.eth.symerr_total;
+    const uint32_t crc  = *(const volatile uint32_t *)(ETH_BASE + 0x794u) + *(const volatile uint32_t *)(ETH_BASE + 0x798u);
+    const uint32_t good = *(const volatile uint32_t *)(ETH_BASE + 0x7C4u);   /* MMC: CRC, zarovnani, dobre unicast */
+    const int sp100 = g_ipc.eth.valid && ((g_ipc.eth.scsr >> 2) & 3u) == 2u; /* SCSR: 100BASE-TX */
+    if (!netif_is_link_up(netif) || !sp100 || g_ipc.eth.phy_act != IPC_PHY_AUTO ||
         !ip4_addr_isany_val(*netif_ip4_addr(netif))) {
       t_up = 0u;
     } else if (t_up == 0u) {
       t_up = now ? now : 1u;
-    } else if ((now - t_up) > ETH_FALLBACK_MS && g_ipc.eth.phy_req == IPC_PHY_AUTO) {
-      g_ipc.eth.phy_req = IPC_PHY_10FD;
+      sym0 = sym; crc0 = crc; good0 = good; bad = 0u;
+    } else if ((now - t_up) > ETH_FALLBACK_MS) {
+      /* Dve vadna okna za sebou: jednorazove chyby po zasunuti kabelu nestaci. */
+      bad = eth_rx_broken(sym - sym0, crc - crc0, good - good0) ? (uint8_t)(bad + 1u) : 0u;
+      if (bad >= 2u && g_ipc.eth.phy_req == IPC_PHY_AUTO) {
+        g_ipc.eth.phy_req = IPC_PHY_10FD;
+        bad = 0u;
+      }
+      t_up = now ? now : 1u;                                 /* dalsi okno */
+      sym0 = sym; crc0 = crc; good0 = good;
     }
   }
   /* v1.5.1: PHY prezije reset STM (napajeni i hodiny bezi dal), takze si drzi vynuceny rezim z minuleho behu (`net phy 10`
