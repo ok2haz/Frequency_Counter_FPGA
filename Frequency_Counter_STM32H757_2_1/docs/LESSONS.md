@@ -7214,7 +7214,7 @@ bitstream 0x0420 (ab_test/) + Si5356 CLK0/1 zpet na 100 MHz (REGMAP z HEAD). Ved
 - **Pravidlo:** u generátoru pulzů projdi přechody mezi krajními stavy (plný → 0, 0 → plný), ne jen střed rozsahu. Každý režim
   vzoru je potřeba vidět na desce, nejen ten, který svítí v běžném provozu.
 - **Detekce:** UART `led on`, pak `led off` → LED musí zhasnout.
-- **Stav:** opraveno; ⬜ neověřeno na HW
+- **Stav:** opraveno; 🟡 na HW potvrzen přechod plný svit → zhasnuto na D1 (2026-12-22), blikání a D2 zatím ne
 
 ## L-0343 — Požadavek smaž až po získání zdroje; vlastní výstup nečti jako cizí vstup (v1.5.25 HW 2.1, F-0341)
 - **Datum:** 2026-12-22
@@ -7223,7 +7223,7 @@ bitstream 0x0420 (ab_test/) + Si5356 CLK0/1 zpet na 100 MHz (REGMAP z HEAD). Ved
   (2) Znovuinicializace četla VBUSOK se zapnutým vlastním VBUS a vyhodnotila ho jako cizí zdroj.
 - **Pravidlo:** požadavek mezi tasky se ruší až po jeho provedení. Inicializace periferie nejdřív uvede vlastní výstupy
   do klidu a teprve pak čte stav protistrany.
-- **Stav:** opraveno; ⬜ neověřeno na HW (U13 neosazen)
+- **Stav:** opraveno; 🟡 na HW jen role ZAŘÍZENÍ (U13 neosazen)
 
 ## L-0344 — Automatická obcházka musí testovat příznak vady, ne její následek (v1.5.25 HW 2.1, F-0342)
 - **Datum:** 2026-12-22
@@ -7231,4 +7231,4 @@ bitstream 0x0420 (ab_test/) + Si5356 CLK0/1 zpet na 100 MHz (REGMAP z HEAD). Ved
 - **Příčina:** ústup kvůli vadnému příjmu se spouštěl chybějící IP adresou. Ta má i neškodné příčiny (DHCP server ještě nenaběhl)
   a ústup byl do restartu trvalý.
 - **Pravidlo:** podmínka obcházky = měřený projev vady (čítače chyb). Po odstranění příčiny (zde #426) obcházku znovu posuď.
-- **Stav:** opraveno; ⬜ neověřeno na HW
+- **Stav:** opraveno; 🟡 na HW 100 Mbit auto bez chyb, případ bez DHCP nezkoušen
