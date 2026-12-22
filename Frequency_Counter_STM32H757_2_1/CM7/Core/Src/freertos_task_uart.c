@@ -1555,12 +1555,12 @@ void UartTask_run(void *argument)
 			  }
 			  else if (RxBuffer[0] == '\0') { /* nic */ }
 			  else if (strcmp(RxBuffer, "led on") == 0) {
-				  HAL_GPIO_WritePin(LED_1_GPIO_Port, LED_1_Pin, GPIO_PIN_RESET);
-				  printf("LED ON - OK \n");
+				  led_status_hold(5000u);   /* F-0345: LED ridi PWM (TIM13), primy zapis pinu by do 5 ms prepsal */
+				  printf("LED ON - OK (zpet na dychani: led hold 0)\n");
 			  }
 			  else if (strcmp(RxBuffer, "led off") == 0) {
-				  HAL_GPIO_WritePin(LED_1_GPIO_Port, LED_1_Pin, GPIO_PIN_SET);
-				  printf("LED OFF - OK \n");
+				  led_status_hold(LED_HOLD_OFF);
+				  printf("LED OFF - OK (zpet na dychani: led hold 0)\n");
 			  }
 			  else if (strcmp(RxBuffer, "ram write") == 0) {
 				  for (size_t i = 0; i < RAM_WORDS; i++) {
@@ -4508,6 +4508,7 @@ void UartTask_run(void *argument)
 				  if (hp) {                       /* `led hold <us>` = konstantni jas (30 = nejslabsi dychani, 5000 = plny), `led hold 0` = zpet */
 					  hp += 4; while (*hp == ' ') hp++;
 					  uint32_t v = 0; while (*hp >= '0' && *hp <= '9') { v = v * 10u + (uint32_t)(*hp - '0'); hp++; }
+					  if (v > 5000u) v = 5000u;
 					  led_status_hold(v);
 					  printf("LED D1: %s\n", v ? "konstantni pulz" : "zpet na dychani");
 				  }

@@ -70,7 +70,8 @@ void led_status_set(uint8_t mode);
 /* Diagnostika zpozdeni obsluhy casovace LED (UART `led`): nejvetsi zpozdeni [us], pocet period, zpozdeni > 30 / 100 / 1000 us. */
 void led_status_diag(uint32_t *lat_max, uint32_t *n, uint32_t *l30, uint32_t *l100, uint32_t *l1000);
 void led_status_diag_reset(void);
-void led_status_hold(uint32_t us);   /* diagnostika: konstantni pulz [us] misto dychani, 0 = zpet na vzor */
+#define LED_HOLD_OFF 0xFFFFFFFFu            /* `led_status_hold`: trvale zhasnuto */
+void led_status_hold(uint32_t us);   /* diagnostika: konstantni pulz [us] misto dychani, 0 = zpet na vzor, LED_HOLD_OFF = zhasnuto */
 void led_status_note(uint8_t cause_mask);   /* alarm.c: bity pricin (0 signal, 1 reference, 2 limit, 3 bez GPS, 4 monitor) */
 void led_status_diag2(uint32_t *trans, uint32_t cause_n[5], uint8_t *mode, uint8_t *cause_last);
 
