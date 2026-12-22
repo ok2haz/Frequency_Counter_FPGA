@@ -7214,7 +7214,7 @@ bitstream 0x0420 (ab_test/) + Si5356 CLK0/1 zpet na 100 MHz (REGMAP z HEAD). Ved
 - **Pravidlo:** u generátoru pulzů projdi přechody mezi krajními stavy (plný → 0, 0 → plný), ne jen střed rozsahu. Každý režim
   vzoru je potřeba vidět na desce, nejen ten, který svítí v běžném provozu.
 - **Detekce:** UART `led on`, pak `led off` → LED musí zhasnout.
-- **Stav:** opraveno; 🟡 na HW potvrzen přechod plný svit → zhasnuto na D1 (2026-12-22), blikání a D2 zatím ne
+- **Stav:** opraveno; ✅ ověřeno na HW 2026-12-22 (blikání potvrdil uživatel)
 
 ## L-0343 — Požadavek smaž až po získání zdroje; vlastní výstup nečti jako cizí vstup (v1.5.25 HW 2.1, F-0341)
 - **Datum:** 2026-12-22
