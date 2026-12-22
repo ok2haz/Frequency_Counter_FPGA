@@ -7177,3 +7177,16 @@ bitstream 0x0420 (ab_test/) + Si5356 CLK0/1 zpet na 100 MHz (REGMAP z HEAD). Ved
   středu = vysílací pár). TDR LAN8742A na kabelu ~3 m odraz nevidí (ani rozpojený konektor u přístroje).
 - **Detekce:** okno SÍŤ > DIAGNOSTIKA (chybné symboly za 10 s), karta SÍŤ řádek Kabel (útlum).
 - **Stav:** vyřešeno výměnou TR1; ✅ HW
+
+## L-0340 — Dlouhý příkaz v UartTasku vyhladoví UiTask: ustupuj po krátkých kouscích (v1.5.22 HW 2.1, STATUS #443)
+- **Datum:** 2026-12-22
+- **Oblast:** `datalog.c` (`datalog_verify_report`), I2C4 dotyk
+- **Symptom:** 2 ze 3 běhů `datalog verify` skončily `touch: I2C4 nereaguje (8 chyb) -> recovery`, občas `I2C4 err +1` u TMP117.
+- **Příčina:** smyčka čte QSPI pollovaně (CPU-bound) a ustupovala schedulerovi (`osDelay(1)`) až po 32 blocích (~18 ms v kuse).
+  UartTask má prioritu Normal, UiTask BelowNormal, takže UiTask po tu dobu neběží a nestihne dotykový poll.
+- **Oprava:** `osDelay(1)` po každém bloku; verify trvá 5,6 s místo 3,1 s. Zjištěno měřením: před 2 ze 3 běhů s obnovou,
+  po 6 ze 6 bez obnovy, `I2C4 err 0`.
+- **Pravidlo:** dlouhá pollovaná smyčka v UartTasku musí ustoupit nejvýš po několika ms (platí i pro `scan`, `membench` kousky);
+  pravidlo „žádný spin > ~10 ms“ platí pro CPU-bound práci i v tasku bez watchdogu, jakmile má vyšší prioritu než UiTask.
+- **Detekce:** `datalog verify` v řadě, pak `status` → `I2C4:` a v logu `recovery`.
+- **Stav:** opraveno; 🟡 ověřeno na HW (6/6 běhů čistých), ne po power-cyklu
