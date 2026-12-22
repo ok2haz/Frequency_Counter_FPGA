@@ -213,7 +213,7 @@ Klienti: 2 HTTP + 1 SSE + 1 `/api/log` vlakno (4 klienti na 5 slotu). Data: `doc
 | `seglog` / `shist`-kontroly | 2 / 0 | 12 / 0 |
 | `net tdr` (spadnuti linky) | 1 / v poradku | 2 / v poradku |
 | heap min / stack min | 19 312 / 924 B | 19 312 / 924 B (beze zmeny) |
-| I2C chyby | 0 | 2 (z toho 1 `TMP117` pri behu `scanner`/`i2cspeed`-typu tezkych prikazu; deska zotavena) |
+| I2C chyby (TMP117 0x48) | 0 | 2 (03:18:14 a 05:18:14, vzdy ~5 s po hodinovem `datalog verify`; viz STATUS #443, na taktu SDRAM nezavisi) |
 | PHY chybne symboly / ztrata linky | 1 / 1 | 3 / 3 |
 | `ltdc` na konci | 0 | 0 |
 
