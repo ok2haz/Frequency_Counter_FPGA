@@ -409,6 +409,9 @@
 /* v1.5.3 (2026-12-20) = UART `status`: radek `ETH DIAG` (vypadky linky, chybne symboly celkem, ping brany, kabel) pro nocni test. */
 /* v1.5.4 (2026-12-20) = bargrafy VBAT (PREHLED KANALU i GRAFY): nominal 3,3 V ve 2/3 stopy, zelena od 2,7 V. */
 /* v1.5.7 (2026-12-21) = okno SIT > SLUZBY jako rozbalovaci seznam: radek pro kazdou sluzbu (NAZEV, ZAPNOUT/VYPNOUT, zivy stav), pod rozbalenou jeji menu. */
+/* v1.5.23 (2026-12-22) = `datalog verify` ustupuje po kazdem bloku (UiTask uz nehladoví, dotyk bez obnovy I2C4, STATUS #443,
+ * L-0340); DSI: prepinace `DSI_LANES`/`DSI_NDIV`/`DSI_D1_SWAP` v tc358762.h (vychozi 1 linka 700 Mbps = beze zmeny) a UART
+ * `dsi tc` (STATUS #444: dve linky na panelu Waveshare nefunguji). */
 /* v1.5.22 (2026-12-21) = SDRAM SDCLK 66,7 -> 100 MHz (SDClockPeriod_2, TRAS 5, REFRESH 761; .ioc srovnan), STATUS #442, krok 4b planu LTDC. */
 /* v1.5.21 (2026-12-21) = SDRAM SDCLK 50 -> 66,7 MHz (PLL2R 1, SDClockPeriod_3, REFRESH 495; .ioc srovnan), STATUS #441, krok 4 planu LTDC. */
 /* v1.5.20 (2026-12-21) = `help` upozornuje, ktere prikazy ruší displej (podteceni LTDC): membench, bgcheck, sdram full/banks, screenshot sd, sd test. */
@@ -428,7 +431,7 @@
 /* v1.5.5 (2026-12-20) = SIT > DIAGNOSTIKA a `status`: citace MAC (FIFO, jine chyby, pauzy), ANER, strap PHY, ENERGYON. */
 #define FW_VERSION_MAJOR 1
 #define FW_VERSION_MINOR 5
-#define FW_VERSION_PATCH 22
+#define FW_VERSION_PATCH 23
 /* retezec se ODVOZUJE z cisel (v0.39.1 hlasil "v0.39.0", protoze se zvysilo jen PATCH) */
 #define FW_VER_S_(x)     #x
 #define FW_VER_S(x)      FW_VER_S_(x)
