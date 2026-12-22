@@ -177,6 +177,9 @@ void TIM8_UP_TIM13_IRQHandler(void)
             uint32_t t = lat + c;
             LEDT->CCR1 = (c >= LED_PWM_PERIOD_US || t > LED_PWM_ARR) ? (LED_PWM_ARR + 1u) : t;
             LED_1_GPIO_Port->BSRR = (uint32_t)LED_1_Pin << 16;      /* svit (aktivni LOW) */
+        } else {
+            LED_1_GPIO_Port->BSRR = LED_1_Pin;                      /* F-0347: po periode s plnym svitem zadne CC1 neprijde (CCR1 = ARR + 1), nulu proto musi vypnout UPDATE.
+                                                                     * Bez toho blikani (varovani/chyba) zustalo trvale svitit. */
         }
     }
 }
