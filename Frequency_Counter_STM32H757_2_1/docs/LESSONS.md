@@ -7190,3 +7190,16 @@ bitstream 0x0420 (ab_test/) + Si5356 CLK0/1 zpet na 100 MHz (REGMAP z HEAD). Ved
   pravidlo „žádný spin > ~10 ms“ platí pro CPU-bound práci i v tasku bez watchdogu, jakmile má vyšší prioritu než UiTask.
 - **Detekce:** `datalog verify` v řadě, pak `status` → `I2C4:` a v logu `recovery`.
 - **Stav:** opraveno; ✅ ověřeno na HW (6/6 běhů čistých po hard resetu, 3/3 po power-cyklu 2026-12-22, `I2C4 err 0`)
+
+## L-0341 — Po odloženém zápisu dumpu zůstal cíl na obsazeném sektoru NOR (v1.5.23 HW 2.1, STATUS #375)
+- **Datum:** 2026-12-22
+- **Oblast:** `flightrec.c` (`fr_flush_pending`)
+- **Symptom:** po `stacktest yes` byl záznam `stack` čitelný, ale následné `flightrec test` hlásilo „testovaci dump zapsan“
+  a `flightrec` vzápětí „zadny ulozeny zaznam“.
+- **Příčina:** `fr_flush_pending` zapsal dump po restartu do `s_write_off` a cíl neposunul; další dump v témže běhu
+  šel do téhož nesmazaného sektoru (NOR jen 1→0) a zničil oba. Skutečná porucha po přetečení zásobníku by tak smazala
+  i záznam, kvůli kterému zapisovač existuje.
+- **Oprava:** po flushi posunout `s_write_off` na další sektor a smazat ho.
+- **Pravidlo:** kdo zapíše do NOR sektoru, musí v témže kroku posunout cíl; zkoušej dva zápisy po sobě v jednom běhu.
+- **Detekce:** `stacktest yes` → po restartu `flightrec` → `flightrec test` → `flightrec` (musí ukázat test).
+- **Stav:** opraveno; 🟡 ověřeno na HW po resetu, ne po power-cyklu
