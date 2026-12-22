@@ -348,6 +348,11 @@ static void fr_flush_pending(void)
     s_seq_next++;
     s_pend.magic = 0u;               /* ulozeno */
     g_flightrec_staged++;            /* aby bylo videt, ze to slo touhle cestou */
+    /* Sektor je ted obsazeny: dalsi dump v temze behu do nej nesmi (NOR umi jen 1->0, zapis pres
+     * stary zaznam znicil oba). Posunout cil na dalsi sektor a smazat ho, stejne jako `init`. */
+    uint32_t idx = (s_write_off - W25Q_FLIGHTREC_BASE) / W25Q_SECTOR_SIZE;
+    s_write_off = W25Q_FLIGHTREC_BASE + ((idx + 1u) % W25Q_FLIGHTREC_SECTORS) * W25Q_SECTOR_SIZE;
+    if (!w25q_erase_sector(s_write_off)) s_ready = 0;
 }
 
 void flightrec_dump(const char *reason)
