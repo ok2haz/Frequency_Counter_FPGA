@@ -155,6 +155,10 @@ static uint8_t rp_bclvl(uint8_t cc)
 static void probe_init(void)
 {
     uint8_t id = 0, st0 = 0;
+    /* F-0341: VBUS pred cimkoli jinym vypnout. Pri `usbc reset` ve stavu ZDROJ by se jinak VBUSOK precetl z NASEHO VBUS,
+     * vzal se za cizi zdroj a automat by zustal ve stavu ZARIZENI s trvale zapnutym VBUS. Zbytkove napeti po vypnuti
+     * nevadi: po vybiti se stav SNK sam odpoji. */
+    vbus_set(0);
     if (!rd(R_DEVID, &id, 1)) {
         s.probe_fail++;
         set_state(USBC_ST_ABSENT);
@@ -258,6 +262,7 @@ static void run(const uint8_t *b, uint32_t now)
         set_state(USBC_ST_SRC);
         break;
     case USBC_ST_SRC:
+        if (s.snk_only) { detach(0u); break; }                  /* rezim jen SINK: VBUS nesmi zustat zapnuty */
         if (st0 & ST0_COMP) {                                   /* CC nad 1,6 V = protistrana odpojena */
             if (++s_bad >= 2u) { detach(0u); break; }
             s_fast = 1u;
@@ -323,15 +328,17 @@ void fusb302_tick(void)
     }
 
     if (req != 0u) {
-        s_req = 0u;
+        /* F-0341: pozadavek se smaze az po ziskani sbernice, jinak by se pri obsazene I2C4 ztratil. VBUS se u pozadavku
+         * na SINK / reset vypne hned, na to sbernice neni potreba. */
+        if (req != USBC_REQ_DRP && s.vbus_en) vbus_set(0);
+        if (!bus_lock()) return;
+        if (s_req == req) s_req = 0u;
         if (req == USBC_REQ_DRP) { s.snk_only = 0u; s.flt_lock = 0u; s_flt_strikes = 0u; s_mode_user = 1u; }
         if (req == USBC_REQ_SNK) { s.snk_only = 1u; s_mode_user = 1u; }
-        if (bus_lock()) {
-            if (req == USBC_REQ_RESET || !s_inited) probe_init();
-            else if (s.state == USBC_ST_TOGGLE || s.state == USBC_ST_SRC_DEB) start_toggle();
-            else if (req == USBC_REQ_SNK && s.state == USBC_ST_SRC) detach(0u);
-            bus_unlock();
-        }
+        if (req == USBC_REQ_RESET || !s_inited) probe_init();
+        else if (s.state == USBC_ST_TOGGLE || s.state == USBC_ST_SRC_DEB) start_toggle();
+        else if (req == USBC_REQ_SNK && s.state == USBC_ST_SRC) detach(0u);
+        bus_unlock();
         return;
     }
 
