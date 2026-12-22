@@ -1,0 +1,8 @@
+STRESS21 souhrn 2026-12-22 00:15:45
+konec planovan 2026-12-22 00:15
+VADY: 0 (z toho resetu desky 0)
+start: {'uptime': 607, 'heap_min': 19312, 'ltdc': 0, 'mac_good': 135, 'mac_crc': 0, 'phy_sym': 0}
+konec: {'uptime': 4069, 'reset_cause': 'power-on', 'heap_min': 19312, 'ltdc': 0, 'mac_good': 1140851, 'mac_crc': 0, 'phy_sym': 1, 'dl_err': 0, 'seq_diry': 0, 'pps_diry': 0, 'i2c_err': 0, 'usbc': 'ZARIZENI', 'stack_min': 924, 'net_100': True, 'eth_drops': 1, 'eth_sym': 1, 'ping_ok': 404, 'ping_sent': 404, 'u3_forced': 0, 'mac_fifo': 0, 'mac_oth': 0}
+tally: {'uart_cmds': 1855, 'uart_err': 0, 'uart_empty': 0, 'http_ok': 113743, 'http_err': 245, 'http_503': 738, 'sse_lines': 26043, 'sse_reconn': 146, 'scpi_ok': 119936, 'scpi_err': 80, 'ping_ok': 3356, 'ping_lost': 12, 'sdtest': 12, 'sdtest_bad': 0, 'shot': 0, 'dlverify': 1, 'dlverify_bad': 0, 'sdtest_bad2': 0, 'banks': 0, 'banks_bad': 0, 'tdr': 1, 'tdr_bad': 0, 'vbat': 6, 'vbat_bad': 0, 'seglog': 2, 'seglog_bad': 0, 'sfull': 0, 'sfull_bad': 0, 'fbd': 2, 'fbd_bad': 0}
+VBAT posledni: 3267.0 mV
+VERDIKT: PASS (vsechny prisne limity splneny)

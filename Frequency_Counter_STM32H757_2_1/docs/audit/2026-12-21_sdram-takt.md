@@ -1,6 +1,6 @@
 # SDRAM: zvyseni taktu SDCLK (50 -> 66,7 -> 100 MHz) - mereni, rozbor, postup
 
-Stav 2026-12-21: **100 MHz provedeno (v1.5.22), zmereno a overeno po power-cyklu (studeny start OK). Zbyva delsi test (hodinovy stress21).** Navazuje na `2026-12-21_plan-ltdc-podteceni.md` (krok 4) a STATUS #435, #440, #441.
+Stav 2026-12-22: **100 MHz provedeno (v1.5.22), zmereno, overeno po power-cyklu a proslo nocnim testem 23:17-06:00 (PASS, 0 podteceni, 0 vad). Rozhodnuti o ponechani 100 MHz: viz STATUS #442.** Navazuje na `2026-12-21_plan-ltdc-podteceni.md` (krok 4) a STATUS #435, #440, #441.
 Surova data: `docs/audit/data/2026-12-21_baseline_sdram_50MHz_*` (50 MHz) a `docs/audit/data/2026-12-21_66MHz_*` (66,7 MHz).
 
 ## 1. Co se zmenilo (v1.5.21, commit `7131443`)
@@ -191,3 +191,40 @@ Dusledek: `rpipe` zustava 1 (prostredni, dnes v `fmc.c`), neni treba ho menit.
 | 66,7 MHz | 200 MHz | 2026-12-21 | v1.5.21 | 71 586 / 46 015 | 0 | - | - | **po power-cyklu (studeny start): OK** - displej, U2, U3, CM4, FPGA, `sdram full`/`banks`/`bgcheck` bez chyby; data `docs/audit/data/2026-12-21_66MHz_studeny_start.txt` |
 | 100 MHz | 200 MHz | 2026-12-21 | v1.5.22 | 131 151 / 92 319 | 0 | 3 ze 3 | 0 / 0 | po flashi (reset); `ltdc_bisect` VADY 0 |
 | 100 MHz | 200 MHz | 2026-12-21 | v1.5.22 | 127 052 / 97 248 | 0 | 3 ze 3 (rpipe 0: 127 219 / 108 139; rpipe 2: 166 651 / 89 413) | - | **po power-cyklu (studeny start): OK** - displej, U2, U3, CM4, FPGA, `sdram full`/`banks`/`bgcheck` bez chyby; data `docs/audit/data/2026-12-21_100MHz_studeny_start*.txt`. Prvni pokus o spojeni hned po zapnuti selhal (USB konzole jeste nenaběhla), po ~20 s v poradku. |
+
+## 6. Nocni test 100 MHz (2026-12-21 23:17 - 2026-12-22 06:00, v1.5.22, po power-cyklu)
+
+Klienti: 2 HTTP + 1 SSE + 1 `/api/log` vlakno (4 klienti na 5 slotu). Data: `docs/audit/data/noc_2026-12-21_100MHz/`.
+
+| | Faze A: 23:17-00:15 (`--no-heavy`) | Faze B: 00:15-06:00 (vse vcetne tezkych prikazu) |
+|---|---|---|
+| verdikt `stress21` | **PASS** | **PASS** |
+| vady / resety desky | 0 / 0 | 0 / 0 |
+| **podteceni LTDC (`status`)** | **0** | **0** (za 5 h 45 min vcetne tezkych prikazu) |
+| UART prikazy / chyby | 1 855 / 0 | 10 762 / 0 |
+| HTTP ok / chyby / 503 | 113 743 / 245 (0,2 %) / 738 | 667 341 / 1 406 (0,2 %) / 3 780 |
+| SCPI ok / chyby | 119 936 / 80 (0,07 %) | 725 498 / 408 (0,06 %) |
+| ping ztrata | 12 z 3 368 (0,4 %) | 38 z 20 220 (0,2 %) |
+| SD test (zapis+cteni) / chybne | 12 / 0 | 69 / 0 |
+| `sdram full` | - | 18 / 0 chyb |
+| `sdram banks` (U3) | - | 12 / 0 chyb |
+| `screenshot sd` | - | 23 / 0 chyb |
+| `datalog verify` / vadne CRC | 1 / 0 | 6 / 0 |
+| `seglog` / `shist`-kontroly | 2 / 0 | 12 / 0 |
+| `net tdr` (spadnuti linky) | 1 / v poradku | 2 / v poradku |
+| heap min / stack min | 19 312 / 924 B | 19 312 / 924 B (beze zmeny) |
+| I2C chyby | 0 | 2 (z toho 1 `TMP117` pri behu `scanner`/`i2cspeed`-typu tezkych prikazu; deska zotavena) |
+| PHY chybne symboly / ztrata linky | 1 / 1 | 3 / 3 |
+| `ltdc` na konci | 0 | 0 |
+
+Po cele noci beze zmeny: `Reset: power-on` (zadny reset), heap/stack bez poklesu, `u3_forced` 0, `mac_crc` 0.
+
+### Teplota jadra MCU (`data/teplota_mcu.csv`, minutove hodnoty)
+Rozdil `temp_mcu_c - temp_board_c` (TMP117 jako okolni reference), hodinove prumery: 50 MHz (20-21 h) 19,80 / 20,04; 66,7 MHz (22 h) 19,45; **100 MHz (23-05 h) 19,68 az 19,88**.
+Jadro MCU 50,0-51,3 C po cele noc (prumer 50,8), deska 30,4-31,2 C. **Zmena SDCLK 50 -> 100 MHz nema na teplotu jadra mereny vliv** (v ramci +-0,3 C, tedy v ramci sumu nekalibrovaneho cidla).
+Pozn.: MCU jede v klidu bez chladice na ~51 C, chladic zmenu teprve ukaze (STATUS #439).
+
+### Zaver
+100 MHz (SDCLK, kernel 200 MHz, -6A) je za 6,7 h zatezovaciho testu vcetne tezkych prikazu **bez jedine chyby pameti a bez jedineho podteceni LTDC**. Vsechna kriteria zastaveni z kap. 5 jsou splnena
+(studeny start OK, `rpipe` 3 ze 3, `membench`/`sdram full`/`banks`/`bgcheck` bez chyby, LTDC 0, teplota beze zmeny). **Doporuceni: ponechat 100 MHz.**
+Dale zvysovat se nema (limit STM32 110 MHz, 133 MHz je nad nim).

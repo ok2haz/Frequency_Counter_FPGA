@@ -1,0 +1,138 @@
+2026-12-21 23:17:50 == STRESS21 start, konec 2026-12-22 00:15, ip=10.0.0.107 port=COM4, pid 34864
+2026-12-21 23:17:54 sit: 100 Mbit
+2026-12-21 23:17:54 baseline: {'uptime': 607, 'reset_cause': 'power-on', 'heap_min': 19312, 'ltdc': 0, 'dl_err': 0, 'net_ip': '10.0.0.107', 'mac_good': 135, 'mac_crc': 0, 'phy_sym': 0, 'usbc': 'ZARIZENI', 'stack_min': 924, 'net_100': True, 'eth_drops': 0, 'eth_sym': 0, 'mac_fifo': 0, 'mac_oth': 0}
+2026-12-21 23:18:24 tally: UART 19 (prazdnych 0, chyb 0) | HTTP ok 998 err 2 503 9 | SSE 238/1 | SCPI ok 1030 err 0 | ping ok 30 ztrat 0 | SD test 0, shot 0, dlverify 0
+2026-12-21 23:18:59 tally: UART 38 (prazdnych 0, chyb 0) | HTTP ok 2180 err 4 503 11 | SSE 498/3 | SCPI ok 2312 err 1 | ping ok 64 ztrat 0 | SD test 0, shot 0, dlverify 0
+2026-12-21 23:19:33 tally: UART 57 (prazdnych 0, chyb 0) | HTTP ok 3364 err 7 503 14 | SSE 762/4 | SCPI ok 3592 err 1 | ping ok 98 ztrat 0 | SD test 0, shot 0, dlverify 0
+2026-12-21 23:19:58 [INFO] sd test: SD TEST: ? OK - 8 KB zapsano a precteno zpet bit po bitu shodne | cela cesta FatFs -> BSP_SD -> HAL_SD -> IDMA -> karta funguje | SD SPEED: zapis 6481 KB/s (6.32 MB/s), cteni 11906 KB/s (11.62 MB/s), soubor 1024 KB
+2026-12-21 23:20:07 tally: UART 68 (prazdnych 0, chyb 0) | HTTP ok 4588 err 9 503 28 | SSE 1026/5 | SCPI ok 4872 err 1 | ping ok 131 ztrat 0 | SD test 1, shot 0, dlverify 0
+2026-12-21 23:20:08 [INFO] datalog verify: touch: I2C4 nereaguje (8 chyb, 0 x mutex busy) -> recovery #1 | DATALOG verify: zaznamu OK 15353, vadne CRC 0, prazdne 679559, vzor qspispeed 2048, cteni selhalo 0 | 3133 ms, QSPI presc 3
+2026-12-21 23:20:14 [INFO] fbdiff: FBDIFF: front = FB2, back = FB0 | cil copy-forwardu: FB0 2271x FB1 2270x FB2 2271x | posl. kopie 2 rectu, plnych 0, slouceni 669 | podteceni po fazich: kresleni 0 | cekani 0 | flip 0 | COPY-FORWARD 0 | FB0 vs FB1: 200 odlisnych px, oblast x=348 y=146 234x205 | FB0 vs FB2: shoda | FB1 vs FB2: 200 odl
+2026-12-21 23:20:16 [INFO] seglog: 
+2026-12-21 23:20:24 [INFO] net tdr: TDR: test kabelu, linka na ~3 s spadne... | TDR: OK | TX par PHY (TXP/TXN, MDI) : zakonceno (v poradku)  (reg25 0x07FF) | RX par PHY (RXP/RXN, MDIX): zakonceno (v poradku)  (reg25 0x87FF) | delka kabelu z linky 100 Mbit (reg28 CBLN 4): asi 6 m (+-20 m) | Pozn.: s pripojenym protejskem ruseji vyslede
+2026-12-21 23:20:26 [INFO] sensors: === SENZORY: last/min/max/avg [unit] stav  chyby === | TMP117 0x48   30.60/29.39/30.62/30.06 C  OK   err=0 strk=0 last=- n=1520 | TMP117 0x49   47.67/39.79/47.67/45.55 C  OK   err=0 strk=0 last=- n=1364 | TMP117 0x4A   37.60/32.60/37.60/36.07 C  OK   err=0 strk=0 last=- n=1364 | ADS AIN0(VC)  1924.8
+2026-12-21 23:20:42 tally: UART 85 (prazdnych 0, chyb 0) | HTTP ok 5582 err 13 503 38 | SSE 1104/5 | SCPI ok 5684 err 5 | ping ok 156 ztrat 5 | SD test 1, shot 0, dlverify 1
+2026-12-21 23:20:46 [INFO] PHY symboly 0 -> 1
+2026-12-21 23:21:16 tally: UART 102 (prazdnych 0, chyb 0) | HTTP ok 6772 err 15 503 50 | SSE 1292/11 | SCPI ok 6966 err 5 | ping ok 189 ztrat 5 | SD test 1, shot 0, dlverify 1
+2026-12-21 23:21:50 tally: UART 121 (prazdnych 0, chyb 0) | HTTP ok 8039 err 17 503 66 | SSE 1550/12 | SCPI ok 8237 err 5 | ping ok 223 ztrat 5 | SD test 1, shot 0, dlverify 1
+2026-12-21 23:22:24 tally: UART 139 (prazdnych 0, chyb 0) | HTTP ok 9069 err 20 503 68 | SSE 1824/12 | SCPI ok 9396 err 6 | ping ok 256 ztrat 5 | SD test 1, shot 0, dlverify 1
+2026-12-21 23:22:59 tally: UART 159 (prazdnych 0, chyb 0) | HTTP ok 10187 err 23 503 86 | SSE 2090/13 | SCPI ok 10579 err 7 | ping ok 290 ztrat 5 | SD test 1, shot 0, dlverify 1
+2026-12-21 23:23:35 tally: UART 177 (prazdnych 0, chyb 0) | HTTP ok 11511 err 24 503 86 | SSE 2344/17 | SCPI ok 11810 err 8 | ping ok 325 ztrat 5 | SD test 1, shot 0, dlverify 1
+2026-12-21 23:24:08 tally: UART 196 (prazdnych 0, chyb 0) | HTTP ok 12605 err 26 503 88 | SSE 2600/18 | SCPI ok 12977 err 9 | ping ok 358 ztrat 5 | SD test 1, shot 0, dlverify 1
+2026-12-21 23:24:43 tally: UART 214 (prazdnych 0, chyb 0) | HTTP ok 13690 err 30 503 89 | SSE 2874/18 | SCPI ok 14255 err 9 | ping ok 392 ztrat 5 | SD test 1, shot 0, dlverify 1
+2026-12-21 23:24:59 [INFO] sd test: SD TEST: ? OK - 8 KB zapsano a precteno zpet bit po bitu shodne | cela cesta FatFs -> BSP_SD -> HAL_SD -> IDMA -> karta funguje | SD SPEED: zapis 6023 KB/s (5.88 MB/s), cteni 11770 KB/s (11.49 MB/s), soubor 1024 KB
+2026-12-21 23:25:17 tally: UART 233 (prazdnych 0, chyb 0) | HTTP ok 14709 err 33 503 89 | SSE 3146/18 | SCPI ok 15530 err 9 | ping ok 426 ztrat 5 | SD test 2, shot 0, dlverify 1
+2026-12-21 23:25:52 tally: UART 251 (prazdnych 0, chyb 0) | HTTP ok 15765 err 37 503 95 | SSE 3420/19 | SCPI ok 16845 err 9 | ping ok 460 ztrat 5 | SD test 2, shot 0, dlverify 1
+2026-12-21 23:26:27 tally: UART 271 (prazdnych 0, chyb 0) | HTTP ok 16786 err 40 503 102 | SSE 3686/20 | SCPI ok 18144 err 9 | ping ok 494 ztrat 5 | SD test 2, shot 0, dlverify 1
+2026-12-21 23:27:01 tally: UART 289 (prazdnych 0, chyb 0) | HTTP ok 17922 err 42 503 103 | SSE 3958/20 | SCPI ok 19308 err 10 | ping ok 528 ztrat 5 | SD test 2, shot 0, dlverify 1
+2026-12-21 23:27:36 tally: UART 308 (prazdnych 0, chyb 0) | HTTP ok 19030 err 45 503 104 | SSE 4196/25 | SCPI ok 20500 err 11 | ping ok 562 ztrat 5 | SD test 2, shot 0, dlverify 1
+2026-12-21 23:28:14 tally: UART 326 (prazdnych 0, chyb 0) | HTTP ok 20360 err 47 503 111 | SSE 4462/29 | SCPI ok 21883 err 11 | ping ok 598 ztrat 5 | SD test 2, shot 0, dlverify 1
+2026-12-21 23:28:48 tally: UART 346 (prazdnych 0, chyb 0) | HTTP ok 21596 err 49 503 126 | SSE 4734/29 | SCPI ok 23080 err 12 | ping ok 632 ztrat 5 | SD test 2, shot 0, dlverify 1
+2026-12-21 23:29:22 tally: UART 363 (prazdnych 0, chyb 0) | HTTP ok 22778 err 51 503 137 | SSE 5004/29 | SCPI ok 24249 err 13 | ping ok 665 ztrat 5 | SD test 2, shot 0, dlverify 1
+2026-12-21 23:29:56 tally: UART 384 (prazdnych 0, chyb 0) | HTTP ok 23991 err 53 503 145 | SSE 5270/29 | SCPI ok 25265 err 14 | ping ok 699 ztrat 5 | SD test 2, shot 0, dlverify 1
+2026-12-21 23:30:00 [INFO] sd test: SD TEST: ? OK - 8 KB zapsano a precteno zpet bit po bitu shodne | cela cesta FatFs -> BSP_SD -> HAL_SD -> IDMA -> karta funguje | SD SPEED: zapis 4633 KB/s (4.52 MB/s), cteni 11636 KB/s (11.36 MB/s), soubor 1024 KB
+2026-12-21 23:30:05 [INFO] sensors: === SENZORY: last/min/max/avg [unit] stav  chyby === | TMP117 0x48   31.05/29.39/31.05/30.41 C  OK   err=0 strk=0 last=- n=2679 | TMP117 0x49   47.96/39.79/47.96/46.53 C  OK   err=0 strk=0 last=- n=2378 | TMP117 0x4A   37.88/32.60/37.89/36.81 C  OK   err=0 strk=0 last=- n=2378 | ADS AIN0(VC)  1923.7
+2026-12-21 23:30:33 tally: UART 401 (prazdnych 0, chyb 0) | HTTP ok 25327 err 55 503 157 | SSE 5552/31 | SCPI ok 26496 err 17 | ping ok 735 ztrat 5 | SD test 3, shot 0, dlverify 1
+2026-12-21 23:31:07 tally: UART 421 (prazdnych 0, chyb 0) | HTTP ok 26402 err 59 503 173 | SSE 5808/32 | SCPI ok 27650 err 18 | ping ok 768 ztrat 5 | SD test 3, shot 0, dlverify 1
+2026-12-21 23:31:41 tally: UART 439 (prazdnych 0, chyb 0) | HTTP ok 27590 err 61 503 178 | SSE 6064/34 | SCPI ok 28909 err 18 | ping ok 801 ztrat 5 | SD test 3, shot 0, dlverify 1
+2026-12-21 23:32:14 tally: UART 458 (prazdnych 0, chyb 0) | HTTP ok 28581 err 64 503 183 | SSE 6308/37 | SCPI ok 30085 err 18 | ping ok 833 ztrat 6 | SD test 3, shot 0, dlverify 1
+2026-12-21 23:32:49 tally: UART 475 (prazdnych 0, chyb 0) | HTTP ok 29701 err 66 503 190 | SSE 6566/39 | SCPI ok 31315 err 19 | ping ok 866 ztrat 6 | SD test 3, shot 0, dlverify 1
+2026-12-21 23:33:23 tally: UART 494 (prazdnych 0, chyb 0) | HTTP ok 30934 err 68 503 205 | SSE 6824/41 | SCPI ok 32615 err 19 | ping ok 900 ztrat 6 | SD test 3, shot 0, dlverify 1
+2026-12-21 23:33:58 tally: UART 511 (prazdnych 0, chyb 0) | HTTP ok 32087 err 71 503 213 | SSE 7082/43 | SCPI ok 33784 err 20 | ping ok 933 ztrat 6 | SD test 3, shot 0, dlverify 1
+2026-12-21 23:34:32 tally: UART 529 (prazdnych 0, chyb 0) | HTTP ok 33106 err 74 503 214 | SSE 7352/44 | SCPI ok 35076 err 20 | ping ok 967 ztrat 6 | SD test 3, shot 0, dlverify 1
+2026-12-21 23:35:00 [INFO] sd test: SD TEST: ? OK - 8 KB zapsano a precteno zpet bit po bitu shodne | cela cesta FatFs -> BSP_SD -> HAL_SD -> IDMA -> karta funguje | SD SPEED: zapis 6781 KB/s (6.62 MB/s), cteni 11770 KB/s (11.49 MB/s), soubor 1024 KB
+2026-12-21 23:35:06 tally: UART 544 (prazdnych 0, chyb 0) | HTTP ok 34393 err 76 503 219 | SSE 7614/45 | SCPI ok 36340 err 20 | ping ok 1000 ztrat 6 | SD test 4, shot 0, dlverify 1
+2026-12-21 23:35:41 tally: UART 564 (prazdnych 0, chyb 0) | HTTP ok 35558 err 79 503 231 | SSE 7874/47 | SCPI ok 37582 err 20 | ping ok 1034 ztrat 6 | SD test 4, shot 0, dlverify 1
+2026-12-21 23:36:15 tally: UART 582 (prazdnych 0, chyb 0) | HTTP ok 36778 err 81 503 236 | SSE 8120/50 | SCPI ok 38783 err 21 | ping ok 1067 ztrat 6 | SD test 4, shot 0, dlverify 1
+2026-12-21 23:36:50 tally: UART 602 (prazdnych 0, chyb 0) | HTTP ok 37973 err 83 503 236 | SSE 8388/52 | SCPI ok 40011 err 22 | ping ok 1102 ztrat 6 | SD test 4, shot 0, dlverify 1
+2026-12-21 23:37:25 tally: UART 618 (prazdnych 0, chyb 0) | HTTP ok 38933 err 87 503 240 | SSE 8644/53 | SCPI ok 41051 err 24 | ping ok 1136 ztrat 6 | SD test 4, shot 0, dlverify 1
+2026-12-21 23:37:59 tally: UART 637 (prazdnych 0, chyb 0) | HTTP ok 39958 err 91 503 240 | SSE 8904/54 | SCPI ok 42208 err 25 | ping ok 1169 ztrat 6 | SD test 4, shot 0, dlverify 1
+2026-12-21 23:38:34 tally: UART 649 (prazdnych 0, chyb 0) | HTTP ok 41036 err 93 503 250 | SSE 9134/60 | SCPI ok 43228 err 27 | ping ok 1202 ztrat 6 | SD test 4, shot 0, dlverify 1
+2026-12-21 23:39:10 tally: UART 661 (prazdnych 0, chyb 0) | HTTP ok 42131 err 97 503 284 | SSE 9418/61 | SCPI ok 44570 err 27 | ping ok 1237 ztrat 6 | SD test 4, shot 0, dlverify 1
+2026-12-21 23:39:46 tally: UART 672 (prazdnych 0, chyb 0) | HTTP ok 43209 err 99 503 289 | SSE 9700/61 | SCPI ok 45667 err 28 | ping ok 1270 ztrat 6 | SD test 4, shot 0, dlverify 1
+2026-12-21 23:40:01 [INFO] sd test: SD TEST: ? OK - 8 KB zapsano a precteno zpet bit po bitu shodne | cela cesta FatFs -> BSP_SD -> HAL_SD -> IDMA -> karta funguje | SD SPEED: zapis 6320 KB/s (6.17 MB/s), cteni 11130 KB/s (10.86 MB/s), soubor 1024 KB
+2026-12-21 23:40:04 [INFO] sensors: === SENZORY: last/min/max/avg [unit] stav  chyby === | TMP117 0x48   31.17/29.39/31.21/30.62 C  OK   err=0 strk=0 last=- n=3877 | TMP117 0x49   47.95/39.79/48.02/46.98 C  OK   err=0 strk=0 last=- n=3446 | TMP117 0x4A   37.85/32.60/37.97/37.15 C  OK   err=0 strk=0 last=- n=3446 | ADS AIN0(VC)  1923.1
+2026-12-21 23:40:21 tally: UART 683 (prazdnych 0, chyb 0) | HTTP ok 44385 err 102 503 292 | SSE 9982/61 | SCPI ok 46829 err 30 | ping ok 1303 ztrat 6 | SD test 5, shot 0, dlverify 1
+2026-12-21 23:40:56 tally: UART 694 (prazdnych 0, chyb 0) | HTTP ok 45509 err 105 503 293 | SSE 10266/61 | SCPI ok 48021 err 31 | ping ok 1336 ztrat 6 | SD test 5, shot 0, dlverify 1
+2026-12-21 23:41:31 tally: UART 715 (prazdnych 0, chyb 0) | HTTP ok 46724 err 107 503 299 | SSE 10524/63 | SCPI ok 49323 err 31 | ping ok 1370 ztrat 6 | SD test 5, shot 0, dlverify 1
+2026-12-21 23:42:06 tally: UART 733 (prazdnych 0, chyb 0) | HTTP ok 47643 err 111 503 304 | SSE 10798/63 | SCPI ok 50583 err 31 | ping ok 1404 ztrat 6 | SD test 5, shot 0, dlverify 1
+2026-12-21 23:42:40 tally: UART 753 (prazdnych 0, chyb 0) | HTTP ok 48508 err 113 503 304 | SSE 11046/66 | SCPI ok 51543 err 33 | ping ok 1437 ztrat 6 | SD test 5, shot 0, dlverify 1
+2026-12-21 23:43:15 tally: UART 772 (prazdnych 0, chyb 0) | HTTP ok 49656 err 115 503 309 | SSE 11296/69 | SCPI ok 52628 err 35 | ping ok 1471 ztrat 6 | SD test 5, shot 0, dlverify 1
+2026-12-21 23:43:50 tally: UART 791 (prazdnych 0, chyb 0) | HTTP ok 50850 err 118 503 312 | SSE 11574/69 | SCPI ok 53686 err 37 | ping ok 1505 ztrat 6 | SD test 5, shot 0, dlverify 1
+2026-12-21 23:44:23 tally: UART 811 (prazdnych 0, chyb 0) | HTTP ok 51866 err 121 503 314 | SSE 11840/69 | SCPI ok 54876 err 38 | ping ok 1538 ztrat 6 | SD test 5, shot 0, dlverify 1
+2026-12-21 23:44:57 tally: UART 829 (prazdnych 0, chyb 0) | HTTP ok 53130 err 122 503 326 | SSE 12090/72 | SCPI ok 56044 err 39 | ping ok 1571 ztrat 6 | SD test 5, shot 0, dlverify 1
+2026-12-21 23:45:05 [INFO] sd test: SD TEST: ? OK - 8 KB zapsano a precteno zpet bit po bitu shodne | cela cesta FatFs -> BSP_SD -> HAL_SD -> IDMA -> karta funguje | SD SPEED: zapis 6918 KB/s (6.75 MB/s), cteni 11770 KB/s (11.49 MB/s), soubor 1024 KB
+2026-12-21 23:45:31 tally: UART 848 (prazdnych 0, chyb 0) | HTTP ok 54087 err 125 503 327 | SSE 12338/74 | SCPI ok 57177 err 40 | ping ok 1603 ztrat 7 | SD test 6, shot 0, dlverify 1
+2026-12-21 23:46:05 tally: UART 866 (prazdnych 0, chyb 0) | HTTP ok 55159 err 128 503 336 | SSE 12598/75 | SCPI ok 58437 err 40 | ping ok 1636 ztrat 7 | SD test 6, shot 0, dlverify 1
+2026-12-21 23:46:40 tally: UART 887 (prazdnych 0, chyb 0) | HTTP ok 56296 err 130 503 338 | SSE 12862/77 | SCPI ok 59552 err 42 | ping ok 1671 ztrat 7 | SD test 6, shot 0, dlverify 1
+2026-12-21 23:47:13 tally: UART 905 (prazdnych 0, chyb 0) | HTTP ok 57269 err 133 503 340 | SSE 13130/77 | SCPI ok 60697 err 43 | ping ok 1703 ztrat 7 | SD test 6, shot 0, dlverify 1
+2026-12-21 23:47:49 tally: UART 925 (prazdnych 0, chyb 0) | HTTP ok 58268 err 137 503 349 | SSE 13406/78 | SCPI ok 61947 err 44 | ping ok 1739 ztrat 7 | SD test 6, shot 0, dlverify 1
+2026-12-21 23:48:24 tally: UART 944 (prazdnych 0, chyb 0) | HTTP ok 59321 err 140 503 349 | SSE 13684/78 | SCPI ok 63126 err 45 | ping ok 1770 ztrat 9 | SD test 6, shot 0, dlverify 1
+2026-12-21 23:48:58 tally: UART 963 (prazdnych 0, chyb 0) | HTTP ok 60644 err 141 503 362 | SSE 13934/80 | SCPI ok 64382 err 45 | ping ok 1802 ztrat 9 | SD test 6, shot 0, dlverify 1
+2026-12-21 23:49:32 tally: UART 981 (prazdnych 0, chyb 0) | HTTP ok 61665 err 144 503 363 | SSE 14180/83 | SCPI ok 65547 err 46 | ping ok 1836 ztrat 9 | SD test 6, shot 0, dlverify 1
+2026-12-21 23:49:58 [INFO] fbdiff: FBDIFF: front = FB2, back = FB0 | cil copy-forwardu: FB0 5603x FB1 5602x FB2 5603x | posl. kopie 2 rectu, plnych 0, slouceni 5044 | podteceni po fazich: kresleni 0 | cekani 0 | flip 0 | COPY-FORWARD 0 | FB0 vs FB1: 12534 odlisnych px, oblast x=129 y=98 587x380 | FB0 vs FB2: shoda | FB1 vs FB2: 12534
+2026-12-21 23:50:00 [INFO] seglog: 
+2026-12-21 23:50:06 tally: UART 999 (prazdnych 0, chyb 0) | HTTP ok 62622 err 147 503 373 | SSE 14440/84 | SCPI ok 66707 err 47 | ping ok 1869 ztrat 9 | SD test 6, shot 0, dlverify 1
+2026-12-21 23:50:06 [INFO] sd test: SD TEST: ? OK - 8 KB zapsano a precteno zpet bit po bitu shodne | cela cesta FatFs -> BSP_SD -> HAL_SD -> IDMA -> karta funguje | SD SPEED: zapis 7160 KB/s (6.99 MB/s), cteni 12337 KB/s (12.04 MB/s), soubor 1024 KB
+2026-12-21 23:50:12 [INFO] sensors: === SENZORY: last/min/max/avg [unit] stav  chyby === | TMP117 0x48   31.21/29.39/31.25/30.76 C  OK   err=0 strk=0 last=- n=5092 | TMP117 0x49   47.91/39.79/48.02/47.21 C  OK   err=0 strk=0 last=- n=4512 | TMP117 0x4A   37.91/32.60/38.00/37.34 C  OK   err=0 strk=0 last=- n=4512 | ADS AIN0(VC)  1922.8
+2026-12-21 23:50:40 tally: UART 1018 (prazdnych 0, chyb 0) | HTTP ok 63477 err 150 503 374 | SSE 14704/84 | SCPI ok 67859 err 48 | ping ok 1902 ztrat 9 | SD test 7, shot 0, dlverify 1
+2026-12-21 23:51:15 tally: UART 1039 (prazdnych 0, chyb 0) | HTTP ok 64798 err 152 503 388 | SSE 14966/86 | SCPI ok 69171 err 48 | ping ok 1937 ztrat 9 | SD test 7, shot 0, dlverify 1
+2026-12-21 23:51:51 tally: UART 1057 (prazdnych 0, chyb 0) | HTTP ok 65955 err 155 503 402 | SSE 15248/87 | SCPI ok 70524 err 48 | ping ok 1972 ztrat 9 | SD test 7, shot 0, dlverify 1
+2026-12-21 23:52:25 tally: UART 1077 (prazdnych 0, chyb 0) | HTTP ok 67145 err 157 503 410 | SSE 15486/91 | SCPI ok 71780 err 48 | ping ok 2005 ztrat 9 | SD test 7, shot 0, dlverify 1
+2026-12-21 23:52:58 tally: UART 1096 (prazdnych 0, chyb 0) | HTTP ok 68342 err 159 503 428 | SSE 15722/95 | SCPI ok 72844 err 48 | ping ok 2036 ztrat 10 | SD test 7, shot 0, dlverify 1
+2026-12-21 23:53:33 tally: UART 1117 (prazdnych 0, chyb 0) | HTTP ok 69493 err 161 503 431 | SSE 15988/96 | SCPI ok 73963 err 50 | ping ok 2070 ztrat 10 | SD test 7, shot 0, dlverify 1
+2026-12-21 23:54:09 tally: UART 1136 (prazdnych 0, chyb 0) | HTTP ok 70675 err 164 503 440 | SSE 16236/100 | SCPI ok 75111 err 53 | ping ok 2105 ztrat 10 | SD test 7, shot 0, dlverify 1
+2026-12-21 23:54:43 tally: UART 1156 (prazdnych 0, chyb 0) | HTTP ok 71854 err 165 503 448 | SSE 16496/102 | SCPI ok 76397 err 53 | ping ok 2139 ztrat 10 | SD test 7, shot 0, dlverify 1
+2026-12-21 23:55:06 [INFO] sd test: SD TEST: ? OK - 8 KB zapsano a precteno zpet bit po bitu shodne | cela cesta FatFs -> BSP_SD -> HAL_SD -> IDMA -> karta funguje | SD SPEED: zapis 6481 KB/s (6.32 MB/s), cteni 12047 KB/s (11.76 MB/s), soubor 1024 KB
+2026-12-21 23:55:18 tally: UART 1175 (prazdnych 0, chyb 0) | HTTP ok 73064 err 168 503 451 | SSE 16776/102 | SCPI ok 77617 err 54 | ping ok 2172 ztrat 11 | SD test 8, shot 0, dlverify 1
+2026-12-21 23:55:53 tally: UART 1194 (prazdnych 0, chyb 0) | HTTP ok 74140 err 171 503 459 | SSE 17034/104 | SCPI ok 78803 err 55 | ping ok 2206 ztrat 11 | SD test 8, shot 0, dlverify 1
+2026-12-21 23:56:28 tally: UART 1215 (prazdnych 0, chyb 0) | HTTP ok 75318 err 174 503 459 | SSE 17314/104 | SCPI ok 80106 err 55 | ping ok 2240 ztrat 11 | SD test 8, shot 0, dlverify 1
+2026-12-21 23:57:04 tally: UART 1234 (prazdnych 0, chyb 0) | HTTP ok 76465 err 177 503 470 | SSE 17602/104 | SCPI ok 81279 err 55 | ping ok 2275 ztrat 11 | SD test 8, shot 0, dlverify 1
+2026-12-21 23:57:38 tally: UART 1253 (prazdnych 0, chyb 0) | HTTP ok 77554 err 179 503 470 | SSE 17868/104 | SCPI ok 82393 err 58 | ping ok 2308 ztrat 11 | SD test 8, shot 0, dlverify 1
+2026-12-21 23:58:11 tally: UART 1271 (prazdnych 0, chyb 0) | HTTP ok 78613 err 182 503 490 | SSE 18096/109 | SCPI ok 83509 err 59 | ping ok 2341 ztrat 11 | SD test 8, shot 0, dlverify 1
+2026-12-21 23:58:47 tally: UART 1291 (prazdnych 0, chyb 0) | HTTP ok 79798 err 184 503 499 | SSE 18368/110 | SCPI ok 84820 err 59 | ping ok 2375 ztrat 11 | SD test 8, shot 0, dlverify 1
+2026-12-21 23:59:21 tally: UART 1310 (prazdnych 0, chyb 0) | HTTP ok 80927 err 186 503 508 | SSE 18608/114 | SCPI ok 86093 err 59 | ping ok 2409 ztrat 11 | SD test 8, shot 0, dlverify 1
+2026-12-21 23:59:56 tally: UART 1331 (prazdnych 0, chyb 0) | HTTP ok 82022 err 189 503 515 | SSE 18886/114 | SCPI ok 87407 err 59 | ping ok 2443 ztrat 11 | SD test 8, shot 0, dlverify 1
+2026-12-22 00:00:07 [INFO] sd test: SD TEST: ? OK - 8 KB zapsano a precteno zpet bit po bitu shodne | cela cesta FatFs -> BSP_SD -> HAL_SD -> IDMA -> karta funguje | SD SPEED: zapis 5595 KB/s (5.46 MB/s), cteni 11252 KB/s (10.98 MB/s), soubor 1024 KB
+2026-12-22 00:00:09 [INFO] sensors: === SENZORY: last/min/max/avg [unit] stav  chyby === | TMP117 0x48   31.19/29.39/31.25/30.84 C  OK   err=0 strk=0 last=- n=6287 | TMP117 0x49   47.92/39.79/48.02/47.34 C  OK   err=0 strk=0 last=- n=5580 | TMP117 0x4A   37.85/32.60/38.00/37.44 C  OK   err=0 strk=0 last=- n=5580 | ADS AIN0(VC)  1922.6
+2026-12-22 00:00:30 tally: UART 1348 (prazdnych 0, chyb 0) | HTTP ok 83209 err 191 503 524 | SSE 19150/115 | SCPI ok 88577 err 60 | ping ok 2477 ztrat 11 | SD test 9, shot 0, dlverify 1
+2026-12-22 00:01:05 tally: UART 1369 (prazdnych 0, chyb 0) | HTTP ok 84310 err 194 503 534 | SSE 19422/116 | SCPI ok 89903 err 60 | ping ok 2511 ztrat 11 | SD test 9, shot 0, dlverify 1
+2026-12-22 00:01:39 tally: UART 1389 (prazdnych 0, chyb 0) | HTTP ok 85510 err 196 503 539 | SSE 19692/116 | SCPI ok 91180 err 60 | ping ok 2545 ztrat 11 | SD test 9, shot 0, dlverify 1
+2026-12-22 00:02:13 tally: UART 1408 (prazdnych 0, chyb 0) | HTTP ok 86671 err 198 503 552 | SSE 19960/116 | SCPI ok 92438 err 60 | ping ok 2578 ztrat 11 | SD test 9, shot 0, dlverify 1
+2026-12-22 00:02:48 tally: UART 1427 (prazdnych 0, chyb 0) | HTTP ok 87672 err 200 503 554 | SSE 20232/116 | SCPI ok 93596 err 61 | ping ok 2612 ztrat 11 | SD test 9, shot 0, dlverify 1
+2026-12-22 00:03:22 tally: UART 1446 (prazdnych 0, chyb 0) | HTTP ok 88913 err 202 503 570 | SSE 20500/117 | SCPI ok 94880 err 61 | ping ok 2645 ztrat 11 | SD test 9, shot 0, dlverify 1
+2026-12-22 00:03:56 tally: UART 1467 (prazdnych 0, chyb 0) | HTTP ok 90071 err 204 503 575 | SSE 20764/118 | SCPI ok 96143 err 61 | ping ok 2679 ztrat 11 | SD test 9, shot 0, dlverify 1
+2026-12-22 00:04:32 tally: UART 1486 (prazdnych 0, chyb 0) | HTTP ok 91424 err 205 503 580 | SSE 21048/118 | SCPI ok 97464 err 61 | ping ok 2714 ztrat 11 | SD test 9, shot 0, dlverify 1
+2026-12-22 00:05:07 tally: UART 1505 (prazdnych 0, chyb 0) | HTTP ok 92747 err 206 503 595 | SSE 21322/118 | SCPI ok 98567 err 63 | ping ok 2748 ztrat 11 | SD test 9, shot 0, dlverify 1
+2026-12-22 00:05:08 [INFO] sd test: SD TEST: ? OK - 8 KB zapsano a precteno zpet bit po bitu shodne | cela cesta FatFs -> BSP_SD -> HAL_SD -> IDMA -> karta funguje | SD SPEED: zapis 6360 KB/s (6.21 MB/s), cteni 12047 KB/s (11.76 MB/s), soubor 1024 KB
+2026-12-22 00:05:42 tally: UART 1524 (prazdnych 0, chyb 0) | HTTP ok 93831 err 209 503 600 | SSE 21570/122 | SCPI ok 99869 err 63 | ping ok 2782 ztrat 11 | SD test 10, shot 0, dlverify 1
+2026-12-22 00:06:17 tally: UART 1545 (prazdnych 0, chyb 0) | HTTP ok 95173 err 210 503 607 | SSE 21808/127 | SCPI ok 100978 err 65 | ping ok 2815 ztrat 12 | SD test 10, shot 0, dlverify 1
+2026-12-22 00:06:51 tally: UART 1562 (prazdnych 0, chyb 0) | HTTP ok 96311 err 212 503 615 | SSE 22076/127 | SCPI ok 102204 err 65 | ping ok 2848 ztrat 12 | SD test 10, shot 0, dlverify 1
+2026-12-22 00:07:25 tally: UART 1583 (prazdnych 0, chyb 0) | HTTP ok 97493 err 214 503 618 | SSE 22350/127 | SCPI ok 103420 err 66 | ping ok 2882 ztrat 12 | SD test 10, shot 0, dlverify 1
+2026-12-22 00:08:00 tally: UART 1602 (prazdnych 0, chyb 0) | HTTP ok 98711 err 216 503 625 | SSE 22626/127 | SCPI ok 104600 err 67 | ping ok 2916 ztrat 12 | SD test 10, shot 0, dlverify 1
+2026-12-22 00:08:34 tally: UART 1622 (prazdnych 0, chyb 0) | HTTP ok 100000 err 217 503 631 | SSE 22884/128 | SCPI ok 105751 err 68 | ping ok 2949 ztrat 12 | SD test 10, shot 0, dlverify 1
+2026-12-22 00:09:08 tally: UART 1641 (prazdnych 0, chyb 0) | HTTP ok 101299 err 218 503 655 | SSE 23142/130 | SCPI ok 106836 err 70 | ping ok 2983 ztrat 12 | SD test 10, shot 0, dlverify 1
+2026-12-22 00:09:43 tally: UART 1661 (prazdnych 0, chyb 0) | HTTP ok 102343 err 221 503 662 | SSE 23390/133 | SCPI ok 108111 err 70 | ping ok 3016 ztrat 12 | SD test 10, shot 0, dlverify 1
+2026-12-22 00:10:09 [INFO] sd test: SD TEST: ? OK - 8 KB zapsano a precteno zpet bit po bitu shodne | cela cesta FatFs -> BSP_SD -> HAL_SD -> IDMA -> karta funguje | SD SPEED: zapis 6131 KB/s (5.98 MB/s), cteni 11770 KB/s (11.49 MB/s), soubor 1024 KB
+2026-12-22 00:10:11 [INFO] sensors: === SENZORY: last/min/max/avg [unit] stav  chyby === | TMP117 0x48   31.17/29.39/31.25/30.90 C  OK   err=0 strk=0 last=- n=7490 | TMP117 0x49   47.90/39.79/48.02/47.43 C  OK   err=0 strk=0 last=- n=6642 | TMP117 0x4A   37.82/32.60/38.00/37.51 C  OK   err=0 strk=0 last=- n=6642 | ADS AIN0(VC)  1922.8
+2026-12-22 00:10:18 tally: UART 1678 (prazdnych 0, chyb 0) | HTTP ok 103580 err 223 503 668 | SSE 23674/133 | SCPI ok 109331 err 71 | ping ok 3051 ztrat 12 | SD test 11, shot 0, dlverify 1
+2026-12-22 00:10:52 tally: UART 1698 (prazdnych 0, chyb 0) | HTTP ok 104721 err 225 503 678 | SSE 23942/133 | SCPI ok 110434 err 71 | ping ok 3084 ztrat 12 | SD test 11, shot 0, dlverify 1
+2026-12-22 00:11:26 tally: UART 1717 (prazdnych 0, chyb 0) | HTTP ok 105862 err 227 503 696 | SSE 24184/136 | SCPI ok 111591 err 73 | ping ok 3117 ztrat 12 | SD test 11, shot 0, dlverify 1
+2026-12-22 00:11:59 tally: UART 1736 (prazdnych 0, chyb 0) | HTTP ok 106987 err 229 503 708 | SSE 24430/139 | SCPI ok 112638 err 75 | ping ok 3150 ztrat 12 | SD test 11, shot 0, dlverify 1
+2026-12-22 00:12:35 tally: UART 1756 (prazdnych 0, chyb 0) | HTTP ok 108024 err 232 503 711 | SSE 24694/141 | SCPI ok 113946 err 75 | ping ok 3185 ztrat 12 | SD test 11, shot 0, dlverify 1
+2026-12-22 00:13:09 tally: UART 1774 (prazdnych 0, chyb 0) | HTTP ok 109178 err 235 503 717 | SSE 24960/142 | SCPI ok 114995 err 77 | ping ok 3218 ztrat 12 | SD test 11, shot 0, dlverify 1
+2026-12-22 00:13:43 tally: UART 1794 (prazdnych 0, chyb 0) | HTTP ok 110275 err 237 503 723 | SSE 25220/143 | SCPI ok 116175 err 78 | ping ok 3252 ztrat 12 | SD test 11, shot 0, dlverify 1
+2026-12-22 00:14:17 tally: UART 1813 (prazdnych 0, chyb 0) | HTTP ok 111452 err 238 503 729 | SSE 25492/143 | SCPI ok 117449 err 78 | ping ok 3285 ztrat 12 | SD test 11, shot 0, dlverify 1
+2026-12-22 00:14:51 tally: UART 1831 (prazdnych 0, chyb 0) | HTTP ok 112581 err 241 503 737 | SSE 25750/144 | SCPI ok 118629 err 78 | ping ok 3318 ztrat 12 | SD test 11, shot 0, dlverify 1
+2026-12-22 00:15:09 [INFO] sd test: SD TEST: ? OK - 8 KB zapsano a precteno zpet bit po bitu shodne | cela cesta FatFs -> BSP_SD -> HAL_SD -> IDMA -> karta funguje | SD SPEED: zapis 5988 KB/s (5.84 MB/s), cteni 10138 KB/s (9.90 MB/s), soubor 1024 KB
+2026-12-22 00:15:24 tally: UART 1849 (prazdnych 0, chyb 0) | HTTP ok 113608 err 244 503 738 | SSE 26004/146 | SCPI ok 119760 err 80 | ping ok 3351 ztrat 12 | SD test 12, shot 0, dlverify 1
+2026-12-22 00:15:32 == zaver: status full, sd export, screenshot sd
+2026-12-22 00:15:39 sd export: sd export | SD: exportuji cely log do GPSDOnnn.CSV, cekej... | SD: zapisuji GPSDO010.CSV
+2026-12-22 00:15:45 STRESS21 souhrn 2026-12-22 00:15:45
+2026-12-22 00:15:45 konec planovan 2026-12-22 00:15
+2026-12-22 00:15:45 VADY: 0 (z toho resetu desky 0)
+2026-12-22 00:15:45 start: {'uptime': 607, 'heap_min': 19312, 'ltdc': 0, 'mac_good': 135, 'mac_crc': 0, 'phy_sym': 0}
+2026-12-22 00:15:45 konec: {'uptime': 4069, 'reset_cause': 'power-on', 'heap_min': 19312, 'ltdc': 0, 'mac_good': 1140851, 'mac_crc': 0, 'phy_sym': 1, 'dl_err': 0, 'seq_diry': 0, 'pps_diry': 0, 'i2c_err': 0, 'usbc': 'ZARIZENI', 'stack_min': 924, 'net_100': True, 'eth_drops': 1, 'eth_sym': 1, 'ping_ok': 404, 'ping_sent': 404, 'u3_forced': 0, 'mac_fifo': 0, 'mac_oth': 0}
+2026-12-22 00:15:45 tally: {'uart_cmds': 1855, 'uart_err': 0, 'uart_empty': 0, 'http_ok': 113743, 'http_err': 245, 'http_503': 738, 'sse_lines': 26043, 'sse_reconn': 146, 'scpi_ok': 119936, 'scpi_err': 80, 'ping_ok': 3356, 'ping_lost': 12, 'sdtest': 12, 'sdtest_bad': 0, 'shot': 0, 'dlverify': 1, 'dlverify_bad': 0, 'sdtest_bad2': 0, 'banks': 0, 'banks_bad': 0, 'tdr': 1, 'tdr_bad': 0, 'vbat': 6, 'vbat_bad': 0, 'seglog': 2, 'seglog_bad': 0, 'sfull': 0, 'sfull_bad': 0, 'fbd': 2, 'fbd_bad': 0}
+2026-12-22 00:15:45 VBAT posledni: 3267.0 mV
+2026-12-22 00:15:45 VERDIKT: PASS (vsechny prisne limity splneny)
