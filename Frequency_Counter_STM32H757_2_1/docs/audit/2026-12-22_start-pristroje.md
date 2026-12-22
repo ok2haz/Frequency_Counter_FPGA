@@ -22,5 +22,5 @@ prijde hlavni obrazovka.
 - Melodie neposouva bring-up (bezi az po nem, v UiTasku). OK.
 - Splash neukazuje stav CM4/FPGA/GPS; pridat lze radek vedle Selftestu.
 
-## Ceka na rozhodnuti
-Zmena kodu jen se souhlasem (#422).
+## Provedeno 2026-12-22 (se souhlasem)
+Nalez 1 opraven: fade 5 x 40 ms, pak melodie nad hotovym logem, pak 3 x 100 ms. Overeno uzivatelem po power-cyklu.
