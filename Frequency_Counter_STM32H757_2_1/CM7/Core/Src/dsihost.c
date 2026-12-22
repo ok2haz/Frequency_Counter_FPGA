@@ -23,6 +23,7 @@
 /* USER CODE BEGIN 0 */
 #include "bootled.h"
 #include "board_rev.h"
+#include "tc358762.h"   /* DSI_LANES */
 /* USER CODE END 0 */
 
 DSI_HandleTypeDef hdsi;
@@ -47,8 +48,8 @@ void MX_DSIHOST_DSI_Init(void)
   hdsi.Instance = DSI;
   hdsi.Init.AutomaticClockLaneControl = DSI_AUTO_CLK_LANE_CTRL_DISABLE;
   hdsi.Init.TXEscapeCkdiv = 5;
-  hdsi.Init.NumberOfLanes = DSI_ONE_DATA_LANE;
-  PLLInit.PLLNDIV = 28;
+  hdsi.Init.NumberOfLanes = (DSI_LANES == 2) ? DSI_TWO_DATA_LANES : DSI_ONE_DATA_LANE; /* ruce upraveno: makro DSI_LANES (tc358762.h); po regeneraci CubeMX vratit */
+  PLLInit.PLLNDIV = DSI_NDIV; /* ruce: makro, viz tc358762.h */
   PLLInit.PLLIDF = DSI_PLL_IN_DIV1;
   PLLInit.PLLODF = DSI_PLL_OUT_DIV1;
   if (HAL_DSI_Init(&hdsi, &PLLInit) != HAL_OK)
@@ -96,9 +97,9 @@ void MX_DSIHOST_DSI_Init(void)
   VidCfg.HSPolarity = DSI_HSYNC_ACTIVE_LOW;
   VidCfg.VSPolarity = DSI_VSYNC_ACTIVE_LOW;
   VidCfg.DEPolarity = DSI_DATA_ENABLE_ACTIVE_HIGH;
-  VidCfg.HorizontalSyncActive = 7;
-  VidCfg.HorizontalBackPorch = 161;
-  VidCfg.HorizontalLine = 2975;
+  VidCfg.HorizontalSyncActive = (7 * DSI_NDIV + 14) / 28; /* ruce: skalovano podle NDIV */
+  VidCfg.HorizontalBackPorch = (161 * DSI_NDIV + 14) / 28;
+  VidCfg.HorizontalLine = (2975 * DSI_NDIV + 14) / 28;
   VidCfg.VerticalSyncActive = 2;
   VidCfg.VerticalBackPorch = 21;
   VidCfg.VerticalFrontPorch = 7;
@@ -126,6 +127,13 @@ void MX_DSIHOST_DSI_Init(void)
    * Vnitrni regulator DSI ZUSTAVA ZAPNUTY: pres VCAPDSI napaji DSI PLL. Zmereno na desce 2026-12-19:
    * s REGEN = 0 PLL ztrati zamek (WISR.PLLLS = 0) a prvni zapis do TC358762 skonci timeoutem;
    * `dsi reg on` + `panel` -> PLLLS = 1, mustek i displej bezi (L-0333). Vypnuti tu proto NENI. */
+#if DSI_D1_SWAP
+  /* Zkouska: prohodit P/N datove linky 1 (pred HAL_DSI_Start) */
+  if (HAL_DSI_SetLanePinsConfiguration(&hdsi, DSI_SWAP_LANE_PINS, DSI_DATA_LANE1, ENABLE) != HAL_OK)
+  {
+    Error_Handler();
+  }
+#endif
   /* USER CODE END DSIHOST_Init 2 */
 
 }

@@ -3234,8 +3234,10 @@ void UartTask_run(void *argument)
 			  		while (!(DSI->WISR & DSI_WISR_RRS) && (HAL_GetTick() - t0) < 100u) { osDelay(1); }
 			  	} else if (strcmp(arg, "reg off") == 0) {
 			  		__HAL_DSI_REG_DISABLE(&hdsi);
+			  	} else if (strcmp(arg, "tc") == 0) {
+			  		tc358762_dump(&hdsi);
 			  	} else if (arg[0] != 0) {
-			  		printf("dsi [reg on|reg off]\n");
+			  		printf("dsi [reg on|reg off|tc]\n");
 			  	}
 			  	printf("DSI: WRPCR=0x%08lX (REGEN=%lu PLLEN=%lu) WISR=0x%08lX (RRS=%lu PLLLS=%lu)\n",
 			  	       (unsigned long)DSI->WRPCR, (unsigned long)((DSI->WRPCR >> 24) & 1u),

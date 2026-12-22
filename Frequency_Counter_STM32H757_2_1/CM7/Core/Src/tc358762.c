@@ -12,12 +12,19 @@
 #include "tc358762.h"
 #include <stdio.h>
 #include <string.h>
+#include "cmsis_os.h"
 
 /* === DSI / PPI registry === */
 #define TC_DSI_LANEENABLE       0x0210
   #define TC_LANEENABLE_CLEN  (1u << 0)
   #define TC_LANEENABLE_L0EN  (1u << 1)
-  #define TC_LANEENABLE_L1EN  (1u << 2)  /* nepouziva se! */
+  #define TC_LANEENABLE_L1EN  (1u << 2)  /* lane 1; zapina se jen pri DSI_LANES == 2 */
+
+#define TC_PPI_LANEENABLE       0x0134  /* PPI vrstva: povoleni linek; Linux tc358762 ho nepise,
+                                         * sesterska TC358764 ho pise SPOLU s DSI_LANEENABLE */
+#define TC_DSI_LANESTATUS0      0x0214  /* linky v HS prijmu */
+#define TC_DSI_LANESTATUS1      0x0218  /* linky v ULPS/STOP */
+#define TC_DSI_INTSTATUS        0x0220
 
 #define TC_PPI_D0S_CLRSIPOCOUNT 0x0164
 #define TC_PPI_D1S_CLRSIPOCOUNT 0x0168
@@ -76,13 +83,77 @@ static bool tc_write(DSI_HandleTypeDef *hdsi, uint16_t addr, uint32_t val)
     return true;
 }
 
+/* Cteni 32bit registru pres DSI generic read (BTA na lane 0, LP). */
+bool tc358762_read(DSI_HandleTypeDef *hdsi, uint16_t addr, uint32_t *val)
+{
+    uint8_t par[2] = { (uint8_t)(addr & 0xFF), (uint8_t)(addr >> 8) };
+    uint8_t rx[4] = {0};
+    if (HAL_DSI_Read(hdsi, 0, rx, 4, DSI_GEN_SHORT_PKT_READ_P2, 0, par) != HAL_OK) return false;
+    *val = (uint32_t)rx[0] | ((uint32_t)rx[1] << 8) | ((uint32_t)rx[2] << 16) | ((uint32_t)rx[3] << 24);
+    return true;
+}
+
+void tc358762_dump(DSI_HandleTypeDef *hdsi)
+{
+    static const struct { uint16_t a; const char *n; } R[] = {
+        { 0x0134, "PPI_LANEENABLE" }, { 0x0210, "DSI_LANEENABLE" },
+        { 0x0214, "DSI_LANESTATUS0 (HS)" }, { 0x0218, "DSI_LANESTATUS1 (STOP)" },
+        { 0x0220, "DSI_INTSTATUS" }, { 0x0104, "PPI_STARTPPI" }, { 0x0204, "DSI_STARTDSI" },
+        { 0x0424, "LCD_HS_HBP (zaps. 0x002F0002)" }, { 0x0424, "LCD_HS_HBP znovu" },
+        { 0x0428, "LCD_HDISP_HFP (0x00010320)" }, { 0x042C, "LCD_VS_VBP (0x00150002)" },
+        { 0x0430, "LCD_VDISP_VFP (0x000701E0)" },
+        { 0x0420, "LCDCTRL (zaps. 0x00100050)" }, { 0x0464, "SYSCTRL" }, { 0x0480, "ID? 0x0480" }, { 0x0580, "ID? 0x0580" },
+    };
+    printf("tc358762: DSI_LANES=%d NDIV=%d D1_SWAP=%d WPCR0=0x%08lX\n", DSI_LANES, DSI_NDIV, DSI_D1_SWAP,
+           (unsigned long)hdsi->Instance->WPCR[0]);
+    /* Cteni potrebuje BTA (predani sbernice bridgi); bez nej HAL_DSI_Read ceka 1 s na kazdy
+     * registr a vyhladovi UiTask (IWDG, zmereno). BTA se zapina jen na dobu vypisu,
+     * pri prvni chybe se konci. */
+    /* HAL_DSI_Read pri selhani ceka ve smycce az 1 s (timeout HAL). Po dobu vypisu proto
+     * snizime prioritu volajiciho tasku, aby hlidany UiTask nevyhladovel (IWDG, zmereno). */
+    osThreadId_t me = osThreadGetId();
+    osPriority_t prio = osThreadGetPriority(me);
+    osThreadSetPriority(me, osPriorityLow);
+    uint32_t pcr = hdsi->Instance->PCR;
+    uint32_t cmcr = hdsi->Instance->CMCR;
+    (void)hdsi->Instance->ISR[0];            /* cteni maze chybova hlaseni z minula */
+    hdsi->Instance->PCR = pcr | DSI_PCR_BTAE;
+    /* Cteci pakety (2 parametry) a "max return packet size" v rezimu LP */
+    hdsi->Instance->CMCR = cmcr | DSI_CMCR_GSR2TX | DSI_CMCR_MRDPS;
+    for (unsigned i = 0; i < sizeof R / sizeof R[0]; i++) {
+        uint32_t v = 0;
+        if (tc358762_read(hdsi, R[i].a, &v)) {
+            printf("  0x%04X %-30s = 0x%08lX\n", R[i].a, R[i].n, (unsigned long)v);
+        } else {
+            printf("  0x%04X %-30s = cteni selhalo (DSI ISR0=0x%08lX ISR1=0x%08lX), koncim\n", R[i].a, R[i].n,
+                   (unsigned long)hdsi->Instance->ISR[0], (unsigned long)hdsi->Instance->ISR[1]);
+            break;
+        }
+        HAL_Delay(2);
+    }
+    hdsi->Instance->PCR = pcr;
+    hdsi->Instance->CMCR = cmcr;
+    osThreadSetPriority(me, prio);
+}
+
 bool tc358762_init(DSI_HandleTypeDef *hdsi)
 {
     printf("tc358762: init...\n");
 
-    /* Lane enable: jen clock + data lane 0 (NE D1!) */
-    if (!tc_write(hdsi, TC_DSI_LANEENABLE,
-                  TC_LANEENABLE_L0EN | TC_LANEENABLE_CLEN)) return false;
+    /* Lane enable: clock + data lane 0, pri DSI_LANES == 2 i lane 1 */
+    {
+        uint32_t lanes = TC_LANEENABLE_L0EN | TC_LANEENABLE_CLEN;
+#if DSI_LANES == 2
+        lanes |= TC_LANEENABLE_L1EN;
+#endif
+#if DSI_LANES == 2
+        /* PPI vrstvu povoluje sesterska TC358764 zvlast; pri 1 lince zustava overena
+         * sekvence z RPi beze zmeny (PPI_LANEENABLE se nepise). */
+        if (!tc_write(hdsi, TC_PPI_LANEENABLE, lanes)) return false;
+#endif
+        if (!tc_write(hdsi, TC_DSI_LANEENABLE, lanes)) return false;
+    }
+    printf("tc358762: DSI linek %d\n", DSI_LANES);
 
     /* PPI timing parametry */
     if (!tc_write(hdsi, TC_PPI_D0S_CLRSIPOCOUNT, 5)) return false;
