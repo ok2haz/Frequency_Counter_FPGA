@@ -191,11 +191,16 @@ void StartUiTask(void *argument)
    * initu). Drzi ~1,4 s (nebo do dokonceni selftestu z defaultTasku), pak main.
    * Kresli VYHRADNE tento task (libprim/libui nejsou thread-safe). */
   app_gpsdo_boot_splash();
-  if (!g_sound_muted) beeper_boot_melody();   /* vzestupny "power-on" jingle (~0,5 s), pokud neni mute */
-  /* 10 -> 5 tiku (2026-08-15): cely start byl 4,2 s od power-on a splash z toho
-   * delal ~1,5 s. Fade ma SPLASH_FADE_TICKS=5, takze 5 tiku ho prave dokonci. */
-  for (int i = 0; i < 5; i++) {            /* ~0,5 s + melodie ~= 1 s splash celkem */
+  /* Nejdriv obraz, pak zvuk (STATUS #422): melodie blokuje ~0,53 s, a kdyz bezela pred fade,
+   * bylo po tu dobu logo cerne na cerne a plny jas trval jen ~0,1 s. Fade SPLASH_FADE_TICKS = 5
+   * tiku po 40 ms, melodie nad hotovym logem, pak jeste 0,3 s; celkem ~1 s jako drive. */
+  for (int i = 0; i < 5; i++) {
     app_gpsdo_boot_splash_tick();
+    osDelay(40);
+  }
+  if (!g_sound_muted) beeper_boot_melody();   /* vzestupny "power-on" jingle (~0,5 s), pokud neni mute */
+  for (int i = 0; i < 3; i++) {
+    app_gpsdo_boot_splash_tick();             /* uz jen zivy radek Selftest */
     osDelay(100);
   }
 
