@@ -947,7 +947,10 @@ void datalog_verify_report(void)
             ok += no; empty += ne; bad += nb; pat += np;
             if (nb && shown < 8u) { printf("  blok %lu +%lu: vadnych %lu\n", (unsigned long)i, (unsigned long)off, (unsigned long)nb); shown++; }
         }
-        if ((i & 31u) == 31u) osDelay(1);
+        /* Ustupit hned po kazdem bloku. Drive se ustupovalo az po 32 blocich (~18 ms v kuse), a protoze
+         * UartTask (Normal) predbiha UiTask (BelowNormal), UiTask nestihl cist dotyk: 2 ze 3 behu
+         * `datalog verify` skoncily `touch: I2C4 nereaguje (8 chyb) -> recovery` (STATUS #443). */
+        osDelay(1);
     }
     printf("DATALOG verify: zaznamu OK %lu, vadne CRC %lu, prazdne %lu, vzor qspispeed %lu, cteni selhalo %lu | %lu ms, QSPI presc %lu\n",
            (unsigned long)ok, (unsigned long)bad, (unsigned long)empty, (unsigned long)pat, (unsigned long)rdfail,
