@@ -20,6 +20,9 @@
 #endif
 
 /** Init: 3 framebuffery + DMA2D backend; libprim target = back buffer. Volat jednou. */
+/* Priorita LTDC na AXI propojeni po startu (0..15); vraci ji i UART `qos reset`. Zduvodneni v prim_stm32_init. */
+#define PRIM_LTDC_QOS  15u
+
 void prim_stm32_init(prim_fb_t *fb);
 
 /** Flip back bufferu na LTDC (při vblanku, tearing-free) + dirty-rect copy-forward.

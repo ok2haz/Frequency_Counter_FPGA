@@ -35,6 +35,7 @@
 #include "si5356.h"
 #include "adc.h"          /* hadc3 — debug prikaz `adcraw` */
 #include "freertos_shared.h"
+#include "hal/stm32/prim_stm32_hal.h"   /* PRIM_LTDC_QOS */
 #include <prim/text.h>    /* prim_text_missing_glyphs — radek `FONTY:` ve `status` */
 #include "alarm.h"          /* alarm_test — UART "beep" */
 #include "watchdog.h"       /* watchdog_cfg_* — radek `WATCHDOG:` ve `status` (F-0104) */
@@ -4526,7 +4527,7 @@ void UartTask_run(void *argument)
 			   * ~44 MB/s a FIFO jen 512 B (~10 us obrazu), proto ma mit nejvyssi prioritu. Ladi se ZA BEHU jako `d2ddt`:
 			   * `qos ltdc 15`, pak `fbdiff` / `status` (LTDC podteceni) proti nulovemu stavu. Nastavi se cteci i zapisovy kanal.
 			   * ⚠️ Registry GPV jsou dostupne jen z CM7. Vysoka priorita CPU (INI2) muze zablokovat ostatni mastery (RM0399).
-			   * ⚠️ Nepersistuje se: po resetu plati vsude 0 (reset hodnota). INI: 2 = Cortex-M7, 4 = MDMA, 5 = DMA2D, 6 = LTDC. */
+			   * ⚠️ Nepersistuje se: po startu plati LTDC 15 (`PRIM_LTDC_QOS`), ostatni 0. INI: 2 = Cortex-M7, 4 = MDMA, 5 = DMA2D, 6 = LTDC. */
 			  else if (strncmp(RxBuffer, "qos", 3) == 0 && (RxBuffer[3] == '\0' || RxBuffer[3] == ' ')) {
 				  static const struct { const char *nm; uint8_t ini; } qi[] = { {"ltdc", 6}, {"dma2d", 5}, {"cpu", 2}, {"mdma", 4} };
 				  #define QOS_RD(x) (*(volatile uint32_t *)(0x51000000u + 0x41100u + 0x1000u * (x)))
@@ -4535,7 +4536,11 @@ void UartTask_run(void *argument)
 				  while (*p == ' ') p++;
 				  int done = 0;
 				  if (strncmp(p, "reset", 5) == 0) {
-					  for (unsigned k = 0; k < 4u; k++) { QOS_RD(qi[k].ini) = 0u; QOS_WR(qi[k].ini) = 0u; }
+					  /* F-0343: reset = stav po startu (`prim_stm32_init`): LTDC 15, ostatni 0 */
+					  for (unsigned k = 0; k < 4u; k++) {
+						  const uint32_t v = (qi[k].ini == 6u) ? PRIM_LTDC_QOS : 0u;
+						  QOS_RD(qi[k].ini) = v; QOS_WR(qi[k].ini) = v;
+					  }
 					  done = 1;
 				  } else {
 					  for (unsigned k = 0; k < 4u && !done; k++) {
@@ -4558,7 +4563,7 @@ void UartTask_run(void *argument)
 					  printf("QOS %-5s (INI%u): cteni %lu zapis %lu\n", qi[k].nm, (unsigned)qi[k].ini,
 					         (unsigned long)(QOS_RD(qi[k].ini) & 0xFu), (unsigned long)(QOS_WR(qi[k].ini) & 0xFu));
 				  if (done) printf("QOS: pocitadlo podteceni LTDC vynulovano\n");
-				  else      printf("pouziti: qos ltdc|dma2d|cpu|mdma <0..15> | qos reset (vychozi vse 0)\n");
+				  else      printf("pouziti: qos ltdc|dma2d|cpu|mdma <0..15> | qos reset (stav po startu: LTDC 15, ostatni 0)\n");
 				  #undef QOS_RD
 				  #undef QOS_WR
 			  }

@@ -660,8 +660,8 @@ void prim_stm32_init(prim_fb_t *fb)
      * screenshot 277 -> 21 podteceni, HTTP 5 vlaken 60 -> 0, membench 76 -> 55. ⚠️ Priorita DMA2D nad 0 vysledek ZHORSILA
      * (`dma2d 8`: screenshot 139) - DMA2D ma zustat pod LTDC. Registry GPV (0x51000000) jsou dostupne jen z CM7.
      * Za behu ladi UART `qos`; po resetu plati toto. */
-    *(volatile uint32_t *)(0x51000000u + 0x41100u + 0x1000u * 6u) = 15u;   /* AXI_INI6_READ_QOS  (LTDC) */
-    *(volatile uint32_t *)(0x51000000u + 0x41104u + 0x1000u * 6u) = 15u;   /* AXI_INI6_WRITE_QOS (LTDC) */
+    *(volatile uint32_t *)(0x51000000u + 0x41100u + 0x1000u * 6u) = PRIM_LTDC_QOS;   /* AXI_INI6_READ_QOS  (LTDC) */
+    *(volatile uint32_t *)(0x51000000u + 0x41104u + 0x1000u * 6u) = PRIM_LTDC_QOS;   /* AXI_INI6_WRITE_QOS (LTDC) */
 
     /* Vycisti vsechny 3 buffery na cerno (boot: cisty start misto smeti v SDRAM). */
     for (int i = 0; i < NUM_FB; i++)
