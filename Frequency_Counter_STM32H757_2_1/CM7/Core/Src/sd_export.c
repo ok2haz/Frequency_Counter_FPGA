@@ -274,14 +274,17 @@ int sd_export_csv_row(char *b, size_t n, const datalog_rec_t *r)
     char dcs[8] = "";
     if (r->dac_code != DATALOG_DAC_NONE) snprintf(dcs, sizeof dcs, "%u", (unsigned)r->dac_code);
 
+    char gst[4] = "";   /* stav smycky GPSDO: 0 OFF, 1 WAIT, 2 FLL, 3 LOCK, 4 HOLD; prazdne = nezaznamenano */
+    if (r->gp_state != 0u) snprintf(gst, sizeof gst, "%u", (unsigned)(r->gp_state - 1u));
+
     return snprintf(b, n,
         "%lu" SD_CSV_SEP "%lu" SD_CSV_SEP "%s" SD_CSV_SEP "%s" SD_CSV_SEP "%s"
         SD_CSV_SEP "%d" SD_CSV_SEP "%s" SD_CSV_SEP "0x%02X" SD_CSV_SEP "%u" SD_CSV_SEP "%u"
-        SD_CSV_SEP "%s" SD_CSV_SEP "%s\r\n",
+        SD_CSV_SEP "%s" SD_CSV_SEP "%s" SD_CSV_SEP "%s\r\n",
         (unsigned long)r->seq, (unsigned long)r->t_unix,
         fq,
         toc, tbo, (int)r->ocxo_vc_mv, rf,
-        (unsigned)r->flags, (unsigned)r->sats, (unsigned)r->hdop10, vb, dcs);
+        (unsigned)r->flags, (unsigned)r->sats, (unsigned)r->hdop10, vb, dcs, gst);
 }
 
 int sd_export_csv_header(char *b, size_t n)
@@ -289,7 +292,7 @@ int sd_export_csv_header(char *b, size_t n)
     return snprintf(b, n,
         "seq" SD_CSV_SEP "t_unix" SD_CSV_SEP "freq_hz" SD_CSV_SEP "t_ocxo_C" SD_CSV_SEP
         "t_board_C" SD_CSV_SEP "ocxo_vc_mV" SD_CSV_SEP "rf_mV" SD_CSV_SEP
-        "flags" SD_CSV_SEP "sats" SD_CSV_SEP "hdop10" SD_CSV_SEP "vbat_mV" SD_CSV_SEP "dac_code\r\n");
+        "flags" SD_CSV_SEP "sats" SD_CSV_SEP "hdop10" SD_CSV_SEP "vbat_mV" SD_CSV_SEP "dac_code" SD_CSV_SEP "gpsdo_state\r\n");
 }
 
 /* ── Diagnostika SD (UART `sd diag`) ─────────────────────────────────────────

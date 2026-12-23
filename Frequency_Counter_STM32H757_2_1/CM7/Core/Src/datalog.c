@@ -167,7 +167,7 @@ static uint32_t get_u32(const uint8_t *p)
 static uint64_t get_u64(const uint8_t *p) { return (uint64_t)get_u32(p) | ((uint64_t)get_u32(p + 4) << 32); }
 
 /* Rozvrzeni 32B zaznamu: 0 seq, 4 t_unix, 8 freq, 16 t_ocxo, 18 t_board,
- * 20 vc_mv, 22 rf_mv, 24 flags, 25 sats, 26 hdop10, 27 vbat (8 mV krok,
+ * 20 vc_mv, 22 rf_mv, 24 flags, 25 sats + gp_state (bity 5..7), 26 hdop10, 27 vbat (8 mV krok,
  * 0 = nezaznamenano), 28 CRC16 (bajty 0..27), 30 dac_code (u16, MIMO CRC, 0 = nezaznamenano).
  * ⚠️ Bajt 27 byl do 2026-08-17 `spare` (vzdy 0) a je UVNITR CRC. Diky tomu, ze
  * je 0 vyhrazena jako "nezaznamenano", se stare zaznamy ctou dal spravne a
@@ -204,7 +204,8 @@ static void pack_rec(uint8_t *b, const datalog_rec_t *r)
     put_u16(b + 20, (uint16_t)r->ocxo_vc_mv);
     put_u16(b + 22, (uint16_t)r->rf_mv);
     b[24] = r->flags;
-    b[25] = r->sats;
+    b[25] = (uint8_t)((r->sats > DATALOG_SATS_MASK ? DATALOG_SATS_MASK : r->sats)
+                      | (uint8_t)(r->gp_state << DATALOG_GPST_SHIFT));
     b[26] = r->hdop10;
     b[27] = vbat_encode(r->vbat_mv);
     put_u16(b + 28, crc16(b, 28));
@@ -237,7 +238,8 @@ static bool unpack_rec(const uint8_t *b, datalog_rec_t *r)
     r->ocxo_vc_mv    = (int16_t)get_u16(b + 20);
     r->rf_mv      = (int16_t)get_u16(b + 22);
     r->flags         = b[24];
-    r->sats          = b[25];
+    r->sats          = (uint8_t)(b[25] & DATALOG_SATS_MASK);
+    r->gp_state      = (uint8_t)(b[25] >> DATALOG_GPST_SHIFT);   /* stare zaznamy: 0 */
     r->hdop10        = b[26];
     r->vbat_mv       = vbat_decode(b[27]);   /* stare zaznamy: 0 -> DATALOG_INVALID16 */
     {   uint16_t d = get_u16(b + 30);        /* stare zaznamy: 0; smazany/poskozeny 0xFFFF -> nezaznamenano */
@@ -599,6 +601,9 @@ static void sample(datalog_rec_t *r)
         r->vbat_mv = (int16_t)(pin < 0 ? 0 : pin);
     }
     r->dac_code     = dac_code_now();         /* STATUS #311: drift OCXO z kodu DAC */
+    {   static gpsdo_status_t gs;             /* mimo zasobnik defaultTasku; jediny volajici */
+        gpsdo_get(&gs);
+        r->gp_state = (uint8_t)(gs.state + 1u); }   /* starnuti OCXO se vyhodnocuje jen z useku LOCK */
 
     gps_data_t g;
     gps_get(&g);
@@ -1000,6 +1005,7 @@ bool datalog_selftest(void)
         .t_ocxo_c100 = -1234, .t_board_c100 = 4567,
         .ocxo_vc_mv = 2500, .rf_mv = -455,
         .flags = DATALOG_F_GPS_VALID | DATALOG_F_DIV16, .sats = 9, .hdop10 = 12,
+        .gp_state = GPSDO_LOCK + 1,
         .vbat_mv = 2920, .dac_code = 24899,
     };
     uint8_t b[DATALOG_REC_SIZE];
@@ -1010,6 +1016,7 @@ bool datalog_selftest(void)
     if (r.t_ocxo_c100 != a.t_ocxo_c100 || r.t_board_c100 != a.t_board_c100) return false;
     if (r.ocxo_vc_mv != a.ocxo_vc_mv || r.rf_mv != a.rf_mv) return false;
     if (r.flags != a.flags || r.sats != a.sats || r.hdop10 != a.hdop10) return false;
+    if (r.gp_state != a.gp_state) return false;
     if (r.dac_code != a.dac_code) return false;        /* STATUS #311 */
     /* VBAT je kvantovany na 8 mV, takze round-trip NENI presny — 2920 sedne
      * na 2920 (2920-2000=920, 920/8=115 -> 2000+115*8), ale obecne se testuje

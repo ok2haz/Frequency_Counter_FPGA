@@ -3001,10 +3001,10 @@ void UartTask_run(void *argument)
 						  char dc[8];
 						  if (r.dac_code == DATALOG_DAC_NONE) snprintf(dc, sizeof dc, "--");
 						  else snprintf(dc, sizeof dc, "%u", (unsigned)r.dac_code);
-						  printf("#%lu t=%lu f=%s Toc=%d Vc=%d Vbat=%s Dac=%s fl=0x%02X sat=%u\n",
+						  printf("#%lu t=%lu f=%s Toc=%d Vc=%d Vbat=%s Dac=%s fl=0x%02X sat=%u gps=%d\n",
 							     (unsigned long)r.seq, (unsigned long)r.t_unix, fb,
 							     (int)r.t_ocxo_c100, (int)r.ocxo_vc_mv, vb, dc,
-							     (unsigned)r.flags, (unsigned)r.sats);
+							     (unsigned)r.flags, (unsigned)r.sats, (int)r.gp_state - 1);
 					  }
 				  } else {
 					  char db[80];

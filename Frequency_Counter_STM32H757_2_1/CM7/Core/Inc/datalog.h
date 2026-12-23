@@ -129,7 +129,12 @@ typedef struct {
      * Uklada se CELE cislo: ve smycce zaokrouhleny POVEL (`g_gpsdo_code_q16`, bez ditheru 2 Hz, aby vzorkovani po 10 s
      * nealiasovalo se stridanim k/k+1), jinak posledni zapsany kod. Pri emulaci (`fpgasim`) se NEuklada. */
     uint16_t dac_code;
+    /* Stav smycky GPSDO v okamziku zaznamu: 0 = nezaznamenano (starsi zaznamy), jinak `GPSDO_*` + 1
+     * (1 OFF, 2 WAIT, 3 FLL, 4 LOCK, 5 HOLD). Na flash v hornich 3 bitech bajtu `sats` (uvnitr CRC). */
+    uint8_t  gp_state;
 } datalog_rec_t;
+#define DATALOG_SATS_MASK   0x1Fu           /* bajt 25: bity 0..4 = pocet druzic (strop 31) */
+#define DATALOG_GPST_SHIFT  5u              /* bajt 25: bity 5..7 = `gp_state` */
 #define DATALOG_DAC_NONE    0u              /* `dac_code`: nezaznamenano */
 
 #define DATALOG_INVALID16   ((int16_t)0x8000)   /* sentinel neplatne hodnoty */
