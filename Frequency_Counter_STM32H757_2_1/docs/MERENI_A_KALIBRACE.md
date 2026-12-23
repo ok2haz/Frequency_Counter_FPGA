@@ -4,6 +4,32 @@ Sem patří **výsledky měření na desce a stav kalibrací**: co se měřilo, 
 Teorie (matematika TDC, regrese, chybový rozpočet) je v `docs/TDC_MATEMATIKA.md`, přesnost ADS1115 v
 `docs/audit/2026-10-11_ads1115-presnost.md`, lekce z chyb v `docs/LESSONS.md`.
 
+## 2026-12-22/23 — noc bez zátěže, deska rev. 2.1, v1.5.25 (STATUS #418): BEZ VADY
+
+`tools/noc_klid.py`, 22:52–06:57 (8,1 h, 98 čtení po 5 min, jen `status;gpsdo`), ráno jednou stažená surová měření
+(121 156 záznamů). Displej ve spořiči, SDRAM 100 MHz, OCXO vlastní reference. Data `noc_logs/noc_klid_20261222/` (mimo git).
+
+| veličina | výsledek |
+|---|---|
+| restart, `stall` CM4, nový záznam v errlogu | 0 |
+| halda / zásobníky | beze změny (19 312 B / default 1 704, Uart 5 184, I2C4 924, Ui 5 376, Fpga 1 376 B) |
+| Ethernet | 100 Mbit FD, CRC 0, chybné symboly 0, výpadky 0, ping brány 2 910/2 910 |
+| podtečení LTDC | 0 na ~34 900 překreslení od startu (`fbdiff`; `status` ukazuje jen 4 862, spořič nepočítá, #452) |
+| zápisy U3 | vynuceno 0 |
+| I2C4, SPI FPGA CRC, datalog, GPS UART, hodiny FPGA | 0 chyb; datalog +2 910 záznamů |
+| měření | 0 děr za noc (3 díry jen v prvních 28 s po startu) |
+| GPSDO | LOCK 98/98; y průměr +0,002 ppb, σ 0,034 ppb; fáze −20 … +7 ns; 1PPS +29 101, odmítnuto 0 |
+| kód DAC | 24 982,1 → 24 986,6 (+4,5 LSB ≈ 1,7·10⁻¹⁰) |
+
+**Kanál A měří vlastní referenci (koherentní 10 MHz), jde tedy o podlahu čítače, ne o stabilitu OCXO:** ADEV 3,6·10⁻¹² @ 1 s,
+9,3·10⁻¹³ @ 10 s, 2,7·10⁻¹³ @ 100 s, 1,05·10⁻¹³ @ 1000 s. σ okna 0,25 s klesla z 12,9·10⁻¹² (1. hodina) na 6,3·10⁻¹² (ráno);
+odchylky > 6σ 11×, všechny > 8σ 0×. Příčina poklesu nezjištěna.
+
+**Teploty (486 vzorků):** MCU 49,6–51,2 °C, OCXO 47,0–47,8 °C, deska STM 29,5–30,9 °C, FPGA 36,8–38,0 °C.
+**MCU − deska = 20,28 °C, σ 0,11 °C** = výchozí hodnota bez chladiče pro #439.
+Kód DAC proti T(OCXO): −5,2 LSB/K, r = −0,82, ale teplota klesala celou noc spolu s časem → teplotní závislost a stárnutí
+z jedné noci oddělit nejde (#303).
+
 ## Pravidla zápisu
 
 1. Každý záznam má **datum, verzi FPGA FW (+ čas sestavení bitstreamu) a verzi CM7**, zapojení vstupů a referenci.
