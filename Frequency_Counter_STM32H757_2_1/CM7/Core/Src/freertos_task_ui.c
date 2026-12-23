@@ -6,6 +6,7 @@
  * Běží VÝHRADNĚ zde (knihovny nejsou thread-safe).
  */
 
+#include "anim.h"          /* UI_ANIM_MS */
 #include "FreeRTOS.h"
 #include "task.h"
 #include "main.h"
@@ -579,10 +580,11 @@ void StartUiTask(void *argument)
       app_gpsdo_tick_freq();
     }
 
-    /* Animace/demo okno 20x/s (ease-out krok bargrafu; no-op mimo s_view=24). */
+    /* Animace okamzite obrazovky 30x/s (ease-out krok bargrafu; no-op mimo s_view=24). */
     static uint32_t last_anim = 0;
-    if (HAL_GetTick() - last_anim >= 50) {
-      last_anim = HAL_GetTick();
+    if (HAL_GetTick() - last_anim >= UI_ANIM_MS) {
+      last_anim += UI_ANIM_MS;
+      if (HAL_GetTick() - last_anim >= UI_ANIM_MS) last_anim = HAL_GetTick();   /* velke zpozdeni se nedohani */
       app_gpsdo_tick_anim();
     }
 
@@ -635,13 +637,13 @@ void StartUiTask(void *argument)
     }
 
     /* Present coalescing: ticky vyse jen renderuji (znaci dirty); jeden flip na
-     * ~30 Hz gate slouci vsechny zmeny -> mene VBR flipu + sjednoceny copy-forward. */
+     * gate `UI_PRESENT_MS` slouci vsechny zmeny -> mene VBR flipu + sjednoceny copy-forward. */
     static uint32_t last_present = 0;
-    if (HAL_GetTick() - last_present >= 33) {
+    if (HAL_GetTick() - last_present >= UI_PRESENT_MS) {
       last_present = HAL_GetTick();
       app_gpsdo_flush();
     }
 
-    osDelay(10);   /* smycka ~100 Hz (jemne gate): freq 20x/s, bargraf 10x/s, touch 15x/s */
+    osDelay(10);   /* smycka ~100 Hz (jemne gate): animace 30x/s, freq 20x/s, bargraf 10x/s, touch 15x/s */
   }
 }

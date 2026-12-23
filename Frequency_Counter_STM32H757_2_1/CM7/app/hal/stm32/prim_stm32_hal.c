@@ -54,7 +54,10 @@
  * se zmenilo neco jineho, ne ze staci pridat.
  * ⚠️ Puvodnich 8 bylo jen odhadem a NIC neresilo (podteceni ~1 na snimek =
  * probliknuti pri KAZDEM prekresleni, presne jak to hlasil uzivatel). */
-#define D2D_DEADTIME_DEFAULT  240u
+/* v1.5.26: 100. Tabulka vyse je z doby pred prioritou LTDC na AXI (`PRIM_LTDC_QOS`, v1.5.10) a SDCLK 100 MHz; tehdy brzda
+ * DMA2D byla jedina ochrana. Zmereno 2026-12-23 (okno 25, souvisla animace): 240 = 22,7 snimku/s, 100 = 30,1, 0 = 29,7,
+ * podteceni LTDC ve vsech pripadech 0. Hodnota 240 byla strop plynulosti (30 snimku/s nevychazelo). */
+#define D2D_DEADTIME_DEFAULT  100u
 #define FB1_ADDR  0xC0100000u
 #define FB2_ADDR  0xC0200000u
 

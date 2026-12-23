@@ -348,7 +348,7 @@ static int   s_sys_from_level = -1;
 static float s_sys_mix        = 1.0f;
 /* #88: do kolika bufferu uz dosla USAZENA podoba pilulky (viz gate_same). */
 static int8_t s_sys_reps;
-#define SYS_XFADE_STEP 0.14f   /* ~7 tiku @20 Hz -> ~0,35 s */
+#define SYS_XFADE_STEP 0.093f  /* ~11 tiku @30 Hz -> ~0,35 s */
 
 /* Vrati 1 pokud se uroven SYS zdravi zmenila od posledniho render_header -> volajici
  * (UiTask na hl. obrazovce) pak zavola screen_main_redraw_header. */
@@ -3655,9 +3655,9 @@ int screen_main_tick_stats_anim(void)
 
     /* Krok animace se musi provest VZDY (posouva easing), ale na rozhodnuti
      * „kreslit?" se uz NEPOUZIVA — viz nize. */
-    anim_step(&s_anim_off,   0.15f, 1e-13f);
-    anim_step(&s_anim_sig,   0.15f, 1e-13f);
-    anim_step(&s_anim_drift, 0.15f, 1e-13f);
+    anim_step(&s_anim_off,   0.103f, 1e-13f);
+    anim_step(&s_anim_sig,   0.103f, 1e-13f);
+    anim_step(&s_anim_drift, 0.103f, 1e-13f);
 
     /* 🔴 #88: drive tu bylo `if (m0) { if (strcmp(...)) {kresli;} }`. Obe podminky
      * dohromady zpusobily, ze se nova hodnota nakreslila PRESNE JEDNOU — do toho
@@ -3701,7 +3701,7 @@ static int16_t s_spark[SPARK_N];
  * `trend_anim_resync()` (volano PRED render_card_trend z render_body_grid,
  * stejny vzor jako stats_anim_resync) zajisti, ze FULL render (otevreni okna /
  * navrat z podnabidky) ukaze cil OKAMZITE, ne zastarale nedojete misto. */
-#define TREND_ANIM_STEPS 20
+#define TREND_ANIM_STEPS 30
 static int16_t     s_spark_prev[SPARK_N];
 static prim_rect_t s_trend_inner;
 static int         s_trend_n         = 0;
@@ -4902,7 +4902,7 @@ void screen_main_redraw_button(int idx)
  * tlacitko), takze lezi cely uvnitr dirty rectu, ktery uz zavolal volajici
  * (screen_main_redraw_button hned po zmacknuti) — zadny dalsi clear netreba
  * (viz CLAUDE.md: AA/stroke obsah musi byt uvnitr predchoziho REPLACE clearu). */
-#define BTN_FLASH_FRAMES 2   /* 3 -> 2 (2026-08-15): pусobilo dlouze */
+#define BTN_FLASH_FRAMES 3   /* 3 -> 2 (2026-08-15): pусobilo dlouze */
 static int s_flash_idx    = -1;
 static int s_flash_frames = 0;
 

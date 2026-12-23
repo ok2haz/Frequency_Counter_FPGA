@@ -415,6 +415,8 @@
  * L-0340); DSI: prepinace `DSI_LANES`/`DSI_NDIV`/`DSI_D1_SWAP` v tc358762.h (vychozi 1 linka 700 Mbps = beze zmeny) a UART
  * `dsi tc` (STATUS #444: dve linky na panelu Waveshare nefunguji). */
 /* v1.5.22 (2026-12-21) = SDRAM SDCLK 66,7 -> 100 MHz (SDClockPeriod_2, TRAS 5, REFRESH 761; .ioc srovnan), STATUS #442, krok 4b planu LTDC. */
+/* v1.5.26 (2026-12-23) = plynulost displeje: animace 30 snimku/s (drive 20), tik se planuje bez nascitani zpozdeni, mrtvy cas DMA2D 240 -> 100
+ *    (240 drzel strop ~23 snimku/s); LTDC podteceni 0 (zatez 42 fazi + 100 min kresleni). */
 /* v1.5.25 (2026-12-22) = opravy z auditu F-0341..F-0347: usbc reset vypne VBUS, ustup na 10 Mbit jen pri chybach prijmu, qos reset = LTDC 15,
  *    cteni logu pri testu U3, led on/off, LED D1/D2 pri varovani a chybe skutecne blikaji. */
 /* v1.5.21 (2026-12-21) = SDRAM SDCLK 50 -> 66,7 MHz (PLL2R 1, SDClockPeriod_3, REFRESH 495; .ioc srovnan), STATUS #441, krok 4 planu LTDC. */
@@ -435,7 +437,7 @@
 /* v1.5.5 (2026-12-20) = SIT > DIAGNOSTIKA a `status`: citace MAC (FIFO, jine chyby, pauzy), ANER, strap PHY, ENERGYON. */
 #define FW_VERSION_MAJOR 1
 #define FW_VERSION_MINOR 5
-#define FW_VERSION_PATCH 25
+#define FW_VERSION_PATCH 26
 /* retezec se ODVOZUJE z cisel (v0.39.1 hlasil "v0.39.0", protoze se zvysilo jen PATCH) */
 #define FW_VER_S_(x)     #x
 #define FW_VER_S(x)      FW_VER_S_(x)

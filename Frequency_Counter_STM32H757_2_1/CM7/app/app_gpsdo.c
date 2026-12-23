@@ -2746,7 +2746,7 @@ static anim_t s_settings_br;
 static void settings_tick_jas(void)
 {
     anim_set(&s_settings_br, (float)g_brightness);
-    if (anim_step(&s_settings_br, 0.3f, 0.6f)) {
+    if (anim_step(&s_settings_br, 0.21f, 0.6f)) {
         prim_set_target(&s_fb);
         prim_reset_clip();
         settings_draw_jas_bar((int16_t)(s_settings_br.cur + 0.5f));
@@ -10069,7 +10069,7 @@ static void tick_anim_demo(void)
     int demo = 0;
     int16_t tgt = anim_target_pct(&demo);
     anim_set(&s_anim_bar, (float)tgt);
-    int moved = anim_step(&s_anim_bar, 0.25f, 0.4f);   /* k=0.25 dojezd, snap 0.4 % */
+    int moved = anim_step(&s_anim_bar, 0.175f, 0.4f);   /* k=0.175 dojezd (@30 Hz), snap 0.4 % */
 
     int16_t cur_pct = (int16_t)(s_anim_bar.cur + 0.5f);
     if (cur_pct < 0) cur_pct = 0; else if (cur_pct > 100) cur_pct = 100;

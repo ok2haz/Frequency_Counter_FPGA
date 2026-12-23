@@ -23,6 +23,12 @@
 
 extern volatile uint8_t g_anim_enabled;
 
+/* Perioda animacniho tiku v UiTask [ms] (30 snimku/s; drive 50 ms). Kroky animaci v obrazovkach jsou na tuhle periodu
+ * prepoctene, doba dojezdu se nemeni. Tik se planuje od predchoziho planovaneho casu, jinak krok smycky (~10 ms + kresleni)
+ * periodu zaokrouhluje nahoru. `UI_PRESENT_MS` = nejkratsi rozestup flipu; mensi nez perioda, aby ji jitter smycky nebrzdil. */
+#define UI_ANIM_MS     33u
+#define UI_PRESENT_MS  25u
+
 typedef struct { float cur, target; } anim_t;
 
 static inline void anim_reset(anim_t *a, float v) { a->cur = a->target = v; }
