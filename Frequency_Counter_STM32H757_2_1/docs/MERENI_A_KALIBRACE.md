@@ -3259,3 +3259,10 @@ z jedné noci oddělit nejde (#303).
   190–250 ms) a skript čekal 0,3 s. Opraveno; ručně 3/3 v pořádku.
 - **Přerušení měření dělají jen okna 46 (Dvojkanál), 55 (Události) a 58 (Průvodce kalibrací)**: při otevření zapnou druhý kanál
   a při zavření ho vypnou (`app_gpsdo.c:9925`), pokaždé 1 přerušení. Ostatní měřená okna (31, 33, 38, 45, 47–49, 52, 54, 56, 57, 59) 0.
+
+## 2026-12-23 — plynulost displeje 30 snímků/s (v1.5.26, STATUS #453)
+
+Okno 25 (souvislá animace): `d2ddt` 240 = 22,7/s, 100 = 30,1/s, 0 = 29,7/s, podtečení vždy 0; CPU 34 %.
+`ltdc_bisect.py` (42 fází po 30 s, `d2ddt` 100): 0 podtečení (`noc_logs/ltdc30_20261223`); web při 12 vláknech 16 % chyb HTTP (CM4).
+Po power-cyklu `displej_test.py` 100 min: 45 766 překreslení, 55/55 oken, LTDC 0, max čekání DMA2D 45,9 ms (dřív 213), BEZ VADY.
+Hlavní obrazovka 11–14,5/s: kreslí se jen změny (číslo ~3/s, statistiky ~3/s po ustálení), 30/s tam nevznikne.

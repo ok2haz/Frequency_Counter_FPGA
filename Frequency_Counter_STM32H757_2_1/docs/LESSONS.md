@@ -7232,3 +7232,14 @@ bitstream 0x0420 (ab_test/) + Si5356 CLK0/1 zpet na 100 MHz (REGMAP z HEAD). Ved
   a ústup byl do restartu trvalý.
 - **Pravidlo:** podmínka obcházky = měřený projev vady (čítače chyb). Po odstranění příčiny (zde #426) obcházku znovu posuď.
 - **Stav:** opraveno; 🟡 na HW 100 Mbit auto bez chyb, případ bez DHCP nezkoušen
+
+## L-0345 — Ochranná brzda z doby před jinou opravou tiše omezuje výkon (v1.5.26 HW 2.1, STATUS #453)
+- **Datum:** 2026-12-23
+- **Oblast:** `prim_stm32_hal.c` (`D2D_DEADTIME_DEFAULT`), `freertos_task_ui.c`
+- **Symptom:** po zrychlení animačního tiku na 30/s okno s animacemi dávalo jen 22,8 snímku/s.
+- **Příčina:** mrtvý čas DMA2D 240 (ochrana proti podtečení LTDC z doby před prioritou LTDC na AXI, v1.5.10) prodlužoval snímek.
+  Se 100 nebo 0 je to 30/s. Druhá, menší: tik měřený od okamžiku běhu smyčky zaokrouhluje periodu nahoru.
+- **Pravidlo:** po opravě skutečné příčiny znovu změř dřívější obcházky. Hledej strop změnou parametru za běhu (`d2ddt`),
+  ne odhadem z kódu. Periodický tik plánuj od předchozího plánovaného času.
+- **Detekce:** okno 25 + dvojí `fbdiff` (počet překreslení za s).
+- **Stav:** opraveno; ✅ HW (power-cyklus, 100 min kreslení, zátěž 42 fází: LTDC 0)
