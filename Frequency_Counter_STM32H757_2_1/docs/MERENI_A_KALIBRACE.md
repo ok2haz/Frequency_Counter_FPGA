@@ -3239,3 +3239,23 @@ odchylky > 6σ 11×, všechny > 8σ 0×. Příčina poklesu nezjištěna.
 **MCU − deska = 20,28 °C, σ 0,11 °C** = výchozí hodnota bez chladiče pro #439.
 Kód DAC proti T(OCXO): −5,2 LSB/K, r = −0,82, ale teplota klesala celou noc spolu s časem → teplotní závislost a stárnutí
 z jedné noci oddělit nejde (#303).
+
+## 2026-12-23 — kreslení na displeji bez spořiče 120 min, rev. 2.1, v1.5.25, SDRAM 100 MHz: BEZ VADY
+
+`tools/displej_test.py`, 11:28–13:28, 79 kol: 14 oken po 3 s + 45 s hlavní obrazovka. Spořič držen vzhůru dálkovým dotekem
+(`tap 4`), nastavení beze změny. Data `noc_logs/displej_20261223_1128/` (mimo git).
+
+| veličina | výsledek |
+|---|---|
+| překreslení | 67 308 (hlavní obrazovka 14,3–17,9/s) |
+| podtečení LTDC (kreslení / čekání / flip / copy-forward) | 0 / 0 / 0 / 0 |
+| DMA2D chyby, timeouty, timeout flipu, chybějící znaky | 0 |
+| okna | všech 55 vykresleno, každé ~20× |
+| zásobník UiTask / CPU | 5 376 B beze změny / 13–39 % |
+| I2C4, Ethernet, datalog, GPSDO | 0 chyb, LOCK po celou dobu |
+| měření | 0 děr, 120 přerušení (viz níže) |
+
+- Skript hlásil „okno 26 nevykresleno 20×“ — **chyba skriptu, ne desky**: spektrogram se kreslí 505–560 ms (ostatní změřená okna
+  190–250 ms) a skript čekal 0,3 s. Opraveno; ručně 3/3 v pořádku.
+- **Přerušení měření dělají jen okna 46 (Dvojkanál), 55 (Události) a 58 (Průvodce kalibrací)**: při otevření zapnou druhý kanál
+  a při zavření ho vypnou (`app_gpsdo.c:9925`), pokaždé 1 přerušení. Ostatní měřená okna (31, 33, 38, 45, 47–49, 52, 54, 56, 57, 59) 0.
