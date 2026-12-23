@@ -7243,3 +7243,12 @@ bitstream 0x0420 (ab_test/) + Si5356 CLK0/1 zpet na 100 MHz (REGMAP z HEAD). Ved
   ne odhadem z kódu. Periodický tik plánuj od předchozího plánovaného času.
 - **Detekce:** okno 25 + dvojí `fbdiff` (počet překreslení za s).
 - **Stav:** opraveno; ✅ HW (power-cyklus, 100 min kreslení, zátěž 42 fází: LTDC 0)
+
+## L-0346 — Pomer chyb musi mit jmenovatel ze stejne mnoziny udalosti jako citatel (v1.5.27 HW 2.1, STATUS #452)
+- **Datum:** 2026-12-23
+- **Oblast:** `freertos_task_uart.c` (`status`, radek `LTDC: podteceni FIFO`)
+- **Symptom:** po noci ve sporici `status` ukazoval neumerne vysoky nebo nesmyslny pomer podteceni na 1000 flipu.
+- **Pricina:** citatel se pocital v `prim_stm32_present` (vsechna prekresleni), jmenovatel byl pocitadlo flipu aplikace bez sporice.
+- **Pravidlo:** jmenovatel cti z tehoz mista, kde vznika citatel, a nuluj oba spolecne.
+- **Stav:** opraveno; ✅ HW (status vs. `fbdiff`)
+
