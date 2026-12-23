@@ -1497,6 +1497,14 @@ __attribute__((noinline)) static void uart_gen_cmd(const char *a)
     printf("GEN: CLK0/1 = 100 MHz reference FPGA (pevne)\n");
 }
 
+/* Jmenovatel pro `LTDC: podteceni FIFO` (#452): pocet VSECH prekresleni (kazde `present` = jeden cil copy-forwardu), tedy i
+ * sporice; drive pocitadlo flipu aplikace, ktere sporic nezahrnovalo. `s_ltdc_base` = stav pri poslednim vynulovani podteceni. */
+static uint32_t s_ltdc_base;
+static uint32_t ltdc_presents(void)
+{
+    return prim_stm32_fb_back_count(0) + prim_stm32_fb_back_count(1) + prim_stm32_fb_back_count(2);
+}
+
 void UartTask_run(void *argument)
 {
 	(void)argument;              /* signaturu urcuje CMSIS-RTOS, parametr nepouzivame */
@@ -4558,7 +4566,7 @@ void UartTask_run(void *argument)
 					  }
 				  }
 				  if (done) {                     /* mereni se ma pocitat az od teto zmeny */
-					  g_ltdc_underrun = 0;
+					  g_ltdc_underrun = 0; s_ltdc_base = ltdc_presents();
 				  }
 				  for (unsigned k = 0; k < 4u; k++)
 					  printf("QOS %-5s (INI%u): cteni %lu zapis %lu\n", qi[k].nm, (unsigned)qi[k].ini,
@@ -4580,7 +4588,7 @@ void UartTask_run(void *argument)
 					  while (*p >= '0' && *p <= '9') { v = v * 10u + (uint32_t)(*p - '0'); p++; }
 					  if (v > 255u) v = 255u;
 					  prim_stm32_set_deadtime((uint8_t)v);
-					  g_ltdc_underrun = 0;         /* at se meri az od teto zmeny */
+					  g_ltdc_underrun = 0; s_ltdc_base = ltdc_presents();   /* at se meri az od teto zmeny */
 					  /* Mrtvy cas primo urcuje, jak dlouho prenos trva, takze se musi
 					   * vynulovat i mereni cekani a jeho vyprseni (F-0036) — jinak by
 					   * `max cekani` drzelo hodnotu z PREDCHOZI hodnoty `d2ddt`. */
@@ -5098,8 +5106,7 @@ void UartTask_run(void *argument)
 					  	 * nespravnou stopu. Skutecna vada se pozna tim, ze pomer je radove
 					  	 * 1 na flip (probliknuti pri KAZDEM prekresleni), ne 1 za tisic. */
 					  	{ uint32_t fu = g_ltdc_underrun;
-					  	  uint32_t ucf[7]; app_gpsdo_ui_counters(ucf);
-					  	  uint32_t fl = ucf[0];            /* [0] = flip, viz `UI kresleni` vyse */
+					  	  uint32_t fl = ltdc_presents() - s_ltdc_base;   /* #452: vcetne sporice */
 					  	  uint32_t per1k = fl ? (uint32_t)(((uint64_t)fu * 1000u) / fl) : 0u;
 					  	  const char *verd = (per1k >= 10u)
 					  	      ? "  <== POSKOZENE SNIMKY (zvys `d2ddt`, viz STATUS #200)"
