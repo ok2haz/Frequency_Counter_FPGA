@@ -20,10 +20,11 @@ class Uart:
         self.p = serial.Serial(port, 115200, timeout=0.05)      # DTR = 1 (konzole CDC vysila jen pro otevreny port)
         time.sleep(0.3); self.p.reset_input_buffer()
 
-    def cmd(self, c, idle=0.5, mx=9.0):
+    def cmd(self, c, idle=0.5, mx=9.0, until=None):
+        """Cte do ticha `idle` s; s `until` (regex) ceka az na tento text (okno 26 se kresli ~0,55 s, ticho 0,3 s nestaci)."""
         self.p.reset_input_buffer(); self.p.write((c + "\r\n").encode())
         b, t0, last = b"", time.time(), time.time()
-        while time.time() - t0 < mx and time.time() - last < idle:
+        while time.time() - t0 < mx and (not re.search(until, b) if until else time.time() - last < idle):
             d = self.p.read(4096)
             if d:
                 b += d; last = time.time()
@@ -76,7 +77,7 @@ def main():
             if time.time() >= end:
                 break
             v = OKNA[i % len(OKNA)]; i += 1
-            t0 = time.time(); t = ask("view %d" % v, idle=0.3)
+            t0 = time.time(); t = ask("view %d" % v, mx=3.0, until=rb"VIEW \d+: [^\n]*\n")
             if "VIEW %d: vykresleno okno %d" % (v, v) in t:
                 okna_ok[v] = okna_ok.get(v, 0) + 1
             else:
