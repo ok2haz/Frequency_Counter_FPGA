@@ -440,9 +440,11 @@
 /* v1.5.8 (2026-12-21) = UART `qos`: priorita iniciatoru AXI (LTDC/DMA2D/CPU/MDMA) za behu, krok 1 planu opravy podteceni LTDC. */
 /* v1.5.6 (2026-12-20) = UART `sdram full`: plny test volnych 12 MB U2 (0xC0C00000 4 MB + 0xC1800000 8 MB), 4 vzory, citac podteceni LTDC. */
 /* v1.5.5 (2026-12-20) = SIT > DIAGNOSTIKA a `status`: citace MAC (FIFO, jine chyby, pauzy), ANER, strap PHY, ENERGYON. */
+/* v1.5.32 (2026-12-24) = STATUS #473 stroj casu: udalosti (skok faze, hrany, kmit, skok kmitoctu, vypadek) a vinik ze
+ * zaznamu po 25 ms, lupa faze kolem udalosti; UART `stroj`, okno na displeji. */
 #define FW_VERSION_MAJOR 1
 #define FW_VERSION_MINOR 5
-#define FW_VERSION_PATCH 31
+#define FW_VERSION_PATCH 32
 /* retezec se ODVOZUJE z cisel (v0.39.1 hlasil "v0.39.0", protoze se zvysilo jen PATCH) */
 #define FW_VER_S_(x)     #x
 #define FW_VER_S(x)      FW_VER_S_(x)

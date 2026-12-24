@@ -45,6 +45,8 @@ extern volatile uint8_t g_screen_req;
 /* Injektor doteku pro diagnostiku (UART `tap <idx>`) — viz definice ve
  * `freertos.c`. Zapisuje UartTask, cte a nuluje VYHRADNE UiTask. */
 extern volatile int8_t  g_tap_btn_req;
+extern volatile int32_t g_tap_xy_req;   /* -1 = nic; jinak (x<<16)|y v souradnicich UI */
+extern volatile int16_t g_bl_override;  /* -1 = jas podle nastaveni; vysetrovatel vlivu ho docasne prepise */
 /* Export vsech oken na SD (UART `screenshot all`) — viz definice ve `freertos.c`. */
 extern volatile int16_t  g_shot_view_req;
 extern volatile uint32_t g_shot_view_done;

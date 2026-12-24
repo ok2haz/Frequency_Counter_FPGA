@@ -38,6 +38,7 @@
 #include "FreeRTOS.h"           /* taskENTER_CRITICAL — atomicka publikace g_survey_* (S2) */
 #include "task.h"
 #include "freertos_shared.h"    /* g_freq_valid/g_freq_seq — kadence vzorku statistiky (#1) */
+#include "sram1.h"              /* SRAM1_BSS: lupa stroje casu */
 #include <prim/prim.h>
 #include <ui/ui.h>
 #include <stdio.h>
@@ -227,6 +228,7 @@ static const prim_rect_t TREND_PLUS  = {214, 417, 90, 61};
 /* RESET TRENDU (2026-10-16): vynuluje trend + Allan + histogram (screen_main_stats_reset). Maze nasbirana data
  * -> DVOJI STISK (prvni armuje 5 s). Stred patky mezi '+' (konci 304) a ZPET (zacina 650). */
 static const prim_rect_t TREND_RESET_RECT = {330, 417, 200, 61};
+static const prim_rect_t TREND_TMACH_RECT = {538, 417, 104, 61};   /* "STROJ >": okno Stroj casu (s_view=62) */
 static uint8_t  s_trend_rst_armed;
 static uint32_t s_trend_rst_t;
 /* Presety casoveho okna trendu. ⚠️ int32_t (NE int16_t) — 60 dni = 5 184 000 s
@@ -2622,6 +2624,8 @@ static void render_trend_scale_btns(void)
     ui_button_t rb = {.rect = TREND_RESET_RECT, .variant = s_trend_rst_armed ? UI_BUTTON_STOP : UI_BUTTON_NORMAL,
                       .label = s_trend_rst_armed ? "POTVRDIT" : "RESET TREND"};
     ui_button_render(&rb);
+    ui_button_t tm = {.rect = TREND_TMACH_RECT, .variant = UI_BUTTON_NORMAL, .label = "STROJ >"};
+    ui_button_render(&tm);
 }
 
 /* ── Trend fullscreen okno (s_view=9): tap na trend kartu na hlavni obrazovce.
@@ -3098,6 +3102,8 @@ static void app_gpsdo_render_dualch(void);       /* Dvojkanal A + B + RF bargraf
 static void app_gpsdo_render_devmult(void);      /* Odchylka x N — ADRET 4110 styl (s_view=47) */
 static void app_gpsdo_render_events(void);       /* UDALOSTI: interval A-B, sirka pulzu, kalibrace zpozdeni (s_view=55) */
 static void app_gpsdo_render_contin(void);       /* SPOJITE MERENI: totalizace a prijem bez mrtve doby (s_view=56) */
+static void app_gpsdo_render_lab(void);          /* LABORATOR (s_view=65) */
+static bool vliv_touch(int16_t x, int16_t y);    /* VYSETROVATEL VLIVU (s_view=64) */
 static void app_gpsdo_render_autocal(void);      /* AUTOKALIBRACE: samokontrola + kalibrace TDC + zpozdeni/nula (s_view=57) */
 static void app_gpsdo_render_adret(void);        /* ADRET: faze normalu (s_view=54) */
 static void app_gpsdo_render_commdiag(void);     /* Blokove schema (s_view=21) — dlazdice v NASTROJE */
@@ -3172,7 +3178,7 @@ static void btnreg_observer(const prim_rect_t *r)
 }
 
 /* ── PAMET FOKUSU PER OKNO (zadani UI §7 „menu si pamatuje posledni volbu") ── */
-#define S_VIEW_MAX 62   /* 0..57; 59 = SITOVE SLUZBY; 60 = SIT DIAGNOSTIKA; 49 = FUNKCE, 50 = NAPOVEDA, 51 = CHYBY, 52 = GENERATOR, 53 = NASTAVENI GPS, 54 = ADRET FAZE, 55 = UDALOSTI, 56 = SPOJITE, 57 = AUTOKALIBRACE, 58 = PRUVODCE KALIBRACE, 61 = ZPOZDENI RAZITEK */
+#define S_VIEW_MAX 66   /* 0..57; 59 = SITOVE SLUZBY; 60 = SIT DIAGNOSTIKA; 49 = FUNKCE, 50 = NAPOVEDA, 51 = CHYBY, 52 = GENERATOR, 53 = NASTAVENI GPS, 54 = ADRET FAZE, 55 = UDALOSTI, 56 = SPOJITE, 57 = AUTOKALIBRACE, 58 = PRUVODCE KALIBRACE, 61 = ZPOZDENI RAZITEK, 62 = STROJ CASU, 63 = VIKLOTEST, 64 = VYSETROVATEL, 65 = LABORATOR */
 static int8_t s_focus_of[S_VIEW_MAX];
 static int8_t s_focus;                        /* fokus AKTUALNIHO okna */
 /* Okno, ve kterem uz je znacka fokusu vykreslena (0xFF = zadne). Prvni otoceni
@@ -3348,6 +3354,21 @@ static const menu_list_t TOOLS_LIST = {
     TOOLS_ITEMS, TOOLS_N, 3, /*x0*/14, /*y0*/92, /*col_w*/248, /*row_h*/80,
     /*col_gap*/14, /*row_gap*/16
 };
+/* LABORATOR (s_view=65): nove vysetrovaci nastroje nad kruhem segmentu a mereni. Vstup z patky MERENI. */
+static void app_gpsdo_render_stroj(void);        /* STROJ CASU (s_view=62) */
+static void app_gpsdo_render_viklo(void);        /* VIKLOTEST (s_view=63) */
+static void app_gpsdo_render_vliv(void);         /* VYSETROVATEL VLIVU (s_view=64) */
+static const menu_item_t LAB_ITEMS[] = {
+    { "STROJ ČASU",        app_gpsdo_render_stroj },
+    { "VIKLOTEST",         app_gpsdo_render_viklo },
+    { "VYŠETŘOVATEL VLIVŮ", app_gpsdo_render_vliv },
+};
+#define LAB_N ((int)(sizeof(LAB_ITEMS) / sizeof(LAB_ITEMS[0])))
+static const menu_list_t LAB_LIST = {
+    LAB_ITEMS, LAB_N, 4, /*x0*/14, /*y0*/68, /*col_w*/376, /*row_h*/72, /*col_gap*/20, /*row_gap*/10
+};
+static const prim_rect_t MEAS_LAB_RECT = {18, 417, 260, 61};   /* v patce MERENI */
+
 /* Seznam, ktery je prave na obrazovce (NULL = okno bez seznamu).
  * ⚠️ JEDINY zdroj tohoto mapovani. Dokud zilo jako lokalni vyraz v obsluze
  * encoderu, nemelo k nemu `btnreg_sync_focus()` pristup a pocitalo fokus BEZ
@@ -3357,7 +3378,8 @@ static const menu_list_t *cur_list(void)
 {
     return (s_view == 12) ? &MENU_LIST
          : (s_view == 44) ? &MEAS_LIST
-         : (s_view == 48) ? &TOOLS_LIST : NULL;
+         : (s_view == 48) ? &TOOLS_LIST
+         : (s_view == 65) ? &LAB_LIST : NULL;
 }
 
 /* Restart ve footeru (stejna urovan jako BACK_RECT {650,417}, vlevo od nej). */
@@ -3393,6 +3415,8 @@ void app_gpsdo_render_meas_menu(void)   /* s_view=44 — podrozcestnik meracich 
     view_set(44);
     window_chrome("MĚŘENÍ", WIN_TITLE_Y);
     list_draw(&MEAS_LIST);
+    ui_button_t lab = {.rect = MEAS_LAB_RECT, .variant = UI_BUTTON_NORMAL, .label = "LABORATOŘ >"};
+    ui_button_render(&lab);
     present_now();
 }
 
@@ -9468,6 +9492,676 @@ static void app_gpsdo_render_ribbon(void)
     }
 }
 
+/* ── Stroj casu (s_view=62, STATUS #473): udalosti a prubeh odchylky kmitoctu A/B, lupa faze ───────────
+ * Data: `tmach.h` (body po 2 s, udalosti) a kruh segmentu po 25 ms (lupa). Kazdy kanal je vztazeny ke svemu kmitoctu
+ * na zacatku behu, takze grafy ukazuji ZMENY, ne absolutni kmitocet. */
+#define TMS_OLDER   ((prim_rect_t){18, 417, 128, 61})
+#define TMS_NEWER   ((prim_rect_t){152, 417, 128, 61})
+#define TMS_ZOOM    ((prim_rect_t){286, 417, 110, 61})
+#define TMS_SPAN    ((prim_rect_t){402, 417, 110, 61})
+#define TMS_VIKL    ((prim_rect_t){518, 417, 126, 61})
+#define TMS_INFO    ((prim_rect_t){24, 88, 752, 56})
+#define TMS_AREA    ((prim_rect_t){24, 148, 752, 252})
+
+static const uint16_t TMS_SPAN_BINS[4] = {60u, 300u, 900u, 3300u};
+static const char *const TMS_SPAN_TXT[4] = {"2 min", "10 min", "30 min", "VŠE"};
+static uint32_t s_tms_no;              /* cislo vybrane udalosti (0 = prvni od startu) */
+static uint8_t  s_tms_follow = 1u;     /* 1 = vybrana je vzdy nejnovejsi */
+static uint8_t  s_tms_zoom, s_tms_span = 1u;
+static uint32_t s_tms_key;
+static SRAM1_BSS float s_tms_x[2][840];
+
+/* Vybrana udalost; *back = kolikata od nejnovejsi. 0 = zadna. */
+static int tms_selected(tm_event_t *e, uint32_t *back, uint32_t *total)
+{
+    const uint32_t n = tmach_event_total();
+    *total = n; *back = 0u;
+    if (n == 0u) { s_tms_follow = 1u; return 0; }
+    if (s_tms_follow || s_tms_no >= n) s_tms_no = n - 1u;
+    uint32_t b = n - 1u - s_tms_no;
+    const uint32_t have = (n < TM_EVENTS) ? n : TM_EVENTS;
+    if (b >= have) { b = have - 1u; s_tms_no = n - 1u - b; }
+    *back = b;
+    return tmach_event(b, e);
+}
+
+static const char *tms_kind(const tm_event_t *e)
+{
+    switch (e->kind) {
+    case TM_EV_STEP:   return "skok fáze";
+    case TM_EV_CYCLE:  return (e->extra >= 0) ? "ztracené hrany" : "přidané hrany";
+    case TM_EV_GLITCH: return "kmit fáze";
+    case TM_EV_FSTEP:  return "skok kmitočtu";
+    case TM_EV_DROP:   return "výpadek";
+    default:           return "?";
+    }
+}
+
+static prim_color_t tms_color(const tm_event_t *e)
+{
+    switch (e->kind) {
+    case TM_EV_CYCLE:
+    case TM_EV_DROP:   return UI_COLOR_BAD;
+    case TM_EV_STEP:   return UI_COLOR_WARN;
+    case TM_EV_GLITCH: return UI_COLOR_VIOLET;
+    default:           return UI_COLOR_OK;
+    }
+}
+
+/* Mistni cas "14:32:07" pred `age_s` sekundami; "" bez casu z GPS. */
+static void tms_clock(uint32_t age_s, char *b, size_t n)
+{
+    b[0] = '\0';
+    if (!g_rtc_synced) return;
+    char t[24];
+    for (size_t i = 0; i < sizeof t; i++) t[i] = g_rtc_text_local[i];
+    t[sizeof t - 1u] = '\0';
+    if (strlen(t) < 19u) return;                                    /* "YYYY-MM-DD HH:MM:SS" */
+    const long now = ((t[11] - '0') * 10 + (t[12] - '0')) * 3600L + ((t[14] - '0') * 10 + (t[15] - '0')) * 60L
+                     + (t[17] - '0') * 10 + (t[18] - '0');
+    const long s = (now - (long)(age_s % 86400u) + 86400L) % 86400L;
+    snprintf(b, n, "%02ld:%02ld:%02ld", s / 3600L, (s / 60L) % 60L, s % 60L);
+}
+
+static void tms_draw_info(const tm_event_t *e, uint32_t back, uint32_t total)
+{
+    prim_fill_rect(TMS_INFO, UI_COLOR_BG_CARD, PRIM_BLEND_REPLACE);
+    const int16_t lx = (int16_t)(TMS_INFO.x + 8), rx = (int16_t)(TMS_INFO.x + TMS_INFO.w - 8);
+    char a[200], size[40], age[16], clk[16];
+    seg_log_stat_t sg;
+    seg_log_stat(&sg);
+    if (!sg.ready) {
+        prim_draw_text((prim_point_t){lx, 110}, "Stroj času potřebuje druhý čip RAM (U3).", &ui_font_sans_18,
+                       UI_COLOR_WARN, PRIM_ALIGN_LEFT);
+        return;
+    }
+    if (e == NULL) {
+        const uint32_t since = tmach_since_s();
+        tm_fmt_age(since, age, sizeof age);
+        if (since) snprintf(a, sizeof a, "zatím žádná událost, sleduje se %s", age);
+        else       snprintf(a, sizeof a, "sledování začne 30 s po zapnutí");
+        prim_draw_text((prim_point_t){lx, 110}, a, &ui_font_mono_18, UI_COLOR_INK, PRIM_ALIGN_LEFT);
+        prim_draw_text((prim_point_t){lx, 134}, "Hlídá se skok fáze, ztracené hrany, kmit, skok kmitočtu a výpadek na A i B.",
+                       &ui_font_sans_16, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
+        return;
+    }
+    const uint32_t age_s = (HAL_GetTick() - e->t_ms) / 1000u;
+    tm_fmt_age(age_s, age, sizeof age);
+    tms_clock(age_s, clk, sizeof clk);
+    if (e->kind == TM_EV_FSTEP && fabsf(e->size) > 1e-3f) snprintf(size, sizeof size, "nový signál");
+    else tm_fmt_size(e, size, sizeof size);
+    const uint32_t have = (total < TM_EVENTS) ? total : TM_EVENTS;
+    snprintf(a, sizeof a, "%lu/%lu  %c  %s  %s", (unsigned long)(have - back), (unsigned long)have,
+             e->ch ? 'B' : 'A', tms_kind(e), size);
+    prim_draw_text((prim_point_t){lx, 110}, a, &ui_font_mono_18, tms_color(e), PRIM_ALIGN_LEFT);
+    if (clk[0]) snprintf(a, sizeof a, "%s  (před %s)", clk, age);
+    else        snprintf(a, sizeof a, "před %s", age);
+    prim_draw_text((prim_point_t){rx, 110}, a, &ui_font_mono_16, UI_COLOR_INK_2, PRIM_ALIGN_RIGHT);
+    snprintf(a, sizeof a, "%s%s%s%s%s",
+             e->blame ? "A i B naráz: reference nebo společný zdroj"
+                      : (e->note & TM_NOTE_OTHER) ? "Při výpadku druhého vstupu (přeslech)" : "Jen na tomto vstupu",
+             (e->note & TM_NOTE_ACTION) ? ", po zásahu" : "",
+             (e->note & TM_NOTE_LOOP) ? ", skok smyčky" : "",
+             (e->note & TM_NOTE_PPS) ? ", skok 1PPS" : "",
+             (e->note & TM_NOTE_CAL) ? ", rekalibrace TDC" : "");
+    prim_draw_text((prim_point_t){lx, 134}, a, &ui_font_sans_16, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
+}
+
+/* Svisla osa: popisky s jednotkou pro hodnoty v [lo, hi] (zakladni jednotka), vrati meze a nasobek jednotky. */
+static void tms_yaxis(prim_rect_t in, double lo, double hi, const char *unit, double mul, double *alo, double *ahi)
+{
+    double st;
+    gp_nice(lo * mul, hi * mul, alo, ahi, &st);
+    const int dec = (st >= 1.0) ? 0 : (st >= 0.1) ? 1 : (st >= 0.01) ? 2 : 3;
+    const double rng = (*ahi - *alo > 0.0) ? *ahi - *alo : 1.0;
+    for (double v = *alo; v <= *ahi + st * 0.001; v += st) {
+        const int16_t y = (int16_t)((double)in.y + (double)in.h - (v - *alo) * (double)in.h / rng + 0.5);
+        const int zero = (v > -st * 0.001 && v < st * 0.001);
+        prim_draw_line((prim_point_t){in.x, y}, (prim_point_t){(int16_t)(in.x + in.w), y}, 1,
+                       zero ? UI_COLOR_INK_4 : screen_main_plot_grid_color());
+        char lb[16];
+        gp_fmt(lb, sizeof lb, v, dec);
+        prim_draw_text((prim_point_t){(int16_t)(in.x - 6), (int16_t)(y + 5)}, lb, &ui_font_mono_14, UI_COLOR_INK_3,
+                       PRIM_ALIGN_RIGHT);
+    }
+    prim_draw_text((prim_point_t){(int16_t)(in.x + 4), (int16_t)(in.y + 12)}, unit, &ui_font_mono_14,
+                   UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
+}
+
+static void tms_legend(prim_rect_t in)
+{
+    prim_draw_text((prim_point_t){(int16_t)(in.x + in.w - 34), (int16_t)(in.y + in.h - 6)}, "A", &ui_font_mono_16,
+                   UI_COLOR_ACC, PRIM_ALIGN_RIGHT);
+    prim_draw_text((prim_point_t){(int16_t)(in.x + in.w - 6), (int16_t)(in.y + in.h - 6)}, "B", &ui_font_mono_16,
+                   UI_COLOR_INK, PRIM_ALIGN_RIGHT);
+}
+
+/* Prehled: odchylka kmitoctu po 2 s (svisle min..max na sloupec pixelu) a znacky udalosti. */
+static void tms_plot_over(const tm_event_t *sel, uint32_t total)
+{
+    prim_fill_rect(TMS_AREA, UI_COLOR_BG_CARD, PRIM_BLEND_REPLACE);
+    const prim_rect_t in = {(int16_t)(TMS_AREA.x + 62), (int16_t)(TMS_AREA.y + 4), (int16_t)(TMS_AREA.w - 70),
+                            (int16_t)(TMS_AREA.h - 26)};
+    const uint32_t nb = TMS_SPAN_BINS[s_tms_span];
+    const uint32_t now = HAL_GetTick();
+    uint32_t end = 1u;                                   /* nejnovejsi zobrazeny bod */
+    if (sel != NULL && !s_tms_follow) {
+        const uint32_t ago = (now - sel->t_ms) / TM_BIN_MS;
+        if (ago >= nb - nb / 8u && ago > nb / 4u) end = ago - nb / 4u;    /* starsi udalost: do prave ctvrtiny */
+    }
+    float lo = 0.0f, hi = 0.0f;
+    int have = 0;
+    for (uint32_t k = end; k < end + nb; k++) {
+        tm_bin_t b;
+        if (!tmach_bin(k, &b)) continue;
+        const float v[2] = {b.ya, b.yb};
+        for (int c = 0; c < 2; c++) {
+            if (isnan(v[c])) continue;
+            if (!have) { lo = hi = v[c]; have = 1; }
+            else { if (v[c] < lo) lo = v[c]; if (v[c] > hi) hi = v[c]; }
+        }
+    }
+    if (!have) {
+        prim_draw_text((prim_point_t){(int16_t)(in.x + in.w / 2), (int16_t)(in.y + in.h / 2)}, "čeká na data...",
+                       &ui_font_sans_18, UI_COLOR_INK_3, PRIM_ALIGN_CENTER);
+        return;
+    }
+    const double am = fmax(fabs((double)lo), fabs((double)hi));
+    const double mul = (am >= 1e-6) ? 1e6 : (am >= 1e-9) ? 1e9 : 1e12;
+    const char *unit = (am >= 1e-6) ? "ppm" : (am >= 1e-9) ? "ppb" : "ppt";
+    double alo, ahi;
+    tms_yaxis(in, lo, hi, unit, mul, &alo, &ahi);
+    const double rng = (ahi - alo > 0.0) ? ahi - alo : 1.0;
+    for (int k = 0; k <= 4; k++) {                        /* cas: vlevo nejstarsi */
+        const int16_t x = (int16_t)(in.x + k * (in.w - 1) / 4);
+        if (k > 0 && k < 4) prim_draw_line((prim_point_t){x, in.y}, (prim_point_t){x, (int16_t)(in.y + in.h)}, 1,
+                                           screen_main_plot_grid_color());
+        const uint32_t ago_s = (end - 1u + nb * (uint32_t)(4 - k) / 4u) * TM_BIN_MS / 1000u;
+        char tl[16], lab[20];
+        if (ago_s == 0u) snprintf(lab, sizeof lab, "teď");
+        else { tm_fmt_age(ago_s, tl, sizeof tl); snprintf(lab, sizeof lab, "-%s", tl); }
+        prim_draw_text((prim_point_t){x, (int16_t)(in.y + in.h + 17)}, lab, &ui_font_mono_14, UI_COLOR_INK_3,
+                       (k == 0) ? PRIM_ALIGN_LEFT : (k == 4) ? PRIM_ALIGN_RIGHT : PRIM_ALIGN_CENTER);
+    }
+    for (int c = 0; c < 2; c++) {
+        const prim_color_t col = c ? UI_COLOR_INK : UI_COLOR_ACC;
+        int cx = -1, cmin = 0, cmax = 0, clast = 0, px = -1, py = 0;
+        for (uint32_t i = 0; i <= nb; i++) {
+            float v = NAN;
+            int x = -2;
+            if (i < nb) {
+                tm_bin_t b;
+                if (tmach_bin(end + nb - 1u - i, &b)) v = c ? b.yb : b.ya;
+                x = in.x + (int)(i * (uint32_t)(in.w - 1) / (nb - 1u));
+            }
+            if (cx >= 0 && (x != cx || isnan(v))) {       /* uzavrit sloupec */
+                if (cmax > cmin) prim_draw_line((prim_point_t){(int16_t)cx, (int16_t)cmin},
+                                                (prim_point_t){(int16_t)cx, (int16_t)cmax}, 1, col);
+                px = cx; py = clast; cx = -1;
+            }
+            if (isnan(v)) { px = -1; continue; }
+            int y = (int)((double)in.y + (double)in.h - ((double)v * mul - alo) * (double)in.h / rng + 0.5);
+            if (y < in.y) y = in.y;
+            if (y > in.y + in.h) y = in.y + in.h;
+            if (cx < 0) {
+                if (px >= 0) prim_draw_line((prim_point_t){(int16_t)px, (int16_t)py},
+                                            (prim_point_t){(int16_t)x, (int16_t)y}, (nb <= 300u) ? 2 : 1, col);
+                cx = x; cmin = cmax = y;
+            } else {
+                if (y < cmin) cmin = y;
+                if (y > cmax) cmax = y;
+            }
+            clast = y;
+        }
+    }
+    const uint32_t ne = (total < TM_EVENTS) ? total : TM_EVENTS;
+    for (uint32_t pass = 0; pass < 2u; pass++) {          /* vybrana udalost se kresli naposled */
+        for (uint32_t b = 0; b < ne; b++) {
+            const int is_sel = (total - 1u - b) == s_tms_no;
+            if ((pass == 1u) != (is_sel != 0)) continue;
+            tm_event_t e;
+            if (!tmach_event(b, &e)) break;
+            const double k = (double)(now - e.t_ms) / (double)TM_BIN_MS;
+            if (k < (double)end - 1.5 || k > (double)(end + nb - 1u)) continue;
+            double pos = (double)(end + nb - 1u) - k;
+            if (pos > (double)(nb - 1u)) pos = (double)(nb - 1u);
+            const int16_t x = (int16_t)(in.x + (int)(pos * (double)(in.w - 1) / (double)(nb - 1u) + 0.5));
+            const prim_color_t col = tms_color(&e);
+            prim_draw_line((prim_point_t){x, in.y}, (prim_point_t){x, (int16_t)(in.y + (is_sel ? in.h : 14))},
+                           is_sel ? 3 : 2, col);
+            if (is_sel)
+                prim_draw_text((prim_point_t){(int16_t)(x + ((x > in.x + in.w - 20) ? -6 : 6)), (int16_t)(in.y + 28)},
+                               e.ch ? "B" : "A", &ui_font_mono_16, col,
+                               (x > in.x + in.w - 20) ? PRIM_ALIGN_RIGHT : PRIM_ALIGN_LEFT);
+        }
+    }
+    tms_legend(in);
+}
+
+/* Lupa: faze A a B po 25 ms +-5 s kolem udalosti, vztazena ke kmitoctu pred udalosti (+ = signal opozden). */
+static void tms_plot_zoom(const tm_event_t *e)
+{
+    prim_fill_rect(TMS_AREA, UI_COLOR_BG_CARD, PRIM_BLEND_REPLACE);
+    const prim_rect_t in = {(int16_t)(TMS_AREA.x + 62), (int16_t)(TMS_AREA.y + 4), (int16_t)(TMS_AREA.w - 70),
+                            (int16_t)(TMS_AREA.h - 26)};
+    if (e == NULL) {
+        prim_draw_text((prim_point_t){(int16_t)(in.x + in.w / 2), (int16_t)(in.y + in.h / 2)}, "lupa potřebuje událost",
+                       &ui_font_sans_18, UI_COLOR_INK_3, PRIM_ALIGN_CENTER);
+        return;
+    }
+    const uint32_t s0 = (e->seq > 400u) ? e->seq - 400u : 0u;
+    const double unit = fpga_v3_unit_ps(100u) * 1e-12;
+    uint16_t org[2] = {0u, 0u};
+    uint32_t n[2];
+    for (uint8_t c = 0; c < 2u; c++)
+        n[c] = tm_detail(seg_log_get_abs, s0, e->seq + 400u, c, unit, 400u, s_tms_x[c], 840u, &org[c]);
+    float lo = 0.0f, hi = 0.0f;
+    int have = 0;
+    for (int c = 0; c < 2; c++) {
+        for (uint32_t i = 0; i < n[c]; i++) {
+            const int dseg = (int)(int16_t)((uint16_t)(org[c] + i) - e->seg_idx);
+            const float v = s_tms_x[c][i];
+            if (dseg < -200 || dseg > 200 || isnan(v)) continue;
+            if (!have) { lo = hi = v; have = 1; }
+            else { if (v < lo) lo = v; if (v > hi) hi = v; }
+        }
+    }
+    if (!have) {
+        prim_draw_text((prim_point_t){(int16_t)(in.x + in.w / 2), (int16_t)(in.y + in.h / 2)},
+                       "záznam kolem události už není v paměti", &ui_font_sans_18, UI_COLOR_INK_3, PRIM_ALIGN_CENTER);
+        return;
+    }
+    const double am = fmax(fabs((double)lo), fabs((double)hi));
+    const double mul = (am >= 1e-6) ? 1e6 : (am >= 1e-8) ? 1e9 : 1e12;
+    const char *unit_txt = (am >= 1e-6) ? "us" : (am >= 1e-8) ? "ns" : "ps";
+    double alo, ahi;
+    tms_yaxis(in, lo, hi, unit_txt, mul, &alo, &ahi);
+    const double rng = (ahi - alo > 0.0) ? ahi - alo : 1.0;
+    static const char *const tt[5] = {"-5 s", "-2,5 s", "0", "+2,5 s", "+5 s"};
+    for (int k = 0; k <= 4; k++) {
+        const int16_t x = (int16_t)(in.x + k * (in.w - 1) / 4);
+        prim_draw_line((prim_point_t){x, in.y}, (prim_point_t){x, (int16_t)(in.y + in.h)}, (k == 2) ? 2 : 1,
+                       (k == 2) ? tms_color(e) : screen_main_plot_grid_color());
+        prim_draw_text((prim_point_t){x, (int16_t)(in.y + in.h + 17)}, tt[k], &ui_font_mono_14, UI_COLOR_INK_3,
+                       (k == 0) ? PRIM_ALIGN_LEFT : (k == 4) ? PRIM_ALIGN_RIGHT : PRIM_ALIGN_CENTER);
+    }
+    for (int c = 0; c < 2; c++) {
+        const prim_color_t col = c ? UI_COLOR_INK : UI_COLOR_ACC;
+        int px = -1, py = 0;
+        for (uint32_t i = 0; i < n[c]; i++) {
+            const int dseg = (int)(int16_t)((uint16_t)(org[c] + i) - e->seg_idx);
+            const float v = s_tms_x[c][i];
+            if (dseg < -200 || dseg > 200) continue;
+            if (isnan(v)) { px = -1; continue; }
+            const int x = in.x + (dseg + 200) * (in.w - 1) / 400;
+            int y = (int)((double)in.y + (double)in.h - ((double)v * mul - alo) * (double)in.h / rng + 0.5);
+            if (y < in.y) y = in.y;
+            if (y > in.y + in.h) y = in.y + in.h;
+            if (px >= 0) prim_draw_line((prim_point_t){(int16_t)px, (int16_t)py},
+                                        (prim_point_t){(int16_t)x, (int16_t)y}, 2, col);
+            px = x; py = y;
+        }
+    }
+    prim_draw_text((prim_point_t){(int16_t)(in.x + 40), (int16_t)(in.y + 12)}, "fáze, + = signál opožděn",
+                   &ui_font_sans_14, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
+    tms_legend(in);
+}
+
+static void tms_buttons(void)
+{
+    ui_button_t b[4] = {
+        {.rect = TMS_OLDER, .variant = UI_BUTTON_NORMAL, .label = "< STARŠÍ"},
+        {.rect = TMS_NEWER, .variant = UI_BUTTON_NORMAL, .label = "NOVĚJŠÍ >"},
+        {.rect = TMS_ZOOM,  .variant = s_tms_zoom ? UI_BUTTON_ACTIVE : UI_BUTTON_NORMAL,
+         .label = s_tms_zoom ? "PŘEHLED" : "LUPA"},
+        {.rect = TMS_SPAN,  .variant = UI_BUTTON_NORMAL, .label = TMS_SPAN_TXT[s_tms_span]},
+    };
+    for (int i = 0; i < 4; i++) {
+        prim_blit(b[i].rect, screen_main_bg() + (int)b[i].rect.y * UI_DIM_SCREEN_W + b[i].rect.x,
+                  UI_DIM_SCREEN_W * (int16_t)sizeof(prim_pixel_t));
+        ui_button_render(&b[i]);
+    }
+    ui_button_t vk = {.rect = TMS_VIKL, .variant = UI_BUTTON_NORMAL, .label = "VIKLOTEST"};
+    ui_button_render(&vk);
+}
+
+static void app_gpsdo_render_stroj(void)
+{
+    const int first = window_first(62);
+    if (first) {
+        view_set(62);
+        s_tms_follow = 1u; s_tms_zoom = 0u;
+        window_chrome("STROJ ČASU", WIN_TITLE_Y);
+        ui_card_t c = {.rect = DG_CARD_FULL_A, .header_label = "Události a odchylka kmitočtu A/B"};
+        ui_card_render_chrome(&c);
+        tms_buttons();
+    }
+    tm_event_t e;
+    uint32_t back = 0u, total = 0u;
+    const int have = tms_selected(&e, &back, &total);
+    tms_draw_info(have ? &e : NULL, back, total);
+    /* graf: prehled se meni s kazdym bodem (2 s) a udalosti, lupa jen dokud se za udalosti jeste nabira */
+    uint32_t key = total * 8u + s_tms_no * 8u * 1024u + s_tms_zoom * 4u + s_tms_span;
+    if (!s_tms_zoom) key += (HAL_GetTick() / TM_BIN_MS) << 20;
+    else if (have && HAL_GetTick() - e.t_ms < 7000u) key += (HAL_GetTick() / 500u) << 20;
+    if (first || key != s_tms_key) {
+        s_tms_key = key;
+        if (s_tms_zoom) tms_plot_zoom(have ? &e : NULL);
+        else tms_plot_over(have ? &e : NULL, total);
+    }
+    present_now();
+}
+
+static bool stroj_touch(int16_t x, int16_t y)
+{
+    const uint32_t n = tmach_event_total();
+    const uint32_t have = (n < TM_EVENTS) ? n : TM_EVENTS;
+    if (in_rect(x, y, TMS_OLDER)) {
+        if (n) {
+            if (s_tms_follow) { s_tms_follow = 0u; s_tms_no = n - 1u; }
+            if (s_tms_no > n - have) s_tms_no--;
+        }
+    } else if (in_rect(x, y, TMS_NEWER)) {
+        if (n && !s_tms_follow) {
+            if (s_tms_no + 1u < n) s_tms_no++;
+            if (s_tms_no + 1u >= n) s_tms_follow = 1u;
+        }
+    } else if (in_rect(x, y, TMS_ZOOM)) {
+        s_tms_zoom ^= 1u;
+    } else if (in_rect(x, y, TMS_SPAN)) {
+        s_tms_span = (uint8_t)((s_tms_span + 1u) % 4u);
+        s_tms_zoom = 0u;
+    } else if (in_rect(x, y, TMS_VIKL)) {
+        nav_push(62);
+        app_gpsdo_render_viklo();
+        return true;
+    } else {
+        return false;
+    }
+    prim_set_target(&s_fb); prim_reset_clip();
+    tms_buttons();
+    s_tms_key = 0u;
+    app_gpsdo_render_stroj();
+    return true;
+}
+
+/* ── Viklotest (s_view=63, STATUS #474): hybejte kabely, kazda porucha signalu hned pipne ──────────────
+ * Stejny detektor jako stroj casu; pipa jen dokud je okno otevrene (`tmach_wiggle_keepalive`). */
+#define VIK_RESET   ((prim_rect_t){18, 417, 200, 61})
+#define VIK_AREA    ((prim_rect_t){24, 88, 752, 312})
+
+static uint32_t s_vik_cnt[2][6], s_vik_lost[2];    /* stav pocitadel pri nulovani */
+static uint32_t s_vik_ms;                          /* kdy se nulovalo */
+static uint32_t s_vik_key;
+
+static void vik_zero(void)
+{
+    uint8_t st[2];
+    tmach_counts(s_vik_cnt, s_vik_lost, st);
+    s_vik_ms = HAL_GetTick();
+    s_vik_key = 0u;
+}
+
+static void vik_draw(void)
+{
+    uint32_t cnt[2][6], lost[2];
+    uint8_t st[2];
+    tmach_counts(cnt, lost, st);
+    const uint32_t now = HAL_GetTick();
+    tm_event_t e;
+    const int have = tmach_event(0u, &e) && (int32_t)(e.t_ms - s_vik_ms) >= 0;
+    const uint32_t age_s = have ? (now - e.t_ms) / 1000u : 0u;
+    const int fresh = have && now - e.t_ms < 1500u;
+    uint32_t key = (now - s_vik_ms) / 1000u * 131u + st[0] * 3u + st[1] * 11u + (uint32_t)fresh * 29u;
+    for (int c = 0; c < 2; c++) for (int k = 1; k < 6; k++) key = key * 31u + cnt[c][k];
+    key = key * 31u + lost[0] + lost[1] * 7u + tmach_event_total();
+    if (key == s_vik_key) return;
+    s_vik_key = key;
+
+    prim_fill_rect(VIK_AREA, UI_COLOR_BG_CARD, PRIM_BLEND_REPLACE);
+    char a[120], size[40], age[16];
+    seg_log_stat_t sg;
+    seg_log_stat(&sg);
+    if (!sg.ready) {
+        prim_draw_text((prim_point_t){400, 200}, "Viklotest potřebuje druhý čip RAM (U3).", &ui_font_sans_18,
+                       UI_COLOR_WARN, PRIM_ALIGN_CENTER);
+        s_dirty = 1;
+        return;
+    }
+    /* posledni udalost: velkym, cerstva na barevnem podkladu */
+    if (fresh) prim_fill_rect_rounded((prim_rect_t){32, 94, 736, 44}, 6, tms_color(&e), PRIM_BLEND_REPLACE);
+    if (have) {
+        if (e.kind == TM_EV_FSTEP && fabsf(e.size) > 1e-3f) snprintf(size, sizeof size, "nový signál");
+        else tm_fmt_size(&e, size, sizeof size);
+        tm_fmt_age(age_s, age, sizeof age);
+        snprintf(a, sizeof a, "%c  %s  %s   (před %s)", e.ch ? 'B' : 'A', tms_kind(&e), size, age);
+    } else {
+        snprintf(a, sizeof a, "zatím žádná porucha");
+    }
+    prim_draw_text((prim_point_t){400, 124}, a, &ui_font_mono_22,
+                   fresh ? UI_COLOR_BG_0 : have ? tms_color(&e) : UI_COLOR_OK, PRIM_ALIGN_CENTER);
+
+    static const char *const row[5] = {"výpadky", "ztracené hrany", "skoky fáze", "kmity fáze", "skoky kmitočtu"};
+    static const uint8_t rk[5] = {TM_EV_DROP, TM_EV_CYCLE, TM_EV_STEP, TM_EV_GLITCH, TM_EV_FSTEP};
+    for (int c = 0; c < 2; c++) {
+        const int16_t x = (int16_t)(c ? 420 : 40);
+        const char *stx = (st[c] == 0u) ? "neměří se" : (st[c] == 1u) ? "signál" : "BEZ SIGNÁLU";
+        const prim_color_t scol = (st[c] == 0u) ? UI_COLOR_INK_3 : (st[c] == 1u) ? UI_COLOR_OK : UI_COLOR_BAD;
+        snprintf(a, sizeof a, "%c  %s", c ? 'B' : 'A', stx);
+        prim_draw_text((prim_point_t){x, 176}, a, &ui_font_mono_22, scol, PRIM_ALIGN_LEFT);
+        for (int i = 0; i < 5; i++) {
+            const uint32_t v = (rk[i] == TM_EV_DROP) ? lost[c] - s_vik_lost[c] : cnt[c][rk[i]] - s_vik_cnt[c][rk[i]];
+            const int16_t y = (int16_t)(212 + i * 30);
+            prim_draw_text((prim_point_t){x, y}, row[i], &ui_font_sans_18, UI_COLOR_INK_2, PRIM_ALIGN_LEFT);
+            snprintf(a, sizeof a, "%lu", (unsigned long)v);
+            prim_draw_text((prim_point_t){(int16_t)(x + 320), y}, a, &ui_font_mono_22,
+                           v ? UI_COLOR_WARN : UI_COLOR_INK_3, PRIM_ALIGN_RIGHT);
+        }
+    }
+    tm_fmt_age((now - s_vik_ms) / 1000u, age, sizeof age);
+    snprintf(a, sizeof a, "počítá se %s od vynulování, pípání %s", age,
+             g_sound_muted ? "je VYPNUTÉ (Nastavení)" : "zapnuté");
+    prim_draw_text((prim_point_t){40, 386}, a, &ui_font_sans_16, g_sound_muted ? UI_COLOR_WARN : UI_COLOR_INK_3,
+                   PRIM_ALIGN_LEFT);
+    s_dirty = 1;
+}
+
+static void app_gpsdo_render_viklo(void)
+{
+    const int first = window_first(63);
+    tmach_wiggle_keepalive();
+    if (first) {
+        view_set(63);
+        window_chrome("VIKLOTEST", WIN_TITLE_Y);
+        ui_card_t c = {.rect = DG_CARD_FULL_A, .header_label = "Hýbejte kabely a konektory: porucha signálu pípne"};
+        ui_card_render_chrome(&c);
+        ui_button_t rb = {.rect = VIK_RESET, .variant = UI_BUTTON_NORMAL, .label = "NULOVAT"};
+        ui_button_render(&rb);
+        vik_zero();
+    }
+    vik_draw();
+    present_now();
+}
+
+static void viklo_tick(void)
+{
+    tmach_wiggle_keepalive();
+    prim_set_target(&s_fb);
+    prim_reset_clip();
+    vik_draw();
+}
+
+static bool viklo_touch(int16_t x, int16_t y)
+{
+    if (!in_rect(x, y, VIK_RESET)) return false;
+    vik_zero();
+    prim_set_target(&s_fb); prim_reset_clip();
+    vik_draw();
+    present_now();
+    return true;
+}
+
+/* ── LABORATOR (s_view=65) ── */
+static void app_gpsdo_render_lab(void)
+{
+    window_prep();
+    view_set(65);
+    window_chrome("LABORATOŘ", WIN_TITLE_Y);
+    list_draw(&LAB_LIST);
+    present_now();
+}
+
+/* ── Vysetrovatel vlivu (s_view=64, STATUS #475) ── */
+#define VLW_SEL     ((prim_rect_t){18, 417, 190, 61})
+#define VLW_LEN     ((prim_rect_t){216, 417, 190, 61})
+#define VLW_GO      ((prim_rect_t){414, 417, 220, 61})
+#define VLW_AREA    ((prim_rect_t){24, 88, 752, 312})
+#define VLW_ROW_Y(i) ((int16_t)(142 + (i) * 36))
+
+static uint8_t     s_vlw_sel;                  /* vybrany vliv */
+static uint8_t     s_vlw_nb = 32u;             /* pocet bloku: 16 / 32 / 64 */
+static const char *s_vlw_msg;                  /* proc se pokus nespustil */
+static uint32_t    s_vlw_key;
+static uint8_t     s_vlw_running;              /* kvuli popisku START/STOP */
+
+/* "+12,4 ± 1,8 ps" (od 10 ns v ns); bez %f. */
+static void vlw_fmt(float mean, float ci, char *b, size_t n)
+{
+    const int ns = fabsf(mean) >= 10e-9f || ci >= 10e-9f;
+    const float k = ns ? 1e11f : 1e13f;                 /* na desetiny ps, resp. setiny ns */
+    const long m = lroundf(mean * k);
+    const long c = lroundf(ci * k);
+    const long am = (m < 0) ? -m : m;
+    if (ns) snprintf(b, n, "%c%ld,%02ld ± %ld,%02ld ns", m < 0 ? '-' : '+', am / 100, am % 100, c / 100, c % 100);
+    else    snprintf(b, n, "%c%ld,%ld ± %ld,%ld ps", m < 0 ? '-' : '+', am / 10, am % 10, c / 10, c % 10);
+}
+
+static void vlw_footer(void)
+{
+    const ui_button_t b[3] = {
+        {.rect = VLW_SEL, .variant = UI_BUTTON_NORMAL, .label = "VLIV >"},
+        {.rect = VLW_LEN, .variant = UI_BUTTON_NORMAL,
+         .label = (s_vlw_nb == 16u) ? "43 s" : (s_vlw_nb == 64u) ? "163 s" : "83 s"},
+        {.rect = VLW_GO, .variant = s_vlw_running ? UI_BUTTON_STOP : UI_BUTTON_RUN,
+         .label = s_vlw_running ? "STOP" : "START"},
+    };
+    for (int i = 0; i < 3; i++) {
+        prim_blit(b[i].rect, screen_main_bg() + (int)b[i].rect.y * UI_DIM_SCREEN_W + b[i].rect.x,
+                  UI_DIM_SCREEN_W * (int16_t)sizeof(prim_pixel_t));
+        ui_button_render(&b[i]);
+    }
+}
+
+static void vlw_draw(void)
+{
+    vliv_stat_t st;
+    vliv_get(&st);
+    if (st.running != s_vlw_running) { s_vlw_running = st.running; vlw_footer(); s_dirty = 1; }
+    vliv_res_t res[VL_FACTORS];
+    uint32_t key = st.running + st.k * 3u + st.left_s * 101u + st.state * 7u + s_vlw_sel * 977u + s_vlw_nb * 13u
+                   + (uint32_t)(uintptr_t)s_vlw_msg;
+    for (uint8_t f = 0u; f < VL_FACTORS; f++) { vliv_result(f, &res[f]); key = key * 31u + res[f].t_ms; }
+    if (key == s_vlw_key) return;
+    s_vlw_key = key;
+
+    prim_fill_rect(VLW_AREA, UI_COLOR_BG_CARD, PRIM_BLEND_REPLACE);
+    prim_draw_text((prim_point_t){40, 110}, "vliv", &ui_font_sans_16, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
+    prim_draw_text((prim_point_t){522, 110}, "posun na vstupu A", &ui_font_sans_16, UI_COLOR_INK_3, PRIM_ALIGN_RIGHT);
+    prim_draw_text((prim_point_t){764, 110}, "posun na vstupu B", &ui_font_sans_16, UI_COLOR_INK_3, PRIM_ALIGN_RIGHT);
+    char a[96];
+    for (uint8_t f = 0u; f < VL_FACTORS; f++) {
+        const int16_t y = VLW_ROW_Y(f);
+        if (f == s_vlw_sel)
+            prim_fill_rect_rounded((prim_rect_t){30, (int16_t)(y - 24), 740, 34}, 6, UI_COLOR_BG_1, PRIM_BLEND_REPLACE);
+        const uint8_t dir = (st.running && st.factor == f) ? vliv_dir_now(f) : res[f].done ? res[f].dir : vliv_dir_now(f);
+        prim_draw_text((prim_point_t){40, y}, vliv_name(f, dir), &ui_font_sans_18,
+                       f == s_vlw_sel ? UI_COLOR_ACC : UI_COLOR_INK, PRIM_ALIGN_LEFT);
+        for (int c = 0; c < 2; c++) {
+            const int16_t x = (int16_t)(c ? 764 : 522);
+            prim_color_t col = UI_COLOR_INK_3;
+            if (res[f].done == 0u) snprintf(a, sizeof a, "-");
+            else if (res[f].done == 2u) snprintf(a, sizeof a, "bez signálu");
+            else if (res[f].n[c] == 0u) snprintf(a, sizeof a, "neměřeno");
+            else {
+                vlw_fmt(res[f].mean[c], res[f].ci[c], a, sizeof a);
+                col = (fabsf(res[f].mean[c]) > res[f].ci[c]) ? UI_COLOR_WARN : UI_COLOR_INK_2;
+            }
+            prim_draw_text((prim_point_t){x, y}, a, &ui_font_mono_16, col, PRIM_ALIGN_RIGHT);
+        }
+    }
+    prim_color_t col = UI_COLOR_INK_2;
+    if (st.running) {
+        const char *nm = vliv_name(st.factor, vliv_dir_now(st.factor));
+        if (st.k == 0xFFu) snprintf(a, sizeof a, "%s: příprava, zbývá %lu s", nm,
+                                    (unsigned long)st.left_s);
+        else snprintf(a, sizeof a, "%s: blok %u/%u (%s), zbývá %lu s", nm, (unsigned)st.k + 1u,
+                      (unsigned)st.nb, st.state ? "s vlivem" : "bez vlivu", (unsigned long)st.left_s);
+        col = UI_COLOR_ACC;
+    } else if (s_vlw_msg != NULL) {
+        snprintf(a, sizeof a, "%s", s_vlw_msg);
+        col = UI_COLOR_WARN;
+    } else {
+        snprintf(a, sizeof a, "%s", "Vyberte vliv a dejte START. Během pokusu nesahejte na signály.");
+    }
+    prim_draw_text((prim_point_t){40, 334}, a, &ui_font_sans_18, col, PRIM_ALIGN_LEFT);
+    prim_draw_text((prim_point_t){40, 362}, "Posun = o kolik se po uvedené změně opozdí signál proti referenci "
+                   "(zdroj, kabel i přístroj).", &ui_font_sans_14, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
+    prim_draw_text((prim_point_t){40, 384}, "± je 95% interval z bloků; oranžově jen posun větší než interval.",
+                   &ui_font_sans_14, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
+    s_dirty = 1;
+}
+
+static void app_gpsdo_render_vliv(void)
+{
+    const int first = window_first(64);
+    if (first) {
+        view_set(64);
+        window_chrome("VYŠETŘOVATEL VLIVŮ", WIN_TITLE_Y);
+        ui_card_t c = {.rect = DG_CARD_FULL_A, .header_label = "Stejný signál s vlivem a bez něj: posun fáze"};
+        ui_card_render_chrome(&c);
+        vliv_stat_t st;
+        vliv_get(&st);
+        s_vlw_running = st.running;
+        s_vlw_msg = NULL;
+        s_vlw_key = 0u;
+        vlw_footer();
+    }
+    vlw_draw();
+    present_now();
+}
+
+static bool vliv_touch(int16_t x, int16_t y)
+{
+    int hit = 1;
+    if (in_rect(x, y, VLW_SEL)) {
+        s_vlw_sel = (uint8_t)((s_vlw_sel + 1u) % VL_FACTORS);
+        s_vlw_msg = NULL;
+    } else if (in_rect(x, y, VLW_LEN)) {
+        s_vlw_nb = (s_vlw_nb == 16u) ? 32u : (s_vlw_nb == 32u) ? 64u : 16u;
+        vlw_footer();
+    } else if (in_rect(x, y, VLW_GO)) {
+        if (vliv_running()) {
+            vliv_stop();
+        } else {
+            const int rc = vliv_start(s_vlw_sel, s_vlw_nb);
+            s_vlw_msg = (rc == 0) ? NULL : (rc == 2) ? "Pokus potřebuje druhý čip RAM (U3)."
+                        : (rc == 3) ? "Zvuk je vypnutý: pípák nelze zkoumat (Nastavení)." : "Pokus už běží.";
+        }
+    } else {
+        hit = 0;
+        for (uint8_t f = 0u; f < VL_FACTORS; f++) {
+            const prim_rect_t r = {30, (int16_t)(VLW_ROW_Y(f) - 24), 740, 34};
+            if (in_rect(x, y, r)) { s_vlw_sel = f; s_vlw_msg = NULL; hit = 1; }
+        }
+    }
+    if (!hit) return false;
+    prim_set_target(&s_fb);
+    prim_reset_clip();
+    vlw_draw();
+    present_now();
+    return true;
+}
+
 /* ── Jednotny dispatch s_view -> render fn ─────────────────────────────────────
  * Pouziva ho nav_back (navrat k oknu, ze ktereho bylo aktualni otevreno) i navrat
  * ze screensaveru (obnova okna, na kterem uzivatel usnul). Drive dva rozjete
@@ -9529,6 +10223,10 @@ static void render_view(uint8_t v)
     case 52: app_gpsdo_render_generator(); break;
     case 53: app_gpsdo_render_gpscfg();    break;
     case 61: app_gpsdo_render_tsdelay();   break;
+    case 62: app_gpsdo_render_stroj();     break;
+    case 63: app_gpsdo_render_viklo();     break;
+    case 64: app_gpsdo_render_vliv();      break;
+    case 65: app_gpsdo_render_lab();       break;
     case 54: app_gpsdo_render_adret();     break;
     case 55: app_gpsdo_render_events();    break;
     case 56: app_gpsdo_render_contin();    break;
@@ -10018,7 +10716,8 @@ void app_gpsdo_tick(void)
     {   /* v0.45.20 (STATUS #382, t390): oba kanaly jen kdyz je UI potrebuje (okno DVOJKANAL, funkce A-B);
          * jinak FPGA s CAPS bit25 nemereny kanal vypne -- jeho retez TDC jinak zvysuje sum znacek mereneho kanalu. */
         const int fx = screen_main_mode();
-        fpga_freq_dual_req((uint8_t)(s_view == 46 || s_view == 55 || s_view == 58 || g_dual_web || fx == SM_FX_TI || fx == SM_FX_PHASE || fx == SM_FX_RATIO ||
+        const int vl = vliv_dual_override();   /* pokus vysetrovatele ma prednost */
+        fpga_freq_dual_req(vl >= 0 ? (uint8_t)vl : (uint8_t)(s_view == 46 || s_view == 55 || s_view == 58 || g_dual_web || fx == SM_FX_TI || fx == SM_FX_PHASE || fx == SM_FX_RATIO ||
                                      fx == SM_FX_PW || fx == SM_FX_DUTY || xcov_app_enabled()));   /* #460: krizova kovariance */
         /* v0.45.23: okno UDALOSTI drzi parovani FPGA jen dokud je otevrene; po odchodu se vrati podle funkce hlavni obrazovky */
         if (s_ev_win && s_view != 55) { s_ev_win = 0u; fpga_freq_ev_pair_req(ev_pair_for_fx()); }
@@ -10032,6 +10731,8 @@ void app_gpsdo_tick(void)
     else if (s_view == 6) app_gpsdo_render_histogram(); /* live/snapshot histogram mereni */
     else if (s_view == 23) app_gpsdo_render_allan();  /* fullscreen Allan graf (zivy) */
     else if (s_view == 45) app_gpsdo_render_ti();     /* GPSDO TIE + stav smycky (zivy) */
+    else if (s_view == 64) app_gpsdo_render_vliv();
+    else if (s_view == 62) app_gpsdo_render_stroj();  /* Stroj casu (zivy) */
     else if (s_view == 8) saver_draw();               /* screensaver hodiny (1x/s dle RTC) */
     else if (s_view == 9) app_gpsdo_render_trend();   /* fullscreen trend (zivy) */
     else if (s_view == 10) app_gpsdo_render_about();  /* O pristroji (uptime tick) */
@@ -10345,6 +11046,7 @@ void app_gpsdo_tick_anim(void)
     else if (s_view == 24) tick_anim_demo();
     else if (s_view == 25) tick_animdemo();
     else if (s_view == 36) settings_tick_jas();   /* eased jas bar (okno Displej) */
+    else if (s_view == 63) viklo_tick();          /* Viklotest: hned po udalosti */
     else if (s_view == 21) {
         prim_set_target(&s_fb);
         prim_reset_clip();
@@ -11100,7 +11802,13 @@ bool app_gpsdo_handle_touch(int16_t x, int16_t y)
         if (s_view == 44) {
             int i = list_hit(&MEAS_LIST, x, y);
             if (i >= 0) { s_focus = (int8_t)i; nav_push(44); MEAS_ITEMS[i].fn(); return true; }
+            if (in_rect(x, y, MEAS_LAB_RECT)) { nav_push(44); app_gpsdo_render_lab(); return true; }
         }
+        if (s_view == 65) {                     /* LABORATOR */
+            int i = list_hit(&LAB_LIST, x, y);
+            if (i >= 0) { s_focus = (int8_t)i; nav_push(65); LAB_ITEMS[i].fn(); return true; }
+        }
+        if (s_view == 64 && vliv_touch(x, y)) return true;     /* okno VYSETROVATEL VLIVU */
         if (s_view == 50) {                     /* NAPOVEDA */
             if (s_help_topic >= 0) { s_help_topic = -1; app_gpsdo_render_help(); return true; }
             for (int i = 0; i < HELP_N; i++) {
@@ -11378,6 +12086,9 @@ bool app_gpsdo_handle_touch(int16_t x, int16_t y)
         if (s_view == 53 && in_rect(x, y, GPSCFG_TS_BTN)) { nav_push(53); app_gpsdo_render_tsdelay(); return true; }
         if (s_view == 53 && gpscfg_touch(x, y)) return true;   /* okno NASTAVENI GPS */
         if (s_view == 61 && tsdelay_touch(x, y)) return true;  /* okno ZPOZDENI RAZITEK */
+        if (s_view == 62 && stroj_touch(x, y)) return true;    /* okno STROJ CASU */
+        if (s_view == 63 && viklo_touch(x, y)) return true;    /* okno VIKLOTEST */
+        if (s_view == 9 && in_rect(x, y, TREND_TMACH_RECT)) { nav_push(9); app_gpsdo_render_stroj(); return true; }
         if (s_view == 43) {                                 /* okno PAMETI */
             /* ⚠️ Jen POZADAVEK — benchmark bezi jednotky sekund a UiTask je hlidany
              * watchdogem (viz membench.h). Behem behu se dalsi stisk ignoruje. */

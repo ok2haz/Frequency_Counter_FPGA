@@ -136,6 +136,8 @@ volatile uint8_t g_dual_web = 0;
  * VYHRADNE fyzickym dotekem (dalkovy SCPI ekvivalent ho nedela), takze kazde
  * mereni doted vyzadovalo uzivatele u desky. -1 = nic nezada. */
 volatile int8_t g_tap_btn_req = -1;
+volatile int32_t g_tap_xy_req = -1;   /* UART `tap x y`: (x<<16)|y */
+volatile int16_t g_bl_override = -1;  /* vysetrovatel vlivu: docasny jas (-1 = podle nastaveni), neuklada se */
 
 /* Export VSECH oken na SD (UART "screenshot all"): UartTask zada cislo okna,
  * UiTask ho vykresli+flipne (kreslit smi jen UiTask) a potvrdi -done-, teprve
@@ -905,6 +907,8 @@ void StartDefaultTask(void *argument)
     gpio_guard_tick();
     itcm_guard_tick();           /* kanarek v ITCM: zapis pres nulovy ukazatel (throttle 1 s uvnitr) */
     datalog_tick();              /* zaznam stability do W25Q DATA (throttle 10 s uvnitr) */
+    tmach_service();             /* stroj casu: udalosti a prehled z kruhu segmentu (STATUS #473) */
+    vliv_service();              /* vysetrovatel vlivu (STATUS #475) */
     errlog_tick();               /* vyliti RAM ringu chyb do W25Q ERRLOG (kratky QSPI timeout) */
     flightrec_tick();            /* flight recorder: 1x/s do RAM (do flash az pri poruse) */
     sd_export_tick();            /* SD: detekce karty + auto-unmount (LEVNY; mount/export = UartTask) */

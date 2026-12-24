@@ -24,6 +24,7 @@
 #include "fpga_freq.h"
 #include "gps.h"              /* g_gps_cable_* — delka a rychlostni faktor anteniho koaxu */
 #include "si5356.h"           /* g_si_gen, si5356_gen_request — persist okna GENERATOR */
+#include "sdram_log.h"        /* vliv_running */
 #include "netsvc.h"           /* g_netsvc — persist sitovych sluzeb CM4 (v0.45.55) */
 #include <stdio.h>            /* snprintf v syscfg_storage_text */
 #include "cmsis_os2.h"         /* osMutexAcquire/Release — QSPI zamek */
@@ -553,6 +554,7 @@ int syscfg_storage_text(char *buf, size_t n)
 
 void syscfg_flash_tick(void)
 {
+    if (vliv_running()) return;    /* vysetrovatel docasne prepina generator: neukladat mezistavy */
     /* 🔴 ZACHRANA NEPOVEDENEHO INITU (audit F-0098). `syscfg_load()` pri bootu
      * odchazi na `osMutexAcquire(...) != osOK`, takze jedna nestastna sekunda
      * znamenala, ze se nastaveni uz NIKDY neulozi — `syscfg_save()` vraci false

@@ -1456,6 +1456,155 @@ static void gpsdo_print_status(void)
  * Cislo je index PRVNIHO pinu dvojice (jako popisky na desce); CLK0/1 = reference FPGA
  * se odsud menit NEDA. Zapis do cipu dela SensorsTask (vlastnik I2C1), tady jen zadost.
  * noinline: vlastni ramec, at nezvetsuje ramec UartTask_run (L-0035). */
+/* `stroj` (STATUS #473): udalosti stroje casu; `stroj det [n]` = prubeh faze A a B +-5 s kolem n-te udalosti. */
+__attribute__((noinline)) static void uart_stroj_cmd(const char *a)
+{
+    static const char *const kn[6] = { "?", "skok faze", "hrany", "kmit", "skok kmitoctu", "vypadek" };
+    while (*a == ' ') a++;
+    if (strcmp(a, "reset") == 0) { tmach_reset(); printf("STROJ: udalosti a prehled vynulovany\n"); return; }
+    if (strncmp(a, "raw", 3) == 0 && (a[3] == '\0' || a[3] == ' ')) {     /* zaznamy kolem udalosti (ladeni) */
+        const uint32_t k = uart_num(a[3] ? &a[4] : "", 0u, TM_EVENTS - 1u);
+        tm_event_t e;
+        if (!tmach_event(k, &e)) { printf("STROJ: udalost %lu neni\n", (unsigned long)k); return; }
+        fpga_v3_rec_t prev[2];
+        uint8_t has[2] = {0u, 0u};
+        memset(prev, 0, sizeof prev);
+        const double unit = fpga_v3_unit_ps(100u) * 1e-12;
+        for (int32_t d = -12; d <= 40; d++) {
+            fpga_v3_rec_t r;
+            uint8_t f = 0u;
+            if (!seg_log_get_abs(e.seq + (uint32_t)d, &r, &f)) continue;
+            const unsigned c = r.ch & 1u;
+            long hz = 0;
+            if (has[c] && r.n > 1u) {
+                const double dx = (double)((r.x0 - prev[c].x0) & 0xFFFFFFFFFFull)
+                                  + (double)r.sx / r.n - (double)prev[c].sx / prev[c].n;
+                const double dt = ((double)((r.t0 - prev[c].t0) & 0xFFFFFFFFFFFFull)
+                                   + (double)r.st / r.n - (double)prev[c].st / prev[c].n) * unit;
+                if (dt > 0.0) hz = (long)(dx / dt * (double)(1u << FPGA_V3_REC_PLOG2(&r)));
+            }
+            printf("  %+3ld idx %u %c P%u fl %02X%s N %lu f_in %ld Hz\n", (long)d, (unsigned)r.seg_idx, c ? 'B' : 'A',
+                   (unsigned)FPGA_V3_REC_PLOG2(&r), (unsigned)r.flags, (f & SEG_LOG_F_GAP) ? " MEZERA" : "",
+                   (unsigned long)r.n, hz);
+            if (r.n > 1u) { prev[c] = r; has[c] = 1u; }
+            else has[c] = 0u;
+        }
+        return;
+    }
+    if (strncmp(a, "det", 3) == 0 && (a[3] == '\0' || a[3] == ' ')) {
+        const uint32_t k = uart_num(a[3] ? &a[4] : "", 0u, TM_EVENTS - 1u);
+        tm_event_t e;
+        if (!tmach_event(k, &e)) { printf("STROJ: udalost %lu neni\n", (unsigned long)k); return; }
+        static SRAM1_BSS float xa[420], xb[420];
+        const uint32_t half = 400u;                                  /* zaznamy: oba kanaly, +-200 segmentu */
+        const uint32_t s0 = (e.seq > half) ? e.seq - half : 0u;
+        const double unit = fpga_v3_unit_ps(100u) * 1e-12;
+        uint16_t oa = 0u, ob = 0u;
+        const uint32_t na = tm_detail(seg_log_get_abs, s0, e.seq + half, 0u, unit, 400u, xa, 420u, &oa);
+        const uint32_t nb = tm_detail(seg_log_get_abs, s0, e.seq + half, 1u, unit, 400u, xb, 420u, &ob);
+        printf("STROJ det %lu: segment od udalosti;faze_A_ps;faze_B_ps (A %lu, B %lu bodu; po 25 ms, + = opozdeni)\n",
+               (unsigned long)k, (unsigned long)na, (unsigned long)nb);
+        const uint16_t org = na ? oa : ob;
+        const uint16_t shift = na && nb ? (uint16_t)(ob - oa) : 0u;       /* B muze zacinat o segment jinde */
+        const uint32_t n = (na > nb) ? na : nb;
+        for (uint32_t i = 0; i < n; i++) {
+            const float va = (i < na) ? xa[i] : NAN;
+            const float vb = (i >= shift && i - shift < nb) ? xb[i - shift] : NAN;
+            if (isnan(va) && isnan(vb)) continue;
+            printf("%d;", (int)(int16_t)((uint16_t)(org + i) - e.seg_idx));
+            if (!isnan(va)) printf("%ld", (long)(va * 1e12f));
+            printf(";");
+            if (!isnan(vb)) printf("%ld", (long)(vb * 1e12f));
+            printf("\n");
+            if ((i & 15u) == 15u) osDelay(10);
+        }
+        printf("STROJ end\n");
+        return;
+    }
+    seg_log_stat_t sg;
+    seg_log_stat(&sg);
+    const uint32_t total = tmach_event_total();
+    printf("STROJ CASU: %lu udalosti (ulozeno poslednich %lu), sleduje %lu s, zaznamu po 25 ms %lu (%s)\n",
+           (unsigned long)total, (unsigned long)((total < TM_EVENTS) ? total : TM_EVENTS),
+           (unsigned long)tmach_since_s(), (unsigned long)sg.count, sg.ready ? "U3" : "nedostupne: neni druha RAM");
+    const uint32_t now = HAL_GetTick();
+    const uint32_t lim = uart_num(a, 15u, TM_EVENTS);
+    tm_event_t e;
+    for (uint32_t i = 0; i < lim && tmach_event(i, &e); i++) {
+        char age[16], size[40];
+        tm_fmt_age((now - e.t_ms) / 1000u, age, sizeof age);
+        tm_fmt_size(&e, size, sizeof size);
+        printf("  %2lu  pred %-8s %c  %-14s %-22s %s%s%s%s%s%s\n", (unsigned long)i, age, e.ch ? 'B' : 'A',
+               kn[(e.kind < 6u) ? e.kind : 0u], size, e.blame ? "A i B" : "jen tento vstup",
+               (e.note & TM_NOTE_ACTION) ? ", po zasahu obsluhy" : "",
+               (e.note & TM_NOTE_LOOP) ? ", smycka menila" : "", (e.note & TM_NOTE_PPS) ? ", skok 1PPS" : "",
+               (e.note & TM_NOTE_CAL) ? ", rekalibrace TDC" : "",
+               (e.note & TM_NOTE_OTHER) ? ", druhy vstup zmizel/naskocil (preslech)" : "");
+        if ((i & 7u) == 7u) osDelay(10);
+    }
+    if (total) printf("  `stroj det <n>` = prubeh faze kolem udalosti; A i B = nase reference nebo spolecny zdroj\n");
+}
+
+/* `vliv [0..4 [16|32|64]]` / `vliv stop`: vysetrovatel vlivu (STATUS #475). Vypis stavu a vysledku v ps. */
+__attribute__((noinline)) static void uart_vliv_cmd(const char *a)
+{
+    static const char *const nm[VL_FACTORS] = {"jas displeje", "vystup CLK6/7", "vystup CLK4/5", "pipak",
+                                               "mereni 2. kanalu"};
+    while (*a == ' ') a++;
+    if (strcmp(a, "stop") == 0) {
+        vliv_stop();
+        printf("VLIV: stop\n");
+        return;
+    }
+    if (strcmp(a, "bloky") == 0) {            /* faze bloku posledniho pokusu [ps] proti prvnimu platnemu */
+        double ref[2] = {NAN, NAN}, v[2];
+        uint8_t st;
+        printf("blok;stav;A ps;B ps\n");
+        for (uint8_t k = 0u; vliv_block(k, &st, &v[0], &v[1]); k++) {
+            printf("%u;%u", (unsigned)k, (unsigned)st);
+            for (int c = 0; c < 2; c++) {
+                if (isnan(v[c])) { printf(";-"); continue; }
+                if (isnan(ref[c])) ref[c] = v[c];
+                const double p = (v[c] - ref[c]) * 1e12;
+                printf(";%ld", (long)(p < -2e9 ? -2e9 : p > 2e9 ? 2e9 : p + (p < 0.0 ? -0.5 : 0.5)));
+            }
+            printf("\n");
+        }
+        return;
+    }
+    if (*a >= '0' && *a < '0' + VL_FACTORS) {
+        const uint8_t f = (uint8_t)(*a - '0');
+        unsigned nb = 0u;
+        for (a++; *a == ' '; a++) {}
+        while (*a >= '0' && *a <= '9' && nb < 1000u) nb = nb * 10u + (unsigned)(*a++ - '0');
+        const int rc = vliv_start(f, (uint8_t)(nb == 16u || nb == 64u ? nb : 32u));
+        printf("VLIV: %s (%s)\n", rc == 0 ? "spusteno" : rc == 1 ? "uz bezi" : rc == 2 ? "neni druhy cip RAM"
+               : "zvuk je vypnuty", nm[f]);
+        return;
+    }
+    vliv_stat_t s;
+    vliv_get(&s);
+    if (s.running) printf("VLIV: bezi %s, blok %d/%u, stav %u, zbyva %lu s\n", nm[s.factor % VL_FACTORS],
+                          s.k == 0xFFu ? -1 : (int)s.k + 1, (unsigned)s.nb, (unsigned)s.state, (unsigned long)s.left_s);
+    for (uint8_t f = 0u; f < VL_FACTORS; f++) {
+        vliv_res_t r;
+        vliv_result(f, &r);
+        printf("%u %-18s", (unsigned)f, nm[f]);
+        if (r.done == 0u) { printf(" -\n"); continue; }
+        if (r.done == 2u) { printf(" bez signalu\n"); continue; }
+        if (f <= VL_F_CLK45) printf(" [%s]", f == VL_F_JAS ? (r.dir ? "na 25" : "na 255") : (r.dir ? "vypnuti" : "zapnuti"));
+        for (int c = 0; c < 2; c++) {
+            if (r.n[c] == 0u) { printf("  %c: bez vysledku", 'A' + c); continue; }
+            const long mt = (long)((double)r.mean[c] * 1e13 + (r.mean[c] < 0.0f ? -0.5 : 0.5));
+            const unsigned long ct = (unsigned long)((double)r.ci[c] * 1e13 + 0.5);
+            const long am = (mt < 0) ? -mt : mt;
+            printf("  %c: %s%ld.%ld +- %lu.%lu ps (%u bloku)", 'A' + c, mt < 0 ? "-" : "+", am / 10, am % 10,
+                   ct / 10u, ct % 10u, (unsigned)r.n[c]);
+        }
+        printf("\n");
+    }
+}
+
 __attribute__((noinline)) static void uart_gen_cmd(const char *a)
 {
     while (*a == ' ') a++;
@@ -1792,12 +1941,13 @@ void UartTask_run(void *argument)
 			  			       (unsigned long)s.capacity, (unsigned long)s.total, (unsigned long)s.gaps, (unsigned long)SDRAM_MAP_SEG);
 			  			for (uint32_t i = 0; i < nd; i++) {
 			  				fpga_v3_rec_t r; uint8_t f;
-			  				if (!seg_log_get(i, &r, &f)) break;
+			  				if (i >= s.total || !seg_log_get_abs(s.total - 1u - i, &r, &f)) break;
 			  				char x0[24], t0[24], sx[24], st[24];
 			  				seg_u64(x0, sizeof x0, r.x0); seg_u64(t0, sizeof t0, r.t0);
 			  				seg_u64(sx, sizeof sx, r.sx); seg_u64(st, sizeof st, r.st);
-			  				printf("  -%lu idx %u %c fl %02X%s N %lu X0 %s T0 %s SX %s ST %s\n", (unsigned long)i,
-			  				       (unsigned)r.seg_idx, (r.ch & 1u) ? 'B' : 'A', (unsigned)r.flags, (f & SEG_LOG_F_GAP) ? " MEZERA" : "",
+			  				printf("  -%lu idx %u %c P%u fl %02X%s N %lu X0 %s T0 %s SX %s ST %s\n", (unsigned long)i,
+			  				       (unsigned)r.seg_idx, (r.ch & 1u) ? 'B' : 'A', (unsigned)FPGA_V3_REC_PLOG2(&r), (unsigned)r.flags,
+			  				       (f & SEG_LOG_F_GAP) ? " MEZERA" : "",
 			  				       (unsigned long)r.n, x0, t0, sx, st);
 			  				if ((i & 31u) == 31u) osDelay(5);
 			  			}
@@ -2582,6 +2732,12 @@ void UartTask_run(void *argument)
 						  osDelay(2);
 					  }
 				  }
+			  }
+			  else if (strcmp(RxBuffer, "stroj") == 0 || strncmp(RxBuffer, "stroj ", 6) == 0) {
+				  uart_stroj_cmd(&RxBuffer[5]);
+			  }
+			  else if (strcmp(RxBuffer, "vliv") == 0 || strncmp(RxBuffer, "vliv ", 5) == 0) {
+				  uart_vliv_cmd(&RxBuffer[4]);
 			  }
 			  else if (strcmp(RxBuffer, "mod") == 0 || strncmp(RxBuffer, "mod ", 4) == 0) {
 				  /* #461: `mod [a|b] [segmentu na bod]` -- rada kmitoctu z 25ms segmentu (spektrum a histogram: web). */
@@ -4885,12 +5041,20 @@ void UartTask_run(void *argument)
 			  else if (strncmp(RxBuffer, "tap", 3) == 0) {
 				  const char *p = RxBuffer + 3;
 				  while (*p == ' ') p++;
-				  if (*p >= '0' && *p <= '9') {
-				  	int idx = *p - '0';
-				  	g_tap_btn_req = (int8_t)idx;
-				  	printf("TAP: zadano tlacitko %d (provede UiTask)\n", idx);
+				  char *end = NULL;
+				  const long x = (*p >= '0' && *p <= '9') ? strtol(p, &end, 10) : -1;
+				  while (end && *end == ' ') end++;
+				  if (x >= 0 && end && *end >= '0' && *end <= '9') {          /* `tap x y`: souradnice obrazovky */
+				  	const long y = strtol(end, NULL, 10);
+				  	if (x < 800 && y < 480) {
+				  		g_tap_xy_req = ((int32_t)x << 16) | (int32_t)y;
+				  		printf("TAP: dotyk %ld %ld (provede UiTask)\n", x, y);
+				  	} else printf("TAP: souradnice mimo 0..799 x 0..479\n");
+				  } else if (x >= 0 && x <= 4) {
+				  	g_tap_btn_req = (int8_t)x;
+				  	printf("TAP: zadano tlacitko %ld (provede UiTask)\n", x);
 				  } else {
-				  	printf("TAP: pouziti `tap <0..4>` (0=PERIOD/FREQ 1=RUN/STOP 2=GATE 3=CHAN 4=MENU)\n");
+				  	printf("TAP: pouziti `tap <0..4>` (0=PERIOD/FREQ 1=RUN/STOP 2=GATE 3=CHAN 4=MENU) nebo `tap x y`\n");
 				  }
 			  }
 			  /* fbdiff — porovna vsechny tri framebuffery mezi sebou (F-0140).

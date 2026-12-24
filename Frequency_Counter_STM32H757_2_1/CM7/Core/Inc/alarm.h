@@ -25,6 +25,10 @@ void alarm_test(void);
  *  nastavi flag, prehraje ho alarm_tick (defaultTask) — smi volat UiTask.
  *  Mute plati; bezici alarm pattern ma prednost (click se zahodi). */
 void alarm_click(void);
+/** Pipnuti viklotestu: 1 = kratke (skok/kmit), 2 = dvoji (hrany), 3 = dlouhe (vypadek). Jen z defaultTask. */
+void alarm_wiggle(unsigned char kind);
+/** Souvisly ton jako vliv pro vysetrovatele (jen defaultTask). */
+void alarm_hum(unsigned char on);
 
 /** Pozadavek na dvouton pri vlozeni/vyjmuti SD karty (true = vlozeni, false =
  *  vyjmuti). Thread-safe: jen nastavi flag, prehraje ho alarm_tick

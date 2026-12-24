@@ -24,6 +24,7 @@
 #include "errlog.h"           /* trvaly zaznamnik chyb ve W25Q */
 #include "watchdog.h"     /* watchdog_kick_ui — heartbeat */
 #include "alarm.h"        /* alarm_click — zvukova odezva doteku */
+#include "sdram_log.h"    /* vliv_running: po dobu pokusu se displej nestmiva */
 #include "beeper.h"       /* beeper_boot_melody — startovni jingle */
 
 /* (LTDC adresu ridi prim_stm32_present() v app/hal -> hltdc tu uz netreba.) */
@@ -454,6 +455,14 @@ void StartUiTask(void *argument)
       }
     }
 
+    if (g_tap_xy_req >= 0) {                 /* UART `tap x y`: libovolne tlacitko okna */
+      const int32_t xy = g_tap_xy_req;
+      g_tap_xy_req = -1;
+      s_last_activity = HAL_GetTick();
+      s_dimmed = 0;
+      (void)app_gpsdo_handle_touch((int16_t)(xy >> 16), (int16_t)(xy & 0xFFFF));
+    }
+
     /* Export vsech oken (UART `screenshot all`): vykresli POZADOVANE okno a
      * potvrd hotovo — UartTask az PAK snimek ulozi (kreslit smi jen UiTask,
      * viz `g_tap_btn_req` vyse, stejny vzor). Render funkce se flipnou SAMY
@@ -494,6 +503,10 @@ void StartUiTask(void *argument)
       s_last_activity = HAL_GetTick();  /* pocitej necinnost od bootu */
     }
     uint32_t autodim_ms = (uint32_t)g_autodim_sec * 1000u;   /* prodleva z Nastaveni */
+    if (vliv_running()) {             /* pokus: zadne stmivani, jinak by se vliv jasu michal s ostatnimi */
+      s_last_activity = HAL_GetTick();
+      if (s_dimmed) { s_dimmed = 0; app_gpsdo_exit_screensaver(); }
+    }
     if (!g_autodim_en) {
       if (s_dimmed) { s_dimmed = 0; app_gpsdo_exit_screensaver(); }   /* vypnuto za behu */
     } else if (!s_dimmed && (HAL_GetTick() - s_last_activity) > autodim_ms) {
@@ -511,6 +524,7 @@ void StartUiTask(void *argument)
      *   3) `s_bl_settle` -> touch poll ~150 ms po zapisu NEcte FT5x06 (aby ATTINY
      *      po zapisu jasu neschytal hned START od jineho mastera na tomtez busu). */
     uint8_t  bl_target = s_dimmed ? AUTODIM_LEVEL : g_brightness;
+    if (g_bl_override >= 0) bl_target = (uint8_t)g_bl_override;   /* vysetrovatel vlivu */
     s_bl_dimmed = s_dimmed;                    /* zrcadlo pro `status` */
     static uint32_t s_bl_try = 0;
     /* ⚠️ Behem `i2cspeed` se jas nezapisuje (zapis do ATTINY je nejcitlivejsi

@@ -24,6 +24,7 @@
 #include "FreeRTOS.h"        /* taskENTER_CRITICAL v alarm_push_set_url */
 #include "task.h"
 #include "gpsdo.h"         /* guard_level (#464) */
+#include "sdram_log.h"     /* vliv_quiet: pokus vysetrovatele nesmi rusit pipani alarmu */
 
 /* Sdilene stavy (definice ve freertos.c). */
 extern volatile unsigned char g_freq_stale;    /* 1 = FPGA signal lost / mrtvy link */
@@ -108,6 +109,7 @@ static unsigned short s_sd_f2;             /* kmitocet druhe faze */
 
 static void pattern_start(unsigned char pulses, unsigned short on_ms, unsigned short off_ms)
 {
+    if (vliv_quiet()) return;   /* pokus vysetrovatele: pipnuti je jeden ze zkoumanych vlivu */
     s_sd_phase = 0;   /* prerusi pripadny bezici SD dvouton (viz vyse) */
     s_pulses_left = pulses;
     s_on_ms = on_ms;
@@ -205,7 +207,15 @@ static unsigned char s_meas_ever = 0;        /* uz nekdy byl PASS (jinak: zapnut
  * (audit F-0103). */
 static volatile unsigned char s_click_req;
 static volatile unsigned char s_test_req;
+static volatile unsigned char s_wig_req;   /* viklotest: 1 kratke, 2 dvoji, 3 dlouhe (vypadek) */
 void alarm_click(void) { s_click_req = 1; }
+void alarm_wiggle(unsigned char kind) { if (kind > s_wig_req) s_wig_req = kind; }   /* dulezitejsi prebije */
+static unsigned char s_hum;                 /* vysetrovatel vlivu: souvisly ton (vlastnik = defaultTask) */
+void alarm_hum(unsigned char on)
+{
+    s_hum = on;
+    if (!on) beeper_set(false);
+}
 
 /* ── Prahovy monitor (VBAT / OCXO pasmo / σy@1s) ─────────────────────────────
  * Sticky vyhodnoceni s hysterezi: jakmile je stav "mimo", vrati se do OK az kdyz
@@ -338,6 +348,7 @@ void alarm_tick(void)
     if (!g_sound_muted) {
         pattern_service();
         sd_tone_service();
+        if (s_hum && s_phase == 0 && s_sd_phase == 0 && !beeper_is_on()) beeper_set(true);
     }
 
     /* Touch click (~12 ms tick @800 Hz): jen kdyz nehraje alarm pattern. */
@@ -352,11 +363,21 @@ void alarm_tick(void)
         s_test_req = 0;
         if (!g_sound_muted) pattern_start(2, 100, 100);
     }
+    /* Viklotest (okno s_view=63): kazda udalost signalu ihned, novy dej prebije dobihajici. */
+    if (s_wig_req) {
+        const unsigned char k = s_wig_req;
+        s_wig_req = 0;
+        if (!g_sound_muted) {
+            if (k == 3u) pattern_start(1, 300, 0);
+            else if (k == 2u) pattern_start(2, 40, 50);
+            else pattern_start(1, 35, 0);
+        }
+    }
     /* SD karta: vlozeni/vyjmuti (pozadavek ze sd_export_tick, tentyz task). */
     if (s_sd_req) {
         unsigned char req = s_sd_req;
         s_sd_req = 0;
-        if (!g_sound_muted) {
+        if (!g_sound_muted && !vliv_quiet()) {
             pattern_stop();     /* SD udalost ma prednost pred bezicim alarmem */
             unsigned short f1 = (req == 1u) ? SD_TONE_LO_HZ : SD_TONE_HI_HZ;
             s_sd_f2            = (req == 1u) ? SD_TONE_HI_HZ : SD_TONE_LO_HZ;

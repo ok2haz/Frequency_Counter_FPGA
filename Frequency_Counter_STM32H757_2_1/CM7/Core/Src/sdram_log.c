@@ -9,9 +9,17 @@
 #include <stdio.h>
 #include <math.h>
 #include "cmsis_os.h"      /* osDelay v `sdram_log_allan_report` (UartTask) */
+#include "FreeRTOS.h"
+#include "task.h"          /* taskENTER_CRITICAL: kopie udalosti a bodu stroje casu */
 #include "fmc.h"           /* g_sdram2_state: je osazen druhy cip U3? */
 #include "sdram_map.h"     /* rozdeleni SDRAM podle osazeni U3 */
 #include "fpga_v3.h"       /* fpga_v3_rec_t, pack/unpack pro kruh segmentu */
+#include "sram1.h"         /* SRAM1_BSS: stav stroje casu */
+#include "si5356.h"        /* g_si_gen_epoch: zasah do generatoru */
+#include "freertos_shared.h"   /* g_ui_cfg: zasah do nastaveni */
+#include "fpga_freq.h"     /* fpga_freq_tdccal_info: rekalibrace TDC v case udalosti */
+#include "alarm.h"         /* alarm_wiggle: viklotest; alarm_hum: vysetrovatel */
+#include "vliv.h"          /* vypocty vysetrovatele vlivu */
 
 /* Hranice regionu z linkeru (sekce `.measlog` v STM32H757BITX_FLASH.ld). Adresa
  * se ZAMERNE nepise natvrdo — kdyz se region v linkeru posune nebo zmensi, kod
@@ -824,6 +832,302 @@ void seg_log_stat(seg_log_stat_t *s)
     const uint32_t h = s_seg_head;
     s->ready = s_seg_ready; s->capacity = SEG_CAP; s->total = h;
     s->count = (h < SEG_CAP) ? h : SEG_CAP; s->gaps = s_seg_gaps;
+}
+
+/* Cte primo podle poradi: `seg_log_get(back)` by si `head` precetl znovu a pri soubehu s producentem vratil jiny zaznam. */
+int seg_log_get_abs(uint32_t seq, fpga_v3_rec_t *out, uint8_t *stm)
+{
+    if (!s_seg_ready || out == NULL || u3_unreadable()) return 0;
+    const uint32_t back = s_seg_head - 1u - seq;
+    if (back >= SEG_CAP - 1u) return 0;                           /* jeste nezapsan (zapor) nebo uz prepsan */
+    seg_log_rec_t c = s_seg[seq & (SEG_CAP - 1u)];
+    __DMB();
+    if ((uint32_t)(s_seg_head - seq) >= SEG_CAP || u3_unreadable()) return 0;
+    fpga_v3_rec_unpack(out, c.raw);
+    if (stm) *stm = c.stm;
+    return 1;
+}
+
+/* ── Stroj casu (STATUS #473): detektor udalosti (`tmach.h`) nad kruhem segmentu; spotrebitel = defaultTask ── */
+static SRAM1_BSS tm_state_t s_tm;          /* ~57 kB; SRAM1 je jen pro CM7 a bez DMA */
+static uint8_t           s_tm_ready;
+static volatile uint8_t  s_tm_reset_req;
+static uint32_t          s_tm_next;        /* absolutni poradi dalsiho nezpracovaneho zaznamu */
+static uint32_t          s_tm_gen, s_tm_act_ms;
+static uint8_t           s_tm_cfg, s_tm_act;
+static volatile uint32_t s_wig_ms;         /* HAL_GetTick posledniho obnoveni okna VIKLOTEST (0 = nikdy) */
+static uint32_t          s_tm_since;       /* HAL_GetTick zacatku sledovani (start / nulovani) */
+#define TM_START_MS      30000u            /* prechodove deje po zapnuti (kalibrace, generator) se nesleduji */
+
+/* K nove udalosti dohleda, co se v te dobe delo: zasah obsluhy, smycka GPSDO, 1PPS. */
+static void tmach_annotate(uint32_t idx)
+{
+    tm_event_t *e = &s_tm.ev[idx % TM_EVENTS];
+    uint8_t note = 0u;
+    if (s_tm_act) {
+        const int32_t d = (int32_t)(e->t_ms - s_tm_act_ms);
+        if (d > -1500 && d < 4000) note |= TM_NOTE_ACTION;
+    }
+    const uint32_t t_s = e->t_ms / 1000u;
+    uint32_t lo = 0xFFFFFFFFu, hi = 0u;
+    int st0 = -1;
+    for (uint32_t i = 0; i < 60u; i++) {                           /* od nejnovejsiho; udalost je nejvys par sekund stara */
+        shist_rec_t h;
+        if (!shist_get(i, &h)) break;
+        if (h.t_s + 5u < t_s) break;
+        if (h.t_s > t_s + 2u) continue;
+        const uint32_t code = h.code_q8 & 0xFFFFFFu;
+        const int st = (int)(h.code_q8 >> 24);
+        if (code < lo) lo = code;
+        if (code > hi) hi = code;
+        if (st0 < 0) st0 = st; else if (st != st0) note |= TM_NOTE_LOOP;
+        if (h.e_ps > 100000 || h.e_ps < -100000) note |= TM_NOTE_PPS;
+    }
+    if (st0 >= 0 && hi - lo >= 8u * 256u) note |= TM_NOTE_LOOP;    /* skok kodu >= 8 LSB (~3e-10) */
+    fpga_tdccal_info_t ci;
+    fpga_freq_tdccal_info(&ci);
+    if (ci.last_tick != 0u && (uint32_t)(e->t_ms - ci.last_tick + 3000u) < 6000u) note |= TM_NOTE_CAL;
+    e->note |= note;
+}
+
+void tmach_service(void)
+{
+    if (!s_seg_ready) return;
+    if (!s_tm_ready && !s_tm_reset_req && HAL_GetTick() < TM_START_MS) return;
+    if (!s_tm_ready || s_tm_reset_req) {
+        s_tm_reset_req = 0u;
+        tm_init(&s_tm);
+        s_tm_next = s_seg_head;
+        s_tm_gen = g_si_gen_epoch; s_tm_cfg = g_ui_cfg; s_tm_act = 0u;
+        s_tm_since = HAL_GetTick();
+        s_tm_ready = 1u;
+        return;
+    }
+    const uint32_t now = HAL_GetTick();
+    if (g_si_gen_epoch != s_tm_gen || g_ui_cfg != s_tm_cfg) {      /* zasah: generator, hradlo, kanal, RUN/STOP */
+        s_tm_gen = g_si_gen_epoch; s_tm_cfg = g_ui_cfg;
+        s_tm_act_ms = now; s_tm_act = 1u;
+    }
+    const int wig = s_wig_ms != 0u && (uint32_t)(HAL_GetTick() - s_wig_ms) < 1500u;   /* okno VIKLOTEST otevrene */
+    const uint32_t lost0 = s_tm.n_lost[0] + s_tm.n_lost[1];
+    const uint32_t ev0 = s_tm.ev_total;
+    const uint32_t head = s_seg_head;
+    uint32_t pend = head - s_tm_next;
+    if (pend > SEG_CAP / 2u) { s_tm_next = head; return; }         /* dlouho nezpracovano: navazat od konce */
+    if (pend > 200u) pend = 200u;
+    const double unit = fpga_v3_unit_ps(100u) * 1e-12;
+    while (pend--) {
+        fpga_v3_rec_t r;
+        uint8_t f = 0u;
+        if (!seg_log_get_abs(s_tm_next, &r, &f)) break;            /* U3 pozastavena: pristi tik */
+        const uint32_t age = (head - 1u - s_tm_next) * 25u / 2u;   /* oba kanaly po 25 ms */
+        const uint32_t before = s_tm.ev_total;
+        tm_push(&s_tm, &r, (f & SEG_LOG_F_GAP) != 0u, now - age, s_tm_next, unit);
+        for (uint32_t i = before; i < s_tm.ev_total; i++) tmach_annotate(i);
+        s_tm_next++;
+    }
+    if (!wig) return;
+    if (s_tm.n_lost[0] + s_tm.n_lost[1] != lost0) alarm_wiggle(3u);
+    for (uint32_t i = ev0; i < s_tm.ev_total; i++) {
+        const uint8_t k = s_tm.ev[i % TM_EVENTS].kind;
+        if (k == TM_EV_CYCLE) alarm_wiggle(2u);
+        else if (k != TM_EV_DROP) alarm_wiggle(1u);
+    }
+}
+
+void tmach_wiggle_keepalive(void) { s_wig_ms = HAL_GetTick() | 1u; }
+
+void tmach_counts(uint32_t cnt[2][6], uint32_t lost[2], uint8_t state[2])
+{
+    memset(cnt, 0, sizeof(uint32_t) * 12u);
+    lost[0] = lost[1] = 0u; state[0] = state[1] = 2u;
+    if (!s_tm_ready) return;
+    taskENTER_CRITICAL();
+    memcpy(cnt, s_tm.cnt, sizeof s_tm.cnt);
+    for (int c = 0; c < 2; c++) { lost[c] = s_tm.n_lost[c]; state[c] = tm_channel_state(&s_tm, (uint8_t)c); }
+    taskEXIT_CRITICAL();
+}
+
+void     tmach_reset(void) { s_tm_reset_req = 1u; }
+uint32_t tmach_event_total(void) { return s_tm_ready ? s_tm.ev_total : 0u; }
+uint32_t tmach_since_s(void) { return s_tm_ready ? (HAL_GetTick() - s_tm_since) / 1000u : 0u; }
+
+int tmach_event(uint32_t back, tm_event_t *out)
+{
+    if (!s_tm_ready || out == NULL) return 0;
+    taskENTER_CRITICAL();
+    const int ok = tm_event_get(&s_tm, back, out);
+    taskEXIT_CRITICAL();
+    return ok;
+}
+
+int tmach_bin(uint32_t back, tm_bin_t *out)
+{
+    if (!s_tm_ready || out == NULL) return 0;
+    taskENTER_CRITICAL();
+    const int ok = tm_bin_get(&s_tm, back, out);
+    taskEXIT_CRITICAL();
+    return ok;
+}
+
+/* ── Vysetrovatel vlivu (STATUS #475): pokus po blocich, faze z tezist segmentu (`vliv.h`) ── */
+#define VL_BLOCK_MS   2500u
+#define VL_SETTLE_MS  1500u     /* po zapnuti mereni obou kanalu */
+#define VL_F0_MS      1500u     /* urceni f0 v beznem stavu */
+
+static const char *const s_vl_name[VL_FACTORS][2] = {
+    {"jas displeje na 255", "jas displeje na 25"}, {"zapnutí CLK6/7", "vypnutí CLK6/7"},
+    {"zapnutí CLK4/5", "vypnutí CLK4/5"}, {"pípání", "pípání"}, {"měření 2. kanálu", "měření 2. kanálu"}};
+enum { VL_P_SETTLE = 0, VL_P_F0, VL_P_BLOCK };
+static struct {
+    volatile uint8_t run, stop_req;
+    uint8_t  factor, nb, k, state, orig_on, phase, dir;
+    uint32_t t0, next, t_end;
+    vl_ph_t  ph[2];
+} s_vl;
+static SRAM1_BSS double s_vl_v[2][VL_MAX_BLOCKS];
+static vliv_res_t s_vl_res[VL_FACTORS];
+
+const char *vliv_name(uint8_t f, uint8_t dir) { return (f < VL_FACTORS) ? s_vl_name[f][dir & 1u] : "?"; }
+uint8_t vliv_dir_now(uint8_t f)
+{
+    if (f == VL_F_JAS) return (uint8_t)(g_brightness > 64u);
+    if (f == VL_F_CLK67 || f == VL_F_CLK45) return (uint8_t)(g_si_gen[(f == VL_F_CLK67) ? 2 : 1].on != 0u);
+    return 0u;
+}
+int  vliv_running(void) { return s_vl.run; }
+int  vliv_quiet(void) { return s_vl.run || (s_vl.t_end != 0u && HAL_GetTick() - s_vl.t_end < 3000u); }
+void vliv_stop(void) { if (s_vl.run) s_vl.stop_req = 1u; }
+
+int vliv_dual_override(void)
+{
+    if (!s_vl.run) return -1;
+    return (s_vl.factor == VL_F_DUAL) ? (int)s_vl.state : 1;
+}
+
+static void vl_apply(uint8_t alt)
+{
+    s_vl.state = alt;
+    switch (s_vl.factor) {
+    case VL_F_JAS:
+        g_bl_override = alt ? (int16_t)(s_vl.dir ? 25 : 255) : (int16_t)-1;
+        break;
+    case VL_F_CLK67:
+    case VL_F_CLK45: {
+        const unsigned ch = (s_vl.factor == VL_F_CLK67) ? 2u : 1u;
+        si5356_gen_request_frac(ch, g_si_gen[ch].freq_hz, g_si_gen[ch].mhz, alt ? !s_vl.orig_on : s_vl.orig_on != 0u);
+        break;
+    }
+    case VL_F_PIPAK: alarm_hum(alt); break;
+    case VL_F_DUAL:  fpga_freq_dual_req(alt); break;
+    default: break;
+    }
+}
+
+int vliv_start(uint8_t factor, uint8_t nb)
+{
+    if (s_vl.run) return 1;
+    if (!s_seg_ready) return 2;
+    if (factor >= VL_FACTORS) return 1;
+    if (factor == VL_F_PIPAK && g_sound_muted) return 3;
+    if (nb != 16u && nb != 64u) nb = 32u;
+    s_vl.factor = factor; s_vl.nb = nb; s_vl.k = 0u; s_vl.state = 0u; s_vl.stop_req = 0u;
+    s_vl.orig_on = g_si_gen[(factor == VL_F_CLK67) ? 2 : 1].on;
+    s_vl.dir = vliv_dir_now(factor);
+    memset(s_vl.ph, 0, sizeof s_vl.ph);
+    for (int c = 0; c < 2; c++) for (uint32_t i = 0; i < VL_MAX_BLOCKS; i++) s_vl_v[c][i] = NAN;
+    s_vl.phase = VL_P_SETTLE;
+    s_vl.next = s_seg_head;
+    s_vl.t0 = HAL_GetTick();
+    __DMB();
+    s_vl.run = 1u;
+    fpga_freq_dual_req((uint8_t)(factor == VL_F_DUAL ? 0u : 1u));
+    return 0;
+}
+
+void vliv_get(vliv_stat_t *s)
+{
+    s->running = s_vl.run; s->factor = s_vl.factor; s->state = s_vl.state; s->nb = s_vl.nb;
+    s->k = (s_vl.phase == VL_P_BLOCK) ? s_vl.k : 0xFFu;
+    const uint32_t all = (uint32_t)s_vl.nb * VL_BLOCK_MS + VL_SETTLE_MS + VL_F0_MS;
+    uint32_t done = HAL_GetTick() - s_vl.t0;
+    if (s_vl.phase == VL_P_F0) done += VL_SETTLE_MS;
+    else if (s_vl.phase == VL_P_BLOCK) done += VL_SETTLE_MS + VL_F0_MS + (uint32_t)s_vl.k * VL_BLOCK_MS;
+    s->left_s = (s_vl.run && done < all) ? (all - done + 999u) / 1000u : 0u;
+}
+
+void vliv_result(uint8_t factor, vliv_res_t *r)
+{
+    if (factor < VL_FACTORS) *r = s_vl_res[factor];
+    else memset(r, 0, sizeof *r);
+}
+
+int vliv_block(uint8_t k, uint8_t *state, double *a_s, double *b_s)
+{
+    if (k >= s_vl.nb) return 0;
+    *state = vl_state(k);
+    *a_s = s_vl_v[0][k];
+    *b_s = s_vl_v[1][k];
+    return 1;
+}
+
+/* kind: 0 = zruseno, 1 = hotovo, 2 = zadny kanal nema signal */
+static void vl_finish(int kind)
+{
+    if (s_vl.state) vl_apply(0u);
+    s_vl.run = 0u;
+    s_vl.t_end = HAL_GetTick() | 1u;
+    if (kind == 0) return;
+    vliv_res_t r;
+    memset(&r, 0, sizeof r);
+    r.done = (uint8_t)kind;
+    r.dir = s_vl.dir;
+    r.t_ms = HAL_GetTick();
+    for (int c = 0; c < 2 && kind == 1; c++) {
+        double m, ci;
+        r.n[c] = (uint8_t)vl_result(s_vl_v[c], s_vl.nb, &m, &ci);
+        r.mean[c] = (float)m; r.ci[c] = (float)ci;
+    }
+    s_vl_res[s_vl.factor] = r;
+}
+
+void vliv_service(void)
+{
+    if (!s_vl.run) return;
+    if (s_vl.stop_req) { vl_finish(0); return; }
+    const uint32_t el = HAL_GetTick() - s_vl.t0;
+    /* po prepnuti se prvni cast bloku zahodi: odezva vlivu, zpozdeni zaznamu, generator a parovani dele */
+    const uint32_t skip = (s_vl.factor == VL_F_JAS || s_vl.factor == VL_F_PIPAK) ? 600u : 1000u;
+    const double unit = fpga_v3_unit_ps(100u) * 1e-12;
+    if (s_seg_head - s_vl.next > SEG_CAP / 2u) s_vl.next = s_seg_head;
+    for (uint32_t i = 0u; i < 200u && s_vl.next != s_seg_head; i++, s_vl.next++) {
+        fpga_v3_rec_t r;
+        uint8_t f = 0u;
+        if (!seg_log_get_abs(s_vl.next, &r, &f)) break;
+        if (s_vl.phase == VL_P_SETTLE) continue;
+        vl_ph_t *p = &s_vl.ph[r.ch & 1u];
+        double x;
+        if (vl_phase(p, &r, unit, &x) && s_vl.phase == VL_P_BLOCK && el >= skip) vl_block_add(p, x);
+    }
+    if (s_vl.phase == VL_P_SETTLE) {
+        if (el < VL_SETTLE_MS) return;
+        memset(s_vl.ph, 0, sizeof s_vl.ph);
+        s_vl.phase = VL_P_F0;
+    } else if (s_vl.phase == VL_P_F0) {
+        if (el < VL_F0_MS) return;
+        const int a = vl_fix_f0(&s_vl.ph[0]), b = vl_fix_f0(&s_vl.ph[1]);
+        if (!a && !b) { vl_finish(2); return; }
+        s_vl.phase = VL_P_BLOCK;
+        for (int c = 0; c < 2; c++) vl_block_start(&s_vl.ph[c]);
+    } else {
+        if (el < VL_BLOCK_MS) return;
+        for (int c = 0; c < 2; c++) s_vl_v[c][s_vl.k] = vl_block_end(&s_vl.ph[c]);
+        if ((uint32_t)s_vl.k + 1u >= s_vl.nb) { vl_finish(1); return; }
+        s_vl.k++;
+        for (int c = 0; c < 2; c++) vl_block_start(&s_vl.ph[c]);
+    }
+    if (s_vl.phase == VL_P_BLOCK && vl_state(s_vl.k) != s_vl.state) vl_apply(vl_state(s_vl.k));
+    s_vl.t0 = HAL_GetTick();
 }
 
 /* ── Historie GPSDO po 1 s (kazdy prijaty interval 1PPS), 16 B, v U2 `.measlog` ── */

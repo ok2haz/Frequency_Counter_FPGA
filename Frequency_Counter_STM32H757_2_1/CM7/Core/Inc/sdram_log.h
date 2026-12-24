@@ -178,6 +178,46 @@ typedef struct { uint8_t ready; uint32_t capacity, count, total, gaps; } seg_log
 void seg_log_put(const fpga_v3_rec_t *r, int gap);
 int  seg_log_get(uint32_t i, fpga_v3_rec_t *out, uint8_t *stm);   /* i = 0 nejnovejsi; 0 = neni / prepsano */
 void seg_log_stat(seg_log_stat_t *s);
+/** Zaznam podle absolutniho poradi (0 = prvni od startu; `total` ze stat je o jednu vic nez nejnovejsi). 0 = neni. */
+int  seg_log_get_abs(uint32_t seq, fpga_v3_rec_t *out, uint8_t *stm);
+
+/* ── Stroj casu (STATUS #473, `tmach.h`): udalosti a prehled nad kruhem segmentu. Zapisuje VYHRADNE `tmach_service`
+ * (defaultTask); cteni kopiruje pod kritickou sekci. */
+#include "tmach.h"
+void     tmach_service(void);                  /* defaultTask ~100 Hz */
+void     tmach_reset(void);                    /* zadost: vynuluje udalosti i prehled v pristim tiku */
+uint32_t tmach_event_total(void);
+uint32_t tmach_since_s(void);                  /* jak dlouho se sleduje [s]; 0 = jeste ne */
+void     tmach_wiggle_keepalive(void);         /* okno VIKLOTEST je otevrene (platnost 1,5 s) -> pipat */
+void     tmach_counts(uint32_t cnt[2][6], uint32_t lost[2], uint8_t state[2]);   /* od startu; stav viz tm_channel_state */
+
+/* ── Vysetrovatel vlivu (STATUS #475, `vliv.h`): stridave prepina jeden vliv (poradi bloku Thue-Morse) a meri
+ * posun faze A a B. Bezi v `vliv_service` (defaultTask); po dobu pokusu meri oba kanaly, neuklada se nastaveni,
+ * nestmiva se displej a neprehravaji se zvukove alarmy. */
+enum { VL_F_JAS = 0, VL_F_CLK67, VL_F_CLK45, VL_F_PIPAK, VL_F_DUAL, VL_FACTORS };
+typedef struct {
+    uint8_t  dir;                 /* co se menilo (viz `vliv_dir_now`) */
+    uint8_t  done, n[2];          /* 1 = vysledek, 2 = zadny kanal nema signal; platne bloky po kanalu (0 = bez) */
+    float    mean[2], ci[2];      /* efekt [s] a polovina 95% intervalu [s] */
+    uint32_t t_ms;                /* HAL_GetTick dokonceni */
+} vliv_res_t;
+typedef struct {
+    uint8_t  running, factor, state, nb, k;    /* k = rozpracovany blok; 0xFF = priprava (ustaleni, f0) */
+    uint32_t left_s;                             /* zbyva [s] */
+} vliv_stat_t;
+const char *vliv_name(uint8_t f, uint8_t dir);        /* popis zmeny, na kterou se vztahuje znamenko */
+uint8_t vliv_dir_now(uint8_t f);                        /* jas: 1 = ztlumit; CLK: 1 = vypnout; jinak 0 */
+int  vliv_start(uint8_t factor, uint8_t nb);          /* nb = 16/32/64 bloku; 0 ok, 1 bezi, 2 neni U3, 3 zvuk vyp */
+void vliv_stop(void);
+int  vliv_running(void);
+int  vliv_quiet(void);                                  /* bezi nebo prave skoncil: zvukove alarmy mlci */
+int  vliv_dual_override(void);                          /* -1 = neridi, 0/1 = merit jeden / oba kanaly */
+void vliv_get(vliv_stat_t *s);
+void vliv_result(uint8_t factor, vliv_res_t *r);
+void vliv_service(void);                                /* defaultTask ~100 Hz */
+int  vliv_block(uint8_t k, uint8_t *state, double *a_s, double *b_s);   /* hodnoty bloku posledniho pokusu; 0 = konec */
+int      tmach_event(uint32_t back, tm_event_t *out);     /* 0 = nejnovejsi */
+int      tmach_bin(uint32_t back, tm_bin_t *out);         /* 1 = posledni uzavreny bod (TM_BIN_MS) */
 
 /** Zapisy do U3 se behem DMA2D odkladaji (podteceni LTDC, STATUS #429). `service` dopise
  *  frontu, kdyz DMA2D nebezi; vola ho VYHRADNE FpgaTask (producent). `stat` = pocitadla. */
