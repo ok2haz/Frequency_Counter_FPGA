@@ -40,8 +40,9 @@ TBS = {7: ('tb_hold_inv', 'tb_hold_inv.sv'), 9: ('tb_seg_dsp', 'tb_seg_dsp.sv'),
 # (jmeno, soubor v src/, puvodni text, mutace, rezim testbenche)
 M = [
     # (konstantni posun indexu, napr. push = tq1, je EKVIVALENTNI mutant: vyrusi se ve vsech rozdilech -- netestuje se)
-    ('FIFO hloubky 1', 'v3_core.v', "                    else if (fn == 2'd1) begin fs <= xcnt; fn <= 2'd2; end",
-     "                    else if (fn == 2'd1) begin fh <= xcnt; end", 0),
+    # 2026-12-23: data (fh/fs) a plneni (fn) jsou od 2026-11-29 ve dvou vetvich -> mutace ma dve nahrady
+    ('FIFO hloubky 1', 'v3_core.v', [("                else if (fn == 2'd1) fs <= xcnt;", "                else if (fn == 2'd1) fh <= xcnt;"),
+                                     ("                    else if (fn == 2'd1) fn <= 2'd2;", "                    else if (fn == 2'd1) fn <= 2'd1;")], None, 0),
     # 2026-10-25 (soucty v ALU54D primo z tm - t0): drive vypujcka mezi polovinami rozdilu, ted preteceni 40b casu mezi t0 a tm
     # (bit 40 operandu A) -- nastava jednou za 2^40 jednotek = 0,67 s, chyti ho tb_seg_dsp (rezim 9, cas pres preteceni)
     ('rozdil t: bez vypujcky', 'v3_core.v', "        wire        wt = t0[39] & ~tm[39];", "        wire        wt = 1'b0;", 9),
@@ -81,14 +82,14 @@ M = [
     # FW 0x0504: soucty v DSP -- bez vynulovani na zacatku segmentu, pricitani o takt driv (horni cast rozdilu jeste stara)
     # 2026-10-25 (soucty v ALU54D primo z xm/tm): bez RESET = clear; pricitani o takt driv (v taktu take nesou xm / tm jeste
     # predchozi znacku)
-    ('DSP: soucty bez clear', 'v3_core.v', [("            .CLK(clk), .CE(v1 | clear), .RESET(clear), .DOUT(sx_q), .CASO());",
+    ('DSP: soucty bez clear', 'v3_core.v', [("            .CLK(clk), .CE(v1 | clr_d), .RESET(clr_d), .DOUT(sx_q), .CASO());",
                                             "            .CLK(clk), .CE(v1), .RESET(1'b0), .DOUT(sx_q), .CASO());"),
-                                           ("            .CLK(clk), .CE(v1 | clear), .RESET(clear), .DOUT(st_q), .CASO());",
+                                           ("            .CLK(clk), .CE(v1 | clr_d), .RESET(clr_d), .DOUT(st_q), .CASO());",
                                             "            .CLK(clk), .CE(v1), .RESET(1'b0), .DOUT(st_q), .CASO());")], None, 0),
-    ('DSP: pricita o takt driv', 'v3_core.v', [("            .CLK(clk), .CE(v1 | clear), .RESET(clear), .DOUT(sx_q), .CASO());",
-                                               "            .CLK(clk), .CE(take | clear), .RESET(clear), .DOUT(sx_q), .CASO());"),
-                                              ("            .CLK(clk), .CE(v1 | clear), .RESET(clear), .DOUT(st_q), .CASO());",
-                                               "            .CLK(clk), .CE(take | clear), .RESET(clear), .DOUT(st_q), .CASO());")], None, 0),
+    ('DSP: pricita o takt driv', 'v3_core.v', [("            .CLK(clk), .CE(v1 | clr_d), .RESET(clr_d), .DOUT(sx_q), .CASO());",
+                                               "            .CLK(clk), .CE(take | clr_d), .RESET(clr_d), .DOUT(sx_q), .CASO());"),
+                                              ("            .CLK(clk), .CE(v1 | clr_d), .RESET(clr_d), .DOUT(st_q), .CASO());",
+                                               "            .CLK(clk), .CE(take | clr_d), .RESET(clr_d), .DOUT(st_q), .CASO());")], None, 0),
     # FW 0x0505: PSRAM -- cteni bez RWDS (kazdy takt), bez kalibrace latence zapisu, okno bez posunu adresy
     ('PSRAM: cteni bez RWDS', 'v3_core.v', "                    end else if (rs[1] ^ rs[0]) begin         // RWDS",
      "                    end else if (1'b1) begin         // RWDS", 5),
@@ -140,7 +141,7 @@ M = [
     ('znacka: ts_hq bez nacteni v tv_y', 'v3_core.v', "            if (tv_y | (tv_z & ~lut_q3[15])) ts_hq <= tr1;", "            if (tv_z & ~lut_q3[15]) ts_hq <= tr1;", 0),
     # 2026-10-25 (N v DSP): pricita jen znacky za prvni (v1 misto tk1), bez nulovani v clear
     ('N v DSP: bez prvni znacky', 'v3_core.v', "            else if (tk1) n_d <= n_d + 24'd1;", "            else if (v1) n_d <= n_d + 24'd1;", 0),
-    ('N v DSP: bez clear', 'v3_core.v', "            if (clear)    n_d <= 24'd0;\n            else if (tk1)", "            if (tk1)", 9),
+    ('N v DSP: bez clear', 'v3_core.v', "            if (clr_d)    n_d <= 24'd0;\n            else if (tk1)", "            if (tk1)", 9),
     # 2026-10-25 (casovani o_ovl): priznak CS bez zpozdeneho cs_act (cs z taktu po take), priznak bubliny pri kazde znacce
     ('o_ovl: cs o takt pozdeji', 'v3_core.v', "        if (tk1 & cs_f)  o_ovl <= 4'd1;", "        if (tk1 & cs_act) o_ovl <= 4'd1;", 9),
     ('o_bub: bez bub', 'v3_core.v', "        if (tk1 & bub_f) o_bub <= 8'd1;", "        if (tk1) o_bub <= 8'd1;", 9),
