@@ -138,13 +138,8 @@ extern TIM_HandleTypeDef htim6;
 void NMI_Handler(void)
 {
   /* USER CODE BEGIN NonMaskableInt_IRQn 0 */
-  /* 🔴 POJISTKA, ne zivy kod. Tyhle ctyri vektory jsou dnes NEDOSAZITELNE:
-   * `SCB->SHCSR` se nikde nezapisuje (Mem/Bus/Usage tedy eskaluji do
-   * HardFaultu) a CSS neni zapnuty (NMI z vypadku HSE nemuze prijit).
-   * Overeno v obrazu: kazdy z nich mel presne 2 B = jedina instrukce `b .`,
-   * tedy TICHE zamrznuti. Kdyby je nekdo v budoucnu povolil, byla by to
-   * regrese, kterou by nic neohlasilo (SKILL §3 — tiche selhani).
-   * Proto: zapsat do crash black-boxu a resetnout, stejne jako HardFault. */
+  /* Bez zapnuteho CSS NMI z vypadku HSE neprijde. Obsluha presto nesmi byt
+   * prazdna `while(1)`: zaznam do crash black-boxu rekne po resetu, co se stalo. */
   /* Jediny realny zdroj NMI je tu CSS = ztrata HSE. Zapina se vedome pres UART
    * `css on`, pri bootu je zamerne vypnuty. Vypadek se ZAZNAMENA a jadro se
    * NECHA ZAMRZNOUT ve smycce nize; IWDG (~4 s) pak desku resetuje a po

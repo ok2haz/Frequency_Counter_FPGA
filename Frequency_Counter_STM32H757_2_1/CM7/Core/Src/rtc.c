@@ -292,9 +292,8 @@ void rtc_crash_assert(unsigned long line)
    * Kdyby k tomu doslo, selhal by prave zaznam o selhanem `configASSERT`, tedy
    * diagnostika chyby. Ostatnich pet primych zapisovatelu (`watchdog.c`,
    * `freertos_hooks.c`, `main.c` Error_Handler, NMI a HardFault v
-   * `stm32h7xx_it.c`) si `DBP` odemyka samo — tohle byla posledni dosazitelna
-   * vyjimka. (Zbyle tri v Mem/Bus/UsageFault lezi v dokumentovane
-   * NEDOSAZITELNYCH vektorech, viz `stm32h7xx_it.c` — zamerne se nemeni.) */
+   * `stm32h7xx_it.c`) si `DBP` odemyka samo, stejne jako Mem/Bus/UsageFault
+   * (spolecny `fault_capture` tamtez). */
   PWR->CR1 |= PWR_CR1_DBP;
   RTC->BKP4R = (uint32_t)line;
   RTC->BKP5R = 0u;
