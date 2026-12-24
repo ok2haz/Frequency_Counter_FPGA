@@ -25,6 +25,7 @@
 #include "alarm.h"              /* g_alarm_* pocitadla — okno Alarmy */
 #include "si5356.h"      /* SI5356_* bitove masky — JEDINY zdroj */
 #include "fpga_freq.h"          /* fpga_freq_get_last/format_val — okno Citac */
+#include "xcov.h"               /* krizova kovariance A x B (#460) */
 #include "sdram_log.h"          /* sdram_log_stat — okno SPOJITE MERENI (s_view=56) */
 #include "calib.h"              /* g_calib, calib_load/save — okno Kalibrace */
 #include "meas_math.h"          /* g_meas_cfg + Math/limity (#43/#44) — okno MATH */
@@ -991,6 +992,9 @@ static int draw_gps_values(int force)
     const char *tp; prim_color_t tc;
     if (g.fix_quality) { tp = "Time Pulse 1PPS";    tc = UI_COLOR_OK; }
     else               { tp = "Time Pulse 10 Hz";   tc = UI_COLOR_WARN; }
+    /* #464: kdyz straz GPS neco hlasi, ma prednost pred popiskem pulzu (podrobnosti: UART `guard`, web, zaznamnik chyb) */
+    if      (guard_level() >= 2u) { tp = "Stráž: NEDŮVĚRA";  tc = UI_COLOR_BAD; }
+    else if (guard_level() == 1u) { tp = "Stráž: PODEZŘENÍ"; tc = UI_COLOR_WARN; }
     if (force || dchg(c_tp, sizeof c_tp, tp)) {
         prim_fill_rect((prim_rect_t){300, 74, (int16_t)(GPS_LX + GPS_LW - 14 - 300), 30},
                        UI_COLOR_BG_CARD, PRIM_BLEND_REPLACE);
@@ -2525,6 +2529,14 @@ static const prim_rect_t ALLAN_WIN_RECT   = {674, 334, 88, 62};   /* V3: VSE (od
 static uint8_t  s_allan_rst_armed;
 static uint32_t s_allan_rst_t;
 
+static uint8_t s_allan_x;          /* #460: 1 = okno ALLAN ukazuje krizovou kovarianci A×B */
+
+void app_gpsdo_allan_xview(uint8_t on)
+{
+    s_allan_x = on ? 1u : 0u;          /* jeden bajt, cte UiTask */
+    if (on) xcov_app_enable(1u);
+}
+
 static void allan_reset_btn_render(void)
 {
     ui_button_t b = {.rect = ALLAN_RESET_RECT,
@@ -2532,9 +2544,10 @@ static void allan_reset_btn_render(void)
                      .label = s_allan_rst_armed ? "OK?" : "RESET"};
     prim_fill_rect(ALLAN_RESET_RECT, UI_COLOR_BG_CARD, PRIM_BLEND_REPLACE);   /* zmena labelu/barvy */
     ui_button_render(&b);
-    static const char *const WL[3] = {"VŠE", "OKNO", "RAW"};          /* VSE = od resetu, OKNO = ~600 clenu, RAW = bez filtru odlehlych */
-    ui_button_t w = {.rect = ALLAN_WIN_RECT, .variant = screen_main_allan_win() ? UI_BUTTON_ACTIVE : UI_BUTTON_NORMAL,
-                     .label = WL[screen_main_allan_win() % 3]};
+    /* VSE = od resetu, OKNO = ~600 clenu, RAW = bez filtru odlehlych, A×B = krizova kovariance kanalu (#460) */
+    static const char *const WL[4] = {"VŠE", "OKNO", "RAW", "A×B"};
+    const int wv = s_allan_x ? 3 : (screen_main_allan_win() % 3);
+    ui_button_t w = {.rect = ALLAN_WIN_RECT, .variant = wv ? UI_BUTTON_ACTIVE : UI_BUTTON_NORMAL, .label = WL[wv]};
     prim_fill_rect(ALLAN_WIN_RECT, UI_COLOR_BG_CARD, PRIM_BLEND_REPLACE);
     ui_button_render(&w);
 }
@@ -2563,12 +2576,20 @@ static void app_gpsdo_render_allan(void)
     uint32_t key = screen_main_stats_version();
     int arm_to = s_allan_rst_armed && (g_uptime_s - s_allan_rst_t) >= ALLAN_RESET_ARM_S;
     if (arm_to) s_allan_rst_armed = 0u;                       /* vyprsel cas na potvrzeni */
-    if (first || key != s_allan_key || s_allan_rst_c != s_allan_rst_armed || s_allan_win_c != (uint8_t)screen_main_allan_win()) {
+    const uint8_t wvc = (uint8_t)(s_allan_x ? 3 : screen_main_allan_win());
+    /* pohled A×B ma vlastni data (okna z FpgaTasku) -> obnova jednou za sekundu i bez noveho vzorku statistiky */
+    if (s_allan_x) key = (key << 8) ^ g_uptime_s;
+    if (first || key != s_allan_key || s_allan_rst_c != s_allan_rst_armed || s_allan_win_c != wvc) {
         s_allan_key = key;
         s_allan_rst_c = s_allan_rst_armed;
-        s_allan_win_c = (uint8_t)screen_main_allan_win();
-        screen_main_render_allan_big(HIST_PLOT_RECT);
-        screen_main_render_stats_table(HIST_TABLE_RECT);
+        s_allan_win_c = wvc;
+        if (s_allan_x) {
+            screen_main_render_xcov_big(HIST_PLOT_RECT);
+            screen_main_render_xcov_table(HIST_TABLE_RECT);
+        } else {
+            screen_main_render_allan_big(HIST_PLOT_RECT);
+            screen_main_render_stats_table(HIST_TABLE_RECT);
+        }
         allan_reset_btn_render();                             /* tabulka zrovna vycistila i jeho misto */
         present_now();
     }
@@ -9923,7 +9944,7 @@ void app_gpsdo_tick(void)
          * jinak FPGA s CAPS bit25 nemereny kanal vypne -- jeho retez TDC jinak zvysuje sum znacek mereneho kanalu. */
         const int fx = screen_main_mode();
         fpga_freq_dual_req((uint8_t)(s_view == 46 || s_view == 55 || s_view == 58 || g_dual_web || fx == SM_FX_TI || fx == SM_FX_PHASE || fx == SM_FX_RATIO ||
-                                     fx == SM_FX_PW || fx == SM_FX_DUTY));
+                                     fx == SM_FX_PW || fx == SM_FX_DUTY || xcov_app_enabled()));   /* #460: krizova kovariance */
         /* v0.45.23: okno UDALOSTI drzi parovani FPGA jen dokud je otevrene; po odchodu se vrati podle funkce hlavni obrazovky */
         if (s_ev_win && s_view != 55) { s_ev_win = 0u; fpga_freq_ev_pair_req(ev_pair_for_fx()); }
         /* v0.45.27: PRUVODCE KALIBRACE drzi parovani FPGA jen dokud je otevreny */
@@ -11438,6 +11459,7 @@ bool app_gpsdo_handle_touch(int16_t x, int16_t y)
             } else {
                 s_trend_rst_armed = 0u;
                 screen_main_stats_reset();                            /* UiTask vlastni statistiku -> primo */
+                xcov_app_reset();
             }
             prim_set_target(&s_fb); prim_reset_clip();
             render_trend_scale_btns();                                /* prekresli tlacitko */
@@ -11496,12 +11518,16 @@ bool app_gpsdo_handle_touch(int16_t x, int16_t y)
             } else {
                 s_allan_rst_armed = 0u;
                 screen_main_stats_reset();                        /* UiTask vlastni statistiku -> primo */
+                xcov_app_reset();                                 /* #460: i krizova kovariance */
             }
             app_gpsdo_render_allan();                             /* prekresli tlacitko (a graf po resetu) */
             return true;
         }
         if (s_view == 23 && in_rect(x, y, ALLAN_WIN_RECT)) {      /* V3: prepinac pohledu VSE / OKNO */
-            screen_main_set_allan_win((screen_main_allan_win() + 1) % 3);   /* VSE -> OKNO -> RAW -> VSE */
+            /* VSE -> OKNO -> RAW -> A×B -> VSE; prvni vstup do A×B zapne sber (bezi dal i po prepnuti) */
+            if (s_allan_x) { s_allan_x = 0u; screen_main_set_allan_win(0); }
+            else if (screen_main_allan_win() == 2) { s_allan_x = 1u; screen_main_set_allan_win(0); xcov_app_enable(1u); }
+            else screen_main_set_allan_win(screen_main_allan_win() + 1);
             app_gpsdo_render_allan();
             return true;
         }
@@ -11509,11 +11535,14 @@ bool app_gpsdo_handle_touch(int16_t x, int16_t y)
             ui_segmented_t sc = {.rect = ALLAN_METRIC_RECT, .labels = ALLAN_METRIC_SEG,
                                  .n = 5, .selected = (uint8_t)screen_main_allan_metric()};
             int seg = ui_segmented_hit(&sc, x, y);
-            if (seg >= 0 && seg != screen_main_allan_metric()) {
+            if (seg >= 0 && (seg != screen_main_allan_metric() || s_allan_x)) {
+                s_allan_x = 0u;                                 /* volba metriky opousti pohled A×B */
                 screen_main_set_allan_metric(seg);
                 prim_set_target(&s_fb); prim_reset_clip();
                 allan_metric_render();                          /* prekresli prepinac */
                 screen_main_render_allan_big(HIST_PLOT_RECT);   /* graf pro novou metriku */
+                screen_main_render_stats_table(HIST_TABLE_RECT);
+                allan_reset_btn_render();
                 present_now();
             }
             return true;
@@ -11781,6 +11810,7 @@ bool app_gpsdo_handle_touch(int16_t x, int16_t y)
         }
         if (s_view == 18 && in_rect(x, y, ALARM_RESET_RECT)) {  /* Alarmy: RESET STATISTIK */
             screen_main_stats_reset();   /* Allan/Histogram/Trend — bezi primo, jsme v UiTasku */
+            xcov_app_reset();
             alarm_reset_counters();
             app_gpsdo_render_alarms();
             return true;

@@ -159,6 +159,8 @@ bool screen_main_hit_trend(int16_t x, int16_t y);
  *  ⚠️ Bez nich jsou GPS okno a fullscreen trend encoderem NEDOSTUPNE.
  *  @return kolik rectu se zapsalo (prvky, ktere se prave nekresli, se vynechaji). */
 int screen_main_focus_rects(prim_rect_t *out, int max);      /* tap do trend karty -> fullscreen trend? */
+void screen_main_render_xcov_big(prim_rect_t rect);    /* #460: pohled A×B okna ALLAN -- graf */
+void screen_main_render_xcov_table(prim_rect_t rect);  /* #460: pohled A×B -- tabulka */
 void screen_main_render_allan_big(prim_rect_t rect);   /* fullscreen Allan log-log graf (okno) */
 void screen_main_set_allan_metric(int m);              /* 0=ADEV,1=TDEV,2=MTIE (prepinac v okne ALLAN) */
 int  screen_main_allan_metric(void);                   /* aktualni metrika 0/1/2 */

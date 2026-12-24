@@ -613,6 +613,15 @@ body[data-s=tabule] #t3{display:grid}
 #t3 div{background:var(--pnl);border:1px solid var(--line);border-radius:10px;padding:18px;text-align:center}
 #t3 b{display:block;font:12px ui-monospace,Consolas,monospace;letter-spacing:.2em;color:var(--dim);font-weight:400;margin-bottom:8px}
 #t3 span{font:600 clamp(28px,6vw,72px)/1.1 ui-monospace,Consolas,monospace;color:var(--acc)}
+#ctDoc{display:none;position:fixed;inset:0;z-index:50;overflow:auto;background:#fff;color:#000;padding:24px;font:13px/1.45 sans-serif}
+#ctDoc.on{display:block}
+#ctDoc h1{font-size:20px;margin:0 0 4px}
+#ctDoc h2{font-size:15px;margin:18px 0 6px;border-bottom:1px solid #000}
+#ctDoc table{border-collapse:collapse}
+#ctDoc td,#ctDoc th{border:1px solid #999;padding:3px 10px;text-align:left}
+#ctDoc .warn{border:2px solid #000;padding:8px;margin:10px 0;font-weight:bold}
+#ctDoc button{margin-right:8px;padding:6px 14px}
+@media print{body.ctprint .wrap>*{display:none!important}body.ctprint #ctDoc{display:block;position:static;padding:0}body.ctprint #ctDoc .noprint{display:none}body.ctprint .wrap{display:block}}
 </style></head><body><div class='wrap'>
 
 <svg class='defs' aria-hidden='true'><defs>
@@ -847,7 +856,7 @@ body[data-s=tabule] #t3{display:grid}
 <div class='charts'>
 
 <div class='card' id='cAdev' data-sec='stab'>
-<div class='ttl'>[ ALLAN sigma_y(tau) ]<span class='zo'>klikni = detail</span><span class='r mono' id='stAdev'>--</span></div>
+<div class='ttl'>[ ALLAN sigma_y(tau) ]<span class='zo'>klikni = detail</span><span class='r' id='estTag'></span><span class='r mono' id='stAdev'>--</span></div>
 <div class='big'><b id='aHead' data-na='1'>--</b><span id='aHeadL'>SIGMA_Y</span></div>
 <div class='ctl'>
 <div class='grp'><span>METRIKA</span><div class='seg' id='segMet'>
@@ -873,6 +882,23 @@ body[data-s=tabule] #t3{display:grid}
 <div class='tab' id='tAdev'></div>
 <div class='nrow' id='nzAd'></div>
 <div class='warnrow' id='aWarn'></div>
+</div>
+
+<div class='card' id='cXc' data-sec='stab'>
+<div class='ttl'>[ POD PODLAHOU A x B ]<span class='r mono' id='stXc'>--</span></div>
+<div class='tab' id='tXc'></div>
+<div class='warnrow' id='wXc'></div>
+</div>
+
+<div class='card' id='cMod' data-sec='stab'><div class='ttl'>[ ANALYZATOR MODULACE ]<span class='r mono' id='mdSt'>vypnuto</span></div>
+<div class='seg' id='mdCh'><button data-c='0' class='on'>KANAL A</button><button data-c='1'>KANAL B</button></div>
+<div class='seg' id='mdDec'><button data-d='1' class='on'>x1</button><button data-d='4'>x4</button><button data-d='16'>x16</button></div>
+<div class='seg' id='mdRun'><button data-a='1'>SPUSTIT</button><button data-a='0'>ZASTAVIT</button></div>
+<div class='nrow'>Prubeh kmitoctu (odchylka od stredu)</div><svg id='mdT' viewBox='0 0 600 120' preserveAspectRatio='none' style='width:100%;height:120px'></svg>
+<div class='nrow'>Spektrum odchylek</div><svg id='mdF' viewBox='0 0 600 90' preserveAspectRatio='none' style='width:100%;height:90px'></svg>
+<div class='nrow'>Rozdeleni odchylek</div><svg id='mdH' viewBox='0 0 600 60' preserveAspectRatio='none' style='width:100%;height:60px'></svg>
+<div class='tab' id='mdTab'></div>
+<div class='nrow'>Bod = prumer pres segment FPGA (25 ms; konzole mod seg 10), x4 / x16 = delsi krok, 600 bodu, bez mrtve doby. Amplituda vyrazne slozky je opravena na prumerovani; zdvih a prubeh opraveny nejsou.</div>
 </div>
 
 <div class='card' id='cSpec' data-sec='stab'>
@@ -958,6 +984,15 @@ body[data-s=tabule] #t3{display:grid}
 </div>
 <div class='warnrow' id='dWarn'></div>
 </div>
+
+<div class='card' id='cCert' data-sec='mereni'><div class='ttl'>[ KALIBRACNI LIST ]<span class='r mono' id='ctSt'>--</span></div>
+<div class='nrow'>Zdroj (nazev, vyrobni cislo): <input id='ctName' maxlength='60' style='width:60%'></div>
+<div class='nrow'>Jmenovity kmitocet [Hz]: <input id='ctNom' maxlength='20' style='width:40%'> (prazdne = zaokrouhlena namerena hodnota)</div>
+<div class='seg' id='ctDur'><button data-m='10' class='on'>10 MIN</button><button data-m='60'>1 H</button><button data-m='480'>8 H</button></div>
+<div class='seg' id='ctBtn'><button data-a='start'>START</button><button data-a='stop'>UKONCIT</button><button data-a='doc'>LIST</button><button data-a='csv'>CSV</button><button data-a='json'>JSON</button></div>
+<div class='nrow' id='ctMsg'>Mereni bezi v teto strance: nezavirejte ji. List lze vytisknout do PDF.</div>
+</div>
+<div id='ctDoc'></div>
 
 <div class='card' id='cDev' data-sec='mereni'>
 <div class='ttl'>[ ODCHYLKA x N ]<span class='r mono' id='stDev'>--</span></div>
@@ -1071,6 +1106,16 @@ body[data-s=tabule] #t3{display:grid}
 <div class='grp'><span>&nbsp;</span><button class='btn' id='bLim'>LIMITY --</button></div></div>
 <div class='lock' id='lockM'></div>
 <div class='msg' id='mmsg'></div></div>
+
+<div class='card' id='cHl' data-sec='gps'><div class='ttl'>[ SAMOUCICI HOLDOVER ]<span class='r mono' id='stHl'>--</span></div>
+<div class='tab' id='tHl'></div>
+<div class='warnrow' id='wHl'></div>
+</div>
+
+<div class='card' id='cGd' data-sec='gps'><div class='ttl'>[ STRAZ GPS ]<span class='r mono' id='stGd'>--</span></div>
+<div class='tab' id='tGd'></div>
+<div class='warnrow' id='wGd'></div>
+</div>
 
 <div class='card' id='cGq' data-sec='gps'>
 <div class='ttl'>[ KVALITA GPS V CASE ]<span class='zo'>klikni = detail</span><span class='r mono' id='stGq'>--</span></div>
@@ -2063,7 +2108,7 @@ function drawZoomAdev(svg,ax){
     u=document.createElement('u'); u.style.left=pm+'%'; if(pm<4) u.style.transform='none'; else if(pm>96) u.style.transform='translateX(-100%)';
     u.textContent=dur(Math.pow(10,axl.t[i])); ax.appendChild(u); }
   /* podlaha citace (kvantizace TDC), stejny vzorec jako na nahledu */
-  var tdc=(LAST&&LAST.tdc_ps)?LAST.tdc_ps*1e-12*Math.sqrt(12):0, pf='', fExit=0;
+  var tdc=(LAST&&LAST.tdc_ps&&LAST.est!=='omega')?LAST.tdc_ps*1e-12*Math.sqrt(12):0, pf='', fExit=0;
   for(j=0;tdc>0&&j<A.length;j++){
     var fv=floorOf(met,A[j].tau,stabTau0,tdc);
     var fy=100-(Math.log(fv)/Math.LN10-slo)*100/rY;
@@ -2269,6 +2314,7 @@ function noiseDesc(A,M){
    pro signal ASYNCHRONNI k referenci citace. Overeno simulaci
    docs/audit/sim/2026-09-26_podlaha_tdc.js. */
 function floorOf(kind,tau,tau0,tdc){
+  if(typeof LAST!=='undefined'&&LAST&&LAST.est==='omega') return 0;   /* #471: cara plati pro Pi cteni */
   var m=Math.max(1,Math.round(tau/tau0)), a;
   if(kind==='tdev') return tdc/(2*Math.sqrt(3*m));
   a=tdc/(2*tau);
@@ -2277,7 +2323,7 @@ function floorOf(kind,tau,tau0,tdc){
 /* Meze osy Y [log10 min, max]: krivka + podlaha citace (2026-10-18), ale podlaha nejvys 7,5 dekady pod nejvyssi bod,
    aby u dlouhych tau (podlaha jde k 1e-16) nestahla cely graf. Zrcadlo `allan_metric_yrange` na displeji. */
 function axLim(cs,kind,A,tau0){
-  var lo=Math.min.apply(null,cs), hi=Math.max.apply(null,cs), flo=1e9, j, l, tdc=(LAST&&LAST.tdc_ps)?LAST.tdc_ps*1e-12*Math.sqrt(12):0;
+  var lo=Math.min.apply(null,cs), hi=Math.max.apply(null,cs), flo=1e9, j, l, tdc=(LAST&&LAST.tdc_ps&&LAST.est!=='omega')?LAST.tdc_ps*1e-12*Math.sqrt(12):0;
   for(j=0;tdc>0&&j<A.length;j++){ l=Math.log(floorOf(kind,A[j].tau,tau0,tdc))/Math.LN10; if(l<flo) flo=l; }
   if(flo<lo) lo=Math.max(flo,hi-7.5);
   return [lo,hi];
@@ -2409,7 +2455,7 @@ var GST=['OFF','WAIT','FLL','LOCK','HOLD'], gpSel=0;   /* gpSel: 0 TIE, 1 y, 2 k
 function drawGp(s){
   var g=s.gpsdo, el=$('gpInfo'), st=$('gpStrip');
   if(!g){ el.textContent='GPSDO: firmware bez smycky (stary CM7?)'; st.innerHTML=''; return; }
-  var WHY=['','DAC nenalezen','FPGA bez 1PPS','GPS bez fixu','externi reference','hodiny FPGA','divergence','vypnuto','kvalita GNSS'];
+  var WHY=['','DAC nenalezen','FPGA bez 1PPS','GPS bez fixu','externi reference','hodiny FPGA','divergence','vypnuto','kvalita GNSS','straz GPS'];
   var t=g.state+(g.locked?' (ZAMCENO)':'')+(g.why?' - '+(WHY[g.why]||'?'):'');
   if(g.state==='FLL'||g.state==='LOCK'||g.state==='HOLD')
     t+=' | y '+(g.y_ppt/1000).toFixed(3)+' ppb | faze '+g.xr_ns+' ns | kod '+g.code
@@ -2437,7 +2483,7 @@ function drawVc(s){
   /* Smycka GPSDO (#305): stav, odchylka OCXO proti GPS [ppb] a fazova chyba proti 1PPS. */
   var g=s.gpsdo, gs=$('vcGps');
   if(!g){ gs.textContent='GPSDO --'; return; }
-  var WHY=['','DAC nenalezen','FPGA bez 1PPS','GPS bez fixu','externi reference','hodiny FPGA','divergence','vypnuto','kvalita GNSS'];
+  var WHY=['','DAC nenalezen','FPGA bez 1PPS','GPS bez fixu','externi reference','hodiny FPGA','divergence','vypnuto','kvalita GNSS','straz GPS'];
   var t='GPSDO '+g.state+(g.locked?' (ZAMCENO)':'')+(g.why?' - '+(WHY[g.why]||'?'):'');
   if(g.state==='FLL'||g.state==='LOCK'||g.state==='HOLD')
     t+=' | y '+(g.y_ppt/1000).toFixed(3)+' ppb | faze '+g.x_ns+' ns | kod '+g.code+' | 1PPS '+g.pps_ok;
@@ -2452,7 +2498,10 @@ function render(s){
      render uprostred vyhodil, hlidac stari (`STALE_AFTER_S`) to nemel jak
      poznat a stranka hlasila AKTUALNI se zamrzlymi cisly. `LAST` se nastavuje
      hned - potrebuje ho prekresleni detailu. */
+  if(LAST&&LAST.est!==s.est){ mClear(); }   /* #471: cteni Pi a Omega se nemichaji */
   LAST=s;
+  var eh=$('estTag'); if(eh) eh.textContent=s.est==='pi'?'Pi (standardni ADEV)':(s.est==='omega'?'Omega (ne standardni ADEV)':'');
+  certFeed(s);              /* #462: sber pro kalibracni list */
   setStale(0);            /* prisla data -> headline je zase platny */
 
   var f=fmtFreqHtml(s.freq_hz), fe=$('freq');
@@ -2715,6 +2764,249 @@ function autoNom(f){
 var FWS=null;
 function pollStab(){ fetch('/api/stab').then(function(r){ return r.ok?r.json():null; })
   .then(function(d){ FWS=d; }).catch(function(){ FWS=null; }); }
+/* #460: krizova kovariance A x B z pristroje (/api/xcov). Bod = [tau,adevA,adevB,x,err,clenu,priznaky: 1 = jen mez, 2 = zaporna]. */
+function pollXc(){ fetch('/api/xcov').then(function(r){ return r.ok?r.json():null; }).then(drawXc).catch(function(){ drawXc(null); }); }
+function drawXc(d){
+  var h='', i, q, t, w='';
+  if(!d||!d.p){ $('stXc').textContent='--'; $('tXc').innerHTML=''; $('wXc').textContent='pristroj data nedava (starsi firmware)'; return; }
+  $('stXc').textContent=(d.on?'sbira':'vypnuto')+'  oken '+d.w;
+  for(i=0;i<d.p.length;i++){
+    q=d.p[i];
+    t=(q[0]<10?q[0].toFixed(2):q[0].toFixed(0))+' s';
+    h+='<b>tau '+t+'</b><span>'+((q[6]&2)?'!&lt;':((q[6]&1)?'&lt;':''))+sci(q[3])+'</span><i>A '+sci(q[1])
+      +(q[3]>0?', zisk '+(q[1]/q[3]).toFixed(1)+'x':'')+'</i>';
+  }
+  $('tXc').innerHTML=h;
+  if(!d.on&&!d.w) w='zapni na pristroji: okno ALLAN, tlacitko VSE/OKNO/RAW/AxB (stejny signal do A i B)';
+  else if(d.differ>8&&d.w<16) w='na A a B neni stejny signal';
+  else if(!d.p.length) w='sbira se...';
+  else w='x = krizova kovariance kanalu; &lt; = jen horni mez, !&lt; = zaporna (preslech nebo soudelny kmitocet). Nepomuze proti OCXO.';
+  $('wXc').innerHTML=w;
+}
+/* #464: strazce GPS (/api/guard). */
+var GDN=['1PPS utika','skok 1PPS','poloha','poloha daleko','pokles C/N0','stejne C/N0','ruseni'];
+function pollGd(){ fetch('/api/guard').then(function(r){ return r.ok?r.json():null; }).then(drawGd).catch(function(){ drawGd(null); }); }
+function drawGd(d){
+  var i, why=[], h;
+  if(!d){ $('stGd').textContent='--'; $('tGd').innerHTML=''; $('wGd').textContent='pristroj data nedava (starsi firmware)'; return; }
+  for(i=0;i<GDN.length;i++) if(d.mask&(1<<i)) why.push(GDN[i]);
+  $('stGd').textContent=d.en?['OK','PODEZRENI','NEDUVERA'][d.level]:'vypnuta';
+  h='<b>1PPS proti OCXO</b><span>'+(d.drift_cns/100).toFixed(2)+' ns/s</span><i>mez 3</i>'
+   +'<b>poloha od reference</b><span>'+d.dist_m+' m</span><i>'+['zatim neni','zamereni','naucena'][d.ref]+'</i>'
+   +'<b>C/N0 ctyr nejsilnejsich</b><span>'+d.cn0_top+' dB-Hz</span><i>obvykle '+(d.cn0_base||'--')+'</i>'
+   +'<b>rozptyl C/N0</b><span>'+(d.cn0_std10/10).toFixed(1)+' dB</span><i></i>'
+   +'<b>ruseni (modul)</b><span>'+(d.jam?d.jam_ind+'/255':'--')+'</span><i></i>'
+   +'<b>od startu</b><span>'+d.n_sus+' podezreni</span><i>'+d.n_unt+' neduvera</i>';
+  $('tGd').innerHTML=h;
+  $('wGd').textContent=why.length?('znaky: '+why.join(', ')+(d.level>=2?' - smycka drzi kod (HOLD)':'')):'';
+}
+/* #463: samouci holdover (/api/holdover). */
+function pollHl(){ fetch('/api/holdover').then(function(r){ return r.ok?r.json():null; }).then(drawHl).catch(function(){ drawHl(null); }); }
+function usTxt(ns){ return ns<1000?ns+' ns':(ns/1000).toFixed(2)+' us'; }
+function drawHl(d){
+  var i, h='', H=[1,4,8];
+  if(!d){ $('stHl').textContent='--'; $('tHl').innerHTML=''; $('wHl').textContent='pristroj data nedava (starsi firmware)'; return; }
+  $('stHl').textContent=d.active?'koriguje':(d.use?'model':'drzi kod');
+  for(i=0;i<3;i++) if(d.h[i][0]) h+='<b>'+H[i]+' h bez GPS</b><span>'+usTxt(d.use?d.h[i][2]:d.h[i][1])+'</span><i>drzeni '+usTxt(d.h[i][1])+', model '+usTxt(d.h[i][2])+'</i>';
+  if(d.fit) h+='<b>starnuti</b><span>'+(d.a_mlsb_h/1000).toFixed(3)+' LSB/h</span><i>teplota '+(d.b_mlsb_c/1000).toFixed(2)+' LSB/C</i>';
+  h+='<b>hodin zaznamu</b><span>'+d.points+'</span><i>rozdelana '+Math.floor(d.part_s/60)+' min v LOCK</i>';
+  $('tHl').innerHTML=h;
+  $('wHl').textContent=d.fit?'':'uci se: model potrebuje 48 hodin ve stavu LOCK, overeni dalsi den';
+}
+/* == Kalibracni list (#462) ==================================================
+   Sbira KAZDE mereni (seq_meas) z /api/state ve strance, vyhodnoti a sazi list.
+   Vypocet `certEval` je cisty (test tools/spa/cert_test.js). */
+var CT=null, CTR=null;
+function certEval(c){
+  var N=c.f.length, i, s=0, q=0;
+  if(N<16) return null;
+  for(i=0;i<N;i++) s+=c.f[i];
+  var mean=s/N, nom=c.nom>0?c.nom:Math.round(mean), y=[];
+  for(i=0;i<N;i++){ y.push((c.f[i]-nom)/nom); var d=c.f[i]-mean; q+=d*d; }
+  var miss=c.miss||0, tau0=c.gate>0?c.gate:(c.t1-c.t0)/(N-1+miss), T=tau0*(N+miss);   /* tau0 = hradlo pristroje, ne casy prichodu po siti */
+  function pts(P){ return P.map(function(p){ var n=Math.max(1,Math.floor(N/p.m)-1); return {tau:p.tau,sig:p.sig,err:p.sig/Math.sqrt(n),n:p.n}; }); }
+  var A=pts(adev(y,tau0,1)), M=pts(mdev(y,tau0,1));
+  /* drift: primka y(t), prukaznost s efektivnim poctem vzorku (autokorelace rezidui) */
+  var tm=(N-1)/2, ym=(mean-nom)/nom, sxx=0, sxy=0;
+  for(i=0;i<N;i++){ sxx+=(i-tm)*(i-tm); sxy+=(i-tm)*(y[i]-ym); }
+  var k=sxy/sxx, r=[], sr=0, s1=0;
+  for(i=0;i<N;i++){ r.push(y[i]-ym-k*(i-tm)); sr+=r[i]*r[i]; if(i) s1+=r[i]*r[i-1]; }
+  var rho=sr>0?Math.max(0,Math.min(0.99,s1/sr)):0, neff=Math.max(3,N*(1-rho)/(1+rho));
+  var se=Math.sqrt(sr/Math.max(1,neff-2)*(N/neff)/sxx);
+  var uA=0; for(i=0;i<A.length;i++) if(A[i].tau<=T/4) uA=A[i].sig;
+  var uref=(c.uref_ppb||0)*1e-9, ures=Math.SQRT2*(c.tdc_ps||105)*1e-12/T;
+  var uc=Math.sqrt(uref*uref+uA*uA+ures*ures);
+  return { n:N, miss:miss, T:T, tau0:tau0, mean:mean, nom:nom, off:(mean-nom)/nom, sd:Math.sqrt(q/(N-1))/nom,
+    adev:A, mdev:M, drift_h:k/tau0*3600, drift_ok:Math.abs(k)>2*se, uref:uref, uA:uA, ures:ures, uc:uc, U:2*uc };
+}
+/* Podminky, za kterych list neplati bez vyhrady. */
+function certFlags(s,F){
+  var g=s.gpsdo||{};
+  if(g.state!=='LOCK') F['reference nebyla po celou dobu zamcena na GPS (smycka '+(g.state||'?')+')']=1;
+  if(s.sim) F['EMULOVANA data (fpgasim)']=1;
+  if(s.signal_lost) F['vypadek signalu']=1;
+  if(s.si5356_ok===false) F['chyba generatoru referencnich hodin']=1;
+  if(s.warmup) F['pristroj nebyl teplotne ustaleny']=1;
+  if(s.selftest!==1) F['selftest neprosel']=1;
+  if(!s.ref_meas) F['nejistota reference je jen nahradni (nezmerena)']=1;
+}
+function certFeed(s){
+  if(!CT||CT.done) return;
+  var now=Date.now()/1000;
+  if(typeof s.freq_hz!=='number'||s.seq_meas===CT.seq) return;
+  CT.est=s.est;
+  var key=s.channel+'/'+s.set_gate_idx+'/'+s.est;      /* NASTAVENE hradlo: gate_ns se mereni od mereni lisi o ppm */
+  if(CT.key!==null&&key!==CT.key){ CT.f=[]; CT.t=[]; CT.miss=0; CT.seq=-1; CT.flags={}; CT.t0=now; CT.restart++; }
+  CT.key=key;
+  if(CT.seq>=0){ var m=(s.seq_meas-CT.seq-1)>>>0; if(m>1000000){ CT.f=[]; CT.t=[]; CT.miss=0; CT.t0=now; CT.restart++; } else CT.miss+=m; }
+  if(!CT.f.length) CT.t0=now;
+  CT.seq=s.seq_meas; CT.f.push(s.freq_hz); CT.t.push(now); CT.t1=now;
+  if(!CT.gpsT&&s.gps&&s.gps.time) CT.gpsT=s.gps.time;
+  certFlags(s,CT.flags);
+  CT.uref=Math.max(CT.uref,(s.ref_ppb_x100||0)/100);
+  CT.gate=s.gate_ns/1e9; CT.tdc=s.tdc_ps||105;
+  CT.temp.push(s.temp_board_c);
+  if(now-CT.t0>=CT.dur) certStop();
+  else $('ctSt').textContent=Math.floor((now-CT.t0)/60)+' / '+Math.round(CT.dur/60)+' min, '+CT.f.length+' mereni';
+}
+function certStop(){
+  if(!CT||CT.done) return;
+  CT.done=true;
+  CTR=certEval({f:CT.f,t0:CT.t0,t1:CT.t1,miss:CT.miss,nom:CT.nom,uref_ppb:CT.uref,tdc_ps:CT.tdc,gate:CT.gate});
+  $('ctSt').textContent=CTR?'hotovo':'malo dat';
+}
+function ctE(v){ return (v===0)?'0':v.toExponential(2); }
+function certText(t){ return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
+function certHtml(c,r,v){
+  var F=Object.keys(c.flags), h='', i, tl=c.temp.filter(function(x){return typeof x==='number';});
+  if(r.miss>0.01*r.n) F.push('mereni s mezerami ('+r.miss+' chybi): ADEV a MDEV jsou jen orientacni');
+  if(c.restart) F.push('mereni se behem doby '+c.restart+'x zacalo znovu (zmena kanalu, hradla nebo restart)');
+  function row(a,b){ return '<tr><td>'+a+'</td><td>'+b+'</td></tr>'; }
+  h+='<div class=noprint><button id=ctPrint>TISK / PDF</button><button id=ctClose>ZAVRIT</button></div>';
+  h+='<h1>Kalibracni list kmitoctu</h1><div>Vlastni mereni s navaznosti na GPS. NEJDE o akreditovanou kalibraci.</div>';
+  if(F.length) h+='<div class=warn>VYHRADY: '+certText(F.join('; '))+'</div>';
+  h+='<h2>Predmet a podminky</h2><table>'
+    +row('Mereny zdroj',certText(c.name||'(neuveden)'))
+    +row('Zacatek',new Date(c.t0*1000).toISOString().replace('T',' ').slice(0,19)+' (hodiny PC)'+(c.gpsT?', cas pristroje z GPS '+c.gpsT+' UTC':''))
+    +row('Doba mereni',Math.round(r.T)+' s, '+r.n+' mereni, hradlo '+c.gate+' s')
+    +row('Meric',certText('GPSDO citac, '+(v.cm7||'?')+', FPGA FW 0x'+Number(v.fpga_fw||0).toString(16)))
+    +row('Teplota desky',tl.length?Math.min.apply(null,tl).toFixed(1)+' az '+Math.max.apply(null,tl).toFixed(1)+' C':'--')
+    +'</table>';
+  h+='<h2>Vysledek</h2><table>'
+    +row('Kmitocet (prumer)',r.mean.toFixed(Math.max(0,Math.min(9,Math.ceil(-Math.log10(r.mean*Math.max(r.U,1e-13))+1))))+' Hz')
+    +row('Jmenovita hodnota',r.nom+' Hz')
+    +row('Relativni odchylka',ctE(r.off))
+    +row('Rozsirena nejistota U (k = 2)',ctE(r.U))
+    +row('Smerodatna odchylka jednotlivych mereni',ctE(r.sd))
+    +row('Drift',r.drift_ok?ctE(r.drift_h)+' za hodinu':'neprukazny')
+    +'</table>';
+  h+='<h2>Rozpocet nejistoty (standardni, k = 1)</h2><table>'
+    +row('reference (GPSDO)',ctE(r.uref))+row('stabilita mereneho zdroje a citace (ADEV pri nejdelsim tau)',ctE(r.uA))
+    +row('rozliseni citace za celou dobu',ctE(r.ures))+row('slouceno',ctE(r.uc))+'</table>';
+  h+='<h2>Stabilita</h2><table><tr><th>tau [s]</th><th>ADEV</th><th>nejistota</th><th>MDEV</th></tr>';
+  for(i=0;i<r.adev.length;i++) h+='<tr><td>'+(Math.round(r.adev[i].tau*100)/100)+'</td><td>'+ctE(r.adev[i].sig)+'</td><td>'+ctE(r.adev[i].err)+'</td><td>'+(r.mdev[i]?ctE(r.mdev[i].sig):'')+'</td></tr>';
+  h+='</table><div>'+(c.est==='pi'?'Cteni citace jsou dvoubodova (Pi): ADEV a MDEV jsou standardni a obsahuji sum citace.':'Cteni citace jsou prolozeni pres hradlo (Omega): ADEV z nich NENI standardni ADEV a bily fazovy sum v ni vypada jako bily kmitoctovy. Standardni ADEV: na pristroji meas est pi a mereni zopakovat.')+' ADEV pouzita jako slozka nejistoty je odhad, ne smerodatna odchylka prumeru.</div>';
+  h+='<div style="margin-top:24px">Vystavil: ______________________ &nbsp; Datum: ______________</div>';
+  return h;
+}
+function certSave(name,type,text){ var a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text],{type:type})); a.download=name; document.body.appendChild(a); a.click(); a.remove(); }
+(function(){
+  var dur=600;
+  $('ctDur').addEventListener('click',function(e){ var m=e.target.getAttribute('data-m'), b=this.querySelectorAll('button'), i; if(!m) return;
+    dur=Number(m)*60; for(i=0;i<b.length;i++) b[i].className=(b[i]===e.target)?'on':''; });
+  $('ctBtn').addEventListener('click',function(e){
+    var a=e.target.getAttribute('data-a'); if(!a) return;
+    if(a==='start'){ CTR=null; CT={f:[],t:[],temp:[],miss:0,seq:-1,key:null,flags:{},uref:0,dur:dur,t0:Date.now()/1000,t1:0,restart:0,done:false,
+      name:$('ctName').value, nom:Number(String($('ctNom').value).replace(',','.'))||0}; $('ctSt').textContent='cekam na data'; return; }
+    if(a==='stop'){ certStop(); return; }
+    if(!CTR){ $('ctMsg').textContent='Nejdriv mereni (START), pro ukonceni drive UKONCIT.'; return; }
+    if(a==='csv'){ var L=['t_unix;f_hz'], i; for(i=0;i<CT.f.length;i++) L.push(CT.t[i].toFixed(3)+';'+CT.f[i]); certSave('kalibrace.csv','text/csv',L.join(String.fromCharCode(10))); return; }
+    if(a==='json'){ certSave('kalibrace.json','application/json',JSON.stringify({zdroj:CT.name,zacatek_unix:CT.t0,vyhrady:Object.keys(CT.flags),vysledek:CTR})); return; }
+    fetch('/api/sys').then(function(r){ return r.ok?r.json():{}; }).catch(function(){ return {}; }).then(function(v){
+      var d=$('ctDoc'); d.innerHTML=certHtml(CT,CTR,v); d.className='on'; document.body.className+=' ctprint';
+      $('ctPrint').addEventListener('click',function(){ window.print(); });
+      $('ctClose').addEventListener('click',function(){ d.className=''; document.body.className=document.body.className.replace(' ctprint',''); });
+    });
+  });
+})();
+/* == Analyzator modulace (#461), /api/mod ===================================
+   `modEval` je cisty vypocet (test tools/spa/mod_test.js): v [Hz], dt [s]. */
+function modEval(v,dt){
+  var n=v.length, i, k;
+  if(n<16) return null;
+  var mn=v[0], mx=v[0], s=0, q=0;
+  for(i=0;i<n;i++){ s+=v[i]; if(v[i]<mn)mn=v[i]; if(v[i]>mx)mx=v[i]; }
+  var mean=s/n; for(i=0;i<n;i++) q+=(v[i]-mean)*(v[i]-mean);
+  /* spektrum: Hann, DFT; amplituda slozky = 2*|X|/soucet okna */
+  var spec=[], sw=0, w=[];
+  for(i=0;i<n;i++){ w.push(0.5-0.5*Math.cos(2*Math.PI*i/n)); sw+=w[i]; }
+  for(k=1;k<=Math.floor(n/2);k++){ var re=0, im=0;
+    for(i=0;i<n;i++){ var a=2*Math.PI*k*i/n, d=(v[i]-mean)*w[i]; re+=d*Math.cos(a); im-=d*Math.sin(a); }
+    spec.push({f:k/(n*dt), a:2*Math.sqrt(re*re+im*im)/sw}); }
+  var best=0, sa=0; for(i=0;i<spec.length;i++){ sa+=spec[i].a*spec[i].a; if(spec[i].a>spec[best].a) best=i; }
+  /* vyrazna slozka musi vycnivat nad OKOLNI sum (median +-25 binu): bily fazovy sum dava spektrum rostouci k horni mezi,
+     takze porovnani s celkem by tam videlo falesny ton; skok ma energii u nuly (best<2) */
+  var nb2=[]; for(i=Math.max(0,best-25);i<=Math.min(spec.length-1,best+25);i++) if(Math.abs(i-best)>2) nb2.push(spec[i].a);
+  nb2.sort(function(x,y){ return x-y; });
+  var tone=best>=2&&best<spec.length-2&&spec[best].a>5*(nb2[nb2.length>>1]||0)&&spec[best].a*spec[best].a>0.1*sa;
+  /* ustaleni: nejvetsi skok mezi sousednimi prumery po 4 bodech; doba, nez prubeh zustane do 2 % skoku od konce */
+  var j=-1, step=0;
+  for(i=4;i+4<=n;i++){ var d0=(v[i-4]+v[i-3]+v[i-2]+v[i-1])/4, d1=(v[i]+v[i+1]+v[i+2]+v[i+3])/4;
+    if(Math.abs(d1-d0)>Math.abs(step)){ step=d1-d0; j=i; } }
+  var settle=null, m0=Math.floor(n*0.85), fin=0; for(i=m0;i<n;i++) fin+=v[i]; fin/=(n-m0);
+  var noise=0; for(i=m0;i<n;i++) noise+=(v[i]-fin)*(v[i]-fin); noise=Math.sqrt(noise/(n-m0));
+  /* skok = rozdil ustalenych urovni pred a po (ne jen nejvetsi mistni zmena); zacatek = prvni bod 10 % skoku od uvodni urovne */
+  var lv=0, cl=0; for(i=Math.max(0,j-40);i<Math.max(1,j-8);i++){ lv+=v[i]; cl++; } lv/=(cl||1);
+  var total=fin-lv;
+  if(j>0 && Math.abs(total)>8*noise && Math.abs(step)>4*noise && !tone){
+    var on=j; for(i=Math.max(0,j-40);i<n;i++) if(Math.abs(v[i]-lv)>0.1*Math.abs(total)){ on=i; break; }
+    var tol=Math.max(0.02*Math.abs(total),3*noise), last=on;
+    for(i=on;i<n;i++) if(Math.abs(v[i]-fin)>tol) last=i+1;
+    if(last<m0) settle=(last-on)*dt;
+    step=total;
+  } else step=0;
+  return { n:n, mean:mean, min:mn, max:mx, pp:mx-mn, sd:Math.sqrt(q/(n-1)), dev:(mx-mn)/2, spec:spec,
+    peak:tone?spec[best]:null, step:step, settle:settle };
+}
+/* Oprava amplitudy tonu na prumerovani: segment (krok/dec) a rozdil tezist (krok): 1/(sinc(f*krok)*sinc(f*segment)). */
+function mdCorr(f,step,dec){ function sinc(x){ var p=Math.PI*x; return p?Math.sin(p)/p:1; }
+  var h=sinc(f*step)*sinc(f*step/dec); return h>0.2?1/h:1; }
+function mdHz(x){ var a=Math.abs(x); if(a>=1e6) return (x/1e6).toFixed(4)+' MHz'; if(a>=1e3) return (x/1e3).toFixed(3)+' kHz';
+  if(a>=1) return x.toFixed(3)+' Hz'; if(a>=1e-3) return (x*1e3).toFixed(2)+' mHz'; return (x*1e6).toFixed(1)+' uHz'; }
+(function(){
+  var ch=0, dec=1, timer=null;
+  function sel(id,attr,cb){ $(id).addEventListener('click',function(e){ var v=e.target.getAttribute(attr), b=this.querySelectorAll('button'), i; if(v===null) return;
+    for(i=0;i<b.length;i++) b[i].className=(b[i]===e.target)?'on':''; cb(Number(v)); }); }
+  function line(id,pts){ $(id).innerHTML="<polyline fill='none' stroke='currentColor' stroke-width='1' vector-effect='non-scaling-stroke' points='"+pts+"' />"; }
+  function draw(d){
+    if(!d){ $('mdSt').textContent='pristroj data nedava'; return; }
+    if(d.ch!==ch||d.dec!==dec){ $('mdSt').textContent='cekam na data'; return; }
+    var u=d.sm*Math.pow(10,d.se), v=d.v.map(function(x){ return x*u; }), r=modEval(v,d.step_us*1e-6), i, p='', h='';
+    if(!r){ $('mdSt').textContent='kanal nema souvisla data'; $('mdTab').innerHTML=''; line('mdT',''); line('mdF',''); $('mdH').innerHTML=''; return; }
+    var a=Math.max(Math.abs(r.min),Math.abs(r.max))||1;
+    for(i=0;i<v.length;i++) p+=(600*i/(v.length-1)).toFixed(1)+','+(60-55*v[i]/a).toFixed(1)+' ';
+    line('mdT',p);
+    var am=0; for(i=0;i<r.spec.length;i++) if(r.spec[i].a>am) am=r.spec[i].a;
+    p=''; for(i=0;i<r.spec.length;i++) p+=(600*i/(r.spec.length-1)).toFixed(1)+','+(88-85*r.spec[i].a/(am||1)).toFixed(1)+' ';
+    line('mdF',p);
+    var bin=[], nb=40, mxb=0; for(i=0;i<nb;i++) bin.push(0);
+    for(i=0;i<v.length;i++){ var k=Math.min(nb-1,Math.floor((v[i]-r.min)/(r.pp||1)*nb)); bin[k]++; if(bin[k]>mxb) mxb=bin[k]; }
+    p=''; for(i=0;i<nb;i++) p+="<rect x='"+(i*15)+"' width='13' y='"+(60-58*bin[i]/mxb).toFixed(1)+"' height='"+(58*bin[i]/mxb).toFixed(1)+"' fill='currentColor' />";
+    $('mdH').innerHTML=p;
+    var f0=d.f0_hz+d.f0_uhz*1e-6;
+    function row(n,x,c){ h+='<b>'+n+'</b><span>'+x+'</span><i>'+(c||'')+'</i>'; }
+    row('stredni kmitocet',f0.toFixed(6)+' Hz',r.n+' bodu po '+(d.step_us/1000).toFixed(0)+' ms');
+    row('zdvih (+-)',mdHz(r.dev),'spicka-spicka '+mdHz(r.pp));
+    row('efektivni odchylka',mdHz(r.sd),'');
+    row('vyrazna slozka',r.peak?r.peak.f.toFixed(2)+' Hz':'zadna',r.peak?'amplituda '+mdHz(r.peak.a*mdCorr(r.peak.f,d.step_us*1e-6,d.dec))+' (zmereno '+mdHz(r.peak.a)+')':'spektrum je sum');
+    if(r.step) row('nejvetsi skok',mdHz(r.step),r.settle===null?'neustalil se v okne':'ustaleni '+r.settle.toFixed(2)+' s');
+    $('mdTab').innerHTML=h; $('mdSt').textContent='bezi';
+  }
+  function poll(){ if(document.body.getAttribute('data-s')!=='stab') return;
+    fetch('/api/mod?ch='+ch+'&dec='+dec).then(function(r){ return r.ok?r.json():null; }).then(draw).catch(function(){ draw(null); }); }
+  sel('mdCh','data-c',function(x){ ch=x; }); sel('mdDec','data-d',function(x){ dec=x; });
+  sel('mdRun','data-a',function(x){ if(timer){ clearInterval(timer); timer=null; } if(x){ timer=setInterval(poll,2000); poll(); } else $('mdSt').textContent='vypnuto'; });
+})();
 function fwPts(col,den){
   if(!FWS||!FWS.real||!FWS.p||!FWS.p.length) return null;
   var K=(den===5)?[1,2,3,5,7]:((den===9)?[1,2,3,4,5,6,7,8,9]:[1,2,5]), o=[], i, q;
@@ -2770,7 +3062,7 @@ function drawStab(){
         p+=xx.toFixed(2)+','+yy.toFixed(2)+' ';
       }
       $('lAdev').setAttribute('points',p);
-      var tdc=(LAST&&LAST.tdc_ps)?LAST.tdc_ps*1e-12*Math.sqrt(12):0, pf='', fExit=0;
+      var tdc=(LAST&&LAST.tdc_ps&&LAST.est!=='omega')?LAST.tdc_ps*1e-12*Math.sqrt(12):0, pf='', fExit=0;
       for(j=0;tdc>0&&j<A.length;j++){
         var fv=floorOf(metric,A[j].tau,tau0,tdc);
         var fy=100-(Math.log(fv)/Math.LN10-slo)*100/(shi-slo);
@@ -3950,7 +4242,7 @@ loadM();                                   /* historie mereni pres F5 (kdyz je m
 setInterval(saveM,15000);                  /* periodicky, at prezije i pad zalozky */
 window.addEventListener('beforeunload',saveM);
 poll(); startStream(); pollSats(); setInterval(pollSats,3000); fetchErrlog(0);
-pollStab(); setInterval(function(){ pollStab(); drawStab(); if(zoom) drawZoom(); },2000);
+pollStab(); pollXc(); pollGd(); pollHl(); setInterval(function(){ pollStab(); pollXc(); pollGd(); pollHl(); drawStab(); if(zoom) drawZoom(); },2000);
 
 /* ---- sekce, zalozky, paleta (faze 2) ---- */
 (function(){
@@ -4032,7 +4324,7 @@ pollStab(); setInterval(function(){ pollStab(); drawStab(); if(zoom) drawZoom();
 /* ---- STAV PRISTROJE: skore zdravi, casova osa stavu smycky, udalosti (faze 3) ---- */
 (function(){
   var GS=['OFF','WAIT','FLL','LOCK','HOLD'], GC=['#6b7280','#e0a83a','#5aa0e0','#6fbf8f','#e07878'];
-  var WHY=['','bez DAC','FPGA nehlasi 1PPS','GPS bez fixu','FPGA na externi reference','vypadek hodin FPGA','FLL divergovala','vypnuto uzivatelem','nekvalitni reseni GNSS'];
+  var WHY=['','bez DAC','FPGA nehlasi 1PPS','GPS bez fixu','FPGA na externi reference','vypadek hodin FPGA','FLL divergovala','vypnuto uzivatelem','nekvalitni reseni GNSS','strazce GPS nedoveruje signalu'];
   var hist=[], evs=[], prev={}, t0=Date.now();
   function esc(x){ return String(x).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
   function hhmm(ts){ var d=new Date(ts); function z(n){return (n<10?'0':'')+n;} return z(d.getHours())+':'+z(d.getMinutes())+':'+z(d.getSeconds()); }

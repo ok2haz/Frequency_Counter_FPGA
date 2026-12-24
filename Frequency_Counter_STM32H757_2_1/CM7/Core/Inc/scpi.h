@@ -136,6 +136,7 @@ struct scpi_src {
     uint8_t  set_gate_idx;          /* 0..5 */
     uint8_t  set_chan;              /* 0/1 */
     uint8_t  set_dual;              /* v0.45.23: 1 = web/SCPI zada mereni obou kanalu (`SENS:FREQ:DUAL?`) */
+    uint8_t  est_pi;                /* #471: 1 = cteni Pi (dvoubodove), 0 = Omega (prolozeni); web `est` */
     uint8_t  set_running;           /* 0 STOP / 1 RUN */
     uint8_t  freq_err;              /* SIGNAL_LOST/MEAS chyba (pro QUEStionable) */
     /* ⚠️ 1 = kmitocet je z EMULATORU (`fpgasim`), ne z FPGA. Musi byt v `scpi_src_t`,

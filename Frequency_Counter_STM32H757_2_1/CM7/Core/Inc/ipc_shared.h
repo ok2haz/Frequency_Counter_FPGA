@@ -59,7 +59,8 @@ static inline uint8_t ipc_uicfg_norm(uint8_t c)
     return c;
 }
 
-#define IPC_VERSION  38u          /* v38 (2026-12-20): blok `eth` 32 -> 64 B (podokno SIT > DIAGNOSTIKA: protejsek, vypadky,
+#define IPC_VERSION  39u          /* v39 (2026-12-24, STATUS #460): blok `xcov` na KONCI (krizova kovariance A x B, web /api/xcov);
+                                       v38 (2026-12-20): blok `eth` 32 -> 64 B (podokno SIT > DIAGNOSTIKA: protejsek, vypadky,
                                        brana + ping, DHCP pronajem, chybne symboly celkem);
                                        v37 (2026-12-20): v bloku `eth` vyuzita vycpavka (cbln_now = delka kabelu za behu,
                                        tdr_auto_n = automaticky TDR pri vypadku linky), velikost beze zmeny;
@@ -697,6 +698,60 @@ typedef struct {
 _Static_assert(offsetof(ipc_raw_xfer_t, resp_gate_ns) == 40u && offsetof(ipc_raw_xfer_t, rec) == 56u,
                "ipc_raw_xfer_t layout");
 
+/* ── v39 (STATUS #460): krizova kovariance A x B (`xcov.h`). CM7 plni ~1x/s (seqlock `seq`, liche = zapis), CM4 jen cte. */
+#define IPC_XCOV_PTS 18u
+typedef struct {
+    float    tau, adev_a, adev_b, xdev, err;   /* err plati jen bez IPC_XCOV_F_UPPER */
+    uint32_t n;                                /* clenu */
+    uint32_t flags;                            /* IPC_XCOV_F_* */
+} ipc_xcov_pt_t;
+#define IPC_XCOV_F_UPPER 1u                    /* xdev je jen horni mez */
+#define IPC_XCOV_F_NEG   2u                    /* kovariance prukazne zaporna */
+typedef struct {
+    volatile uint32_t seq;
+    uint32_t windows, differ;                  /* prijata okna / okna s ruznymi signaly na A a B */
+    uint32_t on, np;
+    float    gate_s;
+    ipc_xcov_pt_t pt[IPC_XCOV_PTS];
+} ipc_xcov_t;
+_Static_assert(sizeof(ipc_xcov_t) == 24u + IPC_XCOV_PTS * 28u, "ipc_xcov_t layout");
+
+/* ── v39 (STATUS #464): strazce GPS. CM7 plni ~1x/s (seqlock `seq`), CM4 jen cte (web /api/guard). */
+typedef struct {
+    volatile uint32_t seq;
+    uint8_t  en, level, mask, ref_src;         /* level GG_*, mask bity GG_I_*, ref_src 0 zadna / 1 zamereni / 2 naucena */
+    uint8_t  jam_valid, jam_ind, jam_state, _pad;
+    float    dist_m, cn0_top, cn0_std, cn0_base, drift_ns_s;
+    uint32_t n_suspect, n_untrusted;
+} ipc_guard_t;
+_Static_assert(sizeof(ipc_guard_t) == 40u, "ipc_guard_t layout");
+
+/* Samouci holdover (#463), plni se spolu se strazcem (tyz seqlock vzor). Chyby [ns] pro 1, 4, 8 h. */
+typedef struct {
+    volatile uint32_t seq;
+    uint8_t  use_model, fit_ok, active, _pad;
+    uint32_t points, part_s;
+    uint32_t trials[3];
+    float    hold_ns[3], model_ns[3];
+    float    a_lsb_h, b_lsb_c, delta_lsb;
+} ipc_hold_t;
+_Static_assert(sizeof(ipc_hold_t) == 64u, "ipc_hold_t layout");
+
+/* Analyzator modulace (#461). CM4 zapisuje jen `want_*` (web si rekne o kanal a rozliseni), CM7 pri zmene `want_gen`
+ * spocita radu z kruhu segmentu a zverejni ji pod seqlockem `seq`. */
+#define IPC_MOD_N  600u
+typedef struct {
+    volatile uint32_t seq;
+    volatile uint32_t want_gen;          /* pise CM4 */
+    volatile uint32_t want_ch, want_dec;
+    uint32_t n, ch, dec;                 /* odpoved: bodu, kanal, segmentu na bod */
+    float    step_s, sd, min, max;       /* odchylky [Hz] */
+    uint32_t _pad;
+    double   f0;                         /* prumer [Hz] */
+    float    v[IPC_MOD_N];               /* odchylka od f0 [Hz], chronologicky */
+} ipc_mod_t;
+_Static_assert(sizeof(ipc_mod_t) == 56u + 4u * IPC_MOD_N, "ipc_mod_t layout");
+
 /* ── v30 (2026-10-27, TODO #249): webhook alarmu pres sit. Nastaveni zapisuje CM7 (seqlock `gen`, liche = zapis), vysledky
  * odesilani CM4 (kazde pole ma JEDINEHO zapisovatele, mimo seqlock). CM4 pri zvyseni pocitadla `alarm_*` ve snapshotu posle
  * HTTP POST (alarm_push.h) na ip:port/path, jen kdyz `en`. `test_seq` zvysuje CM7 prikazem `alarmpush test`. */
@@ -908,6 +963,10 @@ typedef struct {
     ipc_evt_t        evt;          /* CM7 -> CM4 (v34, udalosti pro syslog a MQTT) */
     ipc_time_t       tm;           /* CM7 -> CM4 (v34, kotva UTC pro NTP + parametry datalogu pro export) */
     ipc_ethdiag_t    eth;          /* CM7 <-> CM4 (v35, diagnostika PHY a vynuceny rezim, STATUS #426) -- NA KONCI */
+    ipc_xcov_t       xcov;         /* CM7 -> CM4 (v39, krizova kovariance A x B) -- NA KONCI */
+    ipc_guard_t      guard;        /* CM7 -> CM4 (v39, strazce GPS) -- NA KONCI */
+    ipc_hold_t       hold;         /* CM7 -> CM4 (v39, samouci holdover) -- NA KONCI */
+    ipc_mod_t        mod;          /* oba smery (v39, analyzator modulace) -- NA KONCI */
 } ipc_shared_t;
 
 _Static_assert(sizeof(ipc_shared_t) <= 65536, "IPC struktura se nevejde do SRAM4 (64 KB)");
@@ -932,6 +991,7 @@ _Static_assert(sizeof(ipc_shared_t) <= 65536, "IPC struktura se nevejde do SRAM4
 /* v0.45.23: web / SCPI pozadal o MERENI OBOU KANALU (`SENS:FREQ:DUAL 1`, klic IPC_CFG_DUAL) -- FPGA pak nemereny kanal
  * nevypina ani nezvysuje jeho predelicku (ochrana proti presluchu). Dalsi volny bit ve `flags`: snapshot NEroste. */
 #define IPC_F_DUAL         (1u << 9)
+#define IPC_F_EST_PI       (1u << 10)   /* #471: cteni a statistika jsou Pi (dvoubodove), jinak Omega (prolozeni) */
 
 /* ── Typy prikazu (CM4 -> CM7). */
 enum {

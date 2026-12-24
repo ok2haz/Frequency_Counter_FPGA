@@ -117,6 +117,72 @@ int ipc_cm4_read_stab(ipc_stab_t *out)
     return 1;
 }
 
+int ipc_cm4_read_xcov(ipc_xcov_t *out)
+{
+    if (!s_ready || out == NULL) return 0;
+    uint32_t s0, s1;
+    int tries = 0;
+    do {
+        s0 = g_ipc.xcov.seq;
+        IPC_DMB();
+        *out = g_ipc.xcov;
+        IPC_DMB();
+        s1 = g_ipc.xcov.seq;
+    } while (((s0 & 1u) || s0 != s1) && ++tries < 8);
+    if ((s0 & 1u) || s0 != s1) return 0;
+    if (out->np > IPC_XCOV_PTS) out->np = IPC_XCOV_PTS;
+    return 1;
+}
+
+int ipc_cm4_read_mod(uint32_t ch, uint32_t dec, ipc_mod_t *out)
+{
+    if (!s_ready || out == NULL) return 0;
+    uint32_t s0, s1;
+    int tries = 0;
+    do {
+        s0 = g_ipc.mod.seq;
+        IPC_DMB();
+        *out = g_ipc.mod;
+        IPC_DMB();
+        s1 = g_ipc.mod.seq;
+    } while (((s0 & 1u) || s0 != s1) && ++tries < 8);
+    g_ipc.mod.want_ch = ch;                       /* dalsi vypocet (CM7 do 1 s) */
+    g_ipc.mod.want_dec = dec;
+    IPC_DMB();
+    g_ipc.mod.want_gen = g_ipc.mod.want_gen + 1u;
+    return !((s0 & 1u) || s0 != s1);
+}
+
+int ipc_cm4_read_hold(ipc_hold_t *out)
+{
+    if (!s_ready || out == NULL) return 0;
+    uint32_t s0, s1;
+    int tries = 0;
+    do {
+        s0 = g_ipc.hold.seq;
+        IPC_DMB();
+        *out = g_ipc.hold;
+        IPC_DMB();
+        s1 = g_ipc.hold.seq;
+    } while (((s0 & 1u) || s0 != s1) && ++tries < 8);
+    return !((s0 & 1u) || s0 != s1);
+}
+
+int ipc_cm4_read_guard(ipc_guard_t *out)
+{
+    if (!s_ready || out == NULL) return 0;
+    uint32_t s0, s1;
+    int tries = 0;
+    do {
+        s0 = g_ipc.guard.seq;
+        IPC_DMB();
+        *out = g_ipc.guard;
+        IPC_DMB();
+        s1 = g_ipc.guard.seq;
+    } while (((s0 & 1u) || s0 != s1) && ++tries < 8);
+    return !((s0 & 1u) || s0 != s1);
+}
+
 /* TODO #250 (2026-10-27): prah 3 s (driv 2 s). CM7 publikuje snapshot na kazde mereni a nejmene 2 Hz; 3 s je nekolik vynechanych
  * publikaci, takze kratky blokujici ukon CM7 (QSPI erase stovky ms) nehlasi "CM7 stoji", skutecne zamrznuti ano. */
 #define IPC_CM7_STALL_MS 3000u

@@ -1127,6 +1127,7 @@ static void scpi_src_load_cm7_ex(scpi_src_t *src, int full)
         src->set_chan     = (uint8_t)((c >> 1) & 1u);
         src->set_gate_idx = IPC_UICFG_GATE(c);
         src->set_running  = (uint8_t)((c >> 4) & 1u);
+        src->est_pi       = (uint8_t)fpga_freq_est_pi();   /* #471 */
         src->set_dual     = g_dual_web ? 1u : 0u;         /* v0.45.23 (bit ui_cfg uz neni volny -> samostatny globál) */
     }
     src->selftest_pass = (g_selftest_res == 1);

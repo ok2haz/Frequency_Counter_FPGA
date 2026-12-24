@@ -136,6 +136,8 @@ uint8_t app_gpsdo_warn_active(const char **txt, int *count);
 
 /** Periodic tick (~2 Hz from UiTask): refreshes the diagnostics values. */
 void app_gpsdo_tick(void);
+/** #460: okno ALLAN ukazuje pohled A×B (zapne i sber). Vola UART `xcov view` pred `view 23`. */
+void app_gpsdo_allan_xview(uint8_t on);
 
 /** Hodinovy tik (~10 Hz z UiTask): na hlavni obrazovce prekresli cas/datum z GPS
  *  + horni listu (GNSS lock / pocet druzic) pri zmene fixu. */

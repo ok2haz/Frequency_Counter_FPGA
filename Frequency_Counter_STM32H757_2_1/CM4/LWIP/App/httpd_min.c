@@ -525,6 +525,7 @@ static size_t build_state_json(char *out, size_t out_sz, const ipc_snapshot_t *s
     jputf(&j, "\"seq_meas\":%lu,", (unsigned long)snap->seq_meas);
     jputf(&j, "\"channel\":%u,", (unsigned)s.channel_id);
     jputf(&j, "\"set_chan\":%u,", (unsigned)s.set_chan);
+    jputf(&j, "\"est\":\"%s\",", s.est_pi ? "pi" : "omega");   /* #471 */
     jputf(&j, "\"dual\":%u,", (unsigned)s.set_dual);          /* v0.45.23: 1 = web / SCPI zada mereni obou kanalu */
     jputf(&j, "\"set_gate_idx\":%u,", (unsigned)s.set_gate_idx);
     { char gb[24]; fmt_scpi_hz_d(scpi_gate_s(s.set_gate_idx), gb, sizeof gb);
@@ -775,6 +776,73 @@ static size_t build_stab_json(char *out, size_t out_sz, const ipc_stab_t *b)
         jput_sci(&j, (double)p->hdev);
         jputf(&j, ",%lu,%u]", (unsigned long)p->nterm, (unsigned)p->m);
     }
+    jputf(&j, "]}");
+    return j.ovf ? 0u : j.used;
+}
+
+/* v39: krizova kovariance A x B. Bod = [tau, adevA, adevB, x, err, clenu, priznaky IPC_XCOV_F_*]. */
+static size_t build_xcov_json(char *out, size_t out_sz, const ipc_xcov_t *x)
+{
+    jbuf_t j; jinit(&j, out, out_sz);
+    jputf(&j, "{\"on\":%u,\"w\":%lu,\"differ\":%lu,\"p\":[",
+          (unsigned)(x->on ? 1u : 0u), (unsigned long)x->windows, (unsigned long)x->differ);
+    for (unsigned i = 0; i < x->np; i++) {
+        const ipc_xcov_pt_t *p = &x->pt[i];
+        jputf(&j, "%s[", i ? "," : "");
+        jput_sci(&j, (double)p->tau);    jputf(&j, ",");
+        jput_sci(&j, (double)p->adev_a); jputf(&j, ",");
+        jput_sci(&j, (double)p->adev_b); jputf(&j, ",");
+        jput_sci(&j, (double)p->xdev);   jputf(&j, ",");
+        jput_sci(&j, (double)p->err);
+        jputf(&j, ",%lu,%lu]", (unsigned long)p->n, (unsigned long)p->flags);
+    }
+    jputf(&j, "]}");
+    return j.ovf ? 0u : j.used;
+}
+
+/* v39: strazce GPS. Desetinna cisla jako cele setiny (nano.specs bez %f). */
+static size_t build_guard_json(char *out, size_t out_sz, const ipc_guard_t *g)
+{
+    jbuf_t j; jinit(&j, out, out_sz);
+    const long drift = (long)(g->drift_ns_s * 100.0f);
+    jputf(&j, "{\"en\":%u,\"level\":%u,\"mask\":%u,\"ref\":%u,\"jam\":%u,\"jam_ind\":%u,\"jam_state\":%u",
+          g->en, g->level, g->mask, g->ref_src, g->jam_valid, g->jam_ind, g->jam_state);
+    jputf(&j, ",\"dist_m\":%lu,\"cn0_top\":%lu,\"cn0_std10\":%lu,\"cn0_base\":%lu,\"drift_cns\":%ld,\"n_sus\":%lu,\"n_unt\":%lu}",
+          (unsigned long)(g->dist_m + 0.5f), (unsigned long)(g->cn0_top + 0.5f), (unsigned long)(g->cn0_std * 10.0f + 0.5f),
+          (unsigned long)(g->cn0_base + 0.5f), drift, (unsigned long)g->n_suspect, (unsigned long)g->n_untrusted);
+    return j.ovf ? 0u : j.used;
+}
+
+/* v39: samouci holdover. */
+static size_t build_hold_json(char *out, size_t out_sz, const ipc_hold_t *h)
+{
+    jbuf_t j; jinit(&j, out, out_sz);
+    jputf(&j, "{\"use\":%u,\"fit\":%u,\"active\":%u,\"points\":%lu,\"part_s\":%lu,\"a_mlsb_h\":%ld,\"b_mlsb_c\":%ld,\"h\":[",
+          h->use_model, h->fit_ok, h->active, (unsigned long)h->points, (unsigned long)h->part_s,
+          (long)(h->a_lsb_h * 1000.0f), (long)(h->b_lsb_c * 1000.0f));
+    for (int i = 0; i < 3; i++)
+        jputf(&j, "%s[%lu,%lu,%lu]", i ? "," : "", (unsigned long)h->trials[i],
+              (unsigned long)(h->hold_ns[i] + 0.5f), (unsigned long)(h->model_ns[i] + 0.5f));
+    jputf(&j, "]}");
+    return j.ovf ? 0u : j.used;
+}
+
+/* v39: analyzator modulace. Body jako cela cisla v jednotce sm*10^se Hz (nano.specs bez %f). */
+static size_t build_mod_json(char *out, size_t out_sz, const ipc_mod_t *m)
+{
+    jbuf_t j; jinit(&j, out, out_sz);
+    const uint32_t n = (m->n > IPC_MOD_N) ? 0u : m->n;
+    float amax = (m->max > -m->min) ? m->max : -m->min;
+    if (!(amax > 0.0f)) amax = 1e-6f;
+    double sc = (double)amax / 30000.0, v = sc;
+    int se = 0;
+    while (v < 1e6)  { v *= 10.0; se--; }
+    while (v >= 1e7) { v /= 10.0; se++; }
+    const uint32_t hz = (uint32_t)m->f0;
+    jputf(&j, "{\"ch\":%lu,\"dec\":%lu,\"step_us\":%lu,\"f0_hz\":%lu,\"f0_uhz\":%lu,\"sm\":%lu,\"se\":%d,\"v\":[",
+          (unsigned long)m->ch, (unsigned long)m->dec, (unsigned long)(m->step_s * 1e6f + 0.5f), (unsigned long)hz,
+          (unsigned long)((m->f0 - (double)hz) * 1e6), (unsigned long)v, se);
+    for (uint32_t i = 0; i < n; i++) jputf(&j, "%s%ld", i ? "," : "", (long)((double)m->v[i] / sc));
     jputf(&j, "]}");
     return j.ovf ? 0u : j.used;
 }
@@ -1520,6 +1588,51 @@ static void dispatch(http_conn_t *c, const http_req_t *r)
         int have = ipc_cm4_ready() && ipc_cm4_cm7_alive(HAL_GetTick()) && ipc_cm4_read_stab(&st);
         if (!have) { queue_text(c, 503, "Service Unavailable", "CM7 unreachable\n"); return; }
         size_t n = build_stab_json(c->bodybuf, sizeof c->bodybuf, &st);
+        if (n == 0) { queue_text(c, 503, "Service Unavailable", "odpoved se nevesla do bufferu\n"); return; }
+        queue_response(c, 200, "OK", "application/json", c->bodybuf, n);
+        return;
+    }
+    /* v39: mereni pod vlastni podlahou (A x B). */
+    if (strcmp(r->method, "GET") == 0 && path_is(r->path, "/api/xcov")) {
+        static ipc_xcov_t xc;               /* 0,5 kB mimo zasobnik */
+        int have = ipc_cm4_ready() && ipc_cm4_cm7_alive(HAL_GetTick()) && ipc_cm4_read_xcov(&xc);
+        if (!have) { queue_text(c, 503, "Service Unavailable", "CM7 unreachable\n"); return; }
+        size_t n = build_xcov_json(c->bodybuf, sizeof c->bodybuf, &xc);
+        if (n == 0) { queue_text(c, 503, "Service Unavailable", "odpoved se nevesla do bufferu\n"); return; }
+        queue_response(c, 200, "OK", "application/json", c->bodybuf, n);
+        return;
+    }
+    /* v39: strazce GPS. */
+    if (strcmp(r->method, "GET") == 0 && path_is(r->path, "/api/guard")) {
+        static ipc_guard_t gd;
+        int have = ipc_cm4_ready() && ipc_cm4_cm7_alive(HAL_GetTick()) && ipc_cm4_read_guard(&gd);
+        if (!have) { queue_text(c, 503, "Service Unavailable", "CM7 unreachable\n"); return; }
+        size_t n = build_guard_json(c->bodybuf, sizeof c->bodybuf, &gd);
+        if (n == 0) { queue_text(c, 503, "Service Unavailable", "odpoved se nevesla do bufferu\n"); return; }
+        queue_response(c, 200, "OK", "application/json", c->bodybuf, n);
+        return;
+    }
+    /* v39: samouci holdover. */
+    if (strcmp(r->method, "GET") == 0 && path_is(r->path, "/api/holdover")) {
+        static ipc_hold_t hd;
+        int have = ipc_cm4_ready() && ipc_cm4_cm7_alive(HAL_GetTick()) && ipc_cm4_read_hold(&hd);
+        if (!have) { queue_text(c, 503, "Service Unavailable", "CM7 unreachable\n"); return; }
+        size_t n = build_hold_json(c->bodybuf, sizeof c->bodybuf, &hd);
+        if (n == 0) { queue_text(c, 503, "Service Unavailable", "odpoved se nevesla do bufferu\n"); return; }
+        queue_response(c, 200, "OK", "application/json", c->bodybuf, n);
+        return;
+    }
+    /* v39: analyzator modulace -- GET /api/mod[?ch=0|1&dec=1..64]. */
+    if (strcmp(r->method, "GET") == 0 && path_is(r->path, "/api/mod")) {
+        static ipc_mod_t md;
+        const char *q = strchr(r->path, '?'), *p;
+        uint32_t ch = 0u, dec = 1u;
+        if (q && (p = strstr(q, "ch=")) != NULL)  ch  = (p[3] == '1') ? 1u : 0u;
+        if (q && (p = strstr(q, "dec=")) != NULL) dec = (uint32_t)strtoul(p + 4, NULL, 10);
+        if (dec == 0u || dec > 64u) dec = 1u;
+        int have = ipc_cm4_ready() && ipc_cm4_cm7_alive(HAL_GetTick()) && ipc_cm4_read_mod(ch, dec, &md);
+        if (!have) { queue_text(c, 503, "Service Unavailable", "CM7 unreachable\n"); return; }
+        size_t n = build_mod_json(c->bodybuf, sizeof c->bodybuf, &md);
         if (n == 0) { queue_text(c, 503, "Service Unavailable", "odpoved se nevesla do bufferu\n"); return; }
         queue_response(c, 200, "OK", "application/json", c->bodybuf, n);
         return;

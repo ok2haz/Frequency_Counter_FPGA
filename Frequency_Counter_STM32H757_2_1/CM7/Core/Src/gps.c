@@ -3,6 +3,7 @@
  * Viz gps.h. RX: ISR -> GpsRxQueue -> defaultTask drain -> gps_feed_char().
  */
 #include "gps.h"
+#include "datalog.h"      /* datalog_unix_from_ymdhms */
 #include "usart.h"        /* huart1, RxByte */
 
 #include "FreeRTOS.h"
@@ -141,6 +142,9 @@ static int tokenize(char *s, char **f, int max)
   return n;
 }
 
+static uint32_t s_utc_unix, s_utc_rx;   /* posledni platny RMC: unix sekunda a tick prijeti (#465) */
+static uint8_t  s_utc_have;
+
 /* $xxRMC: 1=time 2=status 3=lat 4=N/S 5=lon 6=E/W 7=spd 9=date(ddmmyy) */
 static void parse_rmc(char **f, int nf)
 {
@@ -160,7 +164,17 @@ static void parse_rmc(char **f, int nf)
   if (dd) { s_gps.day = dd; s_gps.month = mo; s_gps.year = yy; }
   if (valid) { s_gps.lat_e7 = lat; s_gps.lon_e7 = lon; s_gps.speed_kn = spd; s_gps.fixes++; }
   s_gps.sentences++;
+  if (valid && dd && strlen(f[1]) >= 6) { s_utc_unix = datalog_unix_from_ymdhms(yy, mo, dd, hh, mm, ss); s_utc_rx = HAL_GetTick(); s_utc_have = 1u; }
   taskEXIT_CRITICAL();
+}
+
+int gps_utc_get(uint32_t *unix_s, uint32_t *rx_ms)
+{
+  taskENTER_CRITICAL();
+  const int have = s_utc_have;
+  *unix_s = s_utc_unix; *rx_ms = s_utc_rx;
+  taskEXIT_CRITICAL();
+  return have;
 }
 
 /* $xxGGA: 1=time 2=lat 3=N/S 4=lon 5=E/W 6=quality 7=numSat 8=HDOP 9=alt 10=M 11=geoid sep. 12=M
@@ -614,6 +628,10 @@ void gps_tick(void)
     gps_config_timtp();   /* STATUS #305: konfigurace zije jen v RAM modulu, stejne jako TP5 */
   }
   rx_timing_tick(minute);   /* STATUS #351: typ modulu, pevna poloha casovaciho prijimace */
+  {   /* STATUS #464: stav anteniho vstupu pro strazce GPS */
+    static uint32_t s_hw_poll_ms;
+    if ((uint32_t)(now - s_hw_poll_ms) >= 10000u) { s_hw_poll_ms = now; ubx_send(0x0A, 0x09, NULL, 0); }
+  }
 }
 
 /* UBX-CFG-MSG (0x06 0x01, 3 B): msgClass, msgID, rate na AKTUALNIM portu (UART1). TIM-TP = 0x0D 0x01. */
@@ -728,9 +746,35 @@ static void svin_parse(const uint8_t *p)
   taskEXIT_CRITICAL();
 }
 
+static gps_monhw_t s_hw;                   /* zapis jen defaultTask (ubx_frame_done) */
+static uint32_t    s_hw_ms;
+
+int gps_monhw_get(gps_monhw_t *out)
+{
+  taskENTER_CRITICAL();
+  *out = s_hw;
+  const int fresh = (s_hw.n != 0u) && ((uint32_t)(HAL_GetTick() - s_hw_ms) < 30000u);
+  taskEXIT_CRITICAL();
+  return fresh;
+}
+
+/* UBX-MON-HW (0x0A 0x09, 60 B u protokolu 14+): noisePerMS@16, agcCnt@18, flags@22, jamInd@45. */
+static void monhw_parse(const uint8_t *p)
+{
+  taskENTER_CRITICAL();
+  s_hw.noise     = (uint16_t)(p[16] | (p[17] << 8));
+  s_hw.agc       = (uint16_t)(p[18] | (p[19] << 8));
+  s_hw.jam_state = (uint8_t)((p[22] >> 2) & 3u);
+  s_hw.jam_ind   = p[45];
+  s_hw.n++;
+  s_hw_ms = HAL_GetTick();
+  taskEXIT_CRITICAL();
+}
+
 static void ubx_frame_done(void)
 {
   s_ubx_rx_ok++;
+  if (s_ubx_cls == 0x0A && s_ubx_id == 0x09 && s_ubx_len == 60u) monhw_parse(s_ubx_pl);
   if (s_ubx_cls == 0x0A && s_ubx_id == 0x04) monver_parse(s_ubx_pl, s_ubx_len);
   if (s_ubx_cls == 0x0D && s_ubx_id == 0x04 && s_ubx_len == 28u) svin_parse(s_ubx_pl);
   if (s_ubx_cls == 0x05 && (s_ubx_id == 0x00 || s_ubx_id == 0x01) && s_ubx_len == 2u)

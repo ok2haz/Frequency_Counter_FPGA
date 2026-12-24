@@ -910,6 +910,22 @@ void fpga_freq_ev_enable(int on);                      /* kruh udalosti (zapnuti
  *  0 SET_CONFIG selhal, -1 FPGA bez CAPS bit20 (FW < 0x0501), -2 neni protokol v3 */
 int  fpga_freq_ev_pair(uint8_t mode);
 void fpga_freq_ev_info(fpga_ev_info_t *o);
+
+/* Casova razitka v UTC (STATUS #465). `note`: hrana 1PPS s poradim `seq8` (mod 256) zacala sekundu `unix_s`, jeji
+ * zmereny cas je o `corr_ps` pozdeji nez skutecny (sawtooth; 0 = bez opravy). Vola smycka GPSDO (defaultTask). */
+/* Delka segmentu FPGA (SET_CONFIG 0x08): 10 nebo 25 ms (vychozi). Nepersistuje se. Vraci 1 = odeslano. */
+/* Odhad kmitoctu pro zobrazeni i statistiku (STATUS #471). 0 = OMEGA (vychozi): prolozeni pres teziste segmentu --
+ * lepsi rozliseni, ale ADEV/MDEV z techto cteni NEJSOU standardni (bily PM se u nich jevi jako bily FM). 1 = PI:
+ * dvoubodove mezi prvnimi znackami oken -- ze cteni vychazi standardni ADEV, podlaha citace o rad vys.
+ * Nepersistuje se. Po zmene musi volajici vynulovat statistiku. */
+void fpga_freq_est_set(int pi);
+int  fpga_freq_est_pi(void);
+int  fpga_freq_seg_set(uint32_t ms);
+uint32_t fpga_freq_seg_ms(void);                /* podle hlavicky FPGA; 0 = neznama */
+void fpga_freq_utc_note(uint8_t seq8, uint32_t unix_s, int32_t corr_ps, uint8_t saw_ok);
+/* Cas udalosti v UTC: @return 0 = nejde (mapovani jeste neni / udalost starsi nez souvisla rada pulzu),
+ * 1 = bez opravy sawtooth, 2 = s opravou. `frac_ps` = zlomek sekundy [ps]. */
+int  fpga_freq_ev_utc(const fpga_ev_rec_t *e, uint32_t *unix_s, uint64_t *frac_ps);
 int  fpga_freq_ev_get(uint32_t back, fpga_ev_rec_t *o);   /* back 0 = nejnovejsi; 0 = neni */
 int  fpga_freq_ab_get(uint32_t back, double *ps);           /* posledni intervaly [ps]; 0 = neni */
 /* v0.45.4: faze startu a stopu intervalu `back` v periode taktu [T/16384]; 0 = neznama (interval mimo prvni 4 zaznamu) */

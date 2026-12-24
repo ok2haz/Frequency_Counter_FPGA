@@ -85,6 +85,7 @@ int ipc_scpi_src_from_snap(void *src_out, const void *snap_in)
     s->set_chan      = (uint8_t)((sn->ui_cfg >> 1) & 1u);
     s->set_gate_idx  = IPC_UICFG_GATE(sn->ui_cfg);
     s->set_running   = (sn->flags & IPC_F_RUNNING) ? 1u : 0u;   /* tentyz bit4 `g_ui_cfg`, jen uz zabaleny ve flags */
+    s->est_pi        = (sn->flags & IPC_F_EST_PI) ? 1u : 0u;    /* #471 */
     s->set_dual      = (sn->flags & IPC_F_DUAL) ? 1u : 0u;      /* v0.45.23: `SENS:FREQ:DUAL?` shodne s USB cestou */
 
     /* Math/limit cfg mirror (CALC readbacky). */

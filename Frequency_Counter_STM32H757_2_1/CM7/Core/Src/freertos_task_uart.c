@@ -105,6 +105,10 @@ static uint32_t sdf_pat(int p, uint32_t addr)
 #include "usb_console.h"   /* usb_console_tx/rx_dropped — radek KONZOLE ve `status` */
 #include "bootled.h"   /* BOOTLED_STEP_* (stav bring-upu displeje) */
 #include "sram1.h"        /* sram1_free_base/size: oblast `ram write/read` (U27) */
+#include "xcov.h"         /* prikaz `xcov`: krizova kovariance A x B (#460) */
+#include "gpsdo.h"        /* prikaz `guard` (#464) */
+#include "gnss_guard.h"   /* gg_reason */
+#include "mod_an.h"       /* prikaz `mod` (#461) */
 extern LTDC_HandleTypeDef hltdc;  /* HAL_LTDC_Reload (prikaz `panel`) */
 extern DSI_HandleTypeDef hdsi;   /* prikaz testDSI */
 
@@ -307,6 +311,35 @@ static uint32_t uart_num(const char *p, uint32_t def, uint32_t max)
 	while (*p >= '0' && *p <= '9') { if (v < 100000u) v = v * 10u + (uint32_t)(*p - '0'); p++; }
 	return (v > max) ? max : v;
 }
+/* #465: `fpga ev utc [n]` -- udalosti s casem v UTC. Datum pres civilni kalendar z unix sekund. */
+static void uart_ev_utc(uint32_t n)
+{
+	/* Zpozdeni koaxu (okno NASTAVENI GPS) jde do modulu (antCableDelay) a ten o nej posouva 1PPS -- v razitkach uz JE. */
+	printf("  anteni koax: %d ns, kompenzuje GPS modul%s; zpozdeni vstupu A/B a anteny se neodecita\n",
+	       (int)gps_cable_delay_ns(), gps_cable_delay_ns() ? "" : " (delka 0 = nekompenzovano)");
+	for (uint32_t i = n; i-- > 0u; ) {
+		fpga_ev_rec_t e;
+		if (!fpga_freq_ev_get(i, &e)) continue;
+		uint32_t s; uint64_t ps;
+		const int q = fpga_freq_ev_utc(&e, &s, &ps);
+		if (!q) { printf("  %c %s  UTC --- (pulz 1PPS teto udalosti nema znamou sekundu)\n", e.ch ? 'B' : 'A',
+		                 (e.kind == FPGA_V3_EV_BURST) ? "souhrn" : "hrana "); continue; }
+		/* dny od 1970-01-01 -> rok/mesic/den (H. Hinnant, civil_from_days) */
+		const uint32_t days = s / 86400u, sod = s % 86400u;
+		const uint32_t z = days + 719468u, era = z / 146097u, doe = z - era * 146097u;
+		const uint32_t yoe = (doe - doe / 1460u + doe / 36524u - doe / 146096u) / 365u;
+		const uint32_t doy = doe - (365u * yoe + yoe / 4u - yoe / 100u);
+		const uint32_t mp = (5u * doy + 2u) / 153u;
+		const uint32_t d = doy - (153u * mp + 2u) / 5u + 1u, m = mp < 10u ? mp + 3u : mp - 9u;
+		const uint32_t y = yoe + era * 400u + (m <= 2u ? 1u : 0u);
+		const uint32_t ns = (uint32_t)(ps / 1000u);
+		printf("  %c %s  %04lu-%02lu-%02lu %02lu:%02lu:%02lu.%09lu UTC  %s\n", e.ch ? 'B' : 'A',
+		       (e.kind == FPGA_V3_EV_BURST) ? "souhrn" : "hrana ", (unsigned long)y, (unsigned long)m, (unsigned long)d,
+		       (unsigned long)(sod / 3600u), (unsigned long)(sod / 60u % 60u), (unsigned long)(sod % 60u), (unsigned long)ns,
+		       q == 2 ? "(sawtooth opraven)" : "(bez sawtooth)");
+	}
+}
+
 static void uart_ev_list(uint32_t n)
 {
 	for (uint32_t i = n; i-- > 0u; ) {                               /* nejstarsi prvni */
@@ -2440,7 +2473,7 @@ void UartTask_run(void *argument)
 					  printf("     ZADNA UDALOST — encoder klidny (nebo nezapojen: konektor J2)\r\n");
 				  }
 			  else if (strcmp(RxBuffer, "help") == 0) {
-				  printf("ping | screen main | clear | version | help | ui | freq | gps | gpsraw | gps glonass|ack|gnss gps|gnss multi|survey on|survey off|nav5 stationary|nav5 auto | rtc | adcraw | stats | status | sensors [reset] | temperature | beep [on|off|test] | spi [MHz|err|poll|pins|dma] | selftest | scpi [ipc] <cmd> | datalog [on|off|erase|dump|csv] | meas reset | meas gate [on|off] | meas outlier [on|off] | allan log | fpgasim [on|off|fault] | flightrec [test] | screenshot [sd|all] | view <n> | autocal | membench | sdramlog [dump N|reset] | stacktest | eth [clk] | enc | d2ddt [0..255] | led [reset|hold <us>] | qos [ltdc|dma2d|cpu|mdma n|reset] | bgcheck | itcm [test] | fbdiff | tap <0-4> | sdrtr [n] | rpipe [0-2] | dac [probe|<kod>|mv <mV>] | gpsdo [on|off|tau|kdac|test] | ref [ext|int] | fpga v3|ev|ab [zero|clear]|pw [cal|clear]|raw\r\n");
+				  printf("ping | screen main | clear | version | help | ui | freq | gps | gpsraw | gps glonass|ack|gnss gps|gnss multi|survey on|survey off|nav5 stationary|nav5 auto | rtc | adcraw | stats | status | sensors [reset] | temperature | beep [on|off|test] | spi [MHz|err|poll|pins|dma] | selftest | scpi [ipc] <cmd> | datalog [on|off|erase|dump|csv] | meas reset | xcov [on|off|reset|view] | guard [on|off|relearn] | holdover [reset] | mod [a|b] [dec] | mod seg 10|25 | meas est pi|omega | meas gate [on|off] | meas outlier [on|off] | allan log | fpgasim [on|off|fault] | flightrec [test] | screenshot [sd|all] | view <n> | autocal | membench | sdramlog [dump N|reset] | stacktest | eth [clk] | enc | d2ddt [0..255] | led [reset|hold <us>] | qos [ltdc|dma2d|cpu|mdma n|reset] | bgcheck | itcm [test] | fbdiff | tap <0-4> | sdrtr [n] | rpipe [0-2] | dac [probe|<kod>|mv <mV>] | gpsdo [on|off|tau|kdac|test] | ref [ext|int] | fpga v3|ev|ab [zero|clear]|pw [cal|clear]|raw\r\n");
 				  printf("RUSIVE PRO DISPLEJ (behem nich LTDC kratce podtece, obraz muze problikavat, STATUS #440): membench | bgcheck | sdram full | sdram banks | screenshot sd | sd test\r\n");
 			  }
 			  else if (strcmp(RxBuffer, "selftest") == 0) {
@@ -2518,6 +2551,111 @@ void UartTask_run(void *argument)
 				         (m->total_bit_errors || m->any_unstable) ? "NALEZENY CHYBY" : "OK",
 				         (unsigned long)m->total_bit_errors,
 				         m->any_unstable ? " + NESTABILNI CTENI FLASH" : "");
+			  }
+			  else if (strcmp(RxBuffer, "xcov") == 0 || strncmp(RxBuffer, "xcov ", 5) == 0) {
+				  /* #460: mereni pod vlastni podlahou. Stejny signal do A i B; `on` zapne sber (a mereni obou kanalu). */
+				  const char *arg = RxBuffer + 4;
+				  while (*arg == ' ') arg++;
+				  if      (strcmp(arg, "on") == 0)    { xcov_app_enable(1u); printf("XCOV: sber zapnut (stejny signal do A i B)\r\n"); }
+				  else if (strcmp(arg, "off") == 0)   { xcov_app_enable(0u); printf("XCOV: sber vypnut\r\n"); }
+				  else if (strcmp(arg, "reset") == 0) { xcov_app_reset();    printf("XCOV: soucty vynulovany\r\n"); }
+				  else if (strcmp(arg, "view") == 0)  { app_gpsdo_allan_xview(1u); printf("XCOV: okno ALLAN prepnuto na AxB (zobrazi `view 23`)\r\n"); }
+				  else {
+					  uint32_t w, g, gl, rs, df; double f0, gs;
+					  xcov_app_info(&w, &g, &gl, &rs, &df, &f0, &gs);
+					  printf("XCOV: %s, oken %lu, hradlo %lu ms, f0 %lu Hz, der %lu, poruch %lu, vynulovani %lu, ruznych signalu %lu\r\n",
+					         xcov_app_enabled() ? "ZAP" : "VYP", (unsigned long)w, (unsigned long)(gs * 1000.0 + 0.5),
+					         (unsigned long)(f0 + 0.5), (unsigned long)g, (unsigned long)gl, (unsigned long)rs, (unsigned long)df);
+					  printf("  tau[ms]     ADEV A     ADEV B     A x B      (1 sigma)   clenu\r\n");
+					  for (uint32_t k = 0; k < XCOV_LEVELS; k++) {
+						  xcov_point_t p;
+						  if (!xcov_app_point(k, &p)) continue;
+						  char a[16], b[16], x[16], e[16];
+						  xcov_fmt(a, sizeof a, p.adev_a); xcov_fmt(b, sizeof b, p.adev_b);
+						  xcov_fmt(x, sizeof x, p.xdev);   xcov_fmt(e, sizeof e, p.err);
+						  printf("  %8lu   %8s   %8s   %s%8s   %8s   %lu\r\n",
+						         (unsigned long)(p.tau_s * 1000.0 + 0.5), a, b,
+						         p.upper ? (p.negative ? "!<" : " <") : "  ", x, p.upper ? "-" : e, (unsigned long)p.n);
+						  osDelay(2);
+					  }
+				  }
+			  }
+			  else if (strcmp(RxBuffer, "mod") == 0 || strncmp(RxBuffer, "mod ", 4) == 0) {
+				  /* #461: `mod [a|b] [segmentu na bod]` -- rada kmitoctu z 25ms segmentu (spektrum a histogram: web). */
+				  const char *a = RxBuffer + 3;
+				  while (*a == ' ') a++;
+				  if (strncmp(a, "seg", 3) == 0) {         /* `mod seg [10|25]`: delka segmentu FPGA */
+					  const uint32_t ms = (uint32_t)strtoul(a + 3, NULL, 10);
+					  if (ms == 0u) printf("MOD: segment %lu ms\r\n", (unsigned long)fpga_freq_seg_ms());
+					  else if (fpga_freq_seg_set(ms)) printf("MOD: segment %lu ms odeslan (plati do restartu)\r\n", (unsigned long)ms);
+					  else printf("MOD: nelze (jen 10 nebo 25 ms, FPGA s protokolem v3)\r\n");
+				  }
+				  else {
+				  uint8_t ch = 0u;
+				  if (*a == 'a' || *a == 'b') { ch = (uint8_t)(*a == 'b'); a++; }
+				  uint32_t dec = (uint32_t)strtoul(a, NULL, 10);
+				  if (dec == 0u || dec > 64u) dec = 1u;
+				  static float mb[600];
+				  const mod_info_t m = mod_series(seg_log_get, ch, dec, fpga_v3_unit_ps(100u) * 1e-12, mb, 600);
+				  if (m.n == 0) printf("MOD: kanal %c nema souvisle zaznamy segmentu (bezi mereni tohoto kanalu?)\r\n", ch ? 'B' : 'A');
+				  else {
+					  const unsigned long hz = (unsigned long)m.f0;
+					  const unsigned long uhz = (unsigned long)((m.f0 - (double)hz) * 1e6);
+					  printf("MOD %c: %d bodu po %lu ms, stred %lu.%06lu Hz\r\n", ch ? 'B' : 'A', m.n,
+					         (unsigned long)(m.step_s * 1000.0 + 0.5), hz, uhz);
+					  /* po 3 desetinach a s jednotkou podle velikosti: pri FM nebo vypadku jdou odchylky do stovek kHz */
+					  const double am = (m.max > -m.min) ? m.max : -m.min;
+					  const double k = (am >= 1000.0) ? 1.0 : (am >= 1.0) ? 1000.0 : 1e6;
+					  const char *un = (am >= 1000.0) ? "Hz" : (am >= 1.0) ? "mHz" : "uHz";
+					  printf("  odchylka od stredu: min %ld %s, max %ld %s, efektivni %ld %s\r\n",
+					         (long)(m.min * k), un, (long)(m.max * k), un, (long)(m.sd * k), un);
+				  }
+				  }
+			  }
+			  else if (strcmp(RxBuffer, "holdover") == 0 || strcmp(RxBuffer, "holdover reset") == 0) {
+				  /* #463: samouci holdover. */
+				  if (RxBuffer[8] != '\0') { holdover_reset(); printf("HOLDOVER: nauceny zaznam zahozen\r\n"); }
+				  else {
+					  holdover_stat_t s; holdover_get(&s);
+					  printf("HOLDOVER: hodinovych bodu %lu (z %u), rozdelana hodina %lu s v LOCK | %s%s\r\n",
+					         (unsigned long)s.points, 320u, (unsigned long)s.part_s,
+					         s.use_model ? "pouzije se MODEL" : "drzi se posledni kod", s.active ? " (prave koriguje)" : "");
+					  if (!s.fit_ok) printf("  model zatim neni: potrebuje 48 hodinovych bodu ze stavu LOCK\r\n");
+					  else {
+						  const long a = (long)(s.a_lsb_h * 1000.0f), b = (long)(s.b_lsb_c * 1000.0f);
+						  printf("  starnuti %s%ld.%03ld LSB/h, teplota %s%ld.%03ld LSB/C\r\n",
+						         a < 0 ? "-" : "", labs(a) / 1000, labs(a) % 1000, b < 0 ? "-" : "", labs(b) / 1000, labs(b) % 1000);
+						  static const unsigned H[3] = { 1u, 4u, 8u };
+						  for (int i = 0; i < 3; i++)
+							  if (s.trials[i]) printf("  %u h bez GPS: drzeni %lu ns, model %lu ns (zkousek %lu)\r\n", H[i],
+							                          (unsigned long)(s.hold_ns[i] + 0.5f), (unsigned long)(s.model_ns[i] + 0.5f),
+							                          (unsigned long)s.trials[i]);
+					  }
+				  }
+			  }
+			  else if (strcmp(RxBuffer, "guard") == 0 || strncmp(RxBuffer, "guard ", 6) == 0) {
+				  /* #464: strazce GPS. */
+				  const char *arg = RxBuffer + 5;
+				  while (*arg == ' ') arg++;
+				  if      (strcmp(arg, "on") == 0)      { guard_enable(1u); printf("STRAZ: zapnuta\r\n"); }
+				  else if (strcmp(arg, "off") == 0)     { guard_enable(0u); printf("STRAZ: vypnuta (do restartu), smycka se neblokuje\r\n"); }
+				  else if (strcmp(arg, "relearn") == 0) { guard_relearn();  printf("STRAZ: poloha a obvykle C/N0 se uci znovu\r\n"); }
+				  else {
+					  guard_stat_t s; guard_get(&s);
+					  char why[96]; gg_reason(s.mask, why, sizeof why);
+					  printf("STRAZ GPS: %s, %s%s%s\r\n", s.en ? "zapnuta" : "VYPNUTA",
+					         s.level >= 2u ? "NEDUVERA" : s.level == 1u ? "PODEZRENI" : "OK", why[0] ? ": " : "", why);
+					  printf("  1PPS proti OCXO %s%lu.%02lu ns/s | poloha %lu m od reference (%s) | C/N0 top4 %lu, rozptyl %lu.%lu, obvykle %lu dB-Hz\r\n",
+					         s.drift_ns_s < 0.0f ? "-" : "", (unsigned long)fabsf(s.drift_ns_s), (unsigned long)(fabsf(s.drift_ns_s) * 100.0f) % 100u,
+					         (unsigned long)(s.dist_m + 0.5f), s.ref_src == 1u ? "zamereni" : s.ref_src == 2u ? "naucena" : "zatim neni",
+					         (unsigned long)(s.cn0_top + 0.5f), (unsigned long)s.cn0_std, (unsigned long)(s.cn0_std * 10.0f) % 10u,
+					         (unsigned long)(s.cn0_base + 0.5f));
+					  gps_monhw_t hw;
+					  if (gps_monhw_get(&hw)) printf("  modul: ruseni %u/255, stav %u (0 vyp,1 ok,2 varovani,3 kriticke), AGC %u, sum %u\r\n",
+					                                 hw.jam_ind, hw.jam_state, hw.agc, hw.noise);
+					  else printf("  modul: UBX-MON-HW zatim neodpovedel\r\n");
+					  printf("  podezreni %lux, neduvera %lux od startu\r\n", (unsigned long)s.n_suspect, (unsigned long)s.n_untrusted);
+				  }
 			  }
 			  else if (strcmp(RxBuffer, "allan log") == 0) {
 				  /* V5: overlapping Allan nad .measlog (UartTask, ~0,3 s). */
@@ -3814,6 +3952,7 @@ void UartTask_run(void *argument)
 				  if (strcmp(a, "on") == 0)       { fpga_freq_ev_enable(1); printf("FPGA udalosti: ZAPNUTO (kruh 256, vynulovan)\n"); }
 				  else if (strcmp(a, "off") == 0) { fpga_freq_ev_enable(0); printf("FPGA udalosti: vypnuto\n"); }
 				  else if (strncmp(a, "raw", 3) == 0 && (a[3] == '\0' || a[3] == ' ')) uart_ev_raw(&a[3]);
+				  else if (strncmp(a, "utc", 3) == 0 && (a[3] == '\0' || a[3] == ' ')) uart_ev_utc(uart_num(a[3] ? &a[4] : "", 10u, 256u));
 				  else {
 					  fpga_ev_info_t ei;
 					  fpga_freq_ev_info(&ei);
@@ -4794,6 +4933,18 @@ void UartTask_run(void *argument)
 				  g_stats_reset_req = 1;
 				  alarm_reset_counters();   /* g_alarm_* jsou proste volatile globaly, bezzamkove */
 				  printf("MERENI: Allan/Histogram/Trend + pocitadla alarmu vynulovany\n");
+			  }
+			  else if (strcmp(RxBuffer, "meas est") == 0 || strncmp(RxBuffer, "meas est ", 9) == 0) {
+				  /* #471: odhad kmitoctu. Zmena vynuluje statistiku -- cteni obou druhu se nesmi michat. */
+				  const char *a = RxBuffer + 8;
+				  while (*a == ' ') a++;
+				  if (strcmp(a, "pi") == 0 || strcmp(a, "omega") == 0) {
+					  fpga_freq_est_set(a[0] == 'p');
+					  g_stats_reset_req = 1;
+				  }
+				  printf("MEAS: odhad %s\r\n", fpga_freq_est_pi()
+				         ? "PI (dvoubodove cteni, standardni ADEV; podlaha citace o rad vys)"
+				         : "OMEGA (prolozeni pres hradlo; lepsi rozliseni, ADEV neni standardni)");
 			  }
 			  else if (strncmp(RxBuffer, "meas outlier", 12) == 0) {
 				  /* Filtr izolovanych odlehlych vzorku pred Allan pyramidou (7 MAD, okno 31); vypnuti = vsechny vzorky jako platne. */

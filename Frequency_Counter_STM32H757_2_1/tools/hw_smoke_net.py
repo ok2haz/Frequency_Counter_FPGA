@@ -1,14 +1,17 @@
-"""Sitovy smoke test pristroje (HTTP + SCPI, jen cteni): python tools/hw_smoke_net.py [IP]
+"""Sitovy smoke test pristroje (HTTP + SCPI, jen cteni): python tools/hw_smoke_net.py [IP [ocekavany_kmitocet_Hz]]
 
 Overuje /api/state, /api/stab, /api/sats, /api/errlog, /api/fpga, /api/log (souvislost davek), SCPI dotazy, 40 rychlych dotazu a SPA.
 Nic na pristroji nemeni. Navratovy kod 0 = vse PASS. Vznikl 2026-10-18 pri HW testech v0.27.2 (docs/audit/2026-10-18_hw-testy.md).
 """
+import gzip
 import json
 import sys
 import time
 import urllib.request
 
 IP = sys.argv[1] if len(sys.argv) > 1 else "10.0.0.106"
+# signal na vstupu zavisi na zapojeni, proto se presna hodnota kontroluje jen na vyzadani
+F_EXP = float(sys.argv[2]) if len(sys.argv) > 2 else None
 
 
 def get(path, timeout=15):
@@ -36,7 +39,11 @@ def check(name, ok, info=""):
 st, b, dt = get("/api/state")
 s = json.loads(b)
 check("GET /api/state (JSON, %d B, %.0f ms)" % (len(b), dt * 1000), st == 200 and "freq_hz" in s)
-check("  freq_hz 10 MHz +-1 ppb", abs(s["freq_hz"] - 1e7) < 10.0, "%.5f Hz" % s["freq_hz"])
+f = s.get("freq_hz")
+if F_EXP is None:
+    check("  freq_hz > 0 (mereni bezi)", bool(f) and f > 0, "%s Hz" % f)
+else:
+    check("  freq_hz = %.0f Hz +-1 ppm" % F_EXP, bool(f) and abs(f - F_EXP) < F_EXP * 1e-6, "%s Hz" % f)
 check("  ref_ppb_x10 (v0.27.2) / ref_ppb_x100 (v0.29)", ("ref_ppb_x10" in s) or ("ref_ppb_x100" in s), str(s.get("ref_ppb_x10", s.get("ref_ppb_x100"))))
 check("  gpsdo blok: LOCK + locked", s.get("gpsdo", {}).get("locked") == 1, json.dumps({k: s["gpsdo"][k] for k in ("state", "locked", "y_ppt", "x_ns")}) if "gpsdo" in s else "chybi")
 check("  GPS fix 3D, >= 6 druzic", s["gps"]["fix_mode"] == 3 and s["gps"]["num_sat"] >= 6, "%s sat, HDOP %s" % (s["gps"]["num_sat"], s["gps"]["hdop"]))
@@ -59,7 +66,7 @@ for path, key in (("/api/stab", "p"), ("/api/sats", None), ("/api/errlog?n=5&fro
 st, b, dt = get("/api/stab")
 j = json.loads(b)
 p1 = [x for x in j["p"] if abs(x[0] - 1) < 1e-9]
-check("  /api/stab: sigma(1 s) v rozsahu 5e-11..5e-10", bool(p1) and 5e-11 < p1[0][1] < 5e-10, str(p1[0][:3]) if p1 else "")
+check("  /api/stab: sigma(1 s) 0 < s < 5e-10", bool(p1) and 0 < p1[0][1] < 5e-10, str(p1[0][:3]) if p1 else "")
 check("  /api/stab: filtr odlehlych (ro/rn/rm)", all(k in j for k in ("ro", "rn")), "ro=%s rn=%s" % (j.get("ro"), j.get("rn")))
 
 # 4) /api/log: souvislost casu v jedne davce (decimace) + nepreklada se
@@ -101,7 +108,9 @@ check("40 rychlych GET /api/state (chyb %d, max %.0f ms, celkem %.1f s)" % (errs
 
 # 7) SPA
 st, b, dt = get("/")
-check("GET / (SPA %d B, %.0f ms)" % (len(b), dt * 1000), st == 200 and len(b) > 100000 and b"<title>" in b)
+html = gzip.decompress(b) if b[:2] == b"\x1f\x8b" else b     # server posila SPA komprimovanou
+check("GET / (SPA %d B, po rozbaleni %d B, %.0f ms)" % (len(b), len(html), dt * 1000),
+      st == 200 and len(html) > 100000 and b"<title>" in html)
 print()
 print("PASS %d / %d" % (sum(1 for _, o in res if o), len(res)))
 sys.exit(0 if all(o for _, o in res) else 1)

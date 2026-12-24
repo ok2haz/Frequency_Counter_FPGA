@@ -23,6 +23,12 @@
 #include "errlog.h"   /* udalosti: ztrata linku / signalu FPGA */
 #include "ipc_shared.h"  /* IPC_UICFG_GATE — vybrany kanal a hradlo z g_ui_cfg (UI/SCPI/web) */
 #include "sensor_stat.h"  /* g_sensors[SENS_T4A] — FPGA teplota pro rekalibraci TDC */
+#include "xcov.h"        /* krizova kovariance A x B (STATUS #460) */
+#include "gnss_guard.h"  /* strazce GPS (STATUS #464) */
+#include "holdover_learn.h"  /* samouci holdover (STATUS #463) */
+#include "w25q.h"
+#include "w25q_store.h"
+#include "w25q_map.h"
 
 /* Teplotni rekalibrace TDC (2026-10-04). Kalibracni tabulka hustoty kodu plati
  * pro teplotu, pri ktere probehla: zpozdeni carry retezu na kremiku driftuji
@@ -54,6 +60,56 @@ volatile uint32_t g_tdc_bootcal_count = 0;
  * Prah relativne: uhz_prev / TDC_SPIKE_REL_DIV = uhz_prev × 5·10⁻⁹ (~0,05 Hz @ 10 MHz). */
 #define TDC_SPIKE_REL_DIV   50000000ull    /* 2·10⁻⁸ (~5× skok obriho binu 9,28 ns = 3,7·10⁻⁸ je presne za prahem). Do 2026-10-08 3·10⁻⁹: s cistym vstupem to vyrazovalo 8,3 % BEZNYCH oken (sigma okna 196 ps = 0,8·10⁻⁹), tedy umele zlepsovalo statistiku */
 volatile uint32_t g_tdc_spike_count = 0;   /* kolik oken vyrazeno jako obri-bin artefakt (status) */
+
+/* Mereni pod vlastni podlahou (STATUS #460): krizova kovariance A x B z oken tehoz hradla. Instanci plni VYHRADNE
+ * FpgaTask; `xcov_app_*` smi volat UiTask / UartTask / defaultTask (kopie bodu v kriticke sekci). */
+static xcov_t           s_xcov;
+static volatile uint8_t s_xcov_on = 0u, s_xcov_rst = 0u;
+static volatile uint8_t s_xcov_brk = 0u;   /* preruseni, ktere neni videt v SEQUENCE (ztrata signalu, kalibrace TDC) */
+
+void    xcov_app_enable(uint8_t on) { if (on && !s_xcov_on) s_xcov_rst = 1u; s_xcov_on = on ? 1u : 0u; }
+uint8_t xcov_app_enabled(void)      { return s_xcov_on; }
+void    xcov_app_reset(void)        { s_xcov_rst = 1u; }
+
+int xcov_app_point(uint32_t k, xcov_point_t *p)
+{
+  taskENTER_CRITICAL();
+  const int ok = s_xcov_rst ? 0 : xcov_point(&s_xcov, k, p);
+  taskEXIT_CRITICAL();
+  return ok;
+}
+
+void xcov_app_info(uint32_t *windows, uint32_t *gaps, uint32_t *glitches, uint32_t *resets,
+                   uint32_t *differ, double *f0_hz, double *gate_s)
+{
+  taskENTER_CRITICAL();
+  *windows = s_xcov_rst ? 0u : s_xcov.windows;
+  *gaps = s_xcov.gaps; *glitches = s_xcov.glitches; *resets = s_xcov.resets; *differ = s_xcov.differ;
+  *f0_hz = s_xcov_rst ? 0.0 : s_xcov.f0; *gate_s = s_xcov.gate_s;
+  taskEXIT_CRITICAL();
+}
+
+/* Jedno platne okno: jen kdyz ramec nese OBA kanaly (FPGA v3 v rezimu DUAL). */
+static void xcov_app_feed(const fpga_meas_t *m)
+{
+  if (s_xcov_rst) {
+    taskENTER_CRITICAL();
+    xcov_reset(&s_xcov); s_xcov_brk = 0u; s_xcov_rst = 0u;
+    taskEXIT_CRITICAL();
+  }
+  if (!s_xcov_on || !(m->caps & FPGA_CAP_CHAN) || m->edges_b == 0u || m->dt_b_ps == 0u ||
+      m->edge_count == 0u || m->gate_ps == 0u) return;
+  const uint64_t u1 = fpga_freq_hires_uhz(m->frequency_x100000, m->edge_count, m->gate_ps);   /* zvoleny kanal */
+  const uint64_t u2 = fpga_freq_hires_uhz(m->freq16_x100000, m->edges_b, m->dt_b_ps);        /* druhy kanal */
+  if (u1 == 0u || u2 == 0u) return;
+  /* „A“ a „B“ ve vystupu jsou VZDY fyzicke vstupy: pri zvolenem kanalu B jsou sloty ramce prohozene. */
+  const uint64_t ua = (m->channel_id & 1u) ? u2 : u1;
+  const uint64_t ub = (m->channel_id & 1u) ? u1 : u2;
+  taskENTER_CRITICAL();
+  if (s_xcov_brk) { s_xcov_brk = 0u; xcov_gap(&s_xcov, 0x00FFFFFFu); s_xcov.have = 0u; }
+  (void)xcov_feed(&s_xcov, (double)ua * 1e-6, (double)ub * 1e-6, (double)m->gate_ps * 1e-12, m->sequence, m->channel_id);
+  taskEXIT_CRITICAL();
+}
 
 /* v0.40.4: σy pri tau = HRADLO z navazujicich oken (Allanova odchylka sousednich mereni, exponencialni zapominani ~64 oken).
  * Hlavni cislo dosud bralo nejistotu ze σy@1s i pri hradle 0,05..0,5 s (a pod 1 s pyramida Allanovy odchylky nema data).
@@ -126,7 +182,7 @@ void StartFpgaTask(void *argument)
     if (want_gate >= IPC_GATE_N) want_gate = IPC_GATE_DEFAULT;
     /* Ramec jeste z JINEHO kanalu, nez uzivatel zvolil (FPGA prepina az s dalsim merenim) se nepouzije. */
     const int cal_ran = fpga_freq_tdccal_poll() ? 1 : 0;   /* FW >= 0x0427: FPGA ceka na kalibracni tabulku od STM (blokuje ~0,6 s) */
-    if (cal_ran) { fpga_stat_break(); }                    /* behem kalibrace se nemerilo -> rozpracovany vzorek statistiky zahodit */
+    if (cal_ran) { fpga_stat_break(); s_xcov_brk = 1u; }   /* behem kalibrace se nemerilo -> rozpracovany vzorek statistiky zahodit */
     if (fpga_freq_poll(&m) && !fpga_freq_chan_pending(&m, want_chan)) {
       fails = 0;
       if (fpga_freq_poll_miscount() != 0 || fpga_freq_poll_check() != FPGA_CHK_OK) {
@@ -172,6 +228,7 @@ void StartFpgaTask(void *argument)
       /* F-0171/F-0172: KAZDE platne mereni do akumulatoru statistiky i datalogu —
        * ti si pak vezmou prumer za sve okno misto posledniho vzorku (mrtva doba).
        * Kriterium platnosti je tytez jako u `g_freq_valid` vyse. */
+      if ((m.measurement_status & 0x01u) && !(m.error_flags & FPGA_ERR_SIGNAL_LOST)) xcov_app_feed(&m);   /* #460: vlastni kontrola A/B */
       int spike = 0;   /* okno vyrazene spike-rejectem (obri bin) — oznaci se i v sdram_logu jako mezera */
       if ((m.measurement_status & 0x01u) && !(m.error_flags & FPGA_ERR_SIGNAL_LOST)) {
         /* Prepnuti kanalu A <-> B: rozpracovany vzorek je z jineho signalu a reference spike-rejectu
@@ -217,6 +274,7 @@ void StartFpgaTask(void *argument)
       } else {
         fpga_stat_break();   /* #27: okna uz nenavazuji -> rozpracovany vzorek pryc */
         uhz_prev = 0u; reject_run = 0u;   /* ztrata signalu -> zahod referenci spike-rejectu */
+        s_xcov_brk = 1u;
         win_adev_feed(0u, 0u, 0u, 0u);
       }
       /* Do datove cache jde kmitocet v µHz dopocteny z reciproke dvojice —
@@ -257,6 +315,7 @@ void StartFpgaTask(void *argument)
     if (l != lost) {
       lost = l;
       if (l) {
+        s_xcov_brk = 1u;
         (void)errlog_put(ERRLOG_K_FPGA, 2u, fpga_freq_crc_count(), 0u, "signal");
         /* F-0193: pri ztrate signalu FPGA nemeri a SEQUENCE neroste, takze
          * po navratu by na sebe navazovala — dira v case by v SEQUENCE nebyla
@@ -1029,6 +1088,170 @@ static double g_start_code(void)
     return (double)g_dac_persist;
 }
 
+/* ── Strazce GPS (#464) ─────────────────────────────────────────────────────
+ * Vola `gpsdo_tick` (defaultTask). Utikani 1PPS meri z HRUBYCH taktu FPGA nezavisle na smycce, takze bezi i v HOLD. */
+static gg_t              s_gg;
+static uint8_t           s_gg_en = 1u;
+static volatile uint8_t  s_gg_relearn = 0u;
+static guard_stat_t      s_gg_st;
+
+void    guard_get(guard_stat_t *o) { taskENTER_CRITICAL(); *o = s_gg_st; taskEXIT_CRITICAL(); }
+void    guard_enable(uint8_t on)   { s_gg_en = on ? 1u : 0u; }
+void    guard_relearn(void)        { s_gg_relearn = 1u; }
+uint8_t guard_level(void)          { return s_gg_st.level; }
+
+static void guard_pps(const fpga_pps_t *p, int usable)
+{
+    static uint32_t ts;
+    static uint8_t  have;
+    if (!usable || p->clk_mhz == 0u) { have = 0u; gg_pps_break(&s_gg); return; }
+    if (have) {
+        const double F = (double)p->clk_mhz * 1e6;
+        const uint32_t dt = p->ts - ts;                       /* mod 2^32 */
+        const uint32_t ns = (uint32_t)((double)dt / F + 0.5);
+        const double e_t = (double)dt - (double)ns * F;
+        if (fabs(e_t) > 1e-3 * F) gg_pps_break(&s_gg);        /* > 1 ms = restart FPGA / 10 Hz, ne chyba casu */
+        else gg_pps(&s_gg, e_t * 1000.0 / (double)p->clk_mhz, ns);
+    }
+    ts = p->ts; have = 1u;
+}
+
+/* #465: pulz -> UTC sekunda. NMEA o sekunde prijde az po pulzu (do ~0,5 s), proto se pulz chvili drzi.
+ * Sawtooth: TIM-TP q teze hrany, znamenko podle rozhodnuti smycky (zmereny cas = skutecny + s*q). */
+static void utc_tick(uint32_t now)
+{
+    static uint32_t pn;
+    static uint8_t  pend, seq8;
+    static uint32_t first_ms;
+    fpga_pps_t p;
+    if (fpga_pps_get(&p) && p.n != pn) { pn = p.n; seq8 = p.seq; first_ms = p.first_ms; pend = 1u; }
+    if (!pend) return;
+    uint32_t unix_s, rx;
+    if (gps_utc_get(&unix_s, &rx) && (int32_t)(rx - first_ms) >= 0 && (rx - first_ms) < 950u) {
+        double q; uint32_t rn;
+        const int have_q = saw_lookup(first_ms, &q, &rn) && (s_saw == GPSDO_SAW_PLUS || s_saw == GPSDO_SAW_MINUS);
+        const double s = (s_saw == GPSDO_SAW_PLUS) ? 1.0 : -1.0;
+        fpga_freq_utc_note(seq8, unix_s, have_q ? (int32_t)(s * q * 1000.0) : 0, (uint8_t)have_q);
+        pend = 0u;
+    } else if ((uint32_t)(now - first_ms) > 1500u) {
+        pend = 0u;                                             /* bez NMEA k teto hrane */
+    }
+}
+
+static void guard_tick(uint32_t now, int sim, uint8_t armed)
+{
+    static uint32_t ms;
+    if ((uint32_t)(now - ms) < 1000u) return;
+    ms = now;
+    if (s_gg_relearn) { s_gg_relearn = 0u; gg_relearn(&s_gg); }
+    const uint8_t prev = s_gg.level;
+    static gg_in_t in;
+    gps_data_t g;
+    gps_get(&g);
+    memset(&in, 0, sizeof in);
+    in.fix3d = (uint8_t)(g.valid && g.fix_mode == 3u);
+    for (unsigned i = 0; i < g.sat_count && i < GPS_MAX_SATS && in.ncn0 < GG_MAX_SATS; i++)
+        if (g.sats[i].snr) in.cn0[in.ncn0++] = g.sats[i].snr;
+    in.lat_e7 = g.lat_e7; in.lon_e7 = g.lon_e7;
+    in.ref_ok = g_survey_valid ? 1u : 0u;
+    in.ref_lat = g_survey_lat; in.ref_lon = g_survey_lon; in.ref_spread_m = g_survey_spread;
+    gps_monhw_t hw;
+    in.jam_valid = gps_monhw_get(&hw) ? 1u : 0u;
+    in.jam_ind = hw.jam_ind; in.jam_state = hw.jam_state;
+    in.armed = armed;
+    if (!s_gg_en || sim) { s_gg.level = GG_OK; s_gg.mask = 0u; memset(s_gg.hold, 0, sizeof s_gg.hold); }
+    else (void)gg_second(&s_gg, &in);
+    if (s_gg.level != prev)
+        (void)errlog_put(ERRLOG_K_GNSS, s_gg.level, s_gg.mask, (uint32_t)(s_gg.dist_m + 0.5f), "straz");
+
+    guard_stat_t st;
+    memset(&st, 0, sizeof st);
+    st.en = s_gg_en; st.level = s_gg.level; st.mask = s_gg.mask;
+    st.ref_src = in.ref_ok ? 1u : (s_gg.self_n >= GG_SELFREF_S ? 2u : 0u);
+    st.jam_valid = in.jam_valid; st.jam_ind = in.jam_ind; st.jam_state = in.jam_state;
+    st.dist_m = s_gg.dist_m; st.cn0_top = s_gg.cn0_top; st.cn0_std = s_gg.cn0_std;
+    st.cn0_base = (float)s_gg.base_cn0; st.drift_ns_s = (float)s_gg.drift_ns_s;
+    st.n_suspect = s_gg.n_suspect; st.n_untrusted = s_gg.n_untrusted;
+    taskENTER_CRITICAL(); s_gg_st = st; taskEXIT_CRITICAL();
+}
+
+/* ── Samouci holdover (#463) ────────────────────────────────────────────────
+ * Vse jen v defaultTask (gpsdo_tick); ostatni ctou kopii `s_hl_pub`. Hodinovy bod vznikne, kdyz z hodiny bylo aspon
+ * 3000 s ve stavu LOCK. Blob ve W25Q se prepisuje 1x za hodinu. */
+static hl_t              s_hl;
+static hl_result_t       s_hl_res;
+static w25q_store_t      s_hl_store;
+static uint8_t           s_hl_loaded;
+static volatile uint8_t  s_hl_reset_req;
+static double            s_hl_delta;          /* korekce kodu v HOLD [LSB] */
+static double            s_hl_t0_c;           /* teplota OCXO pri ztrate 1PPS */
+static uint8_t           s_hl_t0_ok;
+static holdover_stat_t   s_hl_pub;
+
+void holdover_get(holdover_stat_t *o) { taskENTER_CRITICAL(); *o = s_hl_pub; taskEXIT_CRITICAL(); }
+void holdover_reset(void)             { s_hl_reset_req = 1u; }
+
+static void hl_save(void)
+{
+    if (!s_hl_loaded) return;
+    if (osMutexAcquire(qspiMutexHandle, 50u) != osOK) return;       /* dalsi pokus za hodinu */
+    (void)w25q_store_write(&s_hl_store, &s_hl, sizeof s_hl);
+    osMutexRelease(qspiMutexHandle);
+}
+
+static void hl_tick(uint32_t now, int sim)
+{
+    static uint32_t ms, hour, cnt;
+    static double   sum_code, sum_t;
+    if ((uint32_t)(now - ms) < 1000u) return;
+    ms = now;
+    const int temp_ok = g_sensors[SENS_T49].valid;
+    const double temp = temp_ok ? (double)g_sensors[SENS_T49].last : 0.0;
+    int dirty = 0;
+
+    if (!s_hl_loaded) {
+        if (now < 15000u) return;                                   /* W25Q inicializuje UiTask */
+        if (osMutexAcquire(qspiMutexHandle, 50u) != osOK) return;
+        if (w25q_store_init(&s_hl_store, W25Q_HOLDLEARN_BASE, W25Q_HOLDLEARN_SECTORS)) {
+            if (w25q_store_read(&s_hl_store, &s_hl, sizeof s_hl) != sizeof s_hl || !hl_valid(&s_hl)) hl_reset(&s_hl);
+            s_hl_loaded = 1u;
+        }
+        osMutexRelease(qspiMutexHandle);
+        if (!s_hl_loaded) return;
+        if (g_reset_rsr & (RCC_RSR_PORRSTF | RCC_RSR_BORRSTF)) hl_new_segment(&s_hl);   /* OCXO bylo bez napajeni */
+        else if (s_hl.n) s_hl.seg = s_hl.pt[s_hl.n - 1u].seg;
+        dirty = 1;
+    }
+    if (s_hl_reset_req) { s_hl_reset_req = 0u; hl_reset(&s_hl); cnt = 0u; dirty = 1; hl_save(); }
+
+    uint32_t unix_s, rx;
+    if (!sim && gps_utc_get(&unix_s, &rx) && (uint32_t)(now - rx) < 5000u) {
+        const uint32_t h = unix_s / 3600u;
+        if (h != hour) {
+            if (cnt >= 3000u && hl_add(&s_hl, hour, sum_code / cnt, sum_t / cnt)) { dirty = 1; hl_save(); }
+            hour = h; cnt = 0u; sum_code = 0.0; sum_t = 0.0;
+        }
+        if (s_g_state == GPSDO_LOCK && temp_ok) { sum_code += s_gc.code; sum_t += temp; cnt++; }
+    }
+    const double kdac = (s_gc.kdac > 0.0) ? s_gc.kdac : s_g_kdac;
+    if (dirty) hl_verify(&s_hl, kdac, &s_hl_res);                   /* po zmene rady (~1x/h) */
+
+    /* HOLD po LOCK: korekce podle naucen. modelu, jen kdyz ve zkouskach porazil drzeni. Vypadek uprostred beze zmeny
+     * teploty (senzor) -> jen starnuti. */
+    const int hold = s_g_state == GPSDO_HOLD && s_g_hold_from == GPSDO_LOCK;
+    if (!hold) { s_hl_t0_c = temp; s_hl_t0_ok = (uint8_t)temp_ok; }
+    s_hl_delta = (hold && !sim && s_hl_res.use_model)
+                 ? hl_delta(&s_hl_res.fit, (now - s_g_state_ms) / 3600000.0, (temp_ok && s_hl_t0_ok) ? temp - s_hl_t0_c : 0.0) : 0.0;
+
+    holdover_stat_t st;
+    memset(&st, 0, sizeof st);
+    st.use_model = s_hl_res.use_model; st.fit_ok = s_hl_res.fit.ok; st.active = (uint8_t)(hold && s_hl_res.use_model && !sim);
+    st.points = s_hl.n; st.part_s = cnt;
+    for (int i = 0; i < 3; i++) { st.trials[i] = s_hl_res.trials[i]; st.hold_ns[i] = (float)s_hl_res.hold_ns[i]; st.model_ns[i] = (float)s_hl_res.model_ns[i]; }
+    st.a_lsb_h = (float)s_hl_res.fit.a; st.b_lsb_c = (float)s_hl_res.fit.b; st.delta_lsb = (float)s_hl_delta;
+    taskENTER_CRITICAL(); s_hl_pub = st; taskEXIT_CRITICAL();
+}
+
 void gpsdo_tick(void)
 {
     uint32_t now = HAL_GetTick();
@@ -1083,12 +1306,14 @@ void gpsdo_tick(void)
         gps_data_t g;
         gps_get(&g);
         int fix = sim || (g.valid && g.fix_mode >= 2);
+        guard_pps(&p, !sim && g.valid && g.fix_mode >= 2);
         /* F-0290: kvalita reseni GNSS (3D, druzice, HDOP; s hysterezi). Emulator ma 1PPS z modelu, brana se ho netyka. */
         const uint8_t gq_prev = s_gq.ok;
         int gq = gp_gnss_step(&s_gq, g.valid && g.fix_mode == 3u, g.num_sat, g.hdop) || sim;
         if (gq_prev && !s_gq.ok) s_g_gnss_drop++;
         uint8_t why = (!dac_ok && s_g_en) ? GPSDO_WHY_NODAC : p.ref_ext ? GPSDO_WHY_REFEXT : p.clk_bad ? GPSDO_WHY_CLK
-                    : !fix ? GPSDO_WHY_NOFIX : !gq ? GPSDO_WHY_GNSS : GPSDO_WHY_NONE;
+                    : !fix ? GPSDO_WHY_NOFIX : !gq ? GPSDO_WHY_GNSS
+                    : (!sim && s_gg.level >= GG_UNTRUSTED) ? GPSDO_WHY_GUARD : GPSDO_WHY_NONE;
         s_g_blk = why;
         if (why != GPSDO_WHY_NONE) {
             s_g_have_prev = 0u; s_q_have = 0u; s_e_prev_ok = 0u; s_mon_x = 0.0;
@@ -1155,6 +1380,8 @@ void gpsdo_tick(void)
                     core_start_fll(&s_gc);
                     g_set_state(GPSDO_FLL, GPSDO_WHY_NONE);
                 } else if (s_g_state == GPSDO_HOLD) {          /* navrat 1PPS po holdoveru */
+                    s_gc.code = gp_clamp(s_gc.code + s_hl_delta, 0.0, s_gc.code_max);   /* #463: navazat na korigovany kod */
+                    s_hl_delta = 0.0;
                     if (s_g_hold_from == GPSDO_LOCK) {
                         /* nova fazova kotva; integrator (= zbytkovy kmitocet) zustava, kod se nepohne */
                         s_gc.code_lock = s_gc.code + s_gc.integ / s_gc.kdac;
@@ -1193,6 +1420,9 @@ void gpsdo_tick(void)
         }
     }
 
+    if (!sim) utc_tick(now);
+    guard_tick(now, sim, (uint8_t)(s_g_state == GPSDO_LOCK || (s_g_state == GPSDO_HOLD && s_g_hold_from == GPSDO_LOCK)));
+
     /* Bez prijateho 1PPS -> holdover (drzi posledni kod). */
     if ((s_g_state == GPSDO_FLL || s_g_state == GPSDO_LOCK) && (uint32_t)(now - s_g_last_ok_ms) > GPSDO_HOLD_MS) {
         s_g_hold_from = s_g_state;
@@ -1206,7 +1436,9 @@ void gpsdo_tick(void)
      * 🔴 S emulatorem (`fpgasim`) se ridi jen VIRTUALNI DAC (`s_g_cmd_q16` -> gpsdo_sim_dac_code): emulovana
      * 1PPS by jinak skutecnym DAC rozladila fyzicky OCXO podle modelu, ktery s nim nema nic spolecneho. */
     int drive = (s_g_state == GPSDO_FLL || s_g_state == GPSDO_LOCK || s_g_state == GPSDO_HOLD) && dac_ok;
-    if (drive) s_g_cmd_q16 = (uint32_t)(gp_clamp(s_gc.code, 0.0, 65535.0) * 65536.0 + 0.5);
+    hl_tick(now, sim);
+    if (drive) s_g_cmd_q16 = (uint32_t)(gp_clamp(s_gc.code + ((s_g_state == GPSDO_HOLD) ? s_hl_delta : 0.0),
+                                                 0.0, (s_gc.code_max > 0.0) ? s_gc.code_max : 65535.0) * 65536.0 + 0.5);
     s_g_virt = (drive && sim) ? 1u : 0u;
     if (drive && !sim) g_gpsdo_code_q16 = s_g_cmd_q16;
     g_gpsdo_drive    = (drive && !sim) ? 1u : 0u;

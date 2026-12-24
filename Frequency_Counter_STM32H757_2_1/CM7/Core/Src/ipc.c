@@ -40,6 +40,11 @@
 #include "cmsis_os2.h"        /* osKernelGetTickCount — throttle bez HAL zavislosti */
 #include <string.h>
 #include "version.h"        /* v33: FW_VERSION_FULL do bloku `ext` */
+#include "xcov.h"           /* v39: krizova kovariance A x B (#460) */
+#include "gpsdo.h"          /* v39: guard_get (#464) */
+#include "mod_an.h"         /* v39: analyzator modulace (#461) */
+#include "sdram_log.h"      /* seg_log_get */
+_Static_assert(IPC_XCOV_PTS == XCOV_LEVELS, "IPC_XCOV_PTS != XCOV_LEVELS");
 
 /* ── v12: `ipc_sat_t` (ipc_shared.h, bez gps.h) MUSI mit shodny layout s
  * `gps_sat_t` (gps.h) — publikace druzic je proste `memcpy`. Kdyby se rozesly,
@@ -99,6 +104,10 @@ static void ipc_stamp(volatile ipc_shared_t *p)
     memset((void *)&p->con,   0, sizeof p->con);
     memset((void *)&p->evt,   0, sizeof p->evt);
     memset((void *)&p->tm,    0, sizeof p->tm);
+    memset((void *)&p->xcov,  0, sizeof p->xcov);    /* v39: SRAM4 ma po zapnuti nahodny obsah */
+    memset((void *)&p->guard, 0, sizeof p->guard);
+    memset((void *)&p->hold,  0, sizeof p->hold);
+    memset((void *)&p->mod,   0, sizeof p->mod);
     p->snap.magic   = IPC_MAGIC;
     p->snap.version = (uint16_t)IPC_VERSION;
     p->snap.size    = (uint16_t)sizeof(ipc_snapshot_t);
@@ -148,6 +157,82 @@ void ipc_stab_publish(const ipc_stab_pt_t *pt, int np, int real, uint32_t nsamp,
     IPC_DMB();
     b->seq = s + 2u;
     IPC_DMB();
+}
+
+/* v39: body krizove kovariance pro web. Vola `ipc_publish` (defaultTask) 1x/s. */
+static void ipc_xcov_publish(uint32_t now)
+{
+    static uint32_t s_ms;
+    if ((now - s_ms) < 1000u) return;
+    s_ms = now;
+    static ipc_xcov_pt_t pt[IPC_XCOV_PTS];          /* static: mimo zasobnik defaultTasku */
+    uint32_t np = 0u;
+    for (uint32_t k = 0; k < IPC_XCOV_PTS; k++) {
+        xcov_point_t p;
+        if (!xcov_app_point(k, &p)) continue;
+        pt[np].tau = (float)p.tau_s;   pt[np].adev_a = (float)p.adev_a; pt[np].adev_b = (float)p.adev_b;
+        pt[np].xdev = (float)p.xdev;   pt[np].err = (float)p.err;       pt[np].n = p.n;
+        pt[np].flags = (p.upper ? IPC_XCOV_F_UPPER : 0u) | (p.negative ? IPC_XCOV_F_NEG : 0u);
+        np++;
+    }
+    uint32_t w, g, gl, rs, df; double f0, gs;
+    xcov_app_info(&w, &g, &gl, &rs, &df, &f0, &gs);
+    volatile ipc_xcov_t *x = &g_ipc.xcov;
+    const uint32_t s = x->seq | 1u;                 /* liche = rozepsano (i kdyz SRAM4 po startu drzela smeti) */
+    x->seq = s;
+    IPC_DMB();
+    x->windows = w; x->differ = df; x->on = xcov_app_enabled(); x->np = np; x->gate_s = (float)gs;
+    for (uint32_t i = 0; i < np; i++) x->pt[i] = pt[i];
+    IPC_DMB();
+    x->seq = s + 1u;
+    IPC_DMB();
+
+    guard_stat_t gs2;                               /* strazce GPS (#464) ve stejnem taktu */
+    guard_get(&gs2);
+    volatile ipc_guard_t *q = &g_ipc.guard;
+    const uint32_t s2 = q->seq | 1u;
+    q->seq = s2;
+    IPC_DMB();
+    q->en = gs2.en; q->level = gs2.level; q->mask = gs2.mask; q->ref_src = gs2.ref_src;
+    q->jam_valid = gs2.jam_valid; q->jam_ind = gs2.jam_ind; q->jam_state = gs2.jam_state; q->_pad = 0u;
+    q->dist_m = gs2.dist_m; q->cn0_top = gs2.cn0_top; q->cn0_std = gs2.cn0_std; q->cn0_base = gs2.cn0_base;
+    q->drift_ns_s = gs2.drift_ns_s; q->n_suspect = gs2.n_suspect; q->n_untrusted = gs2.n_untrusted;
+    IPC_DMB();
+    q->seq = s2 + 1u;
+    IPC_DMB();
+
+    holdover_stat_t hs;                              /* samouci holdover (#463) */
+    holdover_get(&hs);
+    volatile ipc_hold_t *h = &g_ipc.hold;
+    const uint32_t s3 = h->seq | 1u;
+    h->seq = s3;
+    IPC_DMB();
+    h->use_model = hs.use_model; h->fit_ok = hs.fit_ok; h->active = hs.active; h->_pad = 0u;
+    h->points = hs.points; h->part_s = hs.part_s;
+    for (int i = 0; i < 3; i++) { h->trials[i] = hs.trials[i]; h->hold_ns[i] = hs.hold_ns[i]; h->model_ns[i] = hs.model_ns[i]; }
+    h->a_lsb_h = hs.a_lsb_h; h->b_lsb_c = hs.b_lsb_c; h->delta_lsb = hs.delta_lsb;
+    IPC_DMB();
+    h->seq = s3 + 1u;
+    IPC_DMB();
+
+    volatile ipc_mod_t *md = &g_ipc.mod;             /* analyzator modulace (#461): jen na vyzadani webu */
+    static uint32_t s_mod_gen;
+    if (md->want_gen != s_mod_gen) {
+        s_mod_gen = md->want_gen;
+        static float buf[IPC_MOD_N];
+        const uint32_t ch = md->want_ch & 1u, dec = (md->want_dec == 0u || md->want_dec > 64u) ? 1u : md->want_dec;
+        const mod_info_t mi = mod_series(seg_log_get, (uint8_t)ch, dec, fpga_v3_unit_ps(100u) * 1e-12, buf, (int)IPC_MOD_N);
+        const uint32_t s4 = md->seq | 1u;
+        md->seq = s4;
+        IPC_DMB();
+        md->n = (uint32_t)mi.n; md->ch = ch; md->dec = dec;
+        md->step_s = (float)mi.step_s; md->sd = (float)mi.sd; md->min = (float)mi.min; md->max = (float)mi.max;
+        md->f0 = mi.f0;
+        for (int i = 0; i < mi.n; i++) md->v[i] = buf[i];
+        IPC_DMB();
+        md->seq = s4 + 1u;
+        IPC_DMB();
+    }
 }
 
 /* Minimalni agregace zdravi z REALNYCH globalu (samostatna od app compute_sys_level,
@@ -214,6 +299,7 @@ void ipc_publish(void)
     fpga_meas_t m;
     int have_meas = fpga_freq_get_last(&m);
     ipc_ext_publish(&m, have_meas);
+    ipc_xcov_publish(now);
 
     /* EVENT-DRIVEN: publikuj na NOVE mereni (seq_meas se zmeni) NEBO periodicky (>=2 Hz
      * heartbeat, aby snapshot seq stale rostl -> CM4 pozna zivy CM7). FPGA meri ~4/s
@@ -287,6 +373,7 @@ void ipc_publish(void)
     if (g_si5356_ok && (g_si5356_status & (1u << 3))) flags |= IPC_F_SI5356_LOS;
     if (g_ui_cfg & (1u << 4))            flags |= IPC_F_RUNNING;    /* bit4 = RUN (BKP_DR1) */
     if (fpga_sim_active())               flags |= IPC_F_SIM;        /* emulovana data, ne mereni */
+    if (fpga_freq_est_pi())              flags |= IPC_F_EST_PI;    /* #471 */
     if (g_dual_web)                      flags |= IPC_F_DUAL;       /* v0.45.23: web / SCPI zada mereni obou kanalu */
 
     uint8_t sysl = ipc_sys_level(&g);

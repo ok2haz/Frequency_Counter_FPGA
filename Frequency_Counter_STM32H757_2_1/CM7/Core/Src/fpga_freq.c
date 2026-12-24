@@ -1234,8 +1234,13 @@ static void s3_hdr_to_meas(const fpga_v3_hdr_t *h, fpga_meas_t *m)
  * dvoubodovemu (pojistka). Vraci 0, kdyz se LSQ pouzit nema (pak plati dvoubodova delka). Pro OBA kanaly:
  * dvoubodovy odhad nese sum dvou znacek, LSQ ho prumeruje pres vsechny (A-B 2026-10-28: B dvoubodove ~145 ps,
  * A s LSQ <= 9 ps pri temze zdroji). */
+static volatile uint8_t s_est_pi;          /* #471: 1 = klasicke dvoubodove cteni (Pi), 0 = prolozeni (Omega) */
+void fpga_freq_est_set(int pi) { s_est_pi = pi ? 1u : 0u; }
+int  fpga_freq_est_pi(void)    { return s_est_pi; }
+
 static int s3_lsq_gate_ps(const fpga_v3_win_t *w, uint64_t *gate_ps)
 {
+    if (s_est_pi) return 0;                        /* Pi: zustane dvoubodovy cas okna (kanal A i B) */
     /* v0.42.5 (L-0247): okno se segmentem mimo primku (vadne soucty ST/SX z FPGA); od v0.42.7 je vadny segment z LSQ
      * vyrazeny uz ve fpga_v3_grp_feed, zde se jen pocita */
     if (w->seg_bad) s3_segrej[w->ch & 1u]++;
@@ -3728,6 +3733,57 @@ void fpga_freq_ev_info(fpga_ev_info_t *o)
         o->pps_seq = s3_h.pps[0].pseq;
     }
 }
+
+/* ── UTC (#465): unix = offset + PSEQ, plati pro souvislou radu pulzu po 1 s. ─────────────────────────────── */
+#define S3U_N     64u
+#define S3U_NEED  3u                     /* tolik po sobe shodnych offsetu, nez se veri */
+static int64_t           s3u_off;
+static uint32_t          s3u_from, s3u_to;       /* rozsah PSEQ, pro ktery offset plati */
+static uint8_t           s3u_run;
+static struct { uint32_t pseq; int32_t corr_ps; uint8_t saw; } s3u_c[S3U_N];
+
+void fpga_freq_utc_note(uint8_t seq8, uint32_t unix_s, int32_t corr_ps, uint8_t saw_ok)
+{
+    if (!s3_h_ok || !(s3_h.pps[0].pflags & 1u)) return;
+    const uint32_t last = s3_h.pps[0].pseq;
+    const uint32_t pseq = last - (uint32_t)(uint8_t)(last - seq8);   /* posledni PSEQ se stejnym spodnim bajtem */
+    const int64_t off = (int64_t)unix_s - (int64_t)pseq;
+    const uint32_t pm = __get_PRIMASK();
+    __disable_irq();
+    if (s3u_run == 0u || off != s3u_off) { s3u_off = off; s3u_from = pseq; s3u_run = 1u; }
+    else if (s3u_run < 255u) s3u_run++;
+    s3u_to = pseq;
+    s3u_c[pseq % S3U_N].pseq = pseq; s3u_c[pseq % S3U_N].corr_ps = corr_ps; s3u_c[pseq % S3U_N].saw = saw_ok;
+    __set_PRIMASK(pm);
+}
+
+int fpga_freq_ev_utc(const fpga_ev_rec_t *e, uint32_t *unix_s, uint64_t *frac_ps)
+{
+    if (!e->pps_ok) return 0;
+    const uint32_t pm = __get_PRIMASK();
+    __disable_irq();
+    const int64_t off = s3u_off;
+    /* pulz udalosti musi lezet v souvisle rade (posledni potvrzeny smi byt o 2 pozadu: NMEA chodi po pulzu) */
+    const int ok = s3u_run >= S3U_NEED && e->pseq >= s3u_from && e->pseq <= s3u_to + 2u;
+    const int have_c = s3u_c[e->pseq % S3U_N].pseq == e->pseq && s3u_c[e->pseq % S3U_N].saw;
+    const int32_t corr = have_c ? s3u_c[e->pseq % S3U_N].corr_ps : 0;
+    __set_PRIMASK(pm);
+    if (!ok) return 0;
+    int64_t ps = e->pps_ps + (int64_t)corr;
+    int64_t s = off + (int64_t)e->pseq;
+    while (ps < 0)             { ps += 1000000000000LL; s--; }
+    while (ps >= 1000000000000LL) { ps -= 1000000000000LL; s++; }
+    *unix_s = (uint32_t)s; *frac_ps = (uint64_t)ps;
+    return have_c ? 2 : 1;
+}
+
+int fpga_freq_seg_set(uint32_t ms)
+{
+    if (!g_init_ok || s_sim_on || s_proto != 3u || (ms != 10u && ms != 25u)) return 0;
+    return v3_cfg(FPGA_V3_CFG_SEGLEN, (uint8_t)ms, 0u) ? 1 : 0;   /* okna se preskupi po echu v hlavicce */
+}
+
+uint32_t fpga_freq_seg_ms(void) { return s3_h_ok ? s3_h.seg_len_ms : 0u; }
 
 int fpga_freq_ev_get(uint32_t back, fpga_ev_rec_t *o)
 {

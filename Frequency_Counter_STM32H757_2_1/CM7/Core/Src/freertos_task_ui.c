@@ -19,6 +19,7 @@
 #include "app_gpsdo.h"
 #include "encoder.h"    /* Faze A: rotacni encoder + gesta */
 #include "screens/screen_main.h"   /* screen_main_stats_reset — g_stats_reset_req */
+#include "xcov.h"
 #include "freertos_shared.h"
 #include "errlog.h"           /* trvaly zaznamnik chyb ve W25Q */
 #include "watchdog.h"     /* watchdog_kick_ui — heartbeat */
@@ -230,6 +231,7 @@ void StartUiTask(void *argument)
     if (g_stats_reset_req) {
       g_stats_reset_req = 0;
       screen_main_stats_reset();
+      xcov_app_reset();   /* #460: vzdaleny / konzolovy reset statistiky plati i pro A x B */
     }
 
     /* Dotek pro tlacitka (FT5x06 @ I2C4). Panel zrcadleny X i Y -> (799-x,479-y).

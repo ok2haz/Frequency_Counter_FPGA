@@ -30,6 +30,7 @@
 #include <math.h>    /* sqrtf/log10f/fabsf/powf/ceilf/floorf — GPSDO statistika (cold path, 1/s) */
 #include "datalog.h"
 #include "dtcm.h"       /* DTCM_BSS: pyramidy statistiky v DTCM (STATUS #320, V9) */
+#include "xcov.h"       /* krizova kovariance A x B (#460): jen pro graf a tabulku */
 #include "main.h"       /* HAL_GetTick: delka selftestu (F-0252) */
 #include "sd_export.h"  /* sd_export_ui_info()->present — mikro-ikona SD karty v headeru */
 #include "errlog.h"     /* udalosti zmeny nastaveni (soumeritelnost mereni) */   /* datalog_adev_stage — perioda logu urcuje stage pyramidy */
@@ -323,6 +324,7 @@ static int compute_sys_level(void)
      * RED zustava vyhrazena ztrate reference a selftest FAILu, tedy stavum, kdy
      * pristroj bud nemeri, nebo mere spatne a nevi o tom. */
     if (g_mon_vbat_bad || g_mon_ocxo_bad || g_mon_adev_bad) lvl = 1;
+    if (guard_level() != 0u) lvl = 1;                     /* #464: straz GPS (podezreni / neduvera) */
     /* Nepripravene ulozistě ve W25Q (audit F-0098). AMBER, protoze pristroj MERI
      * dal — jen si nic nepamatuje: nastaveni se neulozi, kalibrace zustane na
      * datasheetovych vychozich (tedy RF v dBm a vetve 12 V/5 V nekalibrovane)
@@ -2994,6 +2996,7 @@ static int allan_metric_kind(void);   /* fwd — definice u prepinace metriky ni
  * vzorkovani), kvantizacni chyba neni nahodna a krivka muze byt i pod ni. */
 static float adev_floor_base(int kind, float tau, int m)
 {
+    if (!fpga_freq_est_pi()) return 0.0f;       /* #471: cara plati pro Pi cteni; u Omega se nekresli (lezela by spatne) */
     double tdc = screen_main_tdc_ps() * 1e-12 * 3.46410162;  /* σ znacky -> ekvivalentni krok kvantizace q = σ·√12 [s] */
     double t   = (double)tau;
     switch (kind) {
@@ -3156,7 +3159,7 @@ static int noise_desc(char *name, size_t nn, char *slope, size_t ns)
     int hm = nz_slope(t, md, n, &mum);
     static const char *const NM[5] = {"RW FM / drift", "blikavý FM", "bílý FM", "blikavý PM", "bílý PM"};
     int al = nz_alpha(mu, mum, hm);
-    snprintf(name, nn, "%s", NM[al + 2]);
+    snprintf(name, nn, "%s", (al == 0 && !fpga_freq_est_pi()) ? "bílý FM/PM" : NM[al + 2]);   /* #471: u Omega cteni vypada bily PM jako bily FM */
     int c = (int)(mu * 100.0f + (mu >= 0.0f ? 0.5f : -0.5f));
     int ac = (c < 0) ? -c : c;
     snprintf(slope, ns, "τ^%c%d,%02d", (c < 0) ? '-' : '+', ac / 100, ac % 100);
@@ -3492,7 +3495,7 @@ static void allan_plot(prim_rect_t area, int big)
     }
     if (show_floor && big)                           /* legenda jen ve velkem okne */
         prim_draw_text((prim_point_t){(int16_t)(in.x + in.w - 4), (int16_t)(in.y + 14)},
-                       "- - podlaha čítače (TDC)", &ui_font_sans_14, UI_COLOR_INK_3,
+                       fpga_freq_est_pi() ? "- - podlaha čítače (TDC)" : "Ω: proložení, ne standardní ADEV", &ui_font_sans_14, UI_COLOR_INK_3,
                        PRIM_ALIGN_RIGHT);
 }
 
@@ -3507,13 +3510,14 @@ static void render_card_allan(prim_rect_t rect)
     char hdr[40];
     char sig[24]; fmt_frac(sig, sizeof(sig), stats_adev(1), 0);  /* σy@1s (τ=1s, vzorky 1/s) */
     snprintf(hdr, sizeof(hdr), "@1s %s", sig);
-    ui_card_t card = {.rect = rect, .header_label = "Allan σy(τ)",
+    const char *const est_hdr = fpga_freq_est_pi() ? "Allan σy(τ) Π" : "Allan σy(τ) Ω";   /* #471: odhad kmitoctu */
+    ui_card_t card = {.rect = rect, .header_label = est_hdr,
                       .header_right = hdr,
                       .header_right_accent = UI_COLOR_ACC};
     ui_card_render_chrome(&card);
     /* Ztlumene '↗' hned za titulkem = naznak ze karta je klikaci (tap -> ALLAN okno). */
     int16_t hx = (int16_t)(rect.x + UI_DIM_CARD_PAD_X
-                           + prim_text_width("Allan σy(τ)", &ui_font_sans_18) + 6);
+                           + prim_text_width(est_hdr, &ui_font_sans_18) + 6);
     prim_draw_text((prim_point_t){hx, (int16_t)(rect.y + UI_DIM_CARD_PAD_Y + 16)},
                    "↗", &ui_font_sans_18, UI_COLOR_INK_4, PRIM_ALIGN_LEFT);
     /* Karta na hlavni obrazovce = VZDY ADEV (σy(τ)) preview — header je pevny
@@ -4717,7 +4721,8 @@ void screen_main_render_stats_table(prim_rect_t rect)
      * #11(2b), bylo sans_16): skutecny oy velkych pismen je 14 (ne nominalni
      * ascent 18), takze pri baseline=rect.y+18 zustava 4 px rezervy nahore. */
     prim_draw_text((prim_point_t){rect.x, (int16_t)(rect.y + 18)},
-                   s_allan_raw ? "σy(τ)  RAW" : (s_allan_win ? "σy(τ)  okno" : "σy(τ)  Allan"),
+                   fpga_freq_est_pi() ? (s_allan_raw ? "σy Π RAW" : (s_allan_win ? "σy Π okno" : "σy Π Allan"))
+                                      : (s_allan_raw ? "σy Ω RAW" : (s_allan_win ? "σy Ω okno" : "σy Ω Allan")),
                    &ui_font_sans_18, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
     {   /* pocet vyrazenych izolovanych odlehlych vzorku (filtr 7 MAD), viz blok HAMP vyse */
         char ob[16];
@@ -4758,6 +4763,103 @@ void screen_main_render_stats_table(prim_rect_t rect)
                        UI_COLOR_INK_2, PRIM_ALIGN_RIGHT);
         prim_draw_text((prim_point_t){(int16_t)(rect.x + rect.w), (int16_t)(ny + 22)}, sb,
                        &ui_font_mono_14, UI_COLOR_INK_4, PRIM_ALIGN_RIGHT);
+    }
+}
+
+/* ── Mereni pod vlastni podlahou (pohled A×B okna ALLAN, STATUS #460) ──────────
+ * Graf log-log: ADEV A (carkovane) a krizova odchylka A×B z `xcov_app_point` (plna, svislice = 1 sigma);
+ * trojuhelnik = jen horni mez (kovariance neprukazna). Tabulka: tau, A×B a zisk proti ADEV A. */
+void screen_main_render_xcov_big(prim_rect_t rect)
+{
+    prim_fill_rect(rect, UI_COLOR_BG_CARD, PRIM_BLEND_REPLACE);
+    static xcov_point_t p[XCOV_LEVELS];             /* static: jen UiTask */
+    int np = 0;
+    for (uint32_t k = 0; k < XCOV_LEVELS; k++) if (xcov_app_point(k, &p[np])) np++;
+    prim_rect_t in = {(int16_t)(rect.x + 58), (int16_t)(rect.y + 12), (int16_t)(rect.w - 68), (int16_t)(rect.h - 46)};
+    uint32_t w, g, gl, rs, df; double f0, gs;
+    xcov_app_info(&w, &g, &gl, &rs, &df, &f0, &gs);
+    if (np < 2) {
+        const char *msg = (w < 16u && df > 8u) ? "A a B nemají stejný signál" : "Sbírá se... (stejný signál do A i B)";
+        prim_draw_text((prim_point_t){(int16_t)(in.x + in.w / 2), (int16_t)(in.y + in.h / 2 + 5)},
+                       msg, &ui_font_sans_16, UI_COLOR_INK_4, PRIM_ALIGN_CENTER);
+        return;
+    }
+    float vmin = 1e30f, vmax = 1e-30f;
+    for (int i = 0; i < np; i++) {
+        const float a = (float)p[i].adev_a, x = (float)p[i].xdev;
+        if (a > vmax) vmax = a;
+        if (x > vmax) vmax = x;
+        if (x > 0.0f && x < vmin) vmin = x;
+        if (a > 0.0f && a < vmin) vmin = a;
+    }
+    const int ymin = (int)floorf(log10f(vmin));
+    int dec = (int)ceilf(log10f(vmax)) - ymin;
+    if (dec < 2) dec = 2;
+    if (dec > 6) dec = 6;
+    for (int j = 0; j <= dec; j++) {
+        const int16_t y = (int16_t)(in.y + (int32_t)j * in.h / dec);
+        prim_draw_line((prim_point_t){in.x, y}, (prim_point_t){(int16_t)(in.x + in.w), y}, 1, plot_grid_color());
+        char ylb[12]; allan_ylabel(ylb, sizeof ylb, ymin + dec - j);
+        prim_draw_text((prim_point_t){(int16_t)(in.x - 6), (int16_t)(y + 5)}, ylb, &ui_font_mono_16, UI_COLOR_INK_3, PRIM_ALIGN_RIGHT);
+    }
+    const float lmin = log10f((float)p[0].tau_s), lmax = log10f((float)p[np - 1].tau_s);
+    const float xsp = (lmax - lmin > 1e-6f) ? (lmax - lmin) : 1.0f;
+    for (int e = (int)ceilf(lmin); e <= (int)floorf(lmax); e++) {
+        const int16_t x = (int16_t)(in.x + ((float)e - lmin) / xsp * in.w);
+        prim_draw_line((prim_point_t){x, in.y}, (prim_point_t){x, (int16_t)(in.y + in.h)}, 1, plot_grid_color());
+        char dl[12]; long v = 1;
+        for (int j = 0; j < (e < 0 ? -e : e); j++) v *= 10;
+        if (e < 0) snprintf(dl, sizeof dl, "0,%s1", e == -2 ? "0" : "");
+        else snprintf(dl, sizeof dl, "%ld", v);
+        prim_draw_text((prim_point_t){x, (int16_t)(in.y + in.h + 18)}, dl, &ui_font_mono_16, UI_COLOR_INK_3, PRIM_ALIGN_CENTER);
+    }
+    prim_point_t pa0 = {0, 0}, px0 = {0, 0};
+    int have_x = 0;
+    for (int i = 0; i < np; i++) {
+        const int16_t x = (int16_t)(in.x + (log10f((float)p[i].tau_s) - lmin) / xsp * in.w);
+        const prim_point_t pa = {x, allan_y(in, log10f((float)p[i].adev_a), ymin, dec)};
+        const prim_point_t px = {x, allan_y(in, log10f((float)p[i].xdev), ymin, dec)};
+        if (i) prim_draw_line_dashed(pa0, pa, 1, UI_COLOR_INK_3, 5, 4);
+        if (!p[i].upper) {
+            const float lo = (float)(p[i].xdev - p[i].err), hi = (float)(p[i].xdev + p[i].err);
+            prim_draw_line((prim_point_t){x, allan_y(in, log10f(lo > 0.0f ? lo : (float)p[i].xdev * 0.5f), ymin, dec)},
+                           (prim_point_t){x, allan_y(in, log10f(hi), ymin, dec)}, 2, UI_COLOR_ACC_SOFT);
+            if (have_x) prim_draw_line(px0, px, 2, UI_COLOR_ACC);
+            prim_fill_circle(px, 3, UI_COLOR_ACC);
+            px0 = px; have_x = 1;
+        } else {                                       /* horni mez: trojuhelnik hrotem dolu */
+            const prim_color_t c = p[i].negative ? UI_COLOR_WARN : UI_COLOR_ACC;
+            prim_draw_line((prim_point_t){(int16_t)(x - 5), (int16_t)(px.y - 7)}, (prim_point_t){(int16_t)(x + 5), (int16_t)(px.y - 7)}, 1, c);
+            prim_draw_line((prim_point_t){(int16_t)(x - 5), (int16_t)(px.y - 7)}, px, 1, c);
+            prim_draw_line((prim_point_t){(int16_t)(x + 5), (int16_t)(px.y - 7)}, px, 1, c);
+            have_x = 0;                                /* pres mez se cara nevede */
+        }
+        pa0 = pa;
+    }
+    prim_draw_text((prim_point_t){(int16_t)(in.x + in.w - 4), (int16_t)(in.y + 14)},
+                   "- - ADEV A    ● A×B    trojúhelník = jen mez", &ui_font_sans_14, UI_COLOR_INK_3, PRIM_ALIGN_RIGHT);
+}
+
+void screen_main_render_xcov_table(prim_rect_t rect)
+{
+    prim_fill_rect(rect, UI_COLOR_BG_CARD, PRIM_BLEND_REPLACE);
+    prim_draw_text((prim_point_t){rect.x, (int16_t)(rect.y + 18)}, "A×B  σ(τ)", &ui_font_sans_18, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
+    prim_draw_text((prim_point_t){(int16_t)(rect.x + rect.w), (int16_t)(rect.y + 18)}, "zisk",
+                   &ui_font_mono_14, UI_COLOR_INK_4, PRIM_ALIGN_RIGHT);
+    int16_t ry = (int16_t)(rect.y + 46);
+    for (uint32_t k = 0; k < 16u; k += 2u, ry = (int16_t)(ry + 22)) {   /* 0,25 s; 1; 4; 16; 64; 256; 1024; 4096 s */
+        xcov_point_t p;
+        char tl[16], v[16], vb[20], gb[12];
+        if (!xcov_app_point(k, &p)) continue;
+        fmt_tau_lbl(tl, sizeof tl, (float)p.tau_s);
+        xcov_fmt(v, sizeof v, p.xdev);
+        snprintf(vb, sizeof vb, "%s%s", p.upper ? (p.negative ? "!<" : "<") : "", v);
+        const unsigned g = p.xdev > 0.0 ? (unsigned)(p.adev_a / p.xdev + 0.5) : 0u;
+        snprintf(gb, sizeof gb, "%ux", g > 999u ? 999u : g);
+        prim_draw_text((prim_point_t){rect.x, ry}, tl, &ui_font_mono_14, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
+        prim_draw_text((prim_point_t){(int16_t)(rect.x + 140), ry}, vb, &ui_font_mono_14,
+                       p.negative ? UI_COLOR_WARN : (p.upper ? UI_COLOR_INK_3 : UI_COLOR_INK_2), PRIM_ALIGN_RIGHT);
+        prim_draw_text((prim_point_t){(int16_t)(rect.x + rect.w), ry}, gb, &ui_font_mono_14, UI_COLOR_INK_4, PRIM_ALIGN_RIGHT);
     }
 }
 

@@ -23,6 +23,7 @@
 #include "stm32h7xx_hal.h"
 #include "FreeRTOS.h"        /* taskENTER_CRITICAL v alarm_push_set_url */
 #include "task.h"
+#include "gpsdo.h"         /* guard_level (#464) */
 
 /* Sdilene stavy (definice ve freertos.c). */
 extern volatile unsigned char g_freq_stale;    /* 1 = FPGA signal lost / mrtvy link */
@@ -447,6 +448,14 @@ void alarm_tick(void)
         }
         if (g_meas_verdict == MEAS_PASS) s_meas_ever = 1;   /* arm jen realnym PASS */
         s_meas_fail_prev = meas_fail;
+    }
+
+    {   /* #464: straz GPS -- vstup do NEDUVERY = 3 dlouha pipnuti, navrat do OK = 1. */
+        static uint8_t s_guard_prev;
+        const uint8_t gl = guard_level();
+        if (gl >= 2u && s_guard_prev < 2u) pattern_start(3, 200, 200);
+        else if (gl == 0u && s_guard_prev >= 2u) pattern_start(1, 150, 0);
+        s_guard_prev = gl;
     }
 }
 

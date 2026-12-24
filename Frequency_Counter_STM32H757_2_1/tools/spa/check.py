@@ -30,11 +30,15 @@ SRC = os.path.join(ROOT, 'CM4', 'LWIP', 'App', 'httpd_min.c')
 WEBSRC = os.path.join(ROOT, 'web', 'index.html')
 SPA_H = os.path.join(ROOT, 'CM4', 'LWIP', 'App', 'spa_data.h')
 NODE = os.path.join(ROOT, 'tools', 'node-v20.18.1-win-x64', 'node.exe')
+if not os.path.exists(NODE):   # kopie projektu pro desku 2.1 Node nema: vzit z puvodniho projektu vedle
+    NODE = os.path.join(ROOT, '..', 'Frequency_Counter_STM32H757', 'tools', 'node-v20.18.1-win-x64', 'node.exe')
 OUT = os.path.join(HERE, '_out')
 HTML = os.path.join(OUT, 'spa.html')
 JS = os.path.join(OUT, 'spa.js')
 TESTS = ['spa_test', 'hov_test', 'unc_test', 'pwr_test',
          'mdev_test', 'pn_test', 'alarm_test', 'pref_test', 'axis_test', 'sys_test',
+         'cert_test',   # #462: vypocet kalibracniho listu
+         'mod_test',    # #461: analyzator modulace
          'stat_test',   # F-0170: estimatory proti SP1065 + t-test = firmware
          'allan_detail_test',   # detail Allanu: krivka, prepinace v overlayi, rídka data z pristroje, vysvetleni prazdneho detailu, legenda
          'zoom_test',   # detail histogramu a spektrogramu Df (klik na kartu)

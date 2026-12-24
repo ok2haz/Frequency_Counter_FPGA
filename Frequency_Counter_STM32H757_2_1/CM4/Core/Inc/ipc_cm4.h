@@ -44,6 +44,16 @@ int  ipc_cm4_read(ipc_snapshot_t *out);
  *  seqlock protokolem. @return 1 = konzistentni kopie, 0 = neready / roztrzene. */
 int  ipc_cm4_read_stab(ipc_stab_t *out);
 
+/** v39: precte body krizove kovariance A x B (seqlock). @return 1 = konzistentni kopie. */
+int  ipc_cm4_read_xcov(ipc_xcov_t *out);
+
+/** v39: precte stav strazce GPS (seqlock). @return 1 = konzistentni kopie. */
+int  ipc_cm4_read_guard(ipc_guard_t *out);
+/** v39: stav samouciho holdoveru (seqlock). @return 1 = konzistentni kopie. */
+int  ipc_cm4_read_hold(ipc_hold_t *out);
+/** v39: analyzator modulace -- vyzada dalsi radu (kanal, segmentu na bod) a precte posledni. @return 1 = konzistentni. */
+int  ipc_cm4_read_mod(uint32_t ch, uint32_t dec, ipc_mod_t *out);
+
 /** Liveness CM7 z pohledu CM4 (snapshot `seq` roste). @return 1 = CM7 zije, 0 =
  *  zamrzly (seq nezmenen >2 s) -> CM4 NESMI servirovat stara data jako aktualni.
  *  `now_ms` = HAL_GetTick() (drzime ipc_cm4.c HAL-free). Viz NAVRH §11.4. */

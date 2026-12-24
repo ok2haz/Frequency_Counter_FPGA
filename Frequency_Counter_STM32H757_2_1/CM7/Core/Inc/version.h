@@ -415,6 +415,7 @@
  * L-0340); DSI: prepinace `DSI_LANES`/`DSI_NDIV`/`DSI_D1_SWAP` v tc358762.h (vychozi 1 linka 700 Mbps = beze zmeny) a UART
  * `dsi tc` (STATUS #444: dve linky na panelu Waveshare nefunguji). */
 /* v1.5.22 (2026-12-21) = SDRAM SDCLK 66,7 -> 100 MHz (SDClockPeriod_2, TRAS 5, REFRESH 761; .ioc srovnan), STATUS #442, krok 4b planu LTDC. */
+/* v1.5.30 (2026-12-24) = trvaly log chyb ukazuje u HardFaultu bez adresy chyby cele PC (#458). */
 /* v1.5.29 (2026-12-24) = MemManage/BusFault/UsageFault ukladaji misto padu (PC, LR, MMFAR/BFAR) stejne jako HardFault, i do trvaleho logu (#454). */
 /* v1.5.28 (2026-12-23) = datalog a CSV nesou stav smycky GPSDO (sloupec `gpsdo_state`), pro vyhodnoceni starnuti OCXO (#303). */
 /* v1.5.27 (2026-12-23) = `status`: `LTDC: podteceni FIFO` deli skutecnym poctem prekresleni (vcetne sporice), STATUS #452. */
@@ -440,7 +441,7 @@
 /* v1.5.5 (2026-12-20) = SIT > DIAGNOSTIKA a `status`: citace MAC (FIFO, jine chyby, pauzy), ANER, strap PHY, ENERGYON. */
 #define FW_VERSION_MAJOR 1
 #define FW_VERSION_MINOR 5
-#define FW_VERSION_PATCH 29
+#define FW_VERSION_PATCH 30
 /* retezec se ODVOZUJE z cisel (v0.39.1 hlasil "v0.39.0", protoze se zvysilo jen PATCH) */
 #define FW_VER_S_(x)     #x
 #define FW_VER_S(x)      FW_VER_S_(x)

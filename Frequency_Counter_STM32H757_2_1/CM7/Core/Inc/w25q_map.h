@@ -69,4 +69,8 @@
 #define W25Q_ERRLOG_SECTORS 64u
 #define W25Q_ERRLOG_SIZE    (W25Q_ERRLOG_SECTORS * W25Q_SECTOR_SIZE)
 
+/* Samouci holdover (#463, `holdover_learn.h`): hodinova rada, 1 blob (<= 1 sektor), zapis 1x za hodinu. */
+#define W25Q_HOLDLEARN_BASE     (W25Q_ERRLOG_BASE + W25Q_ERRLOG_SIZE)
+#define W25Q_HOLDLEARN_SECTORS  16u
+
 #endif /* INC_W25Q_MAP_H_ */

@@ -190,6 +190,20 @@ typedef struct {
 } gps_rxinfo_t;
 void gps_rxinfo_get(gps_rxinfo_t *out);
 
+/* UBX-MON-HW (STATUS #464): indikator ruseni a zisk vstupu modulu; dotaz 1x/10 s z `gps_tick`. */
+typedef struct {
+  uint8_t  jam_ind;    /* CW indikator ruseni 0..255 */
+  uint8_t  jam_state;  /* flags bity 3:2: 0 neznamy/vyp, 1 ok, 2 varovani, 3 kriticke */
+  uint16_t agc;        /* agcCnt (0..8191) */
+  uint16_t noise;      /* noisePerMS */
+  uint32_t n;          /* pocet prijatych odpovedi */
+} gps_monhw_t;
+/* @return 1 = odpoved mladsi nez 30 s. */
+int gps_monhw_get(gps_monhw_t *out);
+
+/* Posledni platny cas z RMC jako unix sekundy a HAL_GetTick prijeti vety (STATUS #465). @return 1 = uz prisel. */
+int gps_utc_get(uint32_t *unix_s, uint32_t *rx_ms);
+
 /* Pevna poloha (jen casovaci prijimac): en = 1 povolit (vychozi), 0 = vypnout (posle timeMode 0). Nepersistuje se. */
 void gps_fixed_enable(bool en);
 /* Stav pevne polohy a survey-in modulu pro UART `gps fixed` / `gps ver`. */

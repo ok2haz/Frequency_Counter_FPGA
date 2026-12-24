@@ -458,6 +458,7 @@ bool flightrec_report(void)
  * ══════════════════════════════════════════════════════════════════════════ */
 
 #include "errlog.h"
+#include "gnss_guard.h"   /* gg_reason: popis znaku strazce GPS */
 #include "datalog.h"      /* datalog_crc16, datalog_now_unix */
 #include "netsvc.h"       /* v34: netsvc_evt_put -- udalosti pro syslog/MQTT na CM4 */
 
@@ -469,7 +470,7 @@ bool flightrec_report(void)
 /* ⚠️ Musi ukazovat na POSLEDNI polozku `errlog_kind_t` — `errlog_put` podle
  * toho odmita neznamy druh a obe pole nize se tim dimenzuji. Pri pridani
  * druhu to sem nezapomen prenest (2026-09-25: F-0156 pridal UARTFATAL). */
-#define ERRLOG_KIND_MAX     ((uint8_t)ERRLOG_K_ITCM)
+#define ERRLOG_KIND_MAX     ((uint8_t)ERRLOG_K_GNSS)
 
 static errlog_rec_t      s_el_ring[ERRLOG_RING_N];
 static volatile uint32_t s_el_head_i, s_el_tail_i;      /* index do RAM ringu */
@@ -571,6 +572,7 @@ const char *errlog_kind_name(uint8_t kind)
     case ERRLOG_K_TDC:     return "TDC";
     case ERRLOG_K_REFINIT: return "REFRST";
     case ERRLOG_K_ITCM:    return "ITCM";
+    case ERRLOG_K_GNSS:    return "STRAZ";
     default:               return "?";
     }
 }
@@ -952,9 +954,12 @@ void errlog_boot_record(void)
         for (; k < ERRLOG_TAG_LEN && rest[k]; k++) ct[k] = rest[k];
         ct[k] = '\0';
         s_el_last_emit[ERRLOG_K_CRASH] = 0u;
-        /* Do tagu se z osmimistneho PC vejde jen 6 cislic, proto jde u MemManage/
-         * BusFault/UsageFault cele do `b`. HardFault drzi puvodni vyznam (BFAR). */
-        const uint32_t b = (ckind >= ERRLOG_CRASH_MEM) ? g_crash_pc : g_crash_bfar;
+        /* Do tagu se z osmimistneho PC vejde jen 6 cislic, proto jde cele do `b`.
+         * U HardFaultu jen kdyz CFSR nehlasi platnou adresu chyby; jinak ma v `b`
+         * prednost ona a PC je cele jen ve `status`. */
+        const int adr_ok = (g_crash_cfsr & (SCB_CFSR_BFARVALID_Msk | SCB_CFSR_MMARVALID_Msk)) != 0u;
+        const uint32_t b = (ckind >= ERRLOG_CRASH_MEM || (ckind == ERRLOG_CRASH_HF && !adr_ok))
+                         ? g_crash_pc : g_crash_bfar;
         (void)errlog_put(ERRLOG_K_CRASH, ckind, g_crash_cfsr, b, ct);
     }
 }
@@ -1006,7 +1011,11 @@ void errlog_fmt_detail(const errlog_rec_t *r, char *buf, size_t n)
          * ale ne CO spadlo. */
         const char *kn = (r->sub < (sizeof EL_CRASH_NAME / sizeof EL_CRASH_NAME[0]))
                        ? EL_CRASH_NAME[r->sub] : "?";
-        if (r->sub >= ERRLOG_CRASH_MEM && r->sub <= ERRLOG_CRASH_USG)
+        /* Starsi zaznamy HardFaultu bez platne adresy maji b = 0 -> vypis s tagem. */
+        const int pc_in_b = (r->sub >= ERRLOG_CRASH_MEM && r->sub <= ERRLOG_CRASH_USG) ||
+            (r->sub == ERRLOG_CRASH_HF && r->b &&
+             !(r->a & (SCB_CFSR_BFARVALID_Msk | SCB_CFSR_MMARVALID_Msk)));
+        if (pc_in_b)
             snprintf(buf, n, "%s PC=0x%08lX, CFSR=0x%08lX", kn,
                      (unsigned long)r->b, (unsigned long)r->a);
         else if (r->a || r->b)
@@ -1082,6 +1091,13 @@ void errlog_fmt_detail(const errlog_rec_t *r, char *buf, size_t n)
         else              snprintf(buf, n, "zapis selhal, chyb=%lu, seq=%lu",
                                     (unsigned long)r->a, (unsigned long)r->b);
         break;
+    case ERRLOG_K_GNSS: {
+        char why[96];
+        gg_reason((uint8_t)r->a, why, sizeof why);
+        snprintf(buf, n, "%s%s%s, %lu m", r->sub >= 2u ? "NEDUVERA" : r->sub == 1u ? "podezreni" : "v poradku",
+                 why[0] ? ": " : "", why, (unsigned long)r->b);
+        break;
+    }
     case ERRLOG_K_ITCM:
         snprintf(buf, n, "%s: zapis do ITCM na 0x%04lX = 0x%08lX, slov %u%s",
                  (strcmp(tag, "TEST") == 0) ? "test" : "nulovy ukazatel",

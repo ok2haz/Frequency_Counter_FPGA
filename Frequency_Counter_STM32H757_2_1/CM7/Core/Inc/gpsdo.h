@@ -44,8 +44,33 @@ enum {
     GPSDO_WHY_CLK,         /* hodiny FPGA hlasi vypadek / zotaveni */
     GPSDO_WHY_DIVERGE,     /* FLL: odchylka po kroku rostla -> zastaveno (znamenko K?) */
     GPSDO_WHY_USER,        /* vypnuto uzivatelem (`gpsdo off`, rucni `dac`) */
-    GPSDO_WHY_GNSS         /* reseni GNSS nema kvalitu pro disciplinaci: neni 3D, malo druzic nebo vysoke HDOP (F-0290) */
+    GPSDO_WHY_GNSS,        /* reseni GNSS nema kvalitu pro disciplinaci: neni 3D, malo druzic nebo vysoke HDOP (F-0290) */
+    GPSDO_WHY_GUARD        /* strazce GPS hlasi NEDUVERU (`gnss_guard.h`, #464) */
 };
+
+/* Strazce GPS (#464) -- instanci vlastni defaultTask (gpsdo_tick). */
+typedef struct {
+    uint8_t  en, level, mask;          /* level GG_*, mask bity GG_I_* */
+    uint8_t  ref_src;                  /* 0 zadna, 1 zamereni (survey), 2 naucena po startu */
+    uint8_t  jam_valid, jam_ind, jam_state;
+    float    dist_m, cn0_top, cn0_std, cn0_base, drift_ns_s;
+    uint32_t n_suspect, n_untrusted;
+} guard_stat_t;
+void    guard_get(guard_stat_t *o);
+void    guard_enable(uint8_t on);      /* 0 = nehlida a neblokuje smycku (nepersistuje se) */
+void    guard_relearn(void);           /* nova referencni poloha a obvykle C/N0 */
+uint8_t guard_level(void);             /* 0 OK, 1 podezreni, 2 neduvera */
+
+/* Samouci holdover (#463). Chyby jsou efektivni hodnoty ze zpetnych zkousek pro horizonty 1, 4 a 8 h. */
+typedef struct {
+    uint8_t  use_model, fit_ok, active, _pad;     /* active = prave se v HOLD koriguje */
+    uint32_t points, part_s;                      /* hodinovych bodu; nasbirano z rozdelane hodiny [s] */
+    uint32_t trials[3];
+    float    hold_ns[3], model_ns[3];
+    float    a_lsb_h, b_lsb_c, delta_lsb;         /* starnuti, teplotni koeficient, prave pridana korekce */
+} holdover_stat_t;
+void    holdover_get(holdover_stat_t *o);
+void    holdover_reset(void);          /* zahodi nauceny zaznam */
 
 /* Meze kvality reseni GNSS pro disciplinaci (F-0290; odvozeni u gp_gnss_step ve freertos_task_fpga.c). */
 #define GPSDO_GNSS_SAT_BAD    5u      /* mene pouzitych druzic (GGA) -> kvalita nestaci */
