@@ -623,8 +623,9 @@ void itcm_guard_print(void)
     }
 }
 
+volatile uint32_t g_crash_pc   = 0;   /* stacknute PC (HF/MemMan/BusFlt/UsgFlt), 0 = ramec necitelny */
 volatile uint32_t g_crash_cfsr = 0;   /* SCB->CFSR z posledniho HardFaultu */
-volatile uint32_t g_crash_bfar = 0;   /* SCB->BFAR = adresa, ktera fault zpusobila */
+volatile uint32_t g_crash_bfar = 0;   /* SCB->MMFAR/BFAR = adresa, ktera fault zpusobila */
 volatile uint32_t g_crash_lr   = 0;   /* stacknute LR = odkud se skocilo (caller) */
 volatile uint32_t g_crash_hfsr = 0;   /* SCB->HFSR (VECTTBL/FORCED/DEBUGEVT) */
 volatile uint8_t  g_selftest_res = 0;

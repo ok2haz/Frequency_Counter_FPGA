@@ -4857,8 +4857,8 @@ void UartTask_run(void *argument)
 				  printf("RUNNING %s  uptime %lus\n", FW_VERSION_FULL, (unsigned long)g_uptime_s);
 				  printf("Reset: %s%s%s\n", (const char *)g_reset_text,
 					     g_crash_text[0] ? "  " : "", (const char *)g_crash_text);
-				  if (g_crash_text[0] == 'H') {  /* HardFault -> vypis i CFSR/BFAR/LR/HFSR */
-					  printf("  CFSR=0x%08lX  BFAR=0x%08lX (adresa, ktera fault zpusobila)\r\n",
+				  if (g_crash_text[0] == 'H' || g_crash_cfsr) {  /* HF/MemMan/BusFlt/UsgFlt -> i registry a LR */
+					  printf("  CFSR=0x%08lX  MMFAR/BFAR=0x%08lX (adresa, ktera fault zpusobila; 0 = neznama)\r\n",
 					         (unsigned long)g_crash_cfsr, (unsigned long)g_crash_bfar);
 					  printf("  LR=0x%08lX (odkud se skocilo, addr2line -e .elf)  HFSR=0x%08lX\r\n",
 					         (unsigned long)g_crash_lr, (unsigned long)g_crash_hfsr);

@@ -36,7 +36,8 @@
 /* Druh udalosti. ⚠️ Cisla jsou v zapsanych datech — NEPRECISLOVAT, jen pridavat. */
 typedef enum {
     ERRLOG_K_BOOT    = 1u,   /* start pristroje; a = duvod resetu (RSR), sub = krok bring-upu */
-    ERRLOG_K_CRASH   = 2u,   /* z crash black-boxu; sub = kind (1 stack/2 malloc/3 stall/4 HF/5 hal/6 assert) */
+    ERRLOG_K_CRASH   = 2u,   /* z crash black-boxu; sub = kind (1 stack/2 malloc/3 stall/4 HF/5 hal/6 assert/7 NMI/8 MemManage/9 BusFault/10 UsageFault);
+                              * a = CFSR, b = MMFAR/BFAR (sub 4) nebo PC (sub 8..10) */
     ERRLOG_K_I2C     = 3u,   /* sbernice mrtva / recovery; sub = cislo sbernice (1 nebo 4) */
     ERRLOG_K_UART    = 4u,   /* chyby na GPS lince; a = ORE, b = FE|NE<<8|PE<<16 */
     ERRLOG_K_SENSOR  = 5u,   /* senzor prestal odpovidat; sub = sensor_id_t */

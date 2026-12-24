@@ -47,41 +47,77 @@
 
 /* Private function prototypes -----------------------------------------------*/
 /* USER CODE BEGIN PFP */
+/* Atribut `naked` pro generovane definice nize (STATUS #454). Deklarace je tady,
+ * protoze hlavicku definice CubeMX prepisuje; GCC atribut prevezme. Handlery tak
+ * nemaji prolog a `FAULT_ENTRY` vidi neposunuty zasobnik, bez zasahu do `.ioc`. */
+void MemManage_Handler(void)  __attribute__((naked));
+void BusFault_Handler(void)   __attribute__((naked));
+void UsageFault_Handler(void) __attribute__((naked));
 
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
-/* Zachyceni kontextu HardFaultu do crash black-boxu (BKP registry, kind 4).
- * ⚠️ Tento helper je ZAMERNE v `USER CODE BEGIN 0` -> PREZIJE regeneraci z .ioc.
- * Naproti tomu samotny `HardFault_Handler` nize je `naked` (mimo USER CODE) a
- * regen ho PREPISE na prazdny `while(1)` — po kazde regeneraci ho vrat (viz
- * CUBEMX_CHECKLIST). Historie oprav (commit b5f8411): handler MUSI byt `naked`,
- * jinak jeho prolog posune MSP a `frame[6]` uz necte exception frame, ale prolog. */
+/* Zachyceni kontextu faultu do crash black-boxu (BKP registry).
+ * Tyto funkce jsou ZAMERNE v `USER CODE BEGIN 0` -> PREZIJI regeneraci z .ioc.
+ * Obsluhy musi byt `naked` (commit b5f8411): prolog C funkce posune MSP a
+ * `frame[6]` uz necte ramec vyjimky, ale prolog. `HardFault_Handler` proto zije
+ * v USER CODE 1, ostatnim tremi dava atribut deklarace v USER CODE PFP. */
+
+/* Smi se ze zachyceneho ramce cist? Pri chybe ukladani ramce (MSTKERR/STKERR) nebo
+ * s ukazatelem mimo RAM jadra je obsah neplatny a cteni by vyvolalo dalsi fault
+ * driv, nez se zaznam dokonci. Zasobniky CM7 lezi jen v AXI SRAM a DTCM. */
+static int fault_frame_ok(const uint32_t *frame, uint32_t cfsr)
+{
+  const uint32_t a = (uint32_t)frame;
+  if (cfsr & (SCB_CFSR_MSTKERR_Msk | SCB_CFSR_STKERR_Msk)) return 0;
+  if (a & 3u) return 0;
+  return (a >= 0x24000000u && a <= 0x24080000u - 32u) ||
+         (a >= 0x20000000u && a <= 0x20020000u - 32u);
+}
+
+/* Zaznam padu do BKP a reset. `kind`: 4 HardFault, 8 MemManage, 9 BusFault,
+ * 10 UsageFault (dekoduje `rtc.c`).
+ * PORADI (audit F-0106): registry -> ramec -> magic NAPOSLED. Kdyz cteni ramce
+ * presto spadne, nezustane v BKP platny magic nad daty predchozi udalosti. */
+void fault_capture(const uint32_t *frame, uint32_t kind);
+void fault_capture(const uint32_t *frame, uint32_t kind)
+{
+  const uint32_t cfsr = SCB->CFSR;
+  PWR->CR1 |= PWR_CR1_DBP;          /* povol zapis do backup domeny */
+  RTC->BKP5R = cfsr;
+  RTC->BKP7R = (cfsr & SCB_CFSR_MMARVALID_Msk) ? SCB->MMFAR   /* adresa, ktera fault zpusobila */
+             : (cfsr & SCB_CFSR_BFARVALID_Msk) ? SCB->BFAR : 0u;
+  RTC->BKP9R = SCB->HFSR;           /* HFSR: bit1 VECTTBL, bit30 FORCED, bit31 DEBUGEVT */
+  RTC->BKP4R = 0u;                  /* PC = LR = 0 znamena "ramec necitelny" */
+  RTC->BKP8R = 0u;
+  if (fault_frame_ok(frame, cfsr)) {
+    RTC->BKP4R = frame[6];          /* stacknute PC = kde to spadlo (addr2line) */
+    RTC->BKP8R = frame[5];          /* stacknute LR = ODKUD se skocilo (caller!) */
+  }
+  RTC->BKP3R = 0xC7A50000u | (kind & 0xFFu);   /* RTC_CRASH_MAGIC (AZ TED) */
+  NVIC_SystemReset();
+}
+
+/* Jmeno drzi `HardFault_Handler` nize i `tools/post_generate.ps1`. */
 void hard_fault_capture(uint32_t *frame);
 void hard_fault_capture(uint32_t *frame)
 {
-  uint32_t cfsr = SCB->CFSR;
-  PWR->CR1 |= PWR_CR1_DBP;          /* povol zapis do backup domeny */
-  /* 🔴 PORADI: DATA PRVNI, MAGIC NAPOSLED (audit F-0106). Do 2026-09-17 se tu
-   * magic psal jako PRVNI — jako jediny z devíti zapisovatelu black-boxu; vsichni
-   * ostatni (`watchdog.c`, `freertos_hooks.c`, `main.c` Error_Handler, NMI nize
-   * i Mem/Bus/Usage) to maji obracene A PISOU U TOHO PROC.
-   * Duvod neni teoreticky a je zrovna tady nejsilnejsi: `frame[6]` a `frame[5]`
-   * se ctou Z EXCEPTION RAMCE, tedy z pameti, kam ukazoval zasobnik v okamziku
-   * padu. Kdyz HardFault zpusobil rozbity nebo pretečeny ukazatel zasobniku —
-   * jedna z hlavnich pricin HardFaultu — muze to cteni faultovat ZNOVU a skoncit
-   * lockupem + resetem od IWDG. Pri starem poradi by v BKP zustal PLATNY magic
-   * „HardFault" nad daty PREDCHOZI udalosti a `status` by ohlasil cizi PC,
-   * takze by `addr2line` poslal hledani na nesouvisejici radek. */
-  RTC->BKP4R = frame[6];            /* stacknute PC = kde to spadlo (addr2line) */
-  RTC->BKP5R = cfsr;
-  RTC->BKP7R = (cfsr & (1u << 15)) ? SCB->BFAR : 0u;   /* BFARVALID -> adresa */
-  RTC->BKP8R = frame[5];            /* stacknute LR = ODKUD se skocilo (caller!) */
-  RTC->BKP9R = SCB->HFSR;           /* HFSR: bit1 VECTTBL, bit30 FORCED, bit31 DEBUGEVT */
-  RTC->BKP3R = 0xC7A50000u | 4u;    /* RTC_CRASH_MAGIC | kind 4 = HardFault (AZ TED) */
-  NVIC_SystemReset();
+  fault_capture(frame, 4u);
 }
+
+/* Telo `naked` handleru: bez prologu ukazuje MSP/PSP PRESNE na ramec vyjimky.
+ * EXC_RETURN bit2 rozlisuje, ktery zasobnik se pouzil. */
+#define FAULT_STR_(x)  #x
+#define FAULT_ENTRY(kind) \
+  __asm volatile (                      \
+    "tst  lr, #4                    \n" \
+    "ite  eq                        \n" \
+    "mrseq r0, msp                  \n" \
+    "mrsne r0, psp                  \n" \
+    "movs r1, #" FAULT_STR_(kind) " \n" \
+    "b    fault_capture             \n" \
+  )
 /* USER CODE END 0 */
 
 /* External variables --------------------------------------------------------*/
@@ -157,17 +193,9 @@ void NMI_Handler(void)
 void MemManage_Handler(void)
 {
   /* USER CODE BEGIN MemoryManagement_IRQn 0 */
-  /* 🔴 POJISTKA, ne zivy kod. Tyhle ctyri vektory jsou dnes NEDOSAZITELNE:
-   * `SCB->SHCSR` se nikde nezapisuje (Mem/Bus/Usage tedy eskaluji do
-   * HardFaultu) a CSS neni zapnuty (NMI z vypadku HSE nemuze prijit).
-   * Overeno v obrazu: kazdy z nich mel presne 2 B = jedina instrukce `b .`,
-   * tedy TICHE zamrznuti. Kdyby je nekdo v budoucnu povolil, byla by to
-   * regrese, kterou by nic neohlasilo (SKILL §3 — tiche selhani).
-   * Proto: zapsat do crash black-boxu a resetnout, stejne jako HardFault. */
-  RTC->BKP4R = SCB->BFAR;
-  RTC->BKP5R = SCB->CFSR;
-  RTC->BKP3R = 0xC7A50000u | 8u;   /* RTC_CRASH_MAGIC | kind 8 = MemManage */
-  NVIC_SystemReset();
+  /* ZIVY vektor: MEMFAULTENA zapina `HAL_MPU_Enable` (main.c, fmc.c). Sem vede
+   * poruseni MPU i skok na nespustitelnou adresu. */
+  FAULT_ENTRY(8);
 
   /* USER CODE END MemoryManagement_IRQn 0 */
   while (1)
@@ -183,17 +211,8 @@ void MemManage_Handler(void)
 void BusFault_Handler(void)
 {
   /* USER CODE BEGIN BusFault_IRQn 0 */
-  /* 🔴 POJISTKA, ne zivy kod. Tyhle ctyri vektory jsou dnes NEDOSAZITELNE:
-   * `SCB->SHCSR` se nikde nezapisuje (Mem/Bus/Usage tedy eskaluji do
-   * HardFaultu) a CSS neni zapnuty (NMI z vypadku HSE nemuze prijit).
-   * Overeno v obrazu: kazdy z nich mel presne 2 B = jedina instrukce `b .`,
-   * tedy TICHE zamrznuti. Kdyby je nekdo v budoucnu povolil, byla by to
-   * regrese, kterou by nic neohlasilo (SKILL §3 — tiche selhani).
-   * Proto: zapsat do crash black-boxu a resetnout, stejne jako HardFault. */
-  RTC->BKP4R = SCB->BFAR;
-  RTC->BKP5R = SCB->CFSR;
-  RTC->BKP3R = 0xC7A50000u | 9u;   /* RTC_CRASH_MAGIC | kind 9 = BusFault */
-  NVIC_SystemReset();
+  /* Pojistka: BUSFAULTENA nikdo nezapina, chyba sbernice dnes eskaluje do HardFaultu. */
+  FAULT_ENTRY(9);
 
   /* USER CODE END BusFault_IRQn 0 */
   while (1)
@@ -209,17 +228,8 @@ void BusFault_Handler(void)
 void UsageFault_Handler(void)
 {
   /* USER CODE BEGIN UsageFault_IRQn 0 */
-  /* 🔴 POJISTKA, ne zivy kod. Tyhle ctyri vektory jsou dnes NEDOSAZITELNE:
-   * `SCB->SHCSR` se nikde nezapisuje (Mem/Bus/Usage tedy eskaluji do
-   * HardFaultu) a CSS neni zapnuty (NMI z vypadku HSE nemuze prijit).
-   * Overeno v obrazu: kazdy z nich mel presne 2 B = jedina instrukce `b .`,
-   * tedy TICHE zamrznuti. Kdyby je nekdo v budoucnu povolil, byla by to
-   * regrese, kterou by nic neohlasilo (SKILL §3 — tiche selhani).
-   * Proto: zapsat do crash black-boxu a resetnout, stejne jako HardFault. */
-  RTC->BKP4R = SCB->BFAR;
-  RTC->BKP5R = SCB->CFSR;
-  RTC->BKP3R = 0xC7A50000u | 10u;   /* RTC_CRASH_MAGIC | kind 10 = UsageFault */
-  NVIC_SystemReset();
+  /* Pojistka: USGFAULTENA nikdo nezapina, chyba instrukce dnes eskaluje do HardFaultu. */
+  FAULT_ENTRY(10);
 
   /* USER CODE END UsageFault_IRQn 0 */
   while (1)

@@ -144,6 +144,7 @@ void MX_RTC_Init(void)
        * DR7 = SCB->BFAR = adresa, ktera BusFault zpusobila.
        * Drive se ukladalo LR (navrat do volajiciho) a handler byl bezna C funkce
        * s prologem, takze pro fault v handler modu vracel nesmysl. */
+      g_crash_pc   = n0;
       g_crash_cfsr = n1;
       g_crash_bfar = HAL_RTCEx_BKUPRead(&hrtc, RTC_BKP_DR7);
       g_crash_lr   = HAL_RTCEx_BKUPRead(&hrtc, RTC_BKP_DR8);   /* odkud se skocilo (caller) */
@@ -174,8 +175,15 @@ void MX_RTC_Init(void)
       snprintf((char *)g_crash_text, sizeof(g_crash_text), "assert:L%lu",
                (unsigned long)(n0 & 0xFFFFu));  /* maskou drzim <= 5 cifer */
     else if (kind >= 7u && kind <= 10u) {
-      /* Nedosazitelne fault vektory (viz `stm32h7xx_it.c`). Kdyz se tohle
-       * objevi, nekdo povolil `SHCSR` nebo CSS — a je to zajimave zjisteni. */
+      /* 7 = NMI/CSS (n0 = RCC->CR), 8..10 = MemManage/BusFault/UsageFault se
+       * stejnym obsahem DR4/5/7/8/9 jako HardFault (n0 = PC, 0 = ramec necitelny). */
+      if (kind != 7u) {
+        g_crash_pc   = n0;
+        g_crash_cfsr = n1;
+        g_crash_bfar = HAL_RTCEx_BKUPRead(&hrtc, RTC_BKP_DR7);
+        g_crash_lr   = HAL_RTCEx_BKUPRead(&hrtc, RTC_BKP_DR8);
+        g_crash_hfsr = HAL_RTCEx_BKUPRead(&hrtc, RTC_BKP_DR9);
+      }
       static const char *k7[4] = { "NMI", "MemMan", "BusFlt", "UsgFlt" };
       snprintf((char *)g_crash_text, sizeof(g_crash_text), "%s@%08lX",
                k7[kind - 7u], (unsigned long)n0);

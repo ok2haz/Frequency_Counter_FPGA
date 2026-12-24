@@ -873,7 +873,8 @@ bool errlog_erase(void)
 
 /* Rozlozi `g_crash_text` na (druh padu, rozlisujici cast za oddelovacem).
  * Formaty vyrabi `rtc.c` z crash black-boxu: "stack:<task>", "stall:<task>",
- * "HF@<pc><typ>", "hal_err@<krok|HSE|LSE>", "assert:L<radek>", "malloc fail"
+ * "HF@<pc><typ>", "hal_err@<krok|HSE|LSE>", "assert:L<radek>", "malloc fail",
+ * "NMI@<RCC_CR>", "MemMan@<pc>", "BusFlt@<pc>", "UsgFlt@<pc>"
  * a "crash? <n>" pro neznamy druh.
  * @return `sub` pro zaznam (viz `ERRLOG_CRASH_*`), 0 = nerozpoznano.
  * >> Cisla MUSI odpovidat `kind` v crash black-boxu (`rtc.c`), aby se dve
@@ -884,9 +885,14 @@ bool errlog_erase(void)
 #define ERRLOG_CRASH_HF      4u
 #define ERRLOG_CRASH_HAL     5u
 #define ERRLOG_CRASH_ASSERT  6u
+#define ERRLOG_CRASH_NMI     7u
+#define ERRLOG_CRASH_MEM     8u
+#define ERRLOG_CRASH_BUS     9u
+#define ERRLOG_CRASH_USG     10u
 
-static const char *const EL_CRASH_NAME[7] = {
-    "?", "stack", "malloc", "stall", "HardFault", "hal_err", "assert"
+static const char *const EL_CRASH_NAME[11] = {
+    "?", "stack", "malloc", "stall", "HardFault", "hal_err", "assert",
+    "NMI", "MemManage", "BusFault", "UsageFault"
 };
 
 static uint8_t crash_split(const char *t, const char **rest)
@@ -898,6 +904,10 @@ static uint8_t crash_split(const char *t, const char **rest)
         { "hal_err@", ERRLOG_CRASH_HAL    },
         { "HF@",      ERRLOG_CRASH_HF     },
         { "malloc",   ERRLOG_CRASH_MALLOC },
+        { "NMI@",     ERRLOG_CRASH_NMI    },
+        { "MemMan@",  ERRLOG_CRASH_MEM    },
+        { "BusFlt@",  ERRLOG_CRASH_BUS    },
+        { "UsgFlt@",  ERRLOG_CRASH_USG    },
     };
     for (unsigned i = 0; i < sizeof P / sizeof P[0]; i++) {
         size_t l = strlen(P[i].pfx);
@@ -942,7 +952,10 @@ void errlog_boot_record(void)
         for (; k < ERRLOG_TAG_LEN && rest[k]; k++) ct[k] = rest[k];
         ct[k] = '\0';
         s_el_last_emit[ERRLOG_K_CRASH] = 0u;
-        (void)errlog_put(ERRLOG_K_CRASH, ckind, g_crash_cfsr, g_crash_bfar, ct);
+        /* Do tagu se z osmimistneho PC vejde jen 6 cislic, proto jde u MemManage/
+         * BusFault/UsageFault cele do `b`. HardFault drzi puvodni vyznam (BFAR). */
+        const uint32_t b = (ckind >= ERRLOG_CRASH_MEM) ? g_crash_pc : g_crash_bfar;
+        (void)errlog_put(ERRLOG_K_CRASH, ckind, g_crash_cfsr, b, ct);
     }
 }
 
@@ -993,8 +1006,11 @@ void errlog_fmt_detail(const errlog_rec_t *r, char *buf, size_t n)
          * ale ne CO spadlo. */
         const char *kn = (r->sub < (sizeof EL_CRASH_NAME / sizeof EL_CRASH_NAME[0]))
                        ? EL_CRASH_NAME[r->sub] : "?";
-        if (r->a || r->b)
-            snprintf(buf, n, "%s %s, CFSR=0x%08lX BFAR=0x%08lX", kn, tag,
+        if (r->sub >= ERRLOG_CRASH_MEM && r->sub <= ERRLOG_CRASH_USG)
+            snprintf(buf, n, "%s PC=0x%08lX, CFSR=0x%08lX", kn,
+                     (unsigned long)r->b, (unsigned long)r->a);
+        else if (r->a || r->b)
+            snprintf(buf, n, "%s %s, CFSR=0x%08lX ADR=0x%08lX", kn, tag,
                      (unsigned long)r->a, (unsigned long)r->b);
         else if (tag[0])
             snprintf(buf, n, "%s %s", kn, tag);

@@ -272,10 +272,11 @@ extern volatile uint32_t g_reset_rsr;
 extern volatile char     g_reset_text[12];  /* dekodovana pricina ("WATCHDOG!"...) */
 extern volatile uint8_t  g_reset_bad;       /* 1 = IWDG/WWDG (cervene v Health) */
 extern volatile char     g_crash_text[16];
-/* Detail posledniho HardFaultu (crash black-box, BKP_DR4/5/7/8/9): CFSR/BFAR +
+/* Detail posledniho HardFaultu nebo MemManage/BusFault/UsageFault (crash black-box,
+ * BKP_DR4/5/7/8/9): PC, CFSR, MMFAR/BFAR +
  * LR = ODKUD se skocilo (faulting PC casto nic nerekne) a HFSR (bit31 DEBUGEVT
  * = fault zpusobila ladici sonda, ne kod). Tiskne UART `status`. */
-extern volatile uint32_t g_crash_cfsr, g_crash_bfar;
+extern volatile uint32_t g_crash_pc, g_crash_cfsr, g_crash_bfar;
 extern volatile uint32_t g_crash_lr, g_crash_hfsr;
 extern volatile uint8_t  g_selftest_res;
 /* Per-test vysledky selftestu (0=nespusten, 1=PASS, 2=FAIL). Poradi = poradi
