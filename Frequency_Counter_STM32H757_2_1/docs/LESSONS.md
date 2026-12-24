@@ -7298,3 +7298,24 @@ bitstream 0x0420 (ab_test/) + Si5356 CLK0/1 zpet na 100 MHz (REGMAP z HEAD). Ved
 ## L-0354 — Po změně způsobu výpočtu veličiny nesmí stará data z úložiště téct do nové statistiky (STATUS #471)
 - **Symptom:** ADEV od 10 s se doplňovala z datalogu se záznamy starého odhadu a byla nižší než živá.
 - **Pravidlo:** záznam, ze kterého se statistika obnovuje, nese značku způsobu výpočtu; bez ní se nepoužije.
+
+## L-0355 — Detektor prahovaný jen z bílého šumu hlásí periodické zkreslení jako události (STATUS #473)
+- **Symptom:** host test se zkreslením fáze 0,3 ns se záznějem 0,5 Hz (kmitočet blízko násobku hodin TDC): 586 falešných „skoků kmitočtu“.
+- **Příčina:** práh šel z MAD uvnitř 1 s; pomalý zázněj v tomto okně vypadá jako trend, ne jako šum.
+- **Pravidlo:** práh detektoru ber i z obvyklého kolísání samé testované veličiny; test detektoru musí mít periodickou poruchu, ne jen bílý šum.
+
+## L-0356 — Reference vázaná na předděličku se musí zahodit i po mezeře (STATUS #473)
+- **Symptom:** po přepnutí kanálu hlásil stroj času „nový signál“ na A i B, kmitočet se přitom nezměnil.
+- **Příčina:** předdělička se změnila až v neplatných úsecích (dva příznaky po sobě), takže reference pro starou předděličku přežila.
+- **Pravidlo:** všechno, co závisí na měřítku (předdělička), zahoď při jeho změně bez ohledu na to, co bylo mezi tím; ověř to testem se stejným pořadím úseků jako na desce (`stroj raw`).
+
+## L-0357 — Čtení kruhu od posouvající se hlavy vrací záznamy vícekrát (STATUS #485)
+- **Symptom:** `seglog dump` ukazoval opakované záznamy, jako by kruh měl duplicity.
+- **Příčina:** `seg_log_get(i)` počítá od aktuální hlavy a výpis jedné řádky trvá déle než nový záznam (12,5 ms).
+- **Pravidlo:** delší čtení kruhu s producentem na pozadí dělej podle absolutního pořadí (`seg_log_get_abs`) od pevného konce.
+
+## L-0358 — „S vlivem“ u vypínaného výstupu znamená vypnutý: znaménko bez názvu změny mate (STATUS #475)
+- **Symptom:** řádek „výstup CLK4/5: −535 ps“ neříkal, jestli signál předbíhá se zapnutým, nebo vypnutým výstupem.
+- **Příčina:** pokus přepínal mezi výchozím a opačným stavem a název popisoval věc, ne změnu.
+- **Pravidlo:** u každého rozdílového výsledku pojmenuj změnu, ke které patří znaménko (vypnutí/zapnutí, na jakou hodnotu).
+

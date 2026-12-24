@@ -79,6 +79,50 @@ Se dvěma skutečnými přístroji nezkoušeno; přenos přes MQTT a karta na we
 `python tools/doppler_wav.py nahravka.wav --csv out.csv` — kmitočet tónu z SSB přijímače po 10 s oknech.
 Bez reference z GPSDO jsou to jen relativní změny. S nahrávkou z přijímače nezkoušeno; HW se nenavrhoval.
 
+## Stroj času (#473, od v1.5.32)
+
+Přístroj si pamatuje záznamy po 25 ms (U3, asi 1,8 h, A i B) a na pozadí v nich hledá události: **skok fáze**,
+**ztracené nebo přidané hrany** (posun o celé periody), **kmit**, **skok kmitočtu** a **výpadek**. U každé říká, jestli
+byla jen na jednom vstupu, na obou (naše reference nebo společný zdroj), při výpadku druhého vstupu (přeslech), po
+zásahu obsluhy, při skoku smyčky GPSDO, při skoku 1PPS nebo při rekalibraci TDC.
+
+Vstup: hlavní obrazovka, klepnutí na trend, tlačítko **STROJ >**. Konzole `stroj [n]`, `stroj det <n>` (fáze po 25 ms),
+`stroj raw <n>` (surové záznamy), `stroj reset`. Kód `tmach.h`, test `tests/host/t_tmach.c`.
+
+- **Přehled:** odchylka kmitočtu A a B po 2 s (každý vůči svému kmitočtu na začátku běhu), značky událostí, okna
+  2 min / 10 min / 30 min / vše.
+- **Lupa:** fáze A a B po 25 ms ±5 s kolem události, `+` = signál opožděn.
+- **Meze:** skok fáze od 30 ps (při šumu vstupu 8σ), skok kmitočtu od 5·10⁻¹⁰ (při zkreslení TDC se záznějem víc).
+  Událost kratší než 25 ms je vidět jen jako posun fáze. Měří proti vlastní referenci, takže chyba reference se ukáže
+  na obou vstupech. Sleduje od 30 s po zapnutí; vypnutý kanál (režim jednoho vstupu) není výpadek.
+
+**Ověřeno 2026-12-24 na desce (v1.5.32, ⬜ po power-cyklu neověřeno):** generátor A 10 MHz o +1 Hz a zpět hlásí
++100,9 / −100,9 ppb; vypnutí B na chvíli hlásí výpadek 1,5 s; přepínání kanálů falešné události nedělá.
+
+## Viklotest (#474, od v1.5.32)
+Okno z patky Stroje času (**VIKLOTEST**): hýbejte kabely a konektory, přístroj ukazuje po kanálech počty výpadků,
+ztracených hran, skoků a kmitů fáze a skoků kmitočtu a každou poruchu **pípne** (dlouze výpadek, dvakrát ztracené
+hrany, krátce ostatní). Pípá jen při otevřeném okně a zapnutém zvuku; **NULOVAT** začne počítat znovu.
+Na desce zkoušen s generátorem (výpadek B 0,6 s); pípání ověřit poslechem.
+
+## Vyšetřovatel vlivů (#475, od v1.5.32)
+**Měření → LABORATOŘ → VYŠETŘOVATEL VLIVŮ** (UART `vliv <0..4> [16|32|64]`, `vliv`, `vliv bloky`, `vliv stop`).
+Přístroj střídavě provádí jednu změnu a měří, o kolik se tím posune fáze signálu na A a B proti referenci:
+jas displeje (25 / 255), vypnutí nebo zapnutí výstupu CLK6/7 a CLK4/5, pípání, měření druhého kanálu.
+Pokus trvá 43, 83 nebo 163 s (16 / 32 / 64 bloků po 2,5 s, pořadí Thue-Morse); proklad odstraní lineární
+i kvadratický drift. **±** je 95% interval z rozptylu bloků; oranžově je jen posun větší než interval.
+
+Co výsledek znamená a co ne:
+- posun zahrnuje zdroj, kabel i přístroj; s vnitřním generátorem (tentýž čip dělá i hodiny FPGA) nejde oddělit;
+- neprůkazný výsledek je jen horní mez, ne důkaz, že vliv není;
+- interval nezahrnuje opakovatelnost mezi pokusy (po zapnutí výstupu může mít generátor jinou vzájemnou fázi,
+  a tím i jiný přeslech), proto důležitý výsledek zopakujte;
+- po dobu pokusu se měří oba kanály, displej se nestmívá, alarmy mlčí a nastavení se neukládá.
+
+Na desce naměřeno (A 10 MHz, B 150 MHz, jeden až dva pokusy): vypnutí CLK4/5 (signál na B) −535 ± 27 ps a
+−609 ± 73 ps na A; vypnutí CLK6/7 −4,1 ± 1,9 a −6,7 ± 1,6 ps na A; měření druhého kanálu +28 ± 2 ps na B;
+jas displeje bez průkazného vlivu (±1,4 ps). Pípání na desce zatím nezkoušeno.
+
 ## Metrologické výhrady (platí, dokud se nevyřeší)
 
 1. **Statistika stability** (#471): zobrazený kmitočet je proložení přes hradlo (Ω). **ADEV a HDEV** se počítají

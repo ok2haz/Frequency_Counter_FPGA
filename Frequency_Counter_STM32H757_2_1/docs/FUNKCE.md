@@ -190,6 +190,9 @@
 | Analyzátor modulace (`mod`, web) | 🟡 bez skutečného FM zdroje |
 | Porovnání hodin (`tools/clock_compare.py`) | 🟡 jen umělá data |
 | Doppler z nahrávky (`tools/doppler_wav.py`) | 🟡 jen umělá data |
+| Stroj času (`stroj`, okno z trendu; skoky fáze a kmitočtu, výpadky, viník) | 🟡 na desce zkoušen s generátorem |
+| Viklotest (okno ze Stroje času, pípnutí při poruše signálu) | 🟡 na desce zkoušen s generátorem, pípání poslechem ne |
+| Vyšetřovatel vlivů (Měření → Laboratoř, `vliv`; posun fáze A/B vlivem jedné změny) | 🟡 na desce zkoušen (bez pípání) |
 
 ## 11. Co zatím NEUMÍ / otevřené
 
