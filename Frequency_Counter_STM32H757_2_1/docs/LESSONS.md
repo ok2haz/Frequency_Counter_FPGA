@@ -7263,3 +7263,29 @@ bitstream 0x0420 (ab_test/) + Si5356 CLK0/1 zpet na 100 MHz (REGMAP z HEAD). Ved
 - **Detekce:** `tools/jtag/inj_memmanage.gdb`, `inj_busfault.gdb`, `inj_usagefault.gdb`, `inj_hardfault.gdb` + `status` po resetu.
 - **Stav:** opraveno; ✅ HW všechny 4 injekce; po power-cyklu čistý start a selftest
 
+## L-0348 — Kanál „zvolený / druhý“ v rámci není totéž co fyzický A / B (STATUS #460)
+- **Symptom:** při zvoleném kanálu B vycházely v pohledu A×B prohozené A a B.
+- **Příčina:** `edge_count`/`gate_ps` patří ZVOLENÉMU kanálu, `edges_b`/`dt_b_ps` druhému; fyzický kanál říká `channel_id`.
+- **Pravidlo:** vše, co má popisek A/B, mapuj přes `channel_id & 1`.
+
+## L-0349 — Vynulování statistiky volá i vnitřní rekonstrukce, ne jen uživatel (STATUS #460)
+- **Symptom:** dlouhý sběr kovariance se po startu 37× vynuloval.
+- **Příčina:** reset navěšený na `screen_main_stats_reset()`, kterou volá i rekonstrukce z datalogu.
+- **Pravidlo:** nový akumulátor nuluj jen na cestách uživatelského RESET; před navěšením na společnou funkci projdi její volající.
+
+## L-0350 — Nastavení poznávej podle NASTAVENÉ hodnoty, ne podle naměřené (STATUS #462)
+- **Symptom:** kalibrační list začínal sběr stále znovu (112× za 40 s).
+- **Příčina:** `gate_ns` se měření od měření liší o ppm a sloužil jako klíč „změnilo se hradlo“.
+- **Pravidlo:** pro detekci změny konfigurace ber `set_*`/index, ne naměřenou veličinu.
+- **Detekce:** nová funkce webu se vždy projde proti skutečné desce (headless prohlížeč), ne jen testem výpočtu.
+
+## L-0351 — Řada průměrů sousedních úseků má modrý šum: „nejvyšší čára spektra“ není signál (STATUS #461)
+- **Symptom:** analyzátor hlásil modulaci 20 Hz (horní mez) u klidného signálu.
+- **Příčina:** rozdíly bílého fázového šumu dávají spektrum rostoucí s kmitočtem.
+- **Pravidlo:** tón posuzuj proti OKOLNÍMU šumu (medián sousedních binů), ne proti celku.
+- **Detekce:** `tools/spa/mod_test.js` případ „modrý šum“.
+
+## L-0352 — Veličina pojmenovaná podle normy musí být spočtená podle normy (STATUS #471)
+- **Symptom:** „ADEV“ se počítala ze čtení proložených přes hradlo; u bílého fázového šumu neodpovídala sklonem ani hodnotou.
+- **Příčina:** lepší rozlišení odhadu (regrese) se propsalo do statistiky, jejíž definice předpokládá dvoubodové čtení.
+- **Pravidlo:** při změně způsobu, jak se čte veličina, projdi všechny odvozené statistiky; buď dostanou správný vstup, nebo nesou jméno odhadu.

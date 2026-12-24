@@ -178,6 +178,19 @@
 | `tools/gpsdo_log.ps1`, `analyze_gpsdo_log.py`, `cov312.py`, `raw_fetch.py` | dlouhé běhy a analýza |
 | FPGA modul: `fpga_release.py`, `fpga_load_test.py` | vydávání a ověření bitstreamu |
 
+## 10b. Funkce z 2026-12-24 (⬜ po power-cyklu neověřeno; podrobně `SUPER_FUNKCE.md`)
+
+| Funkce | Stav |
+|---|---|
+| Křížová kovariance A×B (ALLAN, `xcov`) | 🟡 na desce měří |
+| Strážce GPS (`guard`, HOLD při nedůvěře) | 🟡 běží, proti rušení nezkoušen |
+| Razítka událostí v UTC (`fpga ev utc`) | 🟡 na desce, bez zpoždění kabelu |
+| Samoučící holdover (`holdover`) | 🟡 sbírá data, model po 48 h v LOCK |
+| Kalibrační list (web) | 🟡 na desce zkoušen 40 s |
+| Analyzátor modulace (`mod`, web) | 🟡 bez skutečného FM zdroje |
+| Porovnání hodin (`tools/clock_compare.py`) | 🟡 jen umělá data |
+| Doppler z nahrávky (`tools/doppler_wav.py`) | 🟡 jen umělá data |
+
 ## 11. Co zatím NEUMÍ / otevřené
 
 - **Vstupní modul** (relé, nastavitelný práh a hystereze, ÷10, rozsah DC–200 MHz / 1,1 GHz) — hardware se teprve staví, firmware vrací `-241`.

@@ -3266,3 +3266,24 @@ Okno 25 (souvislá animace): `d2ddt` 240 = 22,7/s, 100 = 30,1/s, 0 = 29,7/s, pod
 `ltdc_bisect.py` (42 fází po 30 s, `d2ddt` 100): 0 podtečení (`noc_logs/ltdc30_20261223`); web při 12 vláknech 16 % chyb HTTP (CM4).
 Po power-cyklu `displej_test.py` 100 min: 45 766 překreslení, 55/55 oken, LTDC 0, max čekání DMA2D 45,9 ms (dřív 213), BEZ VADY.
 Hlavní obrazovka 11–14,5/s: kreslí se jen změny (číslo ~3/s, statistiky ~3/s po ustálení), 30/s tam nevznikne.
+
+## 2026-12-24 — křížová kovariance A×B na desce (STATUS #460), rev. 2.1
+
+Si5356 CLK2 → A, CLK4 → B, obě 10 000 040 Hz, hradlo 0,25 s. Řádky: ADEV A / ADEV B / mez A×B.
+
+| τ [s] | 1323 oken (5,5 min) | 1005 oken (další běh) |
+|---|---|---|
+| 0,25 | 1,5e-11 / 8,1e-12 / < 4,0e-12 | 1,8e-11 / 8,7e-12 / < 3,7e-12 |
+| 1 | 6,3e-12 / 3,4e-12 / < 1,9e-12 | 6,3e-12 / 3,3e-12 / < 1,7e-12 |
+| 4 | 2,7e-12 / 1,5e-12 / < 9,0e-13 | 3,1e-12 / 1,4e-12 / < 1,1e-12 |
+| 16 | 1,2e-12 / 4,9e-13 / < 5,6e-13 | 1,2e-12 / 7,6e-13 / < 7,7e-13 |
+| 32 | 9,9e-13 / 3,2e-13 / < 5,2e-13 | 8,7e-13 / 4,0e-13 / < 5,1e-13 |
+
+Smyčka GPSDO byla po restartech krátce po startu (FLL), ne v LOCK. Analyzátor modulace, klidný signál, segment 25 ms:
+efektivní odchylka ~1 mHz (1·10⁻¹⁰), 12 odběrů po 600 bodech bez výkyvu.
+
+### Segment 10 ms (FPGA 0x050D, STM v1.5.30)
+
+`mod seg 10`: 10 MHz efektivní odchylka 1,4–1,9 mHz (25 ms: 0,7–1,1 mHz), 150 MHz 29 mHz. Za 2,5 min bez nové díry
+v SEQ, CRC err 0, LTDC 0. Skok generátoru na 10,05 MHz: řada ukázala novou úroveň, během přeprogramování Si5356 krátký
+výpadek (min −1,15 MHz).
