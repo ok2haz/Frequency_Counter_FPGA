@@ -3287,3 +3287,28 @@ efektivní odchylka ~1 mHz (1·10⁻¹⁰), 12 odběrů po 600 bodech bez výkyv
 `mod seg 10`: 10 MHz efektivní odchylka 1,4–1,9 mHz (25 ms: 0,7–1,1 mHz), 150 MHz 29 mHz. Za 2,5 min bez nové díry
 v SEQ, CRC err 0, LTDC 0. Skok generátoru na 10,05 MHz: řada ukázala novou úroveň, během přeprogramování Si5356 krátký
 výpadek (min −1,15 MHz).
+
+## 2026-12-24 — ADEV z Π a MDEV z fáze oken (v1.5.31), kanál B, 150 MHz z vlastního generátoru
+
+| signál | τ | ADEV (Π) | MDEV (fáze oken) |
+|---|---|---|---|
+| 150 012 345,678 Hz (nesoudělný), ~160 vzorků | 1 s | 1,3·10⁻¹⁰ | 1,5·10⁻¹² |
+| týž | 9 s | 1,3·10⁻¹¹ | 2,9·10⁻¹³ |
+| 150 000 000 Hz (soudělný) | 1 s | pod rozlišením (0) | 1,5·10⁻¹² |
+
+Brána statistiky vypnuta po dobu sběru (reference se po restartu ustalovala). Signál má společnou referenci s čítačem.
+
+## 2026-12-24 — opakovatelnost intervalu A→B (v1.5.31, FW 0x050D), Si5356 CLK2 → A, CLK4 → B
+
+| signál | běh | n | střední | σ jednoho intervalu |
+|---|---|---|---|---|
+| 10 000 040 Hz (fáze v segmentu stojí) | 4 × 34 s | 1360–1368 | 69 379 / 69 380 / 69 379 / 69 379 ps | 34–35 ps |
+| 10 000 037,3 Hz (fáze putuje) | 26 s | 1024 | 64 214 ps | 213 ps |
+
+- Průměr se opakuje na ~1 ps, **není to ale přesnost:** při putující fázi se střední hodnota mění podle fáze startu v periodě
+  taktu o −301 až +305 ps. Pro délku kabelu nebo interval se proto měří s putující fází; střední chyba průměru pak byla ~7 ps
+  za 26 s. Hodnoty obou řádků se nedají porovnat, po přeladění generátoru je vzájemná fáze výstupů jiná.
+- **Vliv výstupu CLK6/7 (200 MHz) na interval**, pořadí ZAP/VYP 1-0-0-1-0-1-1-0 po 5 s: rozdíl **+4,0 ± 1,9 ps**, tedy na hraně
+  průkaznosti; delší běh nedělán.
+- **Počet hran:** 96 po sobě jdoucích segmentů, rozdíl pořadí hran B − A stálý, přírůstek 250 001 v každém segmentu. Na 24 mil. hran
+  nechyběla ani jedna.

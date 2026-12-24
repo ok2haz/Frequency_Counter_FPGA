@@ -184,7 +184,7 @@
 |---|---|
 | Křížová kovariance A×B (ALLAN, `xcov`) | 🟡 na desce měří |
 | Strážce GPS (`guard`, HOLD při nedůvěře) | 🟡 běží, proti rušení nezkoušen |
-| Razítka událostí v UTC (`fpga ev utc`) | 🟡 na desce, bez zpoždění kabelu |
+| Razítka událostí v UTC (`fpga ev utc`) | 🟡 na desce; opravy zpoždění se zadávají v okně, zatím nezměřené |
 | Samoučící holdover (`holdover`) | 🟡 sbírá data, model po 48 h v LOCK |
 | Kalibrační list (web) | 🟡 na desce zkoušen 40 s |
 | Analyzátor modulace (`mod`, web) | 🟡 bez skutečného FM zdroje |

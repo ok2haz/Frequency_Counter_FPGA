@@ -7289,3 +7289,12 @@ bitstream 0x0420 (ab_test/) + Si5356 CLK0/1 zpet na 100 MHz (REGMAP z HEAD). Ved
 - **Symptom:** „ADEV“ se počítala ze čtení proložených přes hradlo; u bílého fázového šumu neodpovídala sklonem ani hodnotou.
 - **Příčina:** lepší rozlišení odhadu (regrese) se propsalo do statistiky, jejíž definice předpokládá dvoubodové čtení.
 - **Pravidlo:** při změně způsobu, jak se čte veličina, projdi všechny odvozené statistiky; buď dostanou správný vstup, nebo nesou jméno odhadu.
+
+## L-0353 — Ověřovací signál z vlastní reference neukáže šum čítače (STATUS #471)
+- **Symptom:** ADEV z dvoubodových čtení vyšla u generátoru 150 MHz nulová, MDEV ne.
+- **Příčina:** signál soudělný s hodinami TDC dopadá hranami stále na stejné kódy, rozdíl časů je pod rozlišením.
+- **Pravidlo:** statistiku čítače ověřuj nesoudělným kmitočtem (např. 150 012 345,678 Hz); nulu z dat ber jako „pod rozlišením“.
+
+## L-0354 — Po změně způsobu výpočtu veličiny nesmí stará data z úložiště téct do nové statistiky (STATUS #471)
+- **Symptom:** ADEV od 10 s se doplňovala z datalogu se záznamy starého odhadu a byla nižší než živá.
+- **Pravidlo:** záznam, ze kterého se statistika obnovuje, nese značku způsobu výpočtu; bez ní se nepoužije.

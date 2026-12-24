@@ -1,7 +1,8 @@
 # Nové funkce 2026-12-24 (STATUS #460–#467)
 
-Stav všech: **v desce, ⬜ po power-cyklu neověřeno, necommitnuto** (bod 7 a 8 jsou skripty na PC, do desky se nenahrávají).
-Zadání a rozbor: `NAVRH_SUPER_FUNKCE_2026-12-24.md`. IPC v39 (flashovat obě jádra).
+Stav všech: **v desce od v1.5.30, statistika a opravy razítek od v1.5.31, ⬜ po power-cyklu neověřeno** (#466 a #467 jsou skripty
+na PC, do desky se nenahrávají).
+Zadání a rozbor: `NAVRH_SUPER_FUNKCE_2026-12-24.md`. IPC v40 (flashovat obě jádra).
 
 ## Přehled ovládání
 
@@ -30,7 +31,8 @@ Referenční poloha: zaměření (survey), jinak průměr prvních 10 min; po p�
 
 ## Razítka v UTC (#465)
 `fpga ev utc` potřebuje tři po sobě shodná přiřazení pulzu 1PPS k sekundě z NMEA. Oprava sawtooth podle TIM-TP.
-Ověřeno jen to, že nejde o posun o sekundu (desítky ms proti PC). Zpoždění antény a kabelu se neodečítá.
+Ověřeno jen to, že nejde o posun o sekundu (desítky ms proti PC). Koax kompenzuje GPS modul;
+zpoždění antény, cesty 1PPS a vstupů se zadává v okně RAZÍTKA UTC (dnes nuly, nezměřeno, #472).
 
 ## Samoučící holdover (#463)
 Hodinové průměry kódu DAC a teploty OCXO ze stavu LOCK (≥ 3000 s z hodiny), nejvýš 320 h, ve W25Q. Model
@@ -79,14 +81,16 @@ Bez reference z GPSDO jsou to jen relativní změny. S nahrávkou z přijímače
 
 ## Metrologické výhrady (platí, dokud se nevyřeší)
 
-1. **Odhad kmitočtu** (#471): **Ω** (výchozí) je proložení přes těžiště segmentů, ADEV/MDEV z něj **nejsou standardní**
-   a bílý fázový šum čítače v nich vypadá jako bílý kmitočtový. **Π** (`meas est pi`) je dvoubodové čtení se standardní
-   ADEV, ale rozlišením o řád horším. Přepnutí vynuluje statistiku, po restartu je Ω. Displej, web i kalibrační list
-   ukazují, který odhad platí. Kalibrační list se standardní ADEV: nejdřív `meas est pi`.
-2. **Razítka UTC nejsou absolutně kalibrovaná** (#472). Koax kompenzuje GPS modul (`antCableDelay`, Nastavení → GPS),
-   **z razítek se podruhé neodečítá**. Neodečítá se anténa, předzesilovač, buffer 1PPS ani rozdíl vstupních cest.
-   Při délce 0 se nekompenzuje nic.
-3. **Kalibrační list** není akreditovaná kalibrace; nejistota reference je vlastní odhad přístroje, ADEV jako složka typu A
-   je přibližná, stupně volnosti se nepočítají (pevné k = 2). Začátek měření je z hodin PC, `tau0` z hradla.
+1. **Statistika stability** (#471): zobrazený kmitočet je proložení přes hradlo (Ω). **ADEV a HDEV** se počítají
+   z dvoubodových čtení bez mrtvé doby (Π), **MDEV a TDEV** z průměrné fáze oken. Signál **soudělný s referencí**
+   (např. z vlastního generátoru) nemá rozptýlené fáze hran, ADEV z Π pak vychází pod rozlišením nebo nulová a nic
+   neříká. Křivka A×B a σ v okně MĚŘENÍ jdou z času zobrazeného odhadu. Kalibrační list má rozpočet podle GUM;
+   akreditovaná kalibrace to není.
+2. **Razítka UTC** (#472): koax k anténě kompenzuje GPS modul. Zpoždění antény a cesty 1PPS a obou vstupů se zadává
+   ručně v okně NASTAVENÍ GPS → RAZÍTKA UTC (čas = razítko + anténa − vstup). Dokud nejsou změřené, razítka nejsou
+   kalibrovaná.
+3. **Kalibrační list** není akreditovaná kalibrace; nejistota reference je vlastní odhad přístroje, složka typu A je z ADEV
+   při nejdelším τ s aspoň 10 bloky a dál extrapolovaná podle typu šumu; k je ze Studentova rozdělení (95,45 %).
+   Začátek měření je z hodin PC, `tau0` z hradla.
 4. **Analyzátor modulace:** zdvih a průběh jsou tlumené průměrováním; opravena je jen amplituda výrazné složky.
 5. **Holdover a porovnání hodin** vycházejí z dat smyčky a z řešení GNSS, ne z nezávislé reference.
