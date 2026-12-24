@@ -21,6 +21,7 @@
 #include "flightrec.h"         /* flightrec_ready — souhrn uloziste (F-0098) */
 #include "errlog.h"            /* errlog_ready — souhrn uloziste (F-0098) */
 #include "ad5693.h"            /* g_dac_persist — kod DAC ladeni OCXO obnoveny po startu */
+#include "fpga_freq.h"
 #include "gps.h"              /* g_gps_cable_* — delka a rychlostni faktor anteniho koaxu */
 #include "si5356.h"           /* g_si_gen, si5356_gen_request — persist okna GENERATOR */
 #include "netsvc.h"           /* g_netsvc — persist sitovych sluzeb CM4 (v0.45.55) */
@@ -175,7 +176,11 @@ typedef struct {
     ipc_target_t ns_influx, ns_syslog, ns_mqtt;
     char         ns_mqtt_user[16];
     char         ns_mqtt_pass[16];
+    /* v1.5.31: opravy razitek UTC [ns]. ZA koncem blobu v0.45.55..v1.5.30 (328 B): stary blob se cte dal, opravy 0. */
+    int32_t      ts_ant_ns __attribute__((aligned(8)));
+    int32_t      ts_a_ns, ts_b_ns;
 } syscfg_blob_t;
+#define SYSCFG_BLOB_V4  328u   /* delka blobu v0.45.55 .. v1.5.30 (bez oprav razitek) */
 #define SYSCFG_BLOB_V3  264u   /* delka blobu v0.41.0 .. v0.45.54 (bez sitovych sluzeb) */
 #define SYSCFG_BLOB_V1  192u   /* delka blobu do v0.40.2 (bez generatoru) */
 #define SYSCFG_BLOB_V2  208u   /* delka blobu v0.40.3 .. v0.40.11 (bez webhooku) */
@@ -191,7 +196,8 @@ _Static_assert(sizeof(syscfg_blob_t) <= W25Q_STORE_MAX_BLOB,
                "syscfg blob se nevejde do jednoho sektoru W25Q (W25Q_STORE_MAX_BLOB)");
 /* `allan_dens` recykluje vycpavku (viz pole) — kdyby se layout posunul, stary blob
    by se cetl posunuty a magic se to nedozvi. Zmereno pred i po: 192 B, 184. */
-_Static_assert(sizeof(syscfg_blob_t) == 328u && offsetof(syscfg_blob_t, gen_hz) == SYSCFG_BLOB_V1 &&
+_Static_assert(sizeof(syscfg_blob_t) == 344u && offsetof(syscfg_blob_t, ts_ant_ns) == SYSCFG_BLOB_V4 &&
+               offsetof(syscfg_blob_t, gen_hz) == SYSCFG_BLOB_V1 &&
                offsetof(syscfg_blob_t, ns_flags) == SYSCFG_BLOB_V3 &&
                offsetof(syscfg_blob_t, push_en) == SYSCFG_BLOB_V2 &&
                offsetof(syscfg_blob_t, mirror_seq) == 184u &&
@@ -287,6 +293,7 @@ static void pack(syscfg_blob_t *b)
     b->ns_mqtt    = g_netsvc.mqtt;
     memcpy(b->ns_mqtt_user, g_netsvc.mqtt_user, sizeof b->ns_mqtt_user);
     memcpy(b->ns_mqtt_pass, g_netsvc.mqtt_pass, sizeof b->ns_mqtt_pass);
+    b->ts_ant_ns = g_ts_ant_ns; b->ts_a_ns = g_ts_in_ns[0]; b->ts_b_ns = g_ts_in_ns[1];
 }
 
 void syscfg_load(void)
@@ -318,11 +325,17 @@ void syscfg_load(void)
      * flash / stary magic znamena „nic ulozeno" (0 V), ale nedostupne uloziste
      * nesmi obnovu spustit s nulou (na rozdil od neexistujiciho kodu). */
     if (store_ok) {
-        if ((n == sizeof(b) || n == SYSCFG_BLOB_V3 || n == SYSCFG_BLOB_V2 || n == SYSCFG_BLOB_V1) && b.magic == SYSCFG_BLOB_MAGIC) g_dac_persist = b.dac_code;
+        if ((n == sizeof(b) || n == SYSCFG_BLOB_V4 || n == SYSCFG_BLOB_V3 || n == SYSCFG_BLOB_V2 || n == SYSCFG_BLOB_V1) && b.magic == SYSCFG_BLOB_MAGIC) g_dac_persist = b.dac_code;
         g_dac_persist_loaded = 1u;
     }
 
-    if ((n != sizeof(b) && n != SYSCFG_BLOB_V3 && n != SYSCFG_BLOB_V2 && n != SYSCFG_BLOB_V1) || b.magic != SYSCFG_BLOB_MAGIC) return;   /* prazdno/nova flash/stary magic */
+    if ((n != sizeof(b) && n != SYSCFG_BLOB_V4 && n != SYSCFG_BLOB_V3 && n != SYSCFG_BLOB_V2 && n != SYSCFG_BLOB_V1) || b.magic != SYSCFG_BLOB_MAGIC) return;   /* prazdno/nova flash/stary magic */
+
+    /* Opravy razitek UTC: nejsou v BKP -> aplikuj vzdy (stary blob = 0). Mimo rozsah = 0. */
+    {   const int32_t a = b.ts_ant_ns, x = b.ts_a_ns, y = b.ts_b_ns;
+        g_ts_ant_ns = (a >= -FPGA_TS_ANT_MAX_NS && a <= FPGA_TS_ANT_MAX_NS) ? a : 0;
+        g_ts_in_ns[0] = (x >= -FPGA_TS_IN_MAX_NS && x <= FPGA_TS_IN_MAX_NS) ? x : 0;
+        g_ts_in_ns[1] = (y >= -FPGA_TS_IN_MAX_NS && y <= FPGA_TS_IN_MAX_NS) ? y : 0; }
 
     /* GENERATOR: NENI v BKP -> aplikuj VZDY (jako fx/meas). Po startu ma cip vychozi mapu REGMAP (si5356_init v main),
      * zadost jen tam, kde se ulozene nastaveni lisi; zapis dela SensorsTask (vlastnik I2C1). Mimo rozsah = vychozi. */

@@ -1291,6 +1291,9 @@ static void s3_win_to_meas(const fpga_v3_win_t *w, const fpga_v3_win_t *wb, fpga
     m->gate_ps    = m->gate2_ps;
     m->cc_ok = 1u; m->f_cc_hz = w->f_2pt_hz; m->gate_cc_ps = m->gate2_ps;   /* dvoubodove mezi prvnimi znackami teleskopuje */
     if (s3_lsq_gate_ps(w, &m->gate_ps)) { m->f_regr_hz = w->f_lsq_hz; m->regr_used = 1u; s3_par_note(w, clk); }
+    m->cent_ok = (uint8_t)((w->lsq_ok && !w->seg_bad) ? 1u : 0u);   /* #471: prumerna faze okna pro MDEV */
+    m->cent_x0 = w->x_first; m->cent_t0 = w->t_first; m->cent_p = w->p_log2;
+    m->cent_xf = w->cx_rel; m->cent_tf = w->ct_rel; m->cent_unit_ps = fpga_v3_unit_ps(clk);
     /* teziste prvniho segmentu relativne k prvni znacce okna (fpga_phrec: rg_xm v 1/4096 hrany, rg_ym v 1/16 jednotky) */
     m->rg_xdiv  = 4096u;
     m->rg_n[0]  = w->n0; m->rg_n[1] = w->n0;
@@ -2446,7 +2449,14 @@ double fpga_freq_hires_hz(uint64_t x100000, uint64_t edges, uint64_t gate_ps)
  * perioda datalogu nejvýš 3600 s → 5e17, tedy hluboko pod mezí 2^62 níže.
  * F-0186: délka oken se sčítá v PIKOSEKUNDÁCH z přesných ticků (3600 s =
  * 3,6e15 ps), ne v `gate_time_ns` — to FPGA posílá zaokrouhlené dolů. */
-typedef struct { uint64_t cyc_e5; uint64_t gate_ps; uint32_t n; } fpga_acc_t;
+/* `gate_ps` = DVOUBODOVY cas (teleskopuje: cykly/gate_ps = skutecny prumer kmitoctu, zapisuje se do datalogu a jde do
+ * ADEV), `gate_om_ps` = cas zobrazeneho odhadu. Teziste: soucet rozdilu proti prvnimu oknu vzorku (`cx0`, `ct0`). */
+typedef struct {
+    uint64_t cyc_e5, gate_ps, gate_om_ps, cx0, ct0;
+    double   cx_sum, ct_sum, unit_ps;
+    uint32_t n, cn, seq, epoch;
+    uint8_t  cp, cbad;
+} fpga_acc_t;
 static fpga_acc_t s_acc[FPGA_ACC_N];
 /* #27: fronta hotovych vzorku statistiky (producent FpgaTask, konzument UiTask),
  * indexy pod PRIMASK. */
@@ -2454,6 +2464,7 @@ static fpga_acc_t s_acc[FPGA_ACC_N];
 static fpga_acc_t s_stat_ring[FPGA_STAT_RING];
 static uint8_t    s_stat_w = 0u, s_stat_r = 0u;
 static uint32_t   s_stat_drop = 0u;
+static uint32_t   s_stat_seq = 0u, s_stat_epoch = 0u;   /* navaznost vzorku pro kmitocet mezi fazemi */
 
 /* Cilova delka vzorku statistiky [ps]. Vzorek je hotovy pri Σhradel >= tohle.
  * Default 1 s (= 4 okna po 0,25 s, puvodni chovani). Laditelne `gatestat <ms>`:
@@ -2469,8 +2480,10 @@ void fpga_stat_set_target_ms(uint32_t ms)
 }
 uint32_t fpga_stat_target_ms(void) { return (uint32_t)(s_stat_target_ps / 1000000000ull); }
 
-void fpga_acc_add(uint64_t x100000, uint64_t edges, uint64_t gate_ps)
+void fpga_acc_add(uint64_t x100000, const fpga_meas_t *m)
 {
+    const uint64_t edges = m->edge_count, gate_ps = m->gate_ps;
+    const uint64_t gate2 = m->gate2_ps ? m->gate2_ps : gate_ps;
     if (gate_ps == 0u || x100000 == 0u) return;
     uint64_t cyc_e5;
     uint32_t mul = fpga_freq_hires_mul(x100000, edges, gate_ps);
@@ -2492,19 +2505,31 @@ void fpga_acc_add(uint64_t x100000, uint64_t edges, uint64_t gate_ps)
          * uint64 — nad 2^62 (~9 h při 1,4 GHz) se jeho okno zahodí. */
         if (s_acc[i].cyc_e5 > (1ull << 62)) memset(&s_acc[i], 0, sizeof s_acc[i]);
         s_acc[i].cyc_e5  += cyc_e5;
-        s_acc[i].gate_ps += gate_ps;
+        s_acc[i].gate_ps += gate2;
+        s_acc[i].gate_om_ps += gate_ps;
         s_acc[i].n++;
+        if (!m->cent_ok) s_acc[i].cbad = 1u;
+        else if (s_acc[i].cn == 0u) {
+            s_acc[i].cx0 = m->cent_x0; s_acc[i].ct0 = m->cent_t0; s_acc[i].cp = m->cent_p;
+            s_acc[i].unit_ps = m->cent_unit_ps; s_acc[i].cx_sum = m->cent_xf; s_acc[i].ct_sum = m->cent_tf; s_acc[i].cn = 1u;
+        } else if (m->cent_p != s_acc[i].cp) s_acc[i].cbad = 1u;
+        else {
+            s_acc[i].cx_sum += (double)(int64_t)(m->cent_x0 - s_acc[i].cx0) + m->cent_xf;
+            s_acc[i].ct_sum += (double)(int64_t)(m->cent_t0 - s_acc[i].ct0) + m->cent_tf;
+            s_acc[i].cn++;
+        }
     }
     /* #27: vzorek statistiky je hotovy, jakmile Σhradel >= 1 s - hradlo/2, tedy
      * `2·Σ + g >= 2 s` (bez odcitani — pri hradle > 2 s by 2e9 - g podteklo).
      * Pri 0,25 s to jsou vzdy prave 4 mereni. */
     fpga_acc_t *st = &s_acc[FPGA_ACC_STATS];
-    if (2ull * st->gate_ps + gate_ps >= 2ull * s_stat_target_ps) {   /* Σhradel >= cil (gatestat) */
+    if (2ull * st->gate_ps + gate2 >= 2ull * s_stat_target_ps) {   /* Σhradel >= cil (gatestat) */
         uint8_t nw = (uint8_t)((s_stat_w + 1u) % FPGA_STAT_RING);
         if (nw == s_stat_r) {                            /* plno -> zahodit nejstarsi */
             s_stat_r = (uint8_t)((s_stat_r + 1u) % FPGA_STAT_RING);
             s_stat_drop++;
         }
+        st->seq = ++s_stat_seq; st->epoch = s_stat_epoch;
         s_stat_ring[s_stat_w] = *st;
         s_stat_w = nw;
         memset(st, 0, sizeof *st);
@@ -2512,8 +2537,10 @@ void fpga_acc_add(uint64_t x100000, uint64_t edges, uint64_t gate_ps)
     __set_PRIMASK(pm);
 }
 
-int fpga_stat_pop(double *hz, double *tau_s)
+int fpga_stat_pop(fpga_stat_t *out)
 {
+    static fpga_acc_t prev;               /* predchozi odebrany vzorek (jen UiTask) */
+    static uint8_t    have_prev;
     uint32_t pm = __get_PRIMASK();
     __disable_irq();
     if (s_stat_r == s_stat_w) { __set_PRIMASK(pm); return 0; }
@@ -2521,8 +2548,20 @@ int fpga_stat_pop(double *hz, double *tau_s)
     s_stat_r = (uint8_t)((s_stat_r + 1u) % FPGA_STAT_RING);
     __set_PRIMASK(pm);
     /* f = (cyc_e5 · 1e-5) / (gate_ps · 1e-12) = cyc_e5 · 1e7 / gate_ps */
-    if (hz)    *hz    = (a.gate_ps != 0u) ? (double)a.cyc_e5 * 1e7 / (double)a.gate_ps : 0.0;
-    if (tau_s) *tau_s = (double)a.gate_ps * 1e-12;
+    out->hz    = (a.gate_om_ps != 0u) ? (double)a.cyc_e5 * 1e7 / (double)a.gate_om_ps : 0.0;
+    out->hz_pi = (a.gate_ps != 0u) ? (double)a.cyc_e5 * 1e7 / (double)a.gate_ps : 0.0;
+    out->tau_s = (double)a.gate_ps * 1e-12;
+    out->hz_lam = 0.0;
+    const int good = (a.cn != 0u) && !a.cbad && a.cn == a.n;
+    if (good && have_prev && a.epoch == prev.epoch && a.seq == prev.seq + 1u && a.cp == prev.cp && a.unit_ps == prev.unit_ps) {
+        const double dx = (double)(int64_t)(a.cx0 - prev.cx0) + a.cx_sum / (double)a.cn - prev.cx_sum / (double)prev.cn;
+        const double dt = (double)(int64_t)(a.ct0 - prev.ct0) + a.ct_sum / (double)a.cn - prev.ct_sum / (double)prev.cn;
+        if (dt > 0.0 && dx > 0.0) {
+            const double f = dx / (dt * a.unit_ps * 1e-12);
+            if (fabs(f / out->hz_pi - 1.0) < 1e-5) out->hz_lam = f;     /* mimo mez = chyba rozbaleni, ne signal */
+        }
+    }
+    prev = a; have_prev = (uint8_t)good;
     return 1;
 }
 
@@ -2536,6 +2575,7 @@ void fpga_stat_break(void)
      * cykly a hradla DVOU ruznych kmitoctu do jednoho zaznamu s prizankem
      * freq_avg=1, ktery pak vypada jako cisty prumer (viz L-0101). */
     for (int i = 0; i < FPGA_ACC_N; i++) memset(&s_acc[i], 0, sizeof s_acc[i]);
+    s_stat_epoch++;
     __set_PRIMASK(pm);
 }
 
@@ -2545,6 +2585,7 @@ void fpga_stat_flush(void)
     __disable_irq();
     for (int i = 0; i < FPGA_ACC_N; i++) memset(&s_acc[i], 0, sizeof s_acc[i]);
     s_stat_r = s_stat_w;                              /* fronta prazdna */
+    s_stat_epoch++;
     __set_PRIMASK(pm);
 }
 
@@ -3757,6 +3798,8 @@ void fpga_freq_utc_note(uint8_t seq8, uint32_t unix_s, int32_t corr_ps, uint8_t 
     __set_PRIMASK(pm);
 }
 
+int32_t g_ts_ant_ns, g_ts_in_ns[2];
+
 int fpga_freq_ev_utc(const fpga_ev_rec_t *e, uint32_t *unix_s, uint64_t *frac_ps)
 {
     if (!e->pps_ok) return 0;
@@ -3769,7 +3812,7 @@ int fpga_freq_ev_utc(const fpga_ev_rec_t *e, uint32_t *unix_s, uint64_t *frac_ps
     const int32_t corr = have_c ? s3u_c[e->pseq % S3U_N].corr_ps : 0;
     __set_PRIMASK(pm);
     if (!ok) return 0;
-    int64_t ps = e->pps_ps + (int64_t)corr;
+    int64_t ps = e->pps_ps + (int64_t)corr + ((int64_t)g_ts_ant_ns - (int64_t)g_ts_in_ns[e->ch ? 1 : 0]) * 1000;
     int64_t s = off + (int64_t)e->pseq;
     while (ps < 0)             { ps += 1000000000000LL; s--; }
     while (ps >= 1000000000000LL) { ps -= 1000000000000LL; s++; }

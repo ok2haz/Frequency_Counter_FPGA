@@ -85,6 +85,11 @@ typedef struct {
     uint8_t  regr_used;           /* 1 = `gate_ps` je EFEKTIVNI delka N / f_regr (ne dvoubodova) */
     uint64_t gate2_ps;            /* dvoubodova delka okna [ps] (diagnostika; =gate_ps, kdyz regrese neni) */
     double   f_regr_hz;           /* kmitocet z regrese [Hz]; 0 = neni platny / zamitnut */
+    /* v3, STATUS #471: prumerna faze okna (teziste znacek) pro MDEV; celociselny zaklad + zlomek, aby se neztratila
+     * presnost. X v periodach signalu, T v jednotkach okna (`cent_unit_ps`). */
+    uint64_t cent_x0, cent_t0;
+    double   cent_xf, cent_tf, cent_unit_ps;
+    uint8_t  cent_ok, cent_p;
     /* FW >= 0x0418 (caps bit8), abs 68..75: kody TDC uzaviraci (end) a zahajovaci (st) hrany okna.
      * Chyba okna = e(code_end) - e(code_st), kde e() je INL tabulky -> zaklad korekce INL. */
     uint16_t code_a_end, code_a_st, code_b_end, code_b_st;
@@ -602,7 +607,7 @@ bool fpga_freq_set_diag(uint8_t mask_cs, uint8_t led_hb);
 #define FPGA_ACC_N        2
 
 /** Přičte jedno platné měření do všech akumulátorů. Volá VÝHRADNĚ FpgaTask. */
-void fpga_acc_add(uint64_t x100000, uint64_t edges, uint64_t gate_ps);   /* gate_ps = `fpga_meas_t.gate_ps` */
+void fpga_acc_add(uint64_t x100000, const fpga_meas_t *m);   /* cykly + oba casy okna + teziste */
 /* Cilova delka vzorku statistiky (prumerovani): delsi = lepsi rozliseni (lin.),
  * kratsi az 250 ms (jedno FPGA okno) = rychlejsi. UART `gatestat <ms>`. */
 void     fpga_stat_set_target_ms(uint32_t ms);
@@ -644,9 +649,12 @@ uint32_t fpga_acc_take(int which, double *hz, double *gate_s);
  * 40 Hz, 21 % -> 14 % pri 2,5 Hz. Fronta 16 vzorku; pri preteceni se zahodi
  * nejstarsi a pocita se (`fpga_stat_drops`). */
 
-/** Odebere nejstarsi hotovy vzorek. @return 1 = `*hz` [Hz] a `*tau_s` (delka
- *  jeho oken) vyplneny, 0 = fronta prazdna. Vola VYHRADNE UiTask. */
-int fpga_stat_pop(double *hz, double *tau_s);
+/** Hotovy vzorek statistiky (STATUS #471). `hz` = z casu zobrazeneho odhadu (Omega; histogram, trend, L(f)),
+ *  `hz_pi` = dvoubodovy prumer za vzorek (ADEV/HDEV), `hz_lam` = kmitocet mezi prumernymi fazemi predchoziho a
+ *  tohoto vzorku (MDEV/TDEV); 0 = neni (zacatek, mezera, zmena predelicky, emulator bez teziste). */
+typedef struct { double hz, hz_pi, hz_lam, tau_s; } fpga_stat_t;
+/** Odebere nejstarsi hotovy vzorek. @return 1 = `*out` vyplnen, 0 = fronta prazdna. Vola VYHRADNE UiTask. */
+int fpga_stat_pop(fpga_stat_t *out);
 /** Rozpracovany vzorek zahodit — okna uz nenavazuji: neplatne mereni, dira
  *  v SEQUENCE nebo ztrata signalu/linku (F-0193). FpgaTask. */
 void fpga_stat_break(void);
@@ -926,6 +934,14 @@ void fpga_freq_utc_note(uint8_t seq8, uint32_t unix_s, int32_t corr_ps, uint8_t 
 /* Cas udalosti v UTC: @return 0 = nejde (mapovani jeste neni / udalost starsi nez souvisla rada pulzu),
  * 1 = bez opravy sawtooth, 2 = s opravou. `frac_ps` = zlomek sekundy [ps]. */
 int  fpga_freq_ev_utc(const fpga_ev_rec_t *e, uint32_t *unix_s, uint64_t *frac_ps);
+/* Opravy razitek UTC [ns] (okno ZPOZDENI RAZITEK, ulozene v syscfg). Cas udalosti na vstupu =
+ * razitko + g_ts_ant_ns - g_ts_in_ns[kanal]:
+ *   g_ts_ant_ns  = zpozdeni anteny a cesty 1PPS do FPGA, ktere NEkompenzuje GPS modul (koax se posila do modulu)
+ *   g_ts_in_ns[] = zpozdeni signalu od vstupni svorky A / B do casovani ve FPGA
+ * Hodnoty jsou zadane rucne; pristroj je nemeri a jejich nejistotu nezna. */
+#define FPGA_TS_ANT_MAX_NS  100000
+#define FPGA_TS_IN_MAX_NS   10000
+extern int32_t g_ts_ant_ns, g_ts_in_ns[2];
 int  fpga_freq_ev_get(uint32_t back, fpga_ev_rec_t *o);   /* back 0 = nejnovejsi; 0 = neni */
 int  fpga_freq_ab_get(uint32_t back, double *ps);           /* posledni intervaly [ps]; 0 = neni */
 /* v0.45.4: faze startu a stopu intervalu `back` v periode taktu [T/16384]; 0 = neznama (interval mimo prvni 4 zaznamu) */

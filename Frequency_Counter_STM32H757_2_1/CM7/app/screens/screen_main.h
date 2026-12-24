@@ -95,7 +95,7 @@ void screen_main_redraw_freq_tint(void);               /* totez, ale UZSI zonou 
 void screen_main_freq_sim_step(void);                  /* krok ZDROJE (mereni/SIM) BEZ kresleni — mimo main obrazovku */
 double screen_main_freq_hz(void);                      /* aktualni kmitocet [Hz] (Math/limity #43/#44) */
 void screen_main_stats_sample(void);                   /* navzorkuj frakcni odchylku (~1x/s), SIM */
-void screen_main_stats_sample_hz(double hz, double tau_s); /* vzorek z prumeru mereni za tik (F-0171) */
+void screen_main_stats_sample_hz(double hz, double hz_pi, double hz_lam, double tau_s); /* vzorek statistiky (F-0171, #471) */
 /* Skutecne τ0 vzorku statistiky (bod 6): prumer [s] a relativni kolisani;
  * @return pocet realnych vzorku v odhadu (0 = zadny). */
 uint32_t screen_main_tau0(float *mean_s, float *spread);

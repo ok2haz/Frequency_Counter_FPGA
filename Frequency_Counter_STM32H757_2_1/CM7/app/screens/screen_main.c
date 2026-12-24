@@ -1767,7 +1767,8 @@ static double   s_wf_ref = 0.0;
 static uint32_t s_wf_n = 0u;        /* vzorku od resetu (absolutni index dalsiho vzorku) */
 static void adev_feed(double v);    /* fwd — decimacni pyramida (dlouhodoby Allan) */
 static void adev_break_all(void);   /* fwd — V2: mezera v rade */
-static void adev_feed_filtered(double y);   /* fwd — vstup do pyramid pres filtr odlehlych */
+static void adev_feed_filtered(double y, double y_lam, int lam_ok);   /* fwd — vstup do pyramid pres filtr odlehlych */
+static double s_y_pi[STAT_N];       /* dvoubodove vzorky pro ADEV z plocheho okna */
 static float adev_1s_cum(void);   /* fwd - definice az za pyramidou */
 #define ADEV_GAP_S 30u                /* V2: mezera mezi vzorky pyramidy > tolik s = zlom (kratsi diry se ignoruji) */
 static uint8_t  s_adev_gate_open = 1;   /* V1: 0 = reference neni ustalena, vzorky se do pyramidy nevkladaji */
@@ -1840,8 +1841,10 @@ double screen_main_frac_dev(double hz)
 }
 
 /* Jediné místo, kudy vzorek vstupuje do statistiky (ring, Allan, trend). */
-static void stats_push(double y)
+/* `y` = zobrazeny odhad (Omega/Pi), `y_pi` = dvoubodovy prumer (ADEV/HDEV), `y_lam` = z prumernych fazi (MDEV/TDEV). */
+static void stats_push(double y, double y_pi, double y_lam, int lam_ok)
 {
+    s_y_pi[s_y_head] = y_pi;
     s_y[s_y_head] = y;                    /* plochy ring (kratkodobe) */
     s_y_head = (s_y_head + 1) % STAT_N;
     if (s_y_count < STAT_N) s_y_count++;
@@ -1852,7 +1855,7 @@ static void stats_push(double y)
         const uint32_t gap = (g3 > ADEV_GAP_S) ? g3 : ADEV_GAP_S;
         if (s_adev_last_s != 0u && (uint32_t)(g_uptime_s - s_adev_last_s) > gap) adev_break_all();   /* V2 */
         s_adev_last_s = g_uptime_s ? g_uptime_s : 1u;
-        adev_feed_filtered(y);            /* decimacni pyramida (dlouhodoby Allan), pres filtr izolovanych odlehlych */
+        adev_feed_filtered(y_pi, y_lam, lam_ok);   /* decimacni pyramidy (ADEV z Pi, MDEV z fazi), pres filtr odlehlych */
     }
     trend_feed(y);                        /* decimacni pyramida (dlouhodoby trend, az ~60 dni) */
     if (s_wf_n == 0u) s_wf_ref = y;       /* spektrogram: vztazny bod = prvni vzorek od resetu */
@@ -1869,7 +1872,7 @@ static void stats_sample(void)
     /* `s_freq_n` je v LSB = 10^-`s_freq_frac` Hz -> na Hz a pak pres jediny
      * zdroj pravdy vyse. (Drive tu bylo pevne `off_n * 1e-14` — viz F-0037.) */
     double f = (double)s_freq_n / (double)pow10_u64(s_freq_frac);
-    stats_push(screen_main_frac_dev(f));
+    { const double ys = screen_main_frac_dev(f); stats_push(ys, ys, ys, 1); }   /* SIM: jeden prubeh */
 }
 
 /* Spektrogram: pocet vzorku od resetu a vzorek podle absolutniho indexu (0 = prvni po resetu). Vraci 0, kdyz vzorek
@@ -1988,7 +1991,7 @@ static float stats_adev_win(int m)
     double prev = 0; int have = 0; double acc = 0; int nd = 0;
     for (int b = 0; b < blocks; b++) {
         double bs = 0;
-        for (int j = 0; j < m; j++) bs += stat_at(b * m + j);
+        for (int j = 0; j < m; j++) bs += s_y_pi[(s_y_head - 1 - (b * m + j) + 2 * STAT_N) % STAT_N];
         bs /= (double)m;
         if (have) { double d = bs - prev; acc += d * d; nd++; }
         prev = bs; have = 1;
@@ -2059,6 +2062,8 @@ typedef struct {
 } adev_stage_t;
 static adev_stage_t s_adev[ADEV_STAGES] DTCM_BSS;   /* V9: DTCM, nulovano v main() */
 static adev_stage_t s_adev_raw[ADEV_STAGES] DTCM_BSS;   /* SUROVA pyramida: tytez vzorky BEZ filtru odlehlych (porovnani, pohled RAW) */
+static adev_stage_t s_adev_mod[ADEV_STAGES];         /* #471: kmitocty mezi prumernymi fazemi vzorku -> MDEV/TDEV */
+static double  s_mod_pend; static uint8_t s_mod_pend_ok;   /* ceka spolu se vzorkem ve filtru odlehlych */
 static uint8_t s_allan_raw;                          /* 1 = zobrazeni cte s_adev_raw (pohled RAW) */
 static float adev_acc_kind_w(const adev_stage_t *sg, int m, int kind, int pb, int win);   /* fwd */
 static void adev_acc_update(adev_stage_t *sg, int pb);   /* fwd - A2 */
@@ -2137,17 +2142,19 @@ static int hamp_is_outlier(const double *w, int n, double prev, double P, double
 static void hamp_reset(hamp_t *h) { h->n = 0u; h->h = 0u; h->have = 0u; }
 
 /* Vlozi vzorek y; predchozi (cekajici) vzorek se posoudi a bud vlozi do pyramidy `pyr`, nebo vyradi. */
-static void hamp_push(hamp_t *h, adev_stage_t *pyr, int nst, double y)   /* nst = pocet stage POLE pyr (F-0254) */
+static int hamp_push(hamp_t *h, adev_stage_t *pyr, int nst, double y)   /* nst = pocet stage POLE pyr (F-0254); 1 = vlozen */
 {
-    if (!h->have) { h->p = y; h->have = 1u; return; }
+    if (!h->have) { h->p = y; h->have = 1u; return 0; }
+    int fed = 0;
     double P = h->p;
     double prev = h->n ? h->w[(uint8_t)((h->h + HAMP_N - 1u) % HAMP_N)] : P;
     h->seen++;
     if (hamp_is_outlier(h->w, h->n, prev, P, y)) h->out++;
-    else adev_feed_into(pyr, nst, 0, P, 0.0, 1);
+    else { adev_feed_into(pyr, nst, 0, P, 0.0, 1); fed = 1; }
     h->w[h->h] = P; h->h = (uint8_t)((h->h + 1u) % HAMP_N);
     if (h->n < HAMP_N) h->n++;
     h->p = y;
+    return fed;
 }
 
 /* Pusti cekajici vzorek do pyramidy bez posouzeni (vypnuti filtru za behu), v puvodnim poradi. */
@@ -2156,15 +2163,28 @@ static void hamp_flush(hamp_t *h, adev_stage_t *pyr, int nst)
     if (h->have) { adev_feed_into(pyr, nst, 0, h->p, 0.0, 1); h->have = 0u; }
 }
 
-static void adev_feed_filtered(double y)
+/* MDEV/TDEV: cumsum(y_lam)·τ = prumerna faze vzorku; chybejici vzorek prerusi retez (zadny clen pres mezeru). */
+static void mod_feed(double y_lam, int ok)
 {
+    if (ok) { adev_feed_into(s_adev_mod, ADEV_STAGES, 0, y_lam, 0.0, 1); return; }
+    for (int s = 0; s < ADEV_STAGES; s++) {
+        s_adev_mod[s].since = 0u; s_adev_mod[s].acc_n = 0; s_adev_mod[s].acc = 0.0; s_adev_mod[s].acc_e = 0.0;
+    }
+}
+
+static void adev_feed_filtered(double y, double y_lam, int lam_ok)
+{
+    const int had = s_hamp.have;
     adev_feed_into(s_adev_raw, ADEV_STAGES, 0, y, 0.0, 1);     /* surova pyramida: vzdy a hned */
     if (!g_adev_hampel_en) {
         hamp_flush(&s_hamp, s_adev, ADEV_STAGES);   /* uvolnit cekajici vzorek, ať neni v rade diru */
+        if (had) mod_feed(s_mod_pend, s_mod_pend_ok);
         adev_feed(y);
+        mod_feed(y_lam, lam_ok);
         return;
     }
-    hamp_push(&s_hamp, s_adev, ADEV_STAGES, y);
+    if (hamp_push(&s_hamp, s_adev, ADEV_STAGES, y) && had) mod_feed(s_mod_pend, s_mod_pend_ok);
+    s_mod_pend = y_lam; s_mod_pend_ok = (uint8_t)(lam_ok ? 1 : 0);
 }
 
 void screen_main_outlier_info(uint32_t *seen, uint32_t *out)
@@ -2375,6 +2395,7 @@ static void adev_break_all(void)
     for (int s = 0; s < ADEV_STAGES; s++) {
         s_adev[s].since = 0u; s_adev[s].acc_n = 0; s_adev[s].acc = 0.0; s_adev[s].acc_e = 0.0;
         s_adev_raw[s].since = 0u; s_adev_raw[s].acc_n = 0; s_adev_raw[s].acc = 0.0; s_adev_raw[s].acc_e = 0.0;
+        s_adev_mod[s].since = 0u; s_adev_mod[s].acc_n = 0; s_adev_mod[s].acc = 0.0; s_adev_mod[s].acc_e = 0.0;
     }
     hamp_reset(&s_hamp);               /* okno a cekajici vzorek patri k predchozimu useku */
 }
@@ -2469,6 +2490,7 @@ void screen_main_stats_reset(void)
     s_wf_n = 0u;                          /* spektrogram: nova historie (ring nemusi byt nulovany, drzi ho pocet) */
     memset(s_adev, 0, sizeof s_adev);
     memset(s_adev_raw, 0, sizeof s_adev_raw);
+    memset(s_adev_mod, 0, sizeof s_adev_mod);
     memset(&s_hamp, 0, sizeof s_hamp);
     s_adev_last_s = 0u;
     memset(s_tr, 0, sizeof s_tr);
@@ -2593,8 +2615,9 @@ static float adev_1s_cum(void)
     return (a > 0.0f) ? a : stats_adev_win(1);
 }
 static adev_stage_t *adev_view(void) { return s_allan_raw ? s_adev_raw : s_adev; }   /* pyramida, kterou cte zobrazeni */
-static float adev_stage_kind(int s, int m, int kind) { return adev_acc_kind(&adev_view()[s], m, kind, s > 0); }
-static int32_t adev_stage_M(int s, int m, int kind) { return adev_acc_M(&adev_view()[s], m, kind, s > 0); }
+static const adev_stage_t *adev_src(int s, int kind) { return (kind == ADEV_KIND_MDEV) ? &s_adev_mod[s] : &adev_view()[s]; }
+static float adev_stage_kind(int s, int m, int kind) { return adev_acc_kind(adev_src(s, kind), m, kind, s > 0); }
+static int32_t adev_stage_M(int s, int m, int kind) { return adev_acc_M(adev_src(s, kind), m, kind, s > 0); }
 /* sigma_y(1 s): od A2 z akumulatoru stage 0 (cele historie od resetu), dokud nema 2 cleny, z okna 120 s. */
 static float stats_adev(int m)
 {
@@ -2996,12 +3019,11 @@ static int allan_metric_kind(void);   /* fwd — definice u prepinace metriky ni
  * vzorkovani), kvantizacni chyba neni nahodna a krivka muze byt i pod ni. */
 static float adev_floor_base(int kind, float tau, int m)
 {
-    if (!fpga_freq_est_pi()) return 0.0f;       /* #471: cara plati pro Pi cteni; u Omega se nekresli (lezela by spatne) */
     double tdc = screen_main_tdc_ps() * 1e-12 * 3.46410162;  /* σ znacky -> ekvivalentni krok kvantizace q = σ·√12 [s] */
     double t   = (double)tau;
     switch (kind) {
     case ADEV_KIND_HDEV: return (float)(0.52704628 * tdc / t);            /* √(10/3)/√12 */
-    case ADEV_KIND_MDEV: return (float)(tdc / (2.0 * t * sqrt((double)m)));
+    case ADEV_KIND_MDEV: (void)m; return 0.0f;   /* #471: MDEV bere prumernou fazi vsech znacek vzorku, mez citace je hluboko nize */
     default:             return (float)(tdc / (2.0 * t));
     }
 }
@@ -3159,7 +3181,7 @@ static int noise_desc(char *name, size_t nn, char *slope, size_t ns)
     int hm = nz_slope(t, md, n, &mum);
     static const char *const NM[5] = {"RW FM / drift", "blikavý FM", "bílý FM", "blikavý PM", "bílý PM"};
     int al = nz_alpha(mu, mum, hm);
-    snprintf(name, nn, "%s", (al == 0 && !fpga_freq_est_pi()) ? "bílý FM/PM" : NM[al + 2]);   /* #471: u Omega cteni vypada bily PM jako bily FM */
+    snprintf(name, nn, "%s", NM[al + 2]);
     int c = (int)(mu * 100.0f + (mu >= 0.0f ? 0.5f : -0.5f));
     int ac = (c < 0) ? -c : c;
     snprintf(slope, ns, "τ^%c%d,%02d", (c < 0) ? '-' : '+', ac / 100, ac % 100);
@@ -3495,7 +3517,7 @@ static void allan_plot(prim_rect_t area, int big)
     }
     if (show_floor && big)                           /* legenda jen ve velkem okne */
         prim_draw_text((prim_point_t){(int16_t)(in.x + in.w - 4), (int16_t)(in.y + 14)},
-                       fpga_freq_est_pi() ? "- - podlaha čítače (TDC)" : "Ω: proložení, ne standardní ADEV", &ui_font_sans_14, UI_COLOR_INK_3,
+                       "- - podlaha čítače (TDC)", &ui_font_sans_14, UI_COLOR_INK_3,
                        PRIM_ALIGN_RIGHT);
 }
 
@@ -3510,14 +3532,13 @@ static void render_card_allan(prim_rect_t rect)
     char hdr[40];
     char sig[24]; fmt_frac(sig, sizeof(sig), stats_adev(1), 0);  /* σy@1s (τ=1s, vzorky 1/s) */
     snprintf(hdr, sizeof(hdr), "@1s %s", sig);
-    const char *const est_hdr = fpga_freq_est_pi() ? "Allan σy(τ) Π" : "Allan σy(τ) Ω";   /* #471: odhad kmitoctu */
-    ui_card_t card = {.rect = rect, .header_label = est_hdr,
+    ui_card_t card = {.rect = rect, .header_label = "Allan σy(τ)",
                       .header_right = hdr,
                       .header_right_accent = UI_COLOR_ACC};
     ui_card_render_chrome(&card);
     /* Ztlumene '↗' hned za titulkem = naznak ze karta je klikaci (tap -> ALLAN okno). */
     int16_t hx = (int16_t)(rect.x + UI_DIM_CARD_PAD_X
-                           + prim_text_width(est_hdr, &ui_font_sans_18) + 6);
+                           + prim_text_width("Allan σy(τ)", &ui_font_sans_18) + 6);
     prim_draw_text((prim_point_t){hx, (int16_t)(rect.y + UI_DIM_CARD_PAD_Y + 16)},
                    "↗", &ui_font_sans_18, UI_COLOR_INK_4, PRIM_ALIGN_LEFT);
     /* Karta na hlavni obrazovce = VZDY ADEV (σy(τ)) preview — header je pevny
@@ -4483,9 +4504,10 @@ uint32_t screen_main_tau0(float *mean_s, float *spread)
 
 /* F-0171: realne mereni — vzorek je PRUMER vsech mereni za posledni tik
  * (`fpga_acc_take`), ne jedno 0,25s mereni. `tau_s` = soucet jejich oken. */
-void screen_main_stats_sample_hz(double hz, double tau_s)
+void screen_main_stats_sample_hz(double hz, double hz_pi, double hz_lam, double tau_s)
 {
-    stats_push(screen_main_frac_dev(hz));
+    stats_push(screen_main_frac_dev(hz), screen_main_frac_dev(hz_pi),
+               (hz_lam > 0.0) ? screen_main_frac_dev(hz_lam) : 0.0, hz_lam > 0.0);
     if (tau_s > 0.0) {
         float t = (float)tau_s;
         if (s_tau0_n == 0u) { s_tau0_mean = t; s_tau0_dev = 0.0f; }
@@ -4721,8 +4743,7 @@ void screen_main_render_stats_table(prim_rect_t rect)
      * #11(2b), bylo sans_16): skutecny oy velkych pismen je 14 (ne nominalni
      * ascent 18), takze pri baseline=rect.y+18 zustava 4 px rezervy nahore. */
     prim_draw_text((prim_point_t){rect.x, (int16_t)(rect.y + 18)},
-                   fpga_freq_est_pi() ? (s_allan_raw ? "σy Π RAW" : (s_allan_win ? "σy Π okno" : "σy Π Allan"))
-                                      : (s_allan_raw ? "σy Ω RAW" : (s_allan_win ? "σy Ω okno" : "σy Ω Allan")),
+                   s_allan_raw ? "σy(τ)  RAW" : (s_allan_win ? "σy(τ)  okno" : "σy(τ)  Allan"),
                    &ui_font_sans_18, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
     {   /* pocet vyrazenych izolovanych odlehlych vzorku (filtr 7 MAD), viz blok HAMP vyse */
         char ob[16];

@@ -132,8 +132,12 @@ typedef struct {
     /* Stav smycky GPSDO v okamziku zaznamu: 0 = nezaznamenano (starsi zaznamy), jinak `GPSDO_*` + 1
      * (1 OFF, 2 WAIT, 3 FLL, 4 LOCK, 5 HOLD). Na flash v hornich 3 bitech bajtu `sats` (uvnitr CRC). */
     uint8_t  gp_state;
+    /* 1 = prumer za periodu je z DVOUBODOVYCH casu oken (skutecny prumer kmitoctu, STATUS #471); 0 = starsi zaznam
+     * (cas zobrazeneho odhadu Omega) -> rekonstrukce Allanovy pyramidy ho nebere. Na flash bit 4 bajtu `sats`. */
+    uint8_t  freq_pi;
 } datalog_rec_t;
-#define DATALOG_SATS_MASK   0x1Fu           /* bajt 25: bity 0..4 = pocet druzic (strop 31) */
+#define DATALOG_SATS_MASK   0x0Fu           /* bajt 25: bity 0..3 = pocet druzic (GGA udava nejvys 12) */
+#define DATALOG_PI_BIT      0x10u           /* bajt 25: bit 4 = `freq_pi` */
 #define DATALOG_GPST_SHIFT  5u              /* bajt 25: bity 5..7 = `gp_state` */
 #define DATALOG_DAC_NONE    0u              /* `dac_code`: nezaznamenano */
 

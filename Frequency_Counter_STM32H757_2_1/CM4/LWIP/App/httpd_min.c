@@ -526,6 +526,7 @@ static size_t build_state_json(char *out, size_t out_sz, const ipc_snapshot_t *s
     jputf(&j, "\"channel\":%u,", (unsigned)s.channel_id);
     jputf(&j, "\"set_chan\":%u,", (unsigned)s.set_chan);
     jputf(&j, "\"est\":\"%s\",", s.est_pi ? "pi" : "omega");   /* #471 */
+    if (s.freq_pi_hz > 0.0) { char fp[32]; fmt_scpi_hz_sig(s.freq_pi_hz, fp, sizeof fp); jputf(&j, "\"freq_pi_hz\":%s,", fp); }
     jputf(&j, "\"dual\":%u,", (unsigned)s.set_dual);          /* v0.45.23: 1 = web / SCPI zada mereni obou kanalu */
     jputf(&j, "\"set_gate_idx\":%u,", (unsigned)s.set_gate_idx);
     { char gb[24]; fmt_scpi_hz_d(scpi_gate_s(s.set_gate_idx), gb, sizeof gb);

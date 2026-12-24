@@ -390,10 +390,13 @@ void ipc_publish(void)
         /* F-0180: presna hodnota ze TEHOZ ramce (0 = nasobitel neoveren). */
         g_ipc.snap.freq4_hz       = fpga_freq_hires_hz(m.frequency_x100000,
                                                        m.edge_count, m.gate_ps);
+        g_ipc.snap.freq_pi_hz     = fpga_freq_hires_hz(m.frequency_x100000, m.edge_count,
+                                                       m.gate2_ps ? m.gate2_ps : m.gate_ps);
     } else {
         g_ipc.snap.freq4_x100000 = g_ipc.snap.freq16_x100000 = g_ipc.snap.freq_x100000 = 0u;
         g_ipc.snap.gate_ns = 0u;
         g_ipc.snap.freq4_hz = 0.0;
+        g_ipc.snap.freq_pi_hz = 0.0;
     }
 
     /* sigma_tau[0] = NAMERENA σy@1s (g_adev_1s z firmwarove Allan pyramidy) —

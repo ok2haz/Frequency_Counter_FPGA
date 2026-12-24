@@ -387,6 +387,8 @@ typedef struct {
     double   par_u;              /* odhad c [jednotky T/16384]: sude segmenty o c pozdeji, liche o c drive (diagnostika) */
     uint8_t  flags_or;           /* OR priznaku zaznamu okna */
     double   xc0, tc0;           /* teziste PRVNIHO segmentu okna (absolutni, pro fazovy zaznam) */
+    double   cx_rel, ct_rel;     /* teziste VSECH znacek okna relativne k (x_first, t_first): periody, jednotky -- prumerna
+                                  * faze okna pro MDEV (STATUS #471) */
     uint64_t x_first, t_first;   /* prvni znacka okna (rozbalene X, T) -- teziste relativne k oknu = xc0 - x_first */
     uint32_t n0;                 /* znacek prvniho segmentu okna */
     uint8_t  p_log2;             /* v0.38.0: log2 P okna; edges, xc0, x_first a kmitocty jsou uz v PERIODACH (x P) */

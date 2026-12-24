@@ -205,6 +205,7 @@ static void pack_rec(uint8_t *b, const datalog_rec_t *r)
     put_u16(b + 22, (uint16_t)r->rf_mv);
     b[24] = r->flags;
     b[25] = (uint8_t)((r->sats > DATALOG_SATS_MASK ? DATALOG_SATS_MASK : r->sats)
+                      | (uint8_t)(r->freq_pi ? DATALOG_PI_BIT : 0u)
                       | (uint8_t)(r->gp_state << DATALOG_GPST_SHIFT));
     b[26] = r->hdop10;
     b[27] = vbat_encode(r->vbat_mv);
@@ -239,6 +240,7 @@ static bool unpack_rec(const uint8_t *b, datalog_rec_t *r)
     r->rf_mv      = (int16_t)get_u16(b + 22);
     r->flags         = b[24];
     r->sats          = (uint8_t)(b[25] & DATALOG_SATS_MASK);
+    r->freq_pi       = (b[25] & DATALOG_PI_BIT) ? 1u : 0u;      /* stare zaznamy: 0 */
     r->gp_state      = (uint8_t)(b[25] >> DATALOG_GPST_SHIFT);   /* stare zaznamy: 0 */
     r->hdop10        = b[26];
     r->vbat_mv       = vbat_decode(b[27]);   /* stare zaznamy: 0 -> DATALOG_INVALID16 */
@@ -585,6 +587,7 @@ static void sample(datalog_rec_t *r)
             r->freq_x100000 = (uint64_t)(hz * 1e5 + 0.5);
             r->freq_hz      = hz;               /* F-0180: na flash v plne presnosti */
             r->freq_avg     = 1u;
+            r->freq_pi      = 1u;        /* #471: akumulator scita dvoubodove casy */
         }
     }
 

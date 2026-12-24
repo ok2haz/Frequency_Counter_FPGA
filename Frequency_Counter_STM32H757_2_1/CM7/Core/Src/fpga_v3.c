@@ -909,6 +909,7 @@ int fpga_v3_grp_feed(fpga_v3_grp_t *g, const fpga_v3_rec_t *r, uint32_t clk_mhz,
         out->edges = (x - c->x_first) << c->p_log2; out->gate_units = t - c->t_first;   /* periody = hrany x P */
         out->f_2pt_hz = (out->gate_units) ? (double)out->edges * 1e12 / ((double)out->gate_units * up) : 0.0;
         const double mx = c->swx / c->sw, mt = c->swt / c->sw;
+        out->cx_rel = mx * (double)(1u << c->p_log2); out->ct_rel = mt;
         const double vxx = c->swxx / c->sw - mx * mx, vxt = c->swxt / c->sw - mx * mt;
         double sl = (vxx > 0.0) ? vxt / vxx : 0.0;                   /* sklon t(x) = P perioda [jednotky / periodu] */
         /* v0.44.4 (STATUS #360): t = a + b*x + c*p. Jen s >= FPGA_V3_PAR_MIN_SEG segmenty a s x skoro nezavislym na p

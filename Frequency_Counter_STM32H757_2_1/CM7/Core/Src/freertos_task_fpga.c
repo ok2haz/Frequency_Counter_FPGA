@@ -258,7 +258,7 @@ void StartFpgaTask(void *argument)
         if (!spike) {
           if (uhz > 0u) uhz_prev = uhz;
           reject_run = 0u;
-          fpga_acc_add(v, m.edge_count, m.gate_ps);
+          fpga_acc_add(v, &m);
           win_adev_feed(uhz, m.sequence, m.gate_ps, m.channel_id);
         } else {
           win_adev_feed(0u, 0u, 0u, 0u);   /* vyrazene okno = mezera v navaznosti */

@@ -3172,7 +3172,7 @@ static void btnreg_observer(const prim_rect_t *r)
 }
 
 /* ── PAMET FOKUSU PER OKNO (zadani UI §7 „menu si pamatuje posledni volbu") ── */
-#define S_VIEW_MAX 61   /* 0..57; 59 = SITOVE SLUZBY; 60 = SIT DIAGNOSTIKA; 49 = FUNKCE, 50 = NAPOVEDA, 51 = CHYBY, 52 = GENERATOR, 53 = NASTAVENI GPS, 54 = ADRET FAZE, 55 = UDALOSTI, 56 = SPOJITE, 57 = AUTOKALIBRACE, 58 = PRUVODCE KALIBRACE */
+#define S_VIEW_MAX 62   /* 0..57; 59 = SITOVE SLUZBY; 60 = SIT DIAGNOSTIKA; 49 = FUNKCE, 50 = NAPOVEDA, 51 = CHYBY, 52 = GENERATOR, 53 = NASTAVENI GPS, 54 = ADRET FAZE, 55 = UDALOSTI, 56 = SPOJITE, 57 = AUTOKALIBRACE, 58 = PRUVODCE KALIBRACE, 61 = ZPOZDENI RAZITEK */
 static int8_t s_focus_of[S_VIEW_MAX];
 static int8_t s_focus;                        /* fokus AKTUALNIHO okna */
 /* Okno, ve kterem uz je znacka fokusu vykreslena (0xFF = zadne). Prvni otoceni
@@ -5484,6 +5484,79 @@ static int gpscfg_draw_vals(int force)
     return drew;
 }
 
+/* ── ZPOZDENI RAZITEK (s_view=61): rucni opravy casu udalosti v UTC (fpga_freq.h, g_ts_*). ─────────────── */
+#define TSD_ROW_Y(i)   (int16_t)(96 + 68 * (i))
+#define TSD_MINUS(i)   (prim_rect_t){470, TSD_ROW_Y(i), 72, 60}
+#define TSD_PLUS(i)    (prim_rect_t){556, TSD_ROW_Y(i), 72, 60}
+#define TSD_STEP       (prim_rect_t){644, TSD_ROW_Y(0), 130, 60}
+#define GPSCFG_TS_BTN  (prim_rect_t){18, 418, 260, 60}
+static uint8_t s_tsd_step = 1;
+static const int32_t TSD_STEP_NS[3] = { 1, 10, 100 };
+static const char *const TSD_STEP_LBL[3] = { "1 ns", "10 ns", "100 ns" };
+
+static void tsd_draw(void)
+{
+    const int32_t v[3] = { g_ts_ant_ns, g_ts_in_ns[0], g_ts_in_ns[1] };
+    for (int i = 0; i < 3; i++) {
+        char s[24];
+        snprintf(s, sizeof s, "%ld ns", (long)v[i]);
+        dtext_tall(300, (int16_t)(TSD_ROW_Y(i) + 40), 160, s, UI_COLOR_ACC, &ui_font_mono_25);
+        ui_button_t m = {.rect = TSD_MINUS(i), .variant = UI_BUTTON_NORMAL, .label = "-"};
+        ui_button_t p = {.rect = TSD_PLUS(i),  .variant = UI_BUTTON_NORMAL, .label = "+"};
+        ui_button_render(&m); ui_button_render(&p);
+    }
+    prim_fill_rect(TSD_STEP, UI_COLOR_BG_CARD, PRIM_BLEND_REPLACE);
+    ui_button_t st = {.rect = TSD_STEP, .variant = UI_BUTTON_NORMAL, .label = TSD_STEP_LBL[s_tsd_step]};
+    ui_button_render(&st);
+}
+
+static void app_gpsdo_render_tsdelay(void)
+{
+    window_prep();
+    view_set(61);
+    window_chrome("ZPOŽDĚNÍ RAZÍTEK", WIN_TITLE_Y);
+    ui_card_t c = {.rect = {18, 62, 764, 240}, .header_label = "Opravy času událostí v UTC"};
+    ui_card_render_chrome(&c);
+    ui_card_t n = {.rect = {18, 310, 764, 96}};
+    ui_card_render_chrome(&n);
+    dlabel(30, (int16_t)(TSD_ROW_Y(0) + 38), "Anténa + 1PPS (přičte)");
+    dlabel(30, (int16_t)(TSD_ROW_Y(1) + 38), "Vstup A (odečte)");
+    dlabel(30, (int16_t)(TSD_ROW_Y(2) + 38), "Vstup B (odečte)");
+    static const char *const NOTE[3] = {
+        "Koax k anténě kompenzuje GPS modul (okno NASTAVENÍ GPS), sem nepatří.",
+        "Anténa + 1PPS: zpoždění antény, zesilovače a cesty pulzu. Vstup: od svorky po čítač.",
+        "Hodnoty přístroj neměří; bez nich razítka nejsou kalibrovaná.",
+    };
+    for (int i = 0; i < 3; i++)
+        prim_draw_text((prim_point_t){30, (int16_t)(338 + 26 * i)}, NOTE[i], &ui_font_sans_16,
+                       i == 2 ? UI_COLOR_INK_3 : UI_COLOR_INK_2, PRIM_ALIGN_LEFT);
+    tsd_draw();
+    present_now();
+}
+
+static bool tsdelay_touch(int16_t x, int16_t y)
+{
+    int32_t *const v[3] = { &g_ts_ant_ns, &g_ts_in_ns[0], &g_ts_in_ns[1] };
+    if (in_rect(x, y, TSD_STEP)) s_tsd_step = (uint8_t)((s_tsd_step + 1u) % 3u);
+    else {
+        int hit = 0;
+        for (int i = 0; i < 3; i++) {
+            const int32_t mx = i ? FPGA_TS_IN_MAX_NS : FPGA_TS_ANT_MAX_NS;
+            int32_t n = *v[i];
+            if (in_rect(x, y, TSD_MINUS(i)))     n -= TSD_STEP_NS[s_tsd_step];
+            else if (in_rect(x, y, TSD_PLUS(i))) n += TSD_STEP_NS[s_tsd_step];
+            else continue;
+            *v[i] = (n > mx) ? mx : ((n < -mx) ? -mx : n);
+            hit = 1;
+        }
+        if (!hit) return false;
+    }
+    prim_set_target(&s_fb); prim_reset_clip();
+    tsd_draw();
+    present_now();
+    return true;
+}
+
 static void app_gpsdo_render_gpscfg(void)
 {
     window_prep();
@@ -5505,6 +5578,7 @@ static void app_gpsdo_render_gpscfg(void)
         prim_draw_text((prim_point_t){30, (int16_t)(GPSCFG_NOTE.y + 28 + 26 * i)}, NOTE[i],
                        &ui_font_sans_16, i == 2 ? UI_COLOR_INK_3 : UI_COLOR_INK_2, PRIM_ALIGN_LEFT);
     gpscfg_draw_btns();
+    { ui_button_t tb = {.rect = GPSCFG_TS_BTN, .variant = UI_BUTTON_NORMAL, .label = "RAZÍTKA UTC >"}; ui_button_render(&tb); }
     (void)gpscfg_draw_vals(1);
     present_now();
 }
@@ -9454,6 +9528,7 @@ static void render_view(uint8_t v)
     case 51: app_gpsdo_render_errlog();    break;
     case 52: app_gpsdo_render_generator(); break;
     case 53: app_gpsdo_render_gpscfg();    break;
+    case 61: app_gpsdo_render_tsdelay();   break;
     case 54: app_gpsdo_render_adret();     break;
     case 55: app_gpsdo_render_events();    break;
     case 56: app_gpsdo_render_contin();    break;
@@ -10378,7 +10453,7 @@ void app_gpsdo_stats_seed_start(void)
  * referenci, tentyz jako nulovani statistiky pri zmene signalu). */
 static int seed_rec_usable(const datalog_rec_t *r)
 {
-    return r->freq_x100000 != 0u && r->freq_avg && !(r->flags & DATALOG_F_SIM)
+    return r->freq_x100000 != 0u && r->freq_avg && r->freq_pi && !(r->flags & DATALOG_F_SIM)
         && r->t_unix != 0u && screen_main_signal_match(r->freq_hz);
 }
 static int seed_worth_it(void)
@@ -10553,12 +10628,12 @@ void app_gpsdo_tick_stats_sample(void)
     int seeding = stats_seed_tick();
     int take = !seeding && screen_main_is_running() && g_freq_valid;
     int got = 0;
-    double hz_s, tau_s;
-    while (fpga_stat_pop(&hz_s, &tau_s)) {
+    fpga_stat_t smp;
+    while (fpga_stat_pop(&smp)) {
         /* F-0188: vzorek jineho signalu (slozeny pred nulovanim nebo pres jeho
          * hranici) se zahodi — tentyz prah jako detekce zmeny signalu. */
-        if (take && hz_s > 0.0 && screen_main_signal_match(hz_s)) {
-            screen_main_stats_sample_hz(hz_s, tau_s); got++;
+        if (take && smp.hz > 0.0 && screen_main_signal_match(smp.hz)) {
+            screen_main_stats_sample_hz(smp.hz, smp.hz_pi, smp.hz_lam, smp.tau_s); got++;
         }
     }
     if (seeding) return;
@@ -11300,7 +11375,9 @@ bool app_gpsdo_handle_touch(int16_t x, int16_t y)
             #undef SETTINGS_UPD
         }
         if (s_view == 52 && gen_touch(x, y)) return true;   /* okno GENERATOR */
+        if (s_view == 53 && in_rect(x, y, GPSCFG_TS_BTN)) { nav_push(53); app_gpsdo_render_tsdelay(); return true; }
         if (s_view == 53 && gpscfg_touch(x, y)) return true;   /* okno NASTAVENI GPS */
+        if (s_view == 61 && tsdelay_touch(x, y)) return true;  /* okno ZPOZDENI RAZITEK */
         if (s_view == 43) {                                 /* okno PAMETI */
             /* ⚠️ Jen POZADAVEK — benchmark bezi jednotky sekund a UiTask je hlidany
              * watchdogem (viz membench.h). Behem behu se dalsi stisk ignoruje. */

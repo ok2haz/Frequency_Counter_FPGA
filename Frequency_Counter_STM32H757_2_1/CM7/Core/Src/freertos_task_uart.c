@@ -315,8 +315,11 @@ static uint32_t uart_num(const char *p, uint32_t def, uint32_t max)
 static void uart_ev_utc(uint32_t n)
 {
 	/* Zpozdeni koaxu (okno NASTAVENI GPS) jde do modulu (antCableDelay) a ten o nej posouva 1PPS -- v razitkach uz JE. */
-	printf("  anteni koax: %d ns, kompenzuje GPS modul%s; zpozdeni vstupu A/B a anteny se neodecita\n",
+	printf("  anteni koax: %d ns, kompenzuje GPS modul%s\n",
 	       (int)gps_cable_delay_ns(), gps_cable_delay_ns() ? "" : " (delka 0 = nekompenzovano)");
+	printf("  opravy razitek (rucne zadane): pricte antena+1PPS %ld ns, odecte vstup A %ld ns a vstup B %ld ns%s\n",
+	       (long)g_ts_ant_ns, (long)g_ts_in_ns[0], (long)g_ts_in_ns[1],
+	       (g_ts_ant_ns || g_ts_in_ns[0] || g_ts_in_ns[1]) ? "" : " (nezadano = nekalibrovano)");
 	for (uint32_t i = n; i-- > 0u; ) {
 		fpga_ev_rec_t e;
 		if (!fpga_freq_ev_get(i, &e)) continue;

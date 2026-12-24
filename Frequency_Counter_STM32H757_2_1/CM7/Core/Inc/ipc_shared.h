@@ -59,7 +59,7 @@ static inline uint8_t ipc_uicfg_norm(uint8_t c)
     return c;
 }
 
-#define IPC_VERSION  39u          /* v39 (2026-12-24, STATUS #460): blok `xcov` na KONCI (krizova kovariance A x B, web /api/xcov);
+#define IPC_VERSION  40u          /* v40 (2026-12-24, STATUS #471): `freq_pi_hz` na konci snapshotu. v39 (2026-12-24, STATUS #460): blok `xcov` na KONCI (krizova kovariance A x B, web /api/xcov);
                                        v38 (2026-12-20): blok `eth` 32 -> 64 B (podokno SIT > DIAGNOSTIKA: protejsek, vypadky,
                                        brana + ping, DHCP pronajem, chybne symboly celkem);
                                        v37 (2026-12-20): v bloku `eth` vyuzita vycpavka (cbln_now = delka kabelu za behu,
@@ -372,6 +372,7 @@ typedef struct {
     uint16_t dac_code;
     uint8_t  dac_restore;
     uint8_t  dac_flags;            /* IPC_DAC_F_* */
+    double   freq_pi_hz;           /* v40 (#471): dvoubodove cteni tehoz okna (statistika webu); 0 = neni */
 } ipc_snapshot_t;
 #define IPC_DAC_F_PRESENT  0x01u   /* cip odpovida na 0x4C */
 #define IPC_DAC_F_CTRL     0x02u   /* control registr zapsan (int. reference, GAIN x2) */
@@ -384,7 +385,7 @@ _Static_assert(offsetof(ipc_snapshot_t, dac_code) == 476u,
    detekovatelny (layout pred `cm4` blokem, viz v12). */
 _Static_assert(offsetof(ipc_snapshot_t, freq4_hz) == 144u,
                "freq4_hz se posunul -- recyklace offset+drift nesedi");
-_Static_assert(offsetof(ipc_snapshot_t, gps_lat_e7) == 152u && sizeof(ipc_snapshot_t) == 480u,
+_Static_assert(offsetof(ipc_snapshot_t, gps_lat_e7) == 152u && sizeof(ipc_snapshot_t) == 488u,
                "snapshot zmenil layout -- to vyzaduje vedome rozhodnuti (viz v12), ne vedlejsi efekt");
 
 /* ── v12 #6: datalog transfer kanal (CM7 W25Q -> web) ───────────────────────
