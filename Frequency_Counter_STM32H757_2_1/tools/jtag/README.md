@@ -24,7 +24,7 @@ PB3 a PA15 vedou zaroven na J4 (SPI3) - behem JTAG nesmi byt na J4 nic, co je bu
 | `t6_zastaveni.gdb` | 300 zastaveni; potom zkontrolovat `status` -> I2C4 | zastaveny |
 | `t7_fpb.gdb` | breakpointy, ktere v jadre zbyly po ladeni | zastaveny |
 | `uklid_fpb.gdb` | vypne je | zastaveny |
-| `inj_memmanage.gdb`, `inj_hardfault.gdb` | **umyslny pad** (zkouska hlidace, deska se resetuje) | zastaveny |
+| `inj_memmanage.gdb`, `inj_busfault.gdb`, `inj_usagefault.gdb`, `inj_hardfault.gdb` | **umyslny pad** (zkouska hlidace a zaznamu, deska se resetuje; po restartu ma `status` misto padu) | zastaveny |
 | `inj_vypis.gdb` | zkouska vypisu bez padu | zastaveny |
 
 Preteceni zasobniku: pustit `t2_hlidac` a po konzoli poslat `stacktest yes`.
