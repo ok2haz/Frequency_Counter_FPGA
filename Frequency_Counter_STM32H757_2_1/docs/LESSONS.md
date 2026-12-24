@@ -7252,3 +7252,14 @@ bitstream 0x0420 (ab_test/) + Si5356 CLK0/1 zpet na 100 MHz (REGMAP z HEAD). Ved
 - **Pravidlo:** jmenovatel cti z tehoz mista, kde vznika citatel, a nuluj oba spolecne.
 - **Stav:** opraveno; ✅ HW (status vs. `fbdiff`)
 
+## L-0347 — „Vektor je nedosažitelný" ověřuj čtením registru, ne hledáním zápisu ve vlastním kódu (v1.5.29 HW 2.1, STATUS #454)
+- **Datum:** 2026-12-24
+- **Oblast:** `stm32h7xx_it.c`, crash black-box
+- **Symptom:** po pádu MemManage hlásil `status` jen `MemMan@00000000`, bez místa pádu.
+- **Příčina:** komentáře tvrdily, že `SHCSR` nikdo nezapisuje. `MEMFAULTENA` ale zapíná `HAL_MPU_Enable`, takže vektor byl celou
+  dobu živý a zapisoval jen `BFAR` (při MemManage nic).
+- **Pravidlo:** tvrzení o stavu jádra ověř čtením registru na běžícím přístroji (zde `SHCSR` = 0x00010000) nebo injekcí, ne grepem
+  vlastních zdrojů; HAL zapisuje taky. „Pojistkový" handler musí ukládat totéž co hlavní.
+- **Detekce:** `tools/jtag/inj_memmanage.gdb`, `inj_busfault.gdb`, `inj_usagefault.gdb`, `inj_hardfault.gdb` + `status` po resetu.
+- **Stav:** opraveno; ✅ HW všechny 4 injekce; po power-cyklu čistý start a selftest
+
