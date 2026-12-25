@@ -1,0 +1,35 @@
+===== > version
+version
+gpsdo-ui v0.45.47
+RUNNING gpsdo-ui v0.45.47  uptime 1778s
+LTDC: podteceni FIFO 0 / 9031 flipu = 0 na 1000  (v poradku)
+  TDC: cal A:1 B:1 busy:0 fail:0 | retez kratky A:0 B:0 | okno 250000 us (`tdc` = detail)
+  TDC: teplot. rekal 3x (cal pri 31.7 C) | spike-reject 0 oken (obri bin)
+  TDC REZERVA: A 0 tapu (0.0 %) KRITICKE | B 2 tapu (0.7 %) KRITICKE | z 268 tapu, za koncem A 110 B 0 ud. (cal #33)  <== retez TDC temer/uz kratky (`tdc`, rekalibrace)
+  TDC KALIBRACE (STM): OK | behu 20, selhani 0, opakovani zapisu 0 | posledni 25 ms, 512 adres/kanal | zdroj A RO, B RO
+  TDC HISTOGRAM: spatny soucet 0, z toho novy sber 0
+  TDC SUM ZNACKY: A -- (koherentni signal, segmentu 0) | B -- (koherentni signal, segmentu 0) | pouzito konstanta 105 ps
+===== > tdc
+tdc
+TDC A: kodu 171/512 (nejvyssi 511), nejvetsi bin 17415 = 166 ps (1.6 % periody), za koncem retezu 110, max tap 264
+TDC B: kodu 173/512 (nejvyssi 266), nejvetsi bin 25494 = 243 ps (2.4 % periody), za koncem retezu 0, max tap 264
+TDC: konfigurace 268 tapu, kazdy ALU (jemne) vzorky, nabezna hrana hodin
+TDC A: maxtap 264 vs nejvyssi kod 511 -> teplomer cisty (retez tam fyzicky konci; oprava = delsi/jiny P&R retezu)
+TDC B: maxtap 264 vs nejvyssi kod 266 -> teplomer cisty (retez tam fyzicky konci; oprava = delsi/jiny P&R retezu)
+TDC: status 0x03 (cal A:1 B:1 fail:0 busy:0, retez kratky A:0 B:0)
+TDC: rezerva retezu A 0 tapu, B 2 tapu z 268 (OK >= 15, POZOR >= 8), za koncem A 110 B 0 ud.
+TDC: zdravy stav = nejvetsi bin < ~200 ps (~2 % periody). Obri bin (1,4 ns u A, 4,8 ns u B ve FW <= 0x040F)
+     = hrany, ktere spoustec videl o takt pozdeji a spadly za konec retezu (viz docs/audit/2026-10-07_tdc-vlastni-reference.md)
+===== > sensors
+sensors
+=== SENZORY: last/min/max/avg [unit] stav  chyby ===
+TMP117 0x48   26.99/22.80/27.00/25.87 C  OK   err=0 strk=0 last=- n=3571
+TMP117 0x49   45.41/22.60/45.41/42.57 C  OK   err=0 strk=0 last=- n=3288
+TMP117 0x4A   34.70/22.74/34.70/32.67 C  OK   err=0 strk=0 last=- n=3288
+ADS AIN0(VC)  1917.96/107.34/3979.84/1940.80 mV  OK   err=0 strk=0 last=- n=3288
+ADS AIN1(VBUS) 11942.13/11800.62/11944.70/11930.05 mV  OK   err=0 strk=0 last=- n=17572
+ADS AIN2(+3V3) 3329.53/3329.15/3335.03/3330.24 mV  OK   err=0 strk=0 last=- n=3288
+ADS AIN3(5V)  5028.00/4978.75/5028.00/5024.62 mV  OK   err=0 strk=0 last=- n=3288
+MCU jadro     42.99/31.36/43.26/41.41 C  OK   err=0 strk=0 last=- n=1786
+VREF          2514.00/2510.00/2520.00/2515.34 mV  OK   err=0 strk=0 last=- n=1786
+VBAT          3118.60/3096.60/3118.60/3108.93 mV  OK   err=0 strk=0 last=- n=3

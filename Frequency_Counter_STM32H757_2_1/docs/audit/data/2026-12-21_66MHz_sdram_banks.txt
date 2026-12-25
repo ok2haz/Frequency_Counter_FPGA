@@ -1,0 +1,23 @@
+===== > sdram banks
+sdram banks
+SDRAM U2 banka 0 @C0440000 adr : chyb 0 slov, radku s chybou 0, xor-maska 00000000
+SDRAM U2 banka 0 @C0440000 neg : chyb 0 slov, radku s chybou 0, xor-maska 00000000
+SDRAM U2 banka 1 @C0C00000 adr : chyb 0 slov, radku s chybou 0, xor-maska 00000000
+SDRAM U2 banka 1 @C0C00000 neg : chyb 0 slov, radku s chybou 0, xor-maska 00000000
+SDRAM U2 banka 2 @C1700000 adr : chyb 0 slov, radku s chybou 0, xor-maska 00000000
+SDRAM U2 banka 2 @C1700000 neg : chyb 0 slov, radku s chybou 0, xor-maska 00000000
+  obsah banky vracen (zivy log / kopie RAW zachovany)
+SDRAM U2 banka 3 @C1880000 adr : chyb 0 slov, radku s chybou 0, xor-maska 00000000
+SDRAM U2 banka 3 @C1880000 neg : chyb 0 slov, radku s chybou 0, xor-maska 00000000
+SDRAM U3 banka 0 @D0000000 adr : chyb 0 slov, radku s chybou 0, xor-maska 00000000
+SDRAM U3 banka 0 @D0000000 neg : chyb 0 slov, radku s chybou 0, xor-maska 00000000
+  obsah banky vracen (zivy log / kopie RAW zachovany)
+SDRAM U3 banka 1 @D0800000 adr : chyb 0 slov, radku s chybou 0, xor-maska 00000000
+SDRAM U3 banka 1 @D0800000 neg : chyb 0 slov, radku s chybou 0, xor-maska 00000000
+  obsah banky vracen (zivy log / kopie RAW zachovany)
+SDRAM U3 banka 2 @D1000000 adr : chyb 0 slov, radku s chybou 0, xor-maska 00000000
+SDRAM U3 banka 2 @D1000000 neg : chyb 0 slov, radku s chybou 0, xor-maska 00000000
+  obsah banky vracen (zivy log / kopie RAW zachovany)
+SDRAM U3 banka 3 @D1800000 adr : chyb 0 slov, radku s chybou 0, xor-maska 00000000
+SDRAM U3 banka 3 @D1800000 neg : chyb 0 slov, radku s chybou 0, xor-maska 00000000
+  obsah banky vracen (zivy log / kopie RAW zachovany)

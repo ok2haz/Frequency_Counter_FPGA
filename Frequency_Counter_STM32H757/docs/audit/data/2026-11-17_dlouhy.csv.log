@@ -1,0 +1,10 @@
+[2026-11-17 21:42:02] PREFLIGHT: uptime 1926 s, IPC 31, smycka LOCK (zamceno 1, 1641 s)
+[2026-11-17 21:42:02] POZOR: LOCK jen 1641 s; pro zakladni mereni pockej aspon 1 h od zamceni (OCXO + smycka se usta)
+[2026-11-17 21:42:02] HRADLO: nastaveno 0.25000 s, posledni namerene 249999999 ns
+[2026-11-17 21:42:03] START: docs\audit\data\2026-11-17_dlouhy.csv, perioda 10 s, max 4320 min
+[2026-11-18 18:31:30] NEODPOVIDA (1x)
+[2026-11-20 21:41:07] PREFLIGHT: uptime 261070 s, IPC 31, smycka LOCK (zamceno 1, 260785 s)
+[2026-11-20 21:41:07] HRADLO: nastaveno 0.25000 s, posledni namerene 250000000 ns
+[2026-11-20 21:41:07] START: docs\audit\data\2026-11-17_dlouhy.csv, perioda 10 s, max 2359 min
+[2026-11-20 21:42:03] KONEC: radku OK 25888, NA 4, resetu pristroje 0
+[2026-11-22 13:00:09] KONEC: radku OK 14140, NA 0, resetu pristroje 0

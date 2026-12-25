@@ -1,0 +1,12 @@
+konfig   k      oken prumer mHz median mHz    sem mHz
+d1Hz     A      7184       1.94       5.54       0.19
+d1Hz     B      7184      -0.65       0.86       0.22
+d1_1Hz   A      7184      -0.02      -0.08       0.20
+d1_1Hz   B      7184       0.01       0.44       0.19
+d2Hz     A      7184      -5.11      -2.92       0.10
+d2Hz     B      7184     -14.57     -15.04       0.10
+d3Hz     A      7177      -0.54       0.68       0.07
+d3Hz     B      7177      -0.01       0.16       0.09
+konfig   k      oken prumer mHz median mHz    sem mHz
+jenB2Hz  A         0        nan        nan        nan
+jenB2Hz  B      1435       0.03      -0.32       0.17

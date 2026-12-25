@@ -1,0 +1,200 @@
+== cekam na vypnuti 05:37:06
+== vypnuto 05:37:06
+== port zpet 05:37:34
+-- 05:37:38
+RUNNING gpsdo-ui v0.45.51  uptime 3s
+Reset: power-on
+REFERENCE: *** VYPADEK OD VYNULOVANI ***  LOS_CLKIN  PLL_LOL  SYS_CAL  -> mereni z te doby je podezrele; `si5356 clr` vynuluje
+REFERENCE: auto re-init Si5356 zadny  <== od startu NEZAMCENO
+0x48=22.92 0x49=22.48 0x4A=22.58 
+-- 05:38:10
+RUNNING gpsdo-ui v0.45.51  uptime 35s
+Reset: power-on
+REFERENCE: *** VYPADEK OD VYNULOVANI ***  LOS_CLKIN  PLL_LOL  SYS_CAL  -> mereni z te doby je podezrele; `si5356 clr` vynuluje
+REFERENCE: auto re-init Si5356 2 pokusu, posledni pred 3 s -> porad LOS_CLKIN/PLL_LOL  <== od startu NEZAMCENO
+  FPGA REFERENCE: OCXO | externi vstup: bez hran (`ref` = detail)
+  FPGA HODINY 100M: ZOTAVENI (mereni stoji, rekalibrace), vypadku 0
+  TDC: teplot. rekal 0x (cal pri 22.8 C) | po ustaleni hodin 0x | spike-reject 0 oken (obri bin)
+  TDC REZERVA: jeste nenacteno (ceka na dokonceni kalibrace)
+0x48=22.94 0x49=23.25 0x4A=23.20 
+-- 05:38:39
+RUNNING gpsdo-ui v0.45.51  uptime 64s
+Reset: power-on
+REFERENCE: *** VYPADEK OD VYNULOVANI ***  LOS_CLKIN  PLL_LOL  -> mereni z te doby je podezrele; `si5356 clr` vynuluje
+REFERENCE: auto re-init Si5356 2 pokusu, posledni pred 32 s -> porad LOS_CLKIN/PLL_LOL  <== od startu NEZAMCENO
+  FPGA REFERENCE: OCXO | externi vstup: bez hran (`ref` = detail)
+  FPGA HODINY 100M: ZOTAVENI (mereni stoji, rekalibrace), vypadku 0
+  TDC: teplot. rekal 0x (cal pri 22.8 C) | po ustaleni hodin 0x | spike-reject 0 oken (obri bin)
+  TDC REZERVA: jeste nenacteno (ceka na dokonceni kalibrace)
+0x48=23.02 0x49=24.87 0x4A=23.82 
+== PORUCHA Si5356 05:38:41
+RUNNING gpsdo-ui v0.45.51  uptime 64s
+Reset: power-on
+REFERENCE: *** VYPADEK OD VYNULOVANI ***  LOS_CLKIN  PLL_LOL  -> mereni z te doby je podezrele; `si5356 clr` vynuluje
+REFERENCE: auto re-init Si5356 2 pokusu, posledni pred 32 s -> porad LOS_CLKIN/PLL_LOL  <== od startu NEZAMCENO
+  FPGA REFERENCE: OCXO | externi vstup: bez hran (`ref` = detail)
+  FPGA HODINY 100M: ZOTAVENI (mereni stoji, rekalibrace), vypadku 0
+  TDC: teplot. rekal 0x (cal pri 22.8 C) | po ustaleni hodin 0x | spike-reject 0 oken (obri bin)
+  TDC REZERVA: jeste nenacteno (ceka na dokonceni kalibrace)
+Si5356 regs: 6=04 27=70 28=23 29=00 30=00 45=CB 46=1F 47=14 48=31 49=95 218=1C 230=00 235=F7 236=0F 237=00 241=05 246=00 247=1C
+0x48=23.04 0x49=25.26 0x4A=23.96 
+-- 05:39:14
+RUNNING gpsdo-ui v0.45.51  uptime 99s
+Reset: power-on
+REFERENCE: *** VYPADEK OD VYNULOVANI ***  LOS_CLKIN  PLL_LOL  SYS_CAL  -> mereni z te doby je podezrele; `si5356 clr` vynuluje
+REFERENCE: auto re-init Si5356 3 pokusu, posledni pred 26 s -> porad LOS_CLKIN/PLL_LOL  <== od startu NEZAMCENO
+  FPGA REFERENCE: OCXO | externi vstup: bez hran (`ref` = detail)
+  FPGA HODINY 100M: ZOTAVENI (mereni stoji, rekalibrace), vypadku 0
+  TDC: teplot. rekal 0x (cal pri 22.8 C) | po ustaleni hodin 0x | spike-reject 0 oken (obri bin)
+  TDC REZERVA: jeste nenacteno (ceka na dokonceni kalibrace)
+0x48=23.17 0x49=27.56 0x4A=24.54 
+-- 05:39:42
+RUNNING gpsdo-ui v0.45.51  uptime 128s
+Reset: power-on
+REFERENCE: *** VYPADEK OD VYNULOVANI ***  LOS_CLKIN  PLL_LOL  SYS_CAL  -> mereni z te doby je podezrele; `si5356 clr` vynuluje
+REFERENCE: auto re-init Si5356 3 pokusu, posledni pred 55 s -> porad LOS_CLKIN/PLL_LOL  <== od startu NEZAMCENO
+  FPGA REFERENCE: OCXO | externi vstup: bez hran (`ref` = detail)
+  FPGA HODINY 100M: ZOTAVENI (mereni stoji, rekalibrace), vypadku 0
+  TDC: teplot. rekal 0x (cal pri 22.8 C) | po ustaleni hodin 0x | spike-reject 0 oken (obri bin)
+  TDC REZERVA: jeste nenacteno (ceka na dokonceni kalibrace)
+0x48=23.35 0x49=30.02 0x4A=24.88 
+-- 05:40:11
+RUNNING gpsdo-ui v0.45.51  uptime 157s
+Reset: power-on
+REFERENCE: *** VYPADEK OD VYNULOVANI ***  LOS_CLKIN  PLL_LOL  SYS_CAL  -> mereni z te doby je podezrele; `si5356 clr` vynuluje
+REFERENCE: auto re-init Si5356 4 pokusu, posledni pred 4 s -> porad LOS_CLKIN/PLL_LOL  <== od startu NEZAMCENO
+  FPGA REFERENCE: OCXO | externi vstup: bez hran (`ref` = detail)
+  FPGA HODINY 100M: ZOTAVENI (mereni stoji, rekalibrace), vypadku 0
+  TDC: teplot. rekal 0x (cal pri 22.8 C) | po ustaleni hodin 0x | spike-reject 0 oken (obri bin)
+  TDC REZERVA: jeste nenacteno (ceka na dokonceni kalibrace)
+0x48=23.53 0x49=32.25 0x4A=25.25 
+-- 05:40:40
+RUNNING gpsdo-ui v0.45.51  uptime 186s
+Reset: power-on
+REFERENCE: *** VYPADEK OD VYNULOVANI ***  LOS_CLKIN  PLL_LOL  -> mereni z te doby je podezrele; `si5356 clr` vynuluje
+REFERENCE: auto re-init Si5356 4 pokusu, posledni pred 33 s -> porad LOS_CLKIN/PLL_LOL  <== od startu NEZAMCENO
+  FPGA REFERENCE: OCXO | externi vstup: bez hran (`ref` = detail)
+  FPGA HODINY 100M: ZOTAVENI (mereni stoji, rekalibrace), vypadku 0
+  TDC: teplot. rekal 0x (cal pri 22.8 C) | po ustaleni hodin 0x | spike-reject 0 oken (obri bin)
+  TDC REZERVA: jeste nenacteno (ceka na dokonceni kalibrace)
+0x48=23.74 0x49=34.03 0x4A=25.71 
+-- 05:41:09
+RUNNING gpsdo-ui v0.45.51  uptime 215s
+Reset: power-on
+REFERENCE: *** VYPADEK OD VYNULOVANI ***  LOS_CLKIN  PLL_LOL  -> mereni z te doby je podezrele; `si5356 clr` vynuluje
+REFERENCE: auto re-init Si5356 4 pokusu, posledni pred 62 s -> porad LOS_CLKIN/PLL_LOL  <== od startu NEZAMCENO
+  FPGA REFERENCE: OCXO | externi vstup: bez hran (`ref` = detail)
+  FPGA HODINY 100M: ZOTAVENI (mereni stoji, rekalibrace), vypadku 0
+  TDC: teplot. rekal 1x (cal pri 25.8 C) | po ustaleni hodin 0x | spike-reject 0 oken (obri bin)
+  TDC REZERVA: jeste nenacteno (ceka na dokonceni kalibrace)
+0x48=23.96 0x49=35.56 0x4A=26.19 
+-- 05:41:38
+RUNNING gpsdo-ui v0.45.51  uptime 244s
+Reset: power-on
+REFERENCE: *** VYPADEK OD VYNULOVANI ***  LOS_CLKIN  PLL_LOL  -> mereni z te doby je podezrele; `si5356 clr` vynuluje
+REFERENCE: auto re-init Si5356 4 pokusu, posledni pred 91 s -> porad LOS_CLKIN/PLL_LOL  <== od startu NEZAMCENO
+  FPGA REFERENCE: OCXO | externi vstup: bez hran (`ref` = detail)
+  FPGA HODINY 100M: ZOTAVENI (mereni stoji, rekalibrace), vypadku 0
+  TDC: teplot. rekal 1x (cal pri 25.8 C) | po ustaleni hodin 0x | spike-reject 0 oken (obri bin)
+  TDC REZERVA: jeste nenacteno (ceka na dokonceni kalibrace)
+0x48=24.16 0x49=36.79 0x4A=26.62 
+-- 05:42:07
+RUNNING gpsdo-ui v0.45.51  uptime 273s
+Reset: power-on
+REFERENCE: *** VYPADEK OD VYNULOVANI ***  LOS_CLKIN  PLL_LOL  -> mereni z te doby je podezrele; `si5356 clr` vynuluje
+REFERENCE: auto re-init Si5356 4 pokusu, posledni pred 120 s -> porad LOS_CLKIN/PLL_LOL  <== od startu NEZAMCENO
+  FPGA REFERENCE: OCXO | externi vstup: bez hran (`ref` = detail)
+  FPGA HODINY 100M: ZOTAVENI (mereni stoji, rekalibrace), vypadku 0
+  TDC: teplot. rekal 1x (cal pri 25.8 C) | po ustaleni hodin 0x | spike-reject 0 oken (obri bin)
+  TDC REZERVA: jeste nenacteno (ceka na dokonceni kalibrace)
+0x48=24.32 0x49=37.86 0x4A=27.03 
+-- 05:42:37
+RUNNING gpsdo-ui v0.45.51  uptime 302s
+Reset: power-on
+REFERENCE: *** VYPADEK OD VYNULOVANI ***  LOS_CLKIN  PLL_LOL  -> mereni z te doby je podezrele; `si5356 clr` vynuluje
+REFERENCE: auto re-init Si5356 4 pokusu, posledni pred 149 s -> porad LOS_CLKIN/PLL_LOL  <== od startu NEZAMCENO
+  FPGA REFERENCE: OCXO | externi vstup: bez hran (`ref` = detail)
+  FPGA HODINY 100M: ZOTAVENI (mereni stoji, rekalibrace), vypadku 0
+  TDC: teplot. rekal 1x (cal pri 25.8 C) | po ustaleni hodin 0x | spike-reject 0 oken (obri bin)
+  TDC REZERVA: jeste nenacteno (ceka na dokonceni kalibrace)
+0x48=24.49 0x49=38.71 0x4A=27.39 
+-- 05:43:06
+RUNNING gpsdo-ui v0.45.51  uptime 331s
+Reset: power-on
+REFERENCE: *** VYPADEK OD VYNULOVANI ***  LOS_CLKIN  PLL_LOL  -> mereni z te doby je podezrele; `si5356 clr` vynuluje
+REFERENCE: auto re-init Si5356 5 pokusu, posledni pred 18 s -> porad LOS_CLKIN/PLL_LOL  <== od startu NEZAMCENO
+  FPGA REFERENCE: OCXO | externi vstup: bez hran (`ref` = detail)
+  FPGA HODINY 100M: ZOTAVENI (mereni stoji, rekalibrace), vypadku 0
+  TDC: teplot. rekal 1x (cal pri 25.8 C) | po ustaleni hodin 0x | spike-reject 0 oken (obri bin)
+  TDC REZERVA: jeste nenacteno (ceka na dokonceni kalibrace)
+0x48=24.66 0x49=39.54 0x4A=27.85 
+-- 05:43:35
+RUNNING gpsdo-ui v0.45.51  uptime 360s
+Reset: power-on
+REFERENCE: *** VYPADEK OD VYNULOVANI ***  LOS_CLKIN  PLL_LOL  SYS_CAL  -> mereni z te doby je podezrele; `si5356 clr` vynuluje
+REFERENCE: auto re-init Si5356 5 pokusu, posledni pred 47 s -> porad LOS_CLKIN/PLL_LOL  <== od startu NEZAMCENO
+  FPGA REFERENCE: OCXO | externi vstup: bez hran (`ref` = detail)
+  FPGA HODINY 100M: ZOTAVENI (mereni stoji, rekalibrace), vypadku 0
+  TDC: teplot. rekal 1x (cal pri 25.8 C) | po ustaleni hodin 0x | spike-reject 0 oken (obri bin)
+  TDC REZERVA: jeste nenacteno (ceka na dokonceni kalibrace)
+0x48=24.78 0x49=40.13 0x4A=28.15 
+== po zkratu J10 (2 s) 05:43:52
+===== > si5356 regs
+si5356 regs
+Si5356 regs: 6=04 27=70 28=23 29=00 30=00 45=CB 46=1F 47=00 48=00 49=80 218=1C 230=00 235=F7 236=0F 237=00 241=05 246=00 247=1D
+===== > si5356
+si5356
+Si5356A re-init: zapisy=OK, status218=0x1C LOS_XTAL(bez krystalu, ok) LOS_CLKIN! PLL_LOL! (generator CLK2-7 zachovan)
+===== > si5356 regs
+si5356 regs
+Si5356 regs: 6=04 27=70 28=37 29=20 30=A8 45=CB 46=1F 47=14 48=31 49=95 218=1C 230=00 235=F7 236=0F 237=00 241=05 246=00 247=1D
+RUNNING gpsdo-ui v0.45.51  uptime 395s
+VAROVANI: prio 2  ZTRATA REFERENCE  - meren¡ neplatn‚  (celkem 3)
+REFERENCE: *** VYPADEK OD VYNULOVANI ***  LOS_CLKIN  PLL_LOL  SYS_CAL  -> mereni z te doby je podezrele; `si5356 clr` vynuluje
+REFERENCE: auto re-init Si5356 5 pokusu, posledni pred 81 s -> porad LOS_CLKIN/PLL_LOL  <== od startu NEZAMCENO
+NAPAJENI/HODINY: OK SYSCLK 480 MHz HCLK 240 MHz WRHIGHFREQ=3
+  FPGA REFERENCE: OCXO | externi vstup: bez hran (`ref` = detail)
+  FPGA HODINY 100M: ZOTAVENI (mereni stoji, rekalibrace), vypadku 0
+== sledovani ztraty registru po re-initu 05:44:19
+t+  1.9s  28-30=37 20 A8  47-49=14 31 95  218=1C
+t+  2.9s  28-30=37 20 A8  47-49=14 31 95  218=1C
+t+  3.9s  28-30=37 20 A8  47-49=14 31 95  218=1C
+t+  4.9s  28-30=37 20 A8  47-49=14 31 95  218=1C
+t+  5.9s  28-30=37 20 A8  47-49=14 31 95  218=1C
+t+  6.9s  28-30=37 20 A8  47-49=14 31 95  218=1C
+t+  7.9s  28-30=37 20 A8  47-49=14 31 95  218=1C
+t+  8.9s  28-30=37 20 A8  47-49=14 31 95  218=1C
+t+  9.9s  28-30=37 20 A8  47-49=14 31 95  218=1C
+t+ 10.9s  28-30=37 20 A8  47-49=14 31 95  218=1C
+t+ 12.0s  28-30=37 20 A8  47-49=14 31 95  218=1C
+t+ 13.0s  28-30=37 20 A8  47-49=14 31 95  218=1C
+t+ 14.0s  28-30=37 20 A8  47-49=14 31 95  218=1C
+t+ 15.0s  28-30=37 20 A8  47-49=14 31 95  218=1C
+t+ 16.0s  28-30=37 20 A8  47-49=14 31 95  218=1C
+t+ 17.0s  28-30=37 20 A8  47-49=14 31 95  218=1C
+t+ 18.0s  28-30=37 20 A8  47-49=14 31 95  218=1C
+t+ 19.0s  28-30=37 20 A8  47-49=14 31 95  218=1C
+t+ 20.0s  28-30=37 20 A8  47-49=14 31 95  218=1C
+t+ 21.0s  28-30=37 20 A8  47-49=14 31 95  218=1C
+t+ 22.0s  28-30=37 20 A8  47-49=14 31 95  218=1C
+t+ 23.0s  28-30=37 20 A8  47-49=14 31 95  218=1C
+t+ 24.0s  28-30=37 20 A8  47-49=14 31 95  218=1C
+t+ 25.1s  28-30=37 20 A8  47-49=14 31 95  218=1C
+t+ 26.1s  28-30=37 20 A8  47-49=14 31 95  218=1C
+t+ 27.1s  28-30=37 20 A8  47-49=14 31 95  218=1C
+t+ 28.1s  28-30=37 20 A8  47-49=14 31 95  218=1C
+t+ 29.1s  28-30=37 20 A8  47-49=14 31 95  218=1C
+t+ 30.1s  28-30=37 20 A8  47-49=14 31 95  218=1C
+t+ 31.1s  28-30=37 20 A8  47-49=14 31 95  218=1C
+t+ 32.1s  28-30=37 20 A8  47-49=14 31 95  218=1C
+t+ 33.1s  28-30=37 20 A8  47-49=14 31 95  218=1C
+t+ 34.1s  28-30=37 20 A8  47-49=14 31 95  218=1C
+t+ 35.1s  28-30=37 20 A8  47-49=14 31 95  218=1C
+t+ 36.1s  28-30=37 20 A8  47-49=14 31 95  218=1C
+t+ 37.1s  28-30=37 20 A8  47-49=14 31 95  218=1C
+t+ 38.1s  28-30=37 20 A8  47-49=14 31 95  218=1C
+t+ 39.2s  28-30=37 20 A8  47-49=14 31 95  218=1C
+t+ 40.2s  28-30=37 20 A8  47-49=14 31 95  218=1C
+t+ 41.2s  28-30=37 20 A8  47-49=14 31 95  218=1C
+05:45:17 #1 6=04 27=70 28=37 29=20 30=A8 45=CB 46=1F 47=14 48=31 49=95 218=1C 230=00 235=F7 236=0F 237=00 241=05 246=00
+vzorku 357

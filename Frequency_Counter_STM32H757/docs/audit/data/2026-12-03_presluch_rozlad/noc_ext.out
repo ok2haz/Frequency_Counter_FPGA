@@ -1,0 +1,13 @@
+== cekam 30 min na ustaleni 22:33:18
+== konec cekani 23:03:18 - freq pred behem:
+FREQ: 10.000.002,98000Hz
+FREQ: 10.000.002,98384Hz
+FREQ: 10.000.002,98360Hz
+GEN CLK2/3: 10000000,041 Hz VYP  stav OK (zlomek Hz se neuklada)
+GEN CLK4/5: 10000003,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+== zaznam start 23:03:54
+== zaznam hotovo 08:40:03
+  TDC: teplot. rekal 0x (cal pri 35.6 C) | spike-reject 250 oken (obri bin)
+  TDC KALIBRACE (STM): OK | behu 2, selhani 0, opakovani zapisu 0 | posledni 25 ms, 512 adres/kanal | zdroj A RO, B RO
+FREQ: 10.000.002,98548Hz
+08:40

@@ -107,6 +107,30 @@ void bootled_step(uint8_t step)
     s_step = step;
 }
 
+void bootled_fail_n(uint8_t repeats)
+{
+    /* Stejny vzor jako `bootled_fail`, ale konecny pocet opakovani a NAVRAT.
+     * ⚠️ Bezi z `Error_Handler` s vypnutymi preruseními, takze casovani jde
+     * pres DWT (`blink_pattern`), ne pres `HAL_Delay`.
+     * 🔴 Inicializace GPIO a DWT je tu POVINNA stejne jako v `bootled_fail`:
+     * pri selhani pred `MX_GPIO_Init` (HSE v `SystemClock_Config`) nema LED ani
+     * pipak takt a DWT necita — prvni `delay` by cekal navzdy a pristroj by
+     * zustal temny, nemy a bez resetu (rev. 2.1 bez R63, 2026-12-19, L-0332). */
+    led_gpio_init();
+    beep_gpio_init();
+    dwt_enable();
+    for (uint8_t r = 0; r < repeats; r++) {
+        blink_pattern(s_step);
+        delay_ms(800);   /* mezera mezi vzory jako v `bootled_fail`, jinak splynou */
+    }
+}
+
+uint8_t bootled_step_get(void)
+{
+    return s_step;
+}
+
+
 void bootled_blink_once(uint8_t count)
 {
     led_gpio_init();

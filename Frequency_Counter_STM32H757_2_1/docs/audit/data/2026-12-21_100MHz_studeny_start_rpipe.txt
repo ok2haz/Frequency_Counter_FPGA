@@ -1,0 +1,58 @@
+===== > rpipe 0
+rpipe 0
+rpipe: 0 -> potvrzeno 0 takt(u) HCLK
+  over: `membench` (chybne bity) a `bgcheck` (BEZE ZMENY)
+===== > membench
+membench
+MEMBENCH: bezi, jednotky sekund...
+pamet        testovano    celkem      zapis      cteni  vysledek
+DTCM             64 kB    128 kB 1248425 kB/s 789210 kB/s  OK
+AXI SRAM         32 kB    512 kB 1069935 kB/s 499171 kB/s  OK
+SRAM1 D2         64 kB    128 kB 625000 kB/s 441030 kB/s  OK
+SDRAM           512 kB  32768 kB 127219 kB/s 108139 kB/s  OK
+      retence po 1 s: 0 chybnych bitu
+FLASH bank1     256 kB   1024 kB          - 213961 kB/s  cteni stabilni
+W25Q QSPI        32 kB  65536 kB   245 kB/s  6400 kB/s  OK
+MEMBENCH: OK (celkem 0 chybnych bitu)
+===== > sdram full
+sdram full
+SDRAM full @C0C00000  4 MB adr : chyb 0 slov, radku s chybou 0, xor-maska 00000000
+SDRAM full @C0C00000  4 MB neg : chyb 0 slov, radku s chybou 0, xor-maska 00000000
+SDRAM full @C0C00000  4 MB prng: chyb 0 slov, radku s chybou 0, xor-maska 00000000
+SDRAM full @C0C00000  4 MB 5A  : chyb 0 slov, radku s chybou 0, xor-maska 00000000
+SDRAM full @C1800000  8 MB adr : chyb 0 slov, radku s chybou 0, xor-maska 00000000
+SDRAM full @C1800000  8 MB neg : chyb 0 slov, radku s chybou 0, xor-maska 00000000
+SDRAM full @C1800000  8 MB prng: chyb 0 slov, radku s chybou 0, xor-maska 00000000
+SDRAM full @C1800000  8 MB 5A  : chyb 0 slov, radku s chybou 0, xor-maska 00000000
+SDRAM FULL: PASS | 12 MB U2 (C0C00000 4 MB, C1800000 8 MB), 4 vzory | chyb celkem 0 | LTDC podteceni behem testu +0
+===== > rpipe 2
+rpipe 2
+rpipe: 2 -> potvrzeno 2 takt(u) HCLK
+  over: `membench` (chybne bity) a `bgcheck` (BEZE ZMENY)
+===== > membench
+membench
+MEMBENCH: bezi, jednotky sekund...
+pamet        testovano    celkem      zapis      cteni  vysledek
+DTCM             64 kB    128 kB 1248882 kB/s 789210 kB/s  OK
+AXI SRAM         32 kB    512 kB 1069935 kB/s 498507 kB/s  OK
+SRAM1 D2         64 kB    128 kB 624949 kB/s 441094 kB/s  OK
+SDRAM           512 kB  32768 kB 166651 kB/s 89413 kB/s  OK
+      retence po 1 s: 0 chybnych bitu
+FLASH bank1     256 kB   1024 kB          - 213867 kB/s  cteni stabilni
+W25Q QSPI        32 kB  65536 kB   245 kB/s  6400 kB/s  OK
+MEMBENCH: OK (celkem 0 chybnych bitu)
+===== > sdram full
+sdram full
+SDRAM full @C0C00000  4 MB adr : chyb 0 slov, radku s chybou 0, xor-maska 00000000
+SDRAM full @C0C00000  4 MB neg : chyb 0 slov, radku s chybou 0, xor-maska 00000000
+SDRAM full @C0C00000  4 MB prng: chyb 0 slov, radku s chybou 0, xor-maska 00000000
+SDRAM full @C0C00000  4 MB 5A  : chyb 0 slov, radku s chybou 0, xor-maska 00000000
+SDRAM full @C1800000  8 MB adr : chyb 0 slov, radku s chybou 0, xor-maska 00000000
+SDRAM full @C1800000  8 MB neg : chyb 0 slov, radku s chybou 0, xor-maska 00000000
+SDRAM full @C1800000  8 MB prng: chyb 0 slov, radku s chybou 0, xor-maska 00000000
+SDRAM full @C1800000  8 MB 5A  : chyb 0 slov, radku s chybou 0, xor-maska 00000000
+SDRAM FULL: PASS | 12 MB U2 (C0C00000 4 MB, C1800000 8 MB), 4 vzory | chyb celkem 0 | LTDC podteceni behem testu +0
+===== > rpipe 1
+rpipe 1
+rpipe: 1 -> potvrzeno 1 takt(u) HCLK
+  over: `membench` (chybne bity) a `bgcheck` (BEZE ZMENY)

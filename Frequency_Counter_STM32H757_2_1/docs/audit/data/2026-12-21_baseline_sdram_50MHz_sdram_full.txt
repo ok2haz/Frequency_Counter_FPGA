@@ -1,0 +1,11 @@
+===== > sdram full
+sdram full
+SDRAM full @C0C00000  4 MB adr : chyb 0 slov, radku s chybou 0, xor-maska 00000000
+SDRAM full @C0C00000  4 MB neg : chyb 0 slov, radku s chybou 0, xor-maska 00000000
+SDRAM full @C0C00000  4 MB prng: chyb 0 slov, radku s chybou 0, xor-maska 00000000
+SDRAM full @C0C00000  4 MB 5A  : chyb 0 slov, radku s chybou 0, xor-maska 00000000
+SDRAM full @C1800000  8 MB adr : chyb 0 slov, radku s chybou 0, xor-maska 00000000
+SDRAM full @C1800000  8 MB neg : chyb 0 slov, radku s chybou 0, xor-maska 00000000
+SDRAM full @C1800000  8 MB prng: chyb 0 slov, radku s chybou 0, xor-maska 00000000
+SDRAM full @C1800000  8 MB 5A  : chyb 0 slov, radku s chybou 0, xor-maska 00000000
+SDRAM FULL: PASS | 12 MB U2 (C0C00000 4 MB, C1800000 8 MB), 4 vzory | chyb celkem 0 | LTDC podteceni behem testu +0

@@ -1,0 +1,37 @@
+  v0.45.39: plati A ano, B ano (jen pri teze kalibraci TDC) | opraveno segmentu kmitoctu A 232, B 231
+  TDC: teplot. rekal 0x (cal pri 35.6 C) | spike-reject 0 oken (obri bin)
+  TDC KALIBRACE (STM): OK | behu 2, selhani 0, opakovani zapisu 0 | posledni 25 ms, 512 adres/kanal | zdroj A RO, B RO
+== stejne start 17:45:46 1796316346
+GEN CLK2/3: 10000000,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+GEN CLK4/5: 10000000,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+== stejne hotovo 18:15:53 1796318153
+== jenA start 18:16:08 1796318168
+GEN CLK2/3: 10000000,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+GEN CLK4/5: 10000000,041 Hz VYP  stav OK (zlomek Hz se neuklada)
+== jenA hotovo 18:46:15 1796319975
+== jenB start 18:46:30 1796319990
+GEN CLK2/3: 10000000,041 Hz VYP  stav OK (zlomek Hz se neuklada)
+GEN CLK4/5: 10000000,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+== jenB hotovo 19:16:37 1796321797
+== d1Hz start 19:16:52 1796321812
+GEN CLK2/3: 10000000,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+GEN CLK4/5: 10000001,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+== d1Hz hotovo 19:46:59 1796323619
+== d10Hz start 19:47:14 1796323634
+GEN CLK2/3: 10000000,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+GEN CLK4/5: 10000010,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+== d10Hz hotovo 20:17:21 1796325441
+== d1kHz start 20:17:36 1796325456
+GEN CLK2/3: 10000000,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+GEN CLK4/5: 10001000,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+== d1kHz hotovo 20:47:43 1796327263
+== d100kHz start 20:47:58 1796327278
+GEN CLK2/3: 10000000,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+GEN CLK4/5: 10100000,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+== d100kHz hotovo 21:18:05 1796329085
+GEN CLK2/3: 10000000,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+GEN CLK4/5: 10000000,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+SEQ FPGA: diry 0 (zmeskano 0 mereni), preruseni 87 (190 oken: posun mrizky, gen, ...), resync 3
+  TDC: teplot. rekal 0x (cal pri 35.6 C) | spike-reject 0 oken (obri bin)
+  TDC KALIBRACE (STM): OK | behu 2, selhani 0, opakovani zapisu 0 | posledni 25 ms, 512 adres/kanal | zdroj A RO, B RO
+21:18

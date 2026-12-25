@@ -1,0 +1,24 @@
+===== > fpga lin cal
+fpga lin cal
+FPGA lin: kanal A = generator CLK2/3 10000000,041 Hz, perioda 163839.9993 jednotek T/16384
+FPGA lin: kanal B = generator CLK4/5 10000000,041 Hz, perioda 163839.9993 jednotek T/16384
+FPGA lin: kanal A samostatne, CLK4/5 vypnut (presluch z kanalu B se do tabulky nedostane)
+FPGA lin: sber 300 s...
+ADEV: rekonstrukce z datalogu hotova, 33 vzorku posledniho souvisleho useku (tau0=10 s, 368 rezu)
+  kanal A: znacek 12000 (nejmene v dilu 87, doplneno dilu 1), sum uvnitr dilu 87.4 ps, chyba podle faze spicka-spicka 178.0 ps (rms 32.6 ps), drift 2.9 ps / 1e9 hran -> platna
+    diag A udalosti: skoku odchylky > 40 ns 0, faze neurcitelna 0
+  kanal A ze segmentu: segmentu 12000 (nejmene v dilu 48, doplneno dilu 0), rozptyl uvnitr dilu 79.4 ps, spicka-spicka 213.0 ps (rms 34.1 ps), drift 3.5 ps / 1e9 hran -> TABULKA NASTAVENA (prednost pred udalostmi)
+    diag A segmenty: skoku odchylky > 40 ns 0, faze neurcitelna 0
+FPGA lin: kanal B samostatne, CLK2/3 vypnut (presluch z kanalu A se do tabulky nedostane)
+FPGA lin: sber 300 s...
+  kanal B: znacek 11993 (nejmene v dilu 90, doplneno dilu 0), sum uvnitr dilu 93.5 ps, chyba podle faze spicka-spicka 195.0 ps (rms 51.6 ps), drift 5.7 ps / 1e9 hran -> platna
+    diag B udalosti: skoku odchylky > 40 ns 0, faze neurcitelna 0
+  kanal B ze segmentu: segmentu 11993 (nejmene v dilu 80, doplneno dilu 0), rozptyl uvnitr dilu 84.3 ps, spicka-spicka 193.0 ps (rms 52.4 ps), drift 0.3 ps / 1e9 hran -> TABULKA NASTAVENA (prednost pred udalostmi)
+    diag B segmenty: skoku odchylky > 40 ns 0, faze neurcitelna 0
+FPGA lin: po kanalech, generator vracen; tabulek nastaveno 2, korekce ZAP (zapnuto automaticky)
+FPGA linearita casovani: korekce ZAP, tabulka A ano, B ano, z kalibrace TDC A #2, B #2 (ted #2), opraveno udalosti 0
+  v0.45.39: plati A ano, B ano (jen pri teze kalibraci TDC) | opraveno segmentu kmitoctu A 0, B 0
+  kanal A: chyba podle faze taktu -122 .. +91 ps (spicka-spicka 213 ps, rms 34.0 ps)
+  kanal B: chyba podle faze taktu -108 .. +85 ps (spicka-spicka 193 ps, rms 52.5 ps)
+  KOREKCE FAZE (#369): ZAP | A plati | B plati
+  ZAZNEJ S REFERENCI (#406, pasmo 0.15-8.0 Hz): | A 10000000.038 Hz: 0.038 Hz od 1 x 10 MHz | B 10000000.043 Hz: 0.043 Hz od 1 x 10 MHz

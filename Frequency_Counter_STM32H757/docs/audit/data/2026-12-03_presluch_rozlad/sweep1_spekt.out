@@ -1,0 +1,11 @@
+jenA0_2Hz     dF  0.200 alias dF*Tw 0.200 Hz | sigma   60.6 ps | 0.482Hz:31% 0.964Hz: 9% 0.867Hz: 7% 0.722Hz: 8% 0.385Hz: 6%
+jenA0_5Hz     dF  0.500 alias dF*Tw 0.500 Hz | sigma  114.6 ps | 1.082Hz:54% 1.622Hz:17% 0.541Hz:11% 1.837Hz:13% 0.329Hz: 2%
+jenA0_5Hz_lo  dF  0.500 alias dF*Tw 0.500 Hz | sigma  126.6 ps | 1.081Hz:45% 1.409Hz:13% 1.624Hz:14% 1.836Hz:10% 0.540Hz:10%
+jenA1Hz       dF  1.000 alias dF*Tw 1.000 Hz | sigma  164.1 ps | 1.918Hz:66% 1.040Hz:19% 0.878Hz:12% 0.164Hz: 3% 0.329Hz: 0%
+jenA2Hz       dF  2.000 alias dF*Tw 2.000 Hz | sigma  155.1 ps | 1.960Hz:55% 0.081Hz:44% 0.164Hz: 1% 1.876Hz: 0% 0.329Hz: 0%
+jenA2Hz_lo    dF  2.000 alias dF*Tw 2.000 Hz | sigma  155.7 ps | 1.958Hz:55% 0.081Hz:43% 0.164Hz: 1% 1.877Hz: 0% 0.329Hz: 0%
+jenA5Hz       dF  5.000 alias dF*Tw 1.000 Hz | sigma   40.9 ps | 1.040Hz:95% 0.878Hz: 3% 1.918Hz: 0% 1.048Hz:44% 0.714Hz: 0%
+jenA5Hz_lo    dF  5.000 alias dF*Tw 1.000 Hz | sigma   41.3 ps | 1.042Hz:93% 0.877Hz: 3% 1.591Hz: 2% 1.916Hz: 0% 0.769Hz: 0%
+jenA10Hz      dF 10.000 alias dF*Tw 2.000 Hz | sigma    4.9 ps | 1.958Hz: 7% 1.950Hz: 3% 1.877Hz: 2% 1.142Hz: 3% 0.624Hz: 2%
+jenB1Hz       dF  1.000 alias dF*Tw 1.000 Hz | sigma  172.4 ps | 1.918Hz:67% 1.040Hz:20% 0.878Hz:11% 0.164Hz: 2% 0.329Hz: 0%
+jenB3Hz       dF  3.000 alias dF*Tw 1.000 Hz | sigma  131.5 ps | 0.958Hz:97% 1.919Hz: 1% 1.123Hz: 1% 0.164Hz: 1% 0.329Hz: 0%

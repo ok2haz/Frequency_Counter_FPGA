@@ -1,0 +1,43 @@
+== jenA0_2Hz start 17:37:58
+GEN CLK2/3: 10000000,241 Hz ZAP  stav OK (zlomek Hz se neuklada)
+GEN CLK4/5: 10000000,041 Hz VYP  stav OK (zlomek Hz se neuklada)
+FPGA linearita casovani: korekce ZAP, tabulka A ano, B ano, z kalibrace TDC #2 (ted #2), opraveno udalosti 78388
+== jenA0_2Hz hotovo 17:44:11
+== jenA0_5Hz start 17:44:32
+GEN CLK2/3: 10000000,541 Hz ZAP  stav OK (zlomek Hz se neuklada)
+GEN CLK4/5: 10000000,041 Hz VYP  stav OK (zlomek Hz se neuklada)
+FPGA linearita casovani: korekce ZAP, tabulka A ano, B ano, z kalibrace TDC #2 (ted #2), opraveno udalosti 78388
+== jenA0_5Hz hotovo 17:50:45
+== jenA5Hz start 17:51:07
+GEN CLK2/3: 10000005,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+GEN CLK4/5: 10000000,041 Hz VYP  stav OK (zlomek Hz se neuklada)
+FPGA linearita casovani: korekce ZAP, tabulka A ano, B ano, z kalibrace TDC #2 (ted #2), opraveno udalosti 78388
+== jenA5Hz hotovo 17:57:20
+== jenA10Hz start 17:57:41
+GEN CLK2/3: 10000010,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+GEN CLK4/5: 10000000,041 Hz VYP  stav OK (zlomek Hz se neuklada)
+FPGA linearita casovani: korekce ZAP, tabulka A ano, B ano, z kalibrace TDC #2 (ted #2), opraveno udalosti 78388
+== jenA10Hz hotovo 18:03:54
+== jenA0_5Hz_lo start 18:04:15
+GEN CLK2/3: 10000000,541 Hz ZAP  stav OK (zlomek Hz se neuklada)
+GEN CLK4/5: 10000000,041 Hz VYP  stav OK (zlomek Hz se neuklada)
+FPGA linearita casovani: korekce vyp, tabulka A ano, B ano, z kalibrace TDC #2 (ted #2), opraveno udalosti 78388
+== jenA0_5Hz_lo hotovo 18:10:28
+== jenA2Hz_lo start 18:10:49
+GEN CLK2/3: 10000002,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+GEN CLK4/5: 10000000,041 Hz VYP  stav OK (zlomek Hz se neuklada)
+FPGA linearita casovani: korekce vyp, tabulka A ano, B ano, z kalibrace TDC #2 (ted #2), opraveno udalosti 78388
+== jenA2Hz_lo hotovo 18:17:02
+== jenA5Hz_lo start 18:17:23
+GEN CLK2/3: 10000005,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+GEN CLK4/5: 10000000,041 Hz VYP  stav OK (zlomek Hz se neuklada)
+FPGA linearita casovani: korekce vyp, tabulka A ano, B ano, z kalibrace TDC #2 (ted #2), opraveno udalosti 78388
+== jenA5Hz_lo hotovo 18:23:36
+scpi SENS:FREQ:CHAN?
+0
+GEN CLK2/3: 10000000,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+GEN CLK4/5: 10000000,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+FPGA linearita casovani: korekce ZAP, tabulka A ano, B ano, z kalibrace TDC #2 (ted #2), opraveno udalosti 78388
+  TDC: teplot. rekal 0x (cal pri 35.6 C) | spike-reject 39 oken (obri bin)
+  TDC KALIBRACE (STM): OK | behu 2, selhani 0, opakovani zapisu 0 | posledni 25 ms, 512 adres/kanal | zdroj A RO, B RO
+18:24

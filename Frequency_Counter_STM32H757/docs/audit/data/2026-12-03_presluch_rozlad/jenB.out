@@ -1,0 +1,13 @@
+===== > scpi SENS:FREQ:CHAN 1
+scpi SENS:FREQ:CHAN 1
+== jenB start 21:19:15 1796329155
+GEN CLK2/3: 10000000,041 Hz VYP  stav OK (zlomek Hz se neuklada)
+GEN CLK4/5: 10000000,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+== jenB hotovo 21:49:22 1796330962
+===== > scpi SENS:FREQ:CHAN 0
+scpi SENS:FREQ:CHAN 0
+scpi SENS:FREQ:CHAN?
+0
+GEN CLK2/3: 10000000,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+GEN CLK4/5: 10000000,041 Hz ZAP  stav OK (zlomek Hz se neuklada)
+21:49
