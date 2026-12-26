@@ -79,3 +79,15 @@ Datum a čas sestavení nahraného obrazu ukazuje okno **O přístroji**.
 
 `./scripts/build.sh Release BOTH` (Git Bash). Makefily musí napřed aspoň jednou vyrobit IDE.
 Po přidání nebo smazání souboru projekt v IDE zavřete a znovu otevřete.
+
+## 8. Git
+
+```bash
+git clone https://github.com/ok2haz/Frequency_Counter_FPGA.git
+cd Frequency_Counter_FPGA
+git switch audit/2026-09-09-hodiny-pwr
+```
+
+Jak commitovat, pushovat a co do gitu nepatří, je v `POKYNY_PRO_CLI.md`
+(oddíl „Git: commit a push“). Platí i pro ruční práci. Tamtéž jsou pokyny
+a úvodní zpráva pro Claude Code.
