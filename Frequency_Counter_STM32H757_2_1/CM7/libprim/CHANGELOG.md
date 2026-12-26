@@ -3,6 +3,13 @@
 All notable changes to this library are documented here. Format loosely follows
 Keep a Changelog; versioning is semver (see VERSION).
 
+## [Unreleased]
+
+### Changed (2026-12-26, firmware v1.5.33)
+- `prim_glyph_t` is 10 B (was 16 B) and has a new field `base`: a composite glyph draws another glyph of the same
+  font underneath (`Č` = `C` + caron). Fonts must be regenerated with `libui/tools/font_gen/gen_fonts.js`; a font
+  with `base = 0` everywhere behaves exactly as before. Glyph pixels never overlap, so alpha blending is unchanged.
+
 ## [0.1.0] — 2026-06-17
 
 Initial release.

@@ -46,8 +46,11 @@
 ```bash
 # build (makefily musí poprvé vyrobit CubeIDE; skript je pak negeneruje)
 ./scripts/build.sh Release CM7        # též: Release BOTH | Release CM4 | Debug ...
-# statická analýza (103 souborů obou jader vč. sítě CM4, GCC 14.3; baseline 2026-11-22: 103 OK / 0 selhání / 2 s varováním)
+# statická analýza (105 souborů obou jader vč. sítě CM4, GCC 14.3, souběžně ~1 min; baseline 2026-12-26: 105 OK / 0 selhání / 2 s varováním)
 python tools/audit.py
+# misto ve flash/RAM (vypise i build.sh): python tools/flash_budget.py ; rozpad po celcich: python tools/mem_report.py --write
+# pisma: po KAZDEM pregenerovani python tools/font_check.py (shoda bod po bodu); datalog/historie webu: python
+#   tests/host/t_datalog_hist.py <vystupni adresar> [--mutace] po zmene cteni datalogu nebo ipc_datalog_service
 # testy: hlavně NA CÍLI přes UART; host-side jen tests/host (modul fpga_v3, protokol v3)
 #   UART příkaz `selftest`  ->  "SELFTEST: 16/16 PASS"
 #   UART příkaz `fpga v3 test`  ->  "FPGA v3 selftest: PASS" (modul fpga_v3, mimo 16 testů `selftest`)
@@ -142,7 +145,7 @@ nečtu. Metoda (jak vyšetřovat) je v `../SKILL.md`, nahoře.
    Implementaci proto dávej do souboru, který už v buildu je; **hlavičky** jde
    přidávat volně.
 3. 🔴 **Po každé změně: `./scripts/build.sh Release CM7` MUSÍ dát 0
-   varování a `python tools/audit.py` 103 OK / 0 selhání / 2 soubory s
+   varování a `python tools/audit.py` 105 OK / 0 selhání / 2 soubory s
    varováním** (baseline 2026-11-22 = generovaný CubeMX kód; od F-0322 i síťový kód CM4). Cokoli navíc je regrese.
 4. 🔴 **Ověř, že změna JE V OBRAZU — porovnej velikost `.text` před a po.**
    Když přidáš kód a obraz neroste, `--gc-sections` ho zahodil a build i audit
@@ -1359,7 +1362,7 @@ Pasti ze zadání §6:
   bez fixu / FPGA na externí referenci / vadné hodiny). Selftest `gpsdo test` (3 strmosti, špatné znaménko, nedostatečný rozsah EFC).
   **Výchozí stav = ZAPNUTO** (nepersistuje se); ruční `dac` ji vypne, `gpsdo on` zapne.
 - **DAC** — zápis kódu smyčky dělá od **v0.21.0 (#317) `DacTask`** (AboveNormal, 5 ms, `ad5693_servo`) pod `i2c1MutexHandle`; SensorsTask (vlastník I2C1) dál řeší sondu, obnovu a ruční zápis: kód v Q16.16 z `g_gpsdo_code_q16`, zlomek dithrem 1. řádu při **100 Hz** (výchozí od v0.21.1, ověřeno na desce 2026-10-18 z počtu zápisů; základní takt 5 ms = 200 Hz je maximum, `dac dither 200`; do v0.20.1 2 Hz; zálohou je 2 Hz v SensorsTasku, když se DacTask nevytvoří);
-  do flash (`g_dac_persist` → syscfg) jen při zamčení a nejvýš 1×/10 min (wear W25Q). **Emulace** (`fpgasim`) řídí jen VIRTUÁLNÍ kód
+  do flash (`g_dac_persist` → syscfg) jen při zamčení a nejvýš 1×/10 min a při změně ≥ 8 LSB (opotřebení W25Q, #502). **Emulace** (`fpgasim`) řídí jen VIRTUÁLNÍ kód
   (`gpsdo_sim_dac_code`) — skutečný DAC se při emulaci NEZAPISUJE (L-0160). `fpgasim fault nopps` = GPS bez 1PPS (test holdoveru).
 - **Sawtooth (F3)** — `gps.c`: binární parser UBX před NMEA, **UBX-TIM-TP** (`CFG-MSG` 1×/min spolu s TP5), oprava `e −= Δq` s **automatickou volbou
   znaménka** podle rozptylu druhých diferencí (zapne se jen při zlepšení ≥ 25 %). Na desce vyšlo `−q`, rozptyl 494 → 63 ns² (NEO-7M TIM-TP VYSÍLÁ).
@@ -1786,22 +1789,20 @@ bring-up `DUALCORE_BRINGUP_CHECKLIST.md`. **Plné původní znění této sekce 
       v `/api/state`, #5 GPS sky plot `GET /api/sats` (`ipc_sat_t` hlídá 7× `_Static_assert`),
       #6 dlouhá historie z datalogu přes IPC kanál `ipc_datalog_xfer_t`.
     - 🔴 **Datalog transfer: jen JEDEN souběžně (503 jinak)**, `ipc_datalog_service` je stavový
-      automat, dávkově `IPC_LOG_SCAN_BUDGET` (128) záznamů/tik. **Nad `IPC_LOG_SCAN_MAX` (20 000)
-      se bucket VZORKUJE** a odpověď to přizná (`resp_full_env` → SPA „PODVZOREK"). SPA sešívá až
-      `DLCHUNKS`=4 dávky (posun `from`) → ~192 bodů; HTTP timeout **8 s**.
+      automat s rozpočtem `IPC_LOG_SCAN_BUDGET` (512) záznamů/tik. Úplná obálka čte souvislé úseky po 64
+      záznamech jedním příkazem (`datalog_visit_try`, od v1.5.33), jednotlivá čtení stojí 4 jednotky rozpočtu.
+      **Nad `IPC_LOG_SCAN_MAX` (65 000) se bucket VZORKUJE** a odpověď to přizná (`resp_full_env` → SPA
+      „PODVZOREK"); 30 dní (4 × 64 800) se do meze vejde. SPA sešívá až `DLCHUNKS`=4 dávky (posun `from`)
+      → ~192 bodů; HTTP timeout **8 s**. Počet záznamů čti `ipc_log_total()` (24 b), ne `resp_total_lo`.
     - **v13:** `ipc_log_rec_t` nese `freq_min/max_x100000` → SPA kreslí min/max **pásmo** (`envPoints`).
-    - **Paměťový rozpočet CM4 — PŘEMĚŘENO 2026-09-11** (`size -A` + `nm` nad
-      `CM4/Release/H757_LED_CM4.elf`; předchozí čísla byla o dost mimo, SPA zdvojnásobila):
-      `HTTPD_MAX_CONN`=5, **`HTTPD_BODYBUF_MAX`=6144** (bylo 4096 — audit F-0056),
-      `HTTPD_RXBUF_MAX`=2048, `HTTPD_HDRBUF_MAX`=160.
-      `.text` **76,8 kB** + `.rodata` **154,4 kB** (z toho `SPA_HTML` **139,3 kB**),
-      `.bss` **87,0 kB** / 128 kB SRAM2, `.eth_dma` 12,7 kB / 32 kB SRAM3.
-      **`s_hconn` sám je 42,0 kB** = 48 % `.bss` CM4 → **jeden slot stojí 8 400 B**,
-      takže `HTTPD_MAX_CONN` se nezvyšuje bez přepočtu.
-      Zbývající zásobník = `_estack` − `_end` = **43,9 kB** (CM4 je bare-metal, jeden
-      stack); nejhlubší reálný řetěz `tcp_input → on_recv (992 B) → low_level_output`
-      je ~3 kB, tedy rezerva ~15×. ⚠️ `_Min_Stack_Size = 0x400` v linkeru je jen
-      minimální rezervace pro kontrolu linkeru, **ne** skutečná velikost.
+    - **Paměťový rozpočet CM4 — PŘEMĚŘENO 2026-12-26** (`tools/flash_budget.py`, `tools/mem_report.py`):
+      flash 224 kB z 1 MB (z toho web 117 kB), RAM **100 kB ze 128 kB** SRAM2, `.eth_dma` 24,5 kB / 32 kB SRAM3.
+      `HTTPD_MAX_CONN`=5, `HTTPD_BODYBUF_MAX`=6144, `HTTPD_RXBUF_MAX`=2048; `s_hconn` 41 kB = **8,4 kB na spojení**,
+      historie `s_hp` 28 kB.
+      🔴 **Zásobník CM4 = co zbude za `.bss`: 28,6 kB, změřená hloubka 3,3 kB.** Do v1.5.32 to bylo jen 3,9 kB
+      (volno 552 B), protože nepoužívaný fond lwIP `PBUF_POOL` zabíral 24,7 kB (STATUS #494, L-0362). Nový buffer
+      v RAM CM4 tedy ubírá ZÁSOBNÍK a linker to nepozná → po každé změně `flash_budget.py` (mez 8 kB) a `status` →
+      „CM4 zasobnik". `PBUF_POOL_SIZE` = 0 nezvyšuj, dokud si o ten fond opravdu někdo neřekne.
     - 🔴 **`/api/log` má rozpočet hlídaný `_Static_assert`em**
       (`HTTPD_LOG_MAX_PTS * HTTPD_LOG_PT_MAX + HTTPD_LOG_HDR_MAX < HTTPD_BODYBUF_MAX`).
       Vzniklo z F-0056: strop 48 bodů pocházel z v12 a v13 pak přidalo dvě další čísla
@@ -1933,6 +1934,8 @@ se jednou založí znovu), vše zarovnané na 64 KB, deska je generická.
   při **warm resetu** (`g_syscfg_bkp_valid=1`, nastaví MX_RTC_Init dle DR2 magicu) má přednost BKP a flash se jen
   inicializuje. **`syscfg_flash_tick()`** (defaultTask ~100 Hz): **debounced shadow-diff** — po ~1,5 s klidu od
   poslední změny jeden flash zápis (rychlé +/- tapy se sloučí, wear + blokování kritických tasků minimalizované).
+  🔴 **Každá změna kteréhokoli pole = smazání sektoru** → pole, které se mění samo (čítač, vodotisk), sem nepatří, nebo se ukládá jen občas
+  (#502, L-0366: vodotisk zrcadla mazal oblast 8 640× denně). Kontrola `status` → `OPOTREBENI W25Q`.
   BKP zápisy (`rtc_save_syscfg_if_dirty`) zůstávají = instant cache pro warm reset. ⚠️ **Okno ztráty ≤1,5 s**:
   změna + power-cycle do 1,5 s (flash ještě nezapsán) se ztratí (BKP by ji měl, ale power-cycle ho smaže). ⚠️ **Dva
   QSPI writeři** teď za běhu (defaultTask syscfg auto-save + UiTask `calib_save` na ULOZIT) — prakticky se nepřekrývají
@@ -2528,18 +2531,17 @@ ověřit už jen to časování výše.
 `allan_ylabel` skládá „10" + znaménko(3) + dvě cifry(6) + NUL = přesně 12 B. Buffery
 pro takové řetězce dimenzuj podle bajtů, ne podle počtu znaků.
 
-**Kde je flash doopravdy** (z map souboru, Debug/-O0, celkem 686 KB):
-`.rodata` 333 KB — z toho **fonty ~285 KB = 41 % celého programu** (`ui_font_mono_22` sám 46 KB);
-**⚠️ Aktualizace 2026-08-29 (změřeno `nm --size-sort -S`):** fonty = **256 KB = 35 %** obrazu po
-zrušení `ui_font_mono_20`. **Plný charset (432 glyfů) mají 4 mono + 3 sans fonty**, každý z nich
-nese samotnou tabulku `_glyphs` **6912 B** (432 × 16 B) → jen metadata = **48 KB**. Cena za font
-(bitmapa + tabulka): mono_22 46,5 KB · sans_18 35,3 KB · mono_18 34,4 KB · sans_16 30,1 KB ·
-mono_16 28,2 KB · sans_14 25,2 KB · mono_14 23,8 KB. Zbytek (subsety) je drobné:
-mono_75 14,7 KB · mono_25 8,9 KB · mono_52 5,0 KB · mono_30 2,1 KB · sans_32 1,3 KB.
-**Slučování velikostí je proto nejúčinnější páka po Release** — `mono_20` (39,5 KB, jen 9 volání)
-sloučen do `mono_22` 2026-08-29 = **−39,5 KB**; stejným krokem dřív padly `sans_17`→`sans_16` a
-`sans_20`→`sans_18`. Další kandidáti (nedělat bez zadání): `mono_14`↔`mono_16`, `sans_14`↔`sans_16`.
-⚠️ **Aktualizace 2026-11-28 (v0.45.36):** plné fonty mají **322 glyfů místo 432** — generátor vynechává znaky Latin Extended-A mimo češtinu (U+0100..U+017F kromě Č č Ď ď Ě ě Ň ň Ř ř Š š Ť ť Ů ů Ž ž), **−65 kB flash**; řečtina, horní indexy, šipky a celý Latin-1 zůstaly (krok 4 zakázán). Dnešní cena fontu (bitmapa + tabulka 322 × 16 B): mono_22 31,5 KB · sans_18 24,4 · mono_18 23,4 · sans_16 20,8 · mono_16 19,3 · sans_14 17,4 · mono_14 16,4. Znak mimo charset se **tiše přeskočí** → po každé změně `status` → `FONTY: přeskočených glyfů 0` a `ui_check`; nepoužité znaky hledá `python tools/font_usage.py <kořen>` (`KEEP=used|cz|latin1|k4safe`). Rozbor: `docs/audit/2026-11-28_optimalizace.md`.
+**Kde je flash doopravdy** (Release, v1.5.33, 2026-12-26: 772,8 kB = 73,7 % banky 1; rozbor a doporučené kroky
+`docs/audit/2026-12-26_vyuziti-flash.md`, živá tabulka `docs/PAMET_FUNKCI.md`): okna 130 kB · **písma 126 kB** · čítač+GPSDO
+117 · konzole 110 · HAL 42 · hlavní obrazovka 41 · SCPI+IPC 40 · datalog+SD 32 · libc 24. Texty jsou 100 kB z celku.
+**Písma jsou od v1.5.33 zhuštěná BEZE ZTRÁTY** (194 → 129 kB): `prim_glyph_t` má **10 B** a pole **`base`** (0 = samostatný znak,
+jinak pořadí + 1 znaku, který se kreslí pod ním; `Č` = `C` + háček), znaky sdílejí bajty bitmap. Cena písma teď: mono_22 19,2 kB ·
+sans_18 15,0 · mono_75 14,8 · mono_18 14,8 · sans_16 13,1 · mono_16 12,3 · sans_14 11,3 · mono_14 10,6 · mono_25 9,1 · mono_52 4,9 ·
+mono_30 2,0 · sans_32 1,7. 🔴 Pole `base` musí respektovat každý, kdo znaky kreslí sám (dnes jen `prim_draw_text`); šířku a posun nese
+vždy hlavní záznam, takže měření textu se nemění. Plné fonty mají 322 znaků (Latin-1, čeština, řečtina, indexy, šipky; od v0.45.36 bez
+ostatní Latin Extended-A); znak mimo sadu se **tiše přeskočí** → `status` → `FONTY: přeskočených glyfů 0`.
+⛔ Rozhodnutí uživatele: neubírat znaky, nesnižovat 4 bity na bod, neslučovat velikosti. Generátor:
+`node CM7/libui/tools/font_gen/gen_fonts.js [výstupní adresář]`, pak `python tools/font_check.py`.
 `.text` 353 KB. **Mazání nepoužitých FUNKCÍ velikost NEZMĚNÍ** — `-ffunction-sections`
 + `--gc-sections` je zahodí už dnes (ověřeno: po odstranění 24 mrtvých funkcí byl `.elf`
 bajt za bajt stejný). ⚠️ **Neplatí to pro nedosažitelné VĚTVE uvnitř živé funkce** — ty
@@ -2549,7 +2551,7 @@ a držely při životě celý `bezier.c`; jejich dobrání ušetřilo **888 B** 
 `prim_path_op_t` z 20 na 8 B (cesty se alokují na haldě → i úspora RAM).
 **Poučení: když odstraníš producenta, dober i konzumenta** — půlka odstraněné
 funkcionality je horší než obě čisté varianty.
-Pořadí páky podle výnosu: **Release −151 KB → fonty (~285 KB, ale kvalita) → zbytek**.
+Další páka: **část obrazu CM7 do horní půlky banky 2** (STATUS #497, zkušebně 45,8 % banky 1; jen se souhlasem se změnou linker skriptů).
 Toolchain (arm-none-eabi) není v PATH tohoto prostředí, ale **je na disku**:
 `C:\ST\STM32CubeIDE_2.1.0\...\gnu-tools-for-stm32.14.3...\tools\bin\arm-none-eabi-gcc.exe`
 (GCC 14.3) — použitelný pro **kompilátorový audit** (`-Wall -Wextra -Wshadow` +
@@ -2623,7 +2625,7 @@ aniž by cokoli zkontroloval — přesně se to stalo 2026-09-01 (57 z 81 soubor
 ⚠️ **Vždy kontroluj počet ÚSPĚŠNÝCH překladů, ne jen počet varování.**
 ✅ Hotový skript, který to dělá správně: **`python tools/audit.py`** (92 souborů obou jader,
 vypíše **použitou verzi gcc**, pak `prelozeno OK / SELHALO / souboru s varovanim` + log).
-Baseline k 2026-11-22 (**GCC 14.3**) = **103 OK, 0 selhání, 2 soubory s varováním** (od F-0322 i `CM4/LWIP/App`
+Baseline k 2026-12-26 (**GCC 14.3**) = **105 OK, 0 selhání, 2 soubory s varováním** (od F-0322 i `CM4/LWIP/App`
 a CM4 překlad `scpi.c`/`ipc_scpi.c`/`meas_math.c`; dřív 92, později 97) — a ta
 3 varování jsou v čistě generovaném CubeMX kódu (`fmc.c` 2× `sdramHandle`, `main.c`
 `assert_failed(file)`). Cokoli navíc je regrese.

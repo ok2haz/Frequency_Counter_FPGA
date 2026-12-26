@@ -7319,3 +7319,48 @@ bitstream 0x0420 (ab_test/) + Si5356 CLK0/1 zpet na 100 MHz (REGMAP z HEAD). Ved
 - **Příčina:** pokus přepínal mezi výchozím a opačným stavem a název popisoval věc, ne změnu.
 - **Pravidlo:** u každého rozdílového výsledku pojmenuj změnu, ke které patří znaménko (vypnutí/zapnutí, na jakou hodnotu).
 
+
+## L-0359 — Pár volání `strtod`/`sscanf`/`pow` přidá do obrazu ~17 kB (STATUS #491)
+- **Symptom:** knihovna C zabírala v obrazu CM7 ~40 kB, i když projekt vlastní formátování čísel má.
+- **Příčina:** newlib k převodu textu na `double` a k obecné mocnině linkuje aritmetiku na libovolnou přesnost a tabulky. Stačilo na to osm míst (čtení čísel v konzoli, mocniny deseti).
+- **Pravidlo:** než použiješ pohodlnou funkci knihovny, podívej se do mapy, co s sebou přivede; pro čísla z konzole `uart_dec`/`strtoul`, pro 10ⁿ `pow10i`.
+- **Detekce:** `tools/audit.py` → „drahé funkce knihovny v obrazu“.
+
+## L-0360 — Společný buffer se musí zpracovat pod stejným zámkem, pod kterým se naplnil (STATUS #492)
+- **Symptom:** žádný viditelný; nalezeno čtením. Rekonstrukce ADEV mohla dostat záznamy z jiného místa datalogu.
+- **Příčina:** `datalog_read_bulk` pustil zámek po přečtení a statický buffer rozbaloval až potom; kontrolní součet záměnu nepozná, záznamy jsou platné.
+- **Pravidlo:** zámek kolem naplnění statického bufferu pouštěj až za posledním čtením toho bufferu.
+- **Detekce:** náhradní zámek v host testu při uvolnění buffer přepíše (`tests/host/t_datalog_hist.py`); stejně testuj každý sdílený scratch.
+
+## L-0361 — Pole pro počet musí unést kapacitu zdroje, ne dnešní počet (STATUS #493)
+- **Symptom:** počet záznamů na webu by po 65 535 začal znovu od nuly (log má místo na 696 960).
+- **Příčina:** 16bitové pole v rozhraní mezi jádry, zavedené v době, kdy měl log pár tisíc záznamů.
+- **Pravidlo:** šířku pole odvoď z kapacity zdroje a hlídej ji `_Static_assert`em u zápisu.
+
+## L-0362 — Výchozí velikost, kterou nikdo nenastavil, může sebrat paměť zásobníku (STATUS #494)
+- **Symptom:** CM4 zbývalo na zásobník 3 864 B a běžný provoz sítě z něj bral 3 312 B; dokumentace tvrdila 43,9 kB.
+- **Příčina:** lwIP bez `PBUF_POOL_SIZE` založí 16 bufferů po 1,5 kB, i když příjem používá vlastní zásobu. RAM postupně zaplnily nové funkce a linker hlídá jen minimum 1,5 kB.
+- **Pravidlo:** u každé převzaté knihovny projdi v mapě fondy nad 1 kB a ověř, kdo si z nich bere; rezervu zásobníku jádra bez RTOS měř a ukazuj, nepočítej ji jednou do dokumentace.
+- **Detekce:** `tools/flash_budget.py` (pod 8 kB upozorní), `status` → „CM4 zasobnik“.
+
+## L-0363 — `assert` v testu přeloženém s optimalizací nic nekontroluje (STATUS #491)
+- **Symptom:** testy kreslicí knihovny prošly i s úmyslně rozbitým kódem.
+- **Příčina:** `zig cc -O2` (a CMake Release) definuje `NDEBUG`, takže `assert` zmizí.
+- **Pravidlo:** test postavený na `assert` má před `<assert.h>` řádek `#undef NDEBUG` a každý nový test musí jednou prokazatelně selhat na schválné chybě.
+
+## L-0364 — Přehled paměti musí končit součtem proti skutečnému obrazu (STATUS #496)
+- **Symptom:** tabulka paměti měla součet o 80–100 kB vyšší než flash, senzorům připisovala 113 kB místo 15 kB.
+- **Příčina:** linker sloučí texty do jednoho bazénu připsaného prvnímu souboru, u ostatních nechá v mapě původní velikosti bez místa; skript sečetl obojí.
+- **Pravidlo:** každý rozpad porovnej s nezávislým celkem (hlavičky ELF) a při neshodě skonči chybou.
+
+## L-0365 — Dlouhý průchod kruhovým záznamem se nesmí opírat o pořadí od nejnovějšího (STATUS #501, stejná třída jako L-0357)
+- **Symptom:** v exportovaném CSV občas chyběl jeden řádek, pokaždé jiný; na chybu nic neupozornilo.
+- **Příčina:** index „kolikátý od konce“ se s každým novým záznamem posune o jedničku, export přitom trvá déle než 10 s.
+- **Pravidlo:** průchod delší než okamžik čti od pevné pozice (`datalog_read_fwd`), pozici i polohu hlavy ber pod stejným zámkem jako čtení.
+- **Detekce:** host test přidává záznamy během čtení a kontroluje, že každý přečte právě jednou; na desce `datalog csv N` a kontrola mezer v `seq`.
+
+## L-0366 — Údaj, který se mění pořád, nepatří do bloku, který se ukládá při každé změně (STATUS #502)
+- **Symptom:** žádný viditelný; oblast nastavení ve vnější flash se mazala 8 640× denně a vydržela by asi půl roku.
+- **Příčina:** do bloku nastavení přibyl vodotisk zrcadla. Ukládání „až po klidu“ chrání před sérií rychlých změn, ne před změnou každých 10 s.
+- **Pravidlo:** u každého nového pole v ukládaném bloku spočítej počet zápisů za den; co jde zjistit jinak (tady z konce souboru), ukládej jen občas. Totéž platí pro malé zápisy na SD.
+- **Detekce:** `status` → „OPOTREBENI W25Q“ a „OPOTREBENI SD“ (počty od startu, odhad životnosti).

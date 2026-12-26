@@ -117,7 +117,7 @@
 | **Kruh segmentů v3** (každý záznam 25 ms, oba kanály, 16 MB v U3, ~1,8 h) | 🟡 v1.1.0 (emulátor ✅, FPGA ⬜) | `seglog [dump N]` |
 | **Historie GPSDO po 1 s** (chyba periody, kód DAC, stav; 4 MB, ~3 dny; jen s U3) | 🟡 v1.1.0 (emulátor ✅, FPGA ⬜) | `shist [dump N]` |
 | **Kopie hlubokého RAW** (až 699 050 značek, 4 MB; jen s U3) | 🟡 v1.1.0 (⬜ HW) | `fpga raw a\|b deep N`, `rawbuf [dump N]` |
-| Export CSV na SD (`GPSDO.CSV`, zrcadlo `GPSDOLOG.CSV` s rotací při změně formátu) | 🟡 | okno SD KARTA |
+| Export CSV na SD (`GPSDOnnn.CSV`, celý log ~3 s; průběžné zrcadlo `GPSDOLOG.CSV`, zápis 1× za hodinu kvůli životnosti karty, hned `datalog mirror sync` nebo ODPOJIT; rotace při změně formátu) | ✅ v1.5.33 | okno SD KARTA |
 | PC logger `tools/gpsdo_log.ps1` (CSV + stab.jsonl + události), `raw_fetch.py` | ✅ | `analyze_gpsdo_log.py`, `cov312.py` |
 | Screenshot (BMP na SD / přes CDC) | ✅ | `screenshot sd` |
 | Trvalé nastavení (CONFIG store + BKP, sestavy 8 slotů) | ✅ | |
@@ -128,7 +128,7 @@
 |---|---|---|
 | **UART / USB CDC** | desítky příkazů (`status`, `stats`, `selftest`, `gpsdo`, `dac`, `tdc`, `membench`, `meas …`, `allan log` …), `help` | ✅ |
 | **SCPI** (USB + TCP 5025) | `*IDN?`, `MEAS:`, `SENS:FREQ:GATE/CHAN`, `INIT/ABOR/READ?`, `CALC:` (Math, limity, `CALC:AVER:CLE`), `SYST:`, `STAT:` | ✅ (`INPut[n]:` jen `-241 Hardware missing`) |
-| **Web** (HTTP 80, SPA, SSE push) | živé hodnoty, grafy (teploty, Vc/DAC, GPSDO TIE), Allan z firmwaru, GPS sky plot, historie z datalogu, ovládání (Basic Auth + `web_ctrl_en`) | ✅ |
+| **Web** (HTTP 80, SPA, SSE push) | živé hodnoty, grafy (teploty, Vc/DAC, GPSDO TIE), Allan z firmwaru, GPS sky plot, historie z datalogu (až 30 dní, od v1.5.33 s úplnou obálkou min/max), ovládání (Basic Auth + `web_ctrl_en`) | ✅ |
 | Web API | `/api/state`, `/api/stream`, `/api/stab`, `/api/log`, `/api/errlog`, `/api/sats`, `/api/fpga`, `/api/raw`, `POST /api/scpi` | ✅ |
 | mDNS `gpsdo.local`, DHCP | ✅ (statická IP se ukládá, ale 🟡 neuplatňuje — vždy DHCP) |
 
