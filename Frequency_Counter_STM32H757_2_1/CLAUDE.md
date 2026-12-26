@@ -1936,6 +1936,10 @@ se jednou založí znovu), vše zarovnané na 64 KB, deska je generická.
   poslední změny jeden flash zápis (rychlé +/- tapy se sloučí, wear + blokování kritických tasků minimalizované).
   🔴 **Každá změna kteréhokoli pole = smazání sektoru** → pole, které se mění samo (čítač, vodotisk), sem nepatří, nebo se ukládá jen občas
   (#502, L-0366: vodotisk zrcadla mazal oblast 8 640× denně). Kontrola `status` → `OPOTREBENI W25Q`.
+  🔑 **v1.5.34 (#504–#506):** `kronika.h` (hodinové průměry, kruh `w25q_ring_*` ve `w25q_store.c`, implementace v `datalog.c`), `denik.h`
+  (deník kalibrací, implementace v `calib.c`), `zaloha.h` (`ZALOHA.BIN` na SD, implementace v `sd_export.c`). **Nová kalibrační hodnota = přidat
+  druh do `DN_*` (jen na konec) a do `dn_value`**, jinak se do deníku nedostane. Záloha obsahuje zaměřenou polohu antény, hesla ne.
+  Testy `tests/host/t_kronika.c`, `t_denik.c`, mutace `mut_kronika.py`. Kapacitu a stav hlásí `status` → `KRONIKA`.
   BKP zápisy (`rtc_save_syscfg_if_dirty`) zůstávají = instant cache pro warm reset. ⚠️ **Okno ztráty ≤1,5 s**:
   změna + power-cycle do 1,5 s (flash ještě nezapsán) se ztratí (BKP by ji měl, ale power-cycle ho smaže). ⚠️ **Dva
   QSPI writeři** teď za běhu (defaultTask syscfg auto-save + UiTask `calib_save` na ULOZIT) — prakticky se nepřekrývají

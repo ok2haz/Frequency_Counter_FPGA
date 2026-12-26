@@ -7364,3 +7364,39 @@ bitstream 0x0420 (ab_test/) + Si5356 CLK0/1 zpet na 100 MHz (REGMAP z HEAD). Ved
 - **Příčina:** do bloku nastavení přibyl vodotisk zrcadla. Ukládání „až po klidu“ chrání před sérií rychlých změn, ne před změnou každých 10 s.
 - **Pravidlo:** u každého nového pole v ukládaném bloku spočítej počet zápisů za den; co jde zjistit jinak (tady z konce souboru), ukládej jen občas. Totéž platí pro malé zápisy na SD.
 - **Detekce:** `status` → „OPOTREBENI W25Q“ a „OPOTREBENI SD“ (počty od startu, odhad životnosti).
+
+## L-0367 — Počet záznamů kruhu se musí odvozovat z platných záznamů, ne z obsazených sektorů (STATUS #504)
+- **Symptom:** host test s výpadkem napájení: po přerušeném zápisu prvního záznamu nového sektoru hlásil kruh o celý sektor záznamů víc.
+- **Příčina:** sektor s jediným nedopsaným záznamem vypadal jako obsazený, a tedy „plný“.
+- **Pravidlo:** sektor se počítá, jen když obsahuje aspoň jeden záznam s platným součtem; výpadek zkoušej po každém bajtu zápisu, ne jen mezi záznamy.
+- **Detekce:** `tests/host/t_kronika.c` (`t_power`, `t_retry`).
+
+## L-0368 — Nástroj, který čte výstup překladače, musí určit kódování (STATUS #504)
+- **Symptom:** `tools/audit.py` spadl na `TypeError`, jakmile varování citovalo řádek s diakritikou; bez varování v takovém řádku procházel.
+- **Příčina:** `text=True` bere na Windows kódování cp1252, vlákno čtení skončí výjimkou a výstup je `None`.
+- **Pravidlo:** `subprocess.run(..., encoding="utf-8", errors="replace")` všude, kde se čte výstup nad českými zdrojáky.
+- **Detekce:** audit musí vypsat řádek `prelozeno OK`; pád není výsledek „bez nálezu“.
+
+## L-0369 — Samočinná záloha nesmí přepsat zálohu, ze které se má teprve obnovovat (STATUS #506)
+- **Symptom:** nalezeno čtením kódu před nahráním: nová deska s kartou ze staré by si po minutě založila vlastní, prázdnou zálohu přes tu dobrou.
+- **Příčina:** podmínka „v přístroji je novější změna než na kartě“ platí i pro výchozí stav čisté desky.
+- **Pravidlo:** u každé automatické zálohy projdi scénář obnovy: prázdný přístroj a plná záloha. Automat přepisuje jen vlastní zálohu a ne výrazně bohatší.
+- **Detekce:** `zal_may_replace` v `tests/host/t_denik.c`, `zaloha` hlásí „Z JINE DESKY“.
+
+## L-0370 — Odlehlé body zakryjí korelaci reziduí a nejistota pak vyjde nesmyslně malá (STATUS #504)
+- **Symptom:** první běh na desce: stárnutí z 6,6 dne, „nezávislých bodů ~119 ze 122“, rezidua 26 LSB. Host test přitom prošel.
+- **Příčina:** dvě hodiny s cizím kódem DAC (zásah, výpadek reference) ovládly rozptyl, takže sousední rezidua vypadala nezávisle. Navíc hodiny doplněné z datalogu nemají příznak zapnutí, a usazování OCXO po zapnutí se počítalo jako stárnutí.
+- **Pravidlo:** n_eff z autokorelace počítej až po vyřazení odlehlých bodů a jejich počet vypiš; zapnutí poznej i z mezery v záznamech. Test s ideálním šumem nestačí, patří do něj vady, které skutečná data mají.
+- **Detekce:** `tests/host/t_kronika.c` („s odlehlymi hodinami“); po opravě na desce ~4 nezávislé body ze 69 a rezidua 2,8 LSB.
+
+## L-0371 — Vyšší optimalizace ukáže jiná varování než ta, se kterou se ověřuje (STATUS #507, #508)
+- **Symptom:** build v IDE s `-O2` hlásil 180 varování, ověřovací Release (`-Os`) žádné.
+- **Příčina:** varování o ořezu vznikají až po vložení funkce do volajícího; záměrný `strncpy` s ořezem GCC ohlásí jen někde.
+- **Pravidlo:** záměrný ořez piš přes `str_copy()` (`str_copy.h`). Po změně optimalizace v IDE zkontroluj i velikost obrazu a `-ffunction-sections`.
+- **Detekce:** výpis `arm-none-eabi-size` po buildu v IDE; překlad se stejnými příznaky stranou.
+
+## L-0372 — Spouštěcí konfigurace dvoujádrového projektu musí mít oba obrazy ze stejné konfigurace (STATUS #509)
+- **Symptom:** `CM7 Release.launch` v seznamu nahrávaných souborů bral CM4 z `Debug`.
+- **Příčina:** druhé jádro je v seznamu s volbou „použít aktivní konfiguraci“, kterou Release spuštění neřídí.
+- **Pravidlo:** v Release spouštění měj u obou obrazů pevnou cestu `Release` a `fUseActiveBuildConfig` vypnuté.
+- **Detekce:** `grep fPath *.launch` — Release konfigurace nesmí obsahovat `Debug`.

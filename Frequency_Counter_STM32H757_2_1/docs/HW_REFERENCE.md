@@ -421,7 +421,7 @@ Deska je **generická** → regiony obecné, ne GPSDO-specifické. Zarovnané na
 | `0x020000` | 64 KB | **SETUP** | uložené sestavy (setup profily, `setup.c`, s_view=33), wear-leveled store |
 | `0x030000` | ~63,8 MB | **DATA** | generický bulk / datalog (⚠️ base posunut z `0x020000` kvůli SETUP → datalog se jednou založí znovu) |
 
-Uvnitř DATA (stav v1.5.33; adresy z `w25q_map.h`, ⚠️ **nic neposouvat**, nové oblasti jen na konec):
+Uvnitř DATA (stav v1.5.34; adresy z `w25q_map.h`, ⚠️ **nic neposouvat**, nové oblasti jen na konec):
 
 | Offset | Velikost | Oblast | Účel |
 |---|---|---|---|
@@ -430,7 +430,9 @@ Uvnitř DATA (stav v1.5.33; adresy z `w25q_map.h`, ⚠️ **nic neposouvat**, no
 | `0x15B5000` | 32 KB | **BENCH** | jen `membench` (přepisuje se) |
 | `0x15BD000` | 256 KB | **ERRLOG** | trvalý záznam chyb a událostí |
 | `0x15FD000` | 64 KB | **HOLDLEARN** | učení holdoveru (stárnutí, teplota OCXO) |
-| `0x160D000` | 41,9 MB | *volno* | 65 % čipu; nápady STATUS #498 |
+| `0x160D000` | 4 MB | **KRONIKA** | 1 záznam 32 B za hodinu, ~15 let (v1.5.34, `kronika.h`) |
+| `0x1A0D000` | 64 KB | **DENIK** | deník kalibrací, záznam 64 B, ~1 000 změn (v1.5.34, `denik.h`) |
+| `0x1A1D000` | ~37,9 MB | *volno* | 59 % čipu; nápady STATUS #498 |
 
 **Piny QUADSPI (v .ioc, CubeMX-managed → regen-safe):** CLK=**PF10**(AF9), NCS=**PG6**(AF10),
 IO0=**PD11**(AF9), IO1=**PD12**(AF9), IO2=**PF7**(AF9), IO3=**PD13**(AF9), /RESET=**PH1**(GPIO out high — ⚠️ v `.ioc` je `PinAttribute=Free`, CubeMX ho NEgeneruje; nastavuje ho `main.c` `USER CODE SysInit` od v0.45.22, #383 / L-0290).

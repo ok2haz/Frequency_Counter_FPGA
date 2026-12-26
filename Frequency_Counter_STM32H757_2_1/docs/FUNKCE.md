@@ -118,6 +118,9 @@
 | **Historie GPSDO po 1 s** (chyba periody, kód DAC, stav; 4 MB, ~3 dny; jen s U3) | 🟡 v1.1.0 (emulátor ✅, FPGA ⬜) | `shist [dump N]` |
 | **Kopie hlubokého RAW** (až 699 050 značek, 4 MB; jen s U3) | 🟡 v1.1.0 (⬜ HW) | `fpga raw a\|b deep N`, `rawbuf [dump N]` |
 | Export CSV na SD (`GPSDOnnn.CSV`, celý log ~3 s; průběžné zrcadlo `GPSDOLOG.CSV`, zápis 1× za hodinu kvůli životnosti karty, hned `datalog mirror sync` nebo ODPOJIT; rotace při změně formátu) | ✅ v1.5.33 | okno SD KARTA |
+| **Kronika** (hodinové průměry na ~15 let: kód DAC, teploty, Vc, baterie, chyby; odhad stárnutí OCXO s nejistotou; po startu doplní mezery z datalogu) | 🟡 v1.5.34 | `kronika [n\|csv\|sd]`, GRAFY 30 dní / 1 rok / 10 let |
+| **Deník kalibrací** (stará a nová hodnota, čas, teploty, firmware; zapisuje se sám) | 🟡 v1.5.34 | AUTOKALIBRACE > DENÍK, `denik [n\|csv\|sd]`, kalibrační list na webu |
+| **Záloha na SD** (`ZALOHA.BIN`: kalibrace, nastavení bez hesel, sestavy, učení holdoveru, deník, kronika; sama po změně kalibrace a po 30 dnech) | 🟡 v1.5.34 | okno DENÍK, `zaloha [ted\|obnov ano]`, PC `tools/zaloha_info.py` |
 | PC logger `tools/gpsdo_log.ps1` (CSV + stab.jsonl + události), `raw_fetch.py` | ✅ | `analyze_gpsdo_log.py`, `cov312.py` |
 | Screenshot (BMP na SD / přes CDC) | ✅ | `screenshot sd` |
 | Trvalé nastavení (CONFIG store + BKP, sestavy 8 slotů) | ✅ | |

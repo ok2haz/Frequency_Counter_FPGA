@@ -6,28 +6,28 @@
 | Funkcni celek | FLASH [kB] | RAM_D1 [kB] | DTCM_APP [kB] | RAM_D2 [kB] | SDRAM [kB] | SDRAM_LOG [kB] | RAM_D3 [kB] |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Citac FPGA + smycka GPSDO + metrologie | 117.1 | 214.0 | - | 56.8 | - | 8192.0 | - |
-| Hlavni obrazovka + statistika (Allan, trend, histogram, spektrogram) | 40.7 | 50.4 | 51.1 | - | 750.0 | - | - |
+| Hlavni obrazovka + statistika (Allan, trend, histogram, spektrogram) | 40.8 | 50.4 | 51.1 | - | 750.0 | - | - |
 | Graficky HAL (LTDC, DMA2D, framebuffery) | 2.9 | 2.4 | - | - | 256.0 | - | - |
-| Diagnostika (UART prikazy, benchmark, screenshot) | 110.7 | 42.8 | - | 3.3 | - | - | - |
-| UI okna (menu, nastaveni, GPS, ADRET, kalibrace, ...) | 129.8 | 16.3 | - | 6.6 | - | - | - |
+| Diagnostika (UART prikazy, benchmark, screenshot) | 116.3 | 46.8 | - | 3.3 | - | - | - |
+| UI okna (menu, nastaveni, GPS, ADRET, kalibrace, ...) | 133.0 | 16.4 | - | 6.6 | - | - | - |
 | Fonty (libui) | 125.6 | - | - | - | - | - | - |
 | libprim - 2D grafika | 7.4 | 3.5 | - | - | 100.0 | - | - |
-| Datalog + SD (FatFs) | 32.5 | 10.9 | - | 35.0 | - | - | - |
-| SCPI + IPC | 39.9 | 37.9 | - | - | - | - | - |
+| Datalog + SD (FatFs) | 40.9 | 13.2 | - | 50.3 | - | - | - |
+| SCPI + IPC | 41.2 | 37.9 | - | - | - | - | - |
 | FreeRTOS | 15.3 | 53.0 | - | - | - | - | - |
 | HAL ST | 42.4 | 0.1 | - | - | - | - | - |
 | Senzory, I2C, alarmy, watchdog | 15.0 | 16.3 | - | - | - | - | - |
+| Uloziste (W25Q, nastaveni, kalibrace, errlog) | 19.1 | 4.9 | - | - | 1.0 | - | - |
 | libc / libm / libgcc | 23.5 | 0.4 | - | - | - | - | - |
 | USB (CDC konzole, USB-C) | 8.0 | 11.4 | - | - | - | - | - |
-| Uloziste (W25Q, nastaveni, kalibrace, errlog) | 14.5 | 3.2 | - | - | 1.0 | - | - |
 | GPS + RTC | 11.4 | 3.5 | - | - | - | - | - |
 | Start, main, periferie (CubeMX) | 8.2 | 0.9 | - | - | - | - | - |
 | UI vstup a panel (dotyk, encoder, bridge) | 5.5 | 0.6 | - | - | - | - | - |
 | libui - komponenty UI | 5.4 | 0.3 | - | - | - | - | - |
 | Zarovnani a vyplne linkeru | 0.8 | - | - | - | - | - | - |
-| **CELKEM** | **756.6** | **467.7** | **51.1** | **101.6** | **1107.0** | **8192.0** | **-** |
+| **CELKEM** | **779.8** | **475.8** | **51.1** | **116.9** | **1107.0** | **8192.0** | **-** |
 | kapacita | 1024.0 | 512.0 | 64.0 | 128.0 | 4096.0 | 8192.0 | 64.0 |
-| vyuziti | 73.9 % | 91.3 % | 79.8 % | 79.4 % | 27.0 % | 100.0 % | 0.0 % |
+| vyuziti | 76.2 % | 92.9 % | 79.8 % | 91.3 % | 27.0 % | 100.0 % | 0.0 % |
 
 ### CM7 - nejvetsi datove objekty v RAM
 
@@ -69,7 +69,7 @@
 
 | Funkcni celek | FLASH [kB] | RAM [kB] | ETH_D2 [kB] |
 |---|---:|---:|---:|
-| Web (HTTP server + SPA) | 117.1 | 76.9 | - |
+| Web (HTTP server + SPA) | 117.3 | 76.9 | - |
 | lwIP | 44.2 | 19.4 | - |
 | SCPI (TCP 5025, parser) | 24.1 | 1.4 | - |
 | Sitove sluzby (telnet, NTP, MQTT, InfluxDB, syslog) | 9.7 | 1.3 | 12.0 |
@@ -79,7 +79,7 @@
 | HAL ST | 2.5 | 0.0 | - |
 | IPC | 1.2 | 0.0 | - |
 | Zarovnani a vyplne linkeru | 0.1 | - | - |
-| **CELKEM** | **219.2** | **100.0** | **24.5** |
+| **CELKEM** | **219.4** | **100.0** | **24.5** |
 | kapacita | 1024.0 | 128.0 | 32.0 |
 | vyuziti | 21.4 % | 78.1 % | 76.5 % |
 

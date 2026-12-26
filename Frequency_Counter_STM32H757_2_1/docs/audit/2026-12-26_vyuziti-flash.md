@@ -15,7 +15,7 @@ Deska rev. 2.1, výchozí stav v1.5.32 (`93f39cf`). STATUS #491–#503, lekce L-
 | Web, historie 7 dní (celý graf) | ~5,5 s (4 díly po 1,38 s) | 1,5 s | dávkové čtení vnější flash |
 | Web, historie 30 dní (dnes v ní je 5,4 dne dat) | 1,8 s, obálka min/max jen ze 43 % záznamů | 1,25 s, obálka ze všech záznamů | totéž |
 | **Mazání oblasti nastavení ve vnější flash** (záruka 100 tis. na sektor) | **540 na sektor a den, vydrží ~půl roku** | řádově 1 na sektor a den, stovky let | vodotisk zrcadla se neukládá s každým záznamem (#502) |
-| **Zápisy na SD kartu** | ~17 000 malých zápisů denně | ~100 denně, po blocích | zrcadlo 1× za hodinu (#503) |
+| **Zápisy na SD kartu** | ~17 000 malých zápisů denně | nejvýš ~270 denně, po blocích (změřeno 12 za první hodinu) | zrcadlo 1× za hodinu (#503) |
 | Export celého logu na SD (46,8 tisíce záznamů) | 10,8 s, občas chyběl záznam | **2,9 s, úplný** | pevná pozice čtení, zápis po 32 kB (#501) |
 
 Obraz na displeji se nezměnil: všech 12 písem je po rozbalení shodných pixel po pixelu, 10 z 12 vyfocených oken je na desce shodných
