@@ -1,5 +1,8 @@
 """font_usage.py - kolik flash zabiraji glyfy plnych fontu, ktere zadny retezec ve zdrojich nepouziva.
 
+Od 2026-12-26 znaky sdileji bajty obrazku a skladaji se z dilu, takze uspora vynechanim znaku je HORNI odhad
+(vlastni dil + 10 B zaznamu v tabulce); presne ji ukaze az nove vygenerovani.
+
 Cte vygenerovane fonty (ui_font_*.c) a vsechny .c/.h zdrojaky UI/Core, vybere znaky z retezcovych a znakovych literalu
 (vc. escape \\xNN a \\uNNNN a oktalovych), a spocita velikost nepouzitych glyfu. Nic nezapisuje do repa.
 """
@@ -101,7 +104,8 @@ print('nepouzitych/pouzitych ne-ASCII kodovych bodu ve zdrojich:', len(nonascii_
 print('pouzite ne-ASCII: ' + ' '.join('U+%04X' % c for c in nonascii_used))
 print()
 
-glyph_re = re.compile(r'\{(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*(-?\d+),\s*(-?\d+),\s*(\d+)\}')
+glyph_re = re.compile(r'\{(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*(-?\d+),\s*(-?\d+),\s*(\d+),\s*(\d+)\}')
+REC = 10    # sizeof(prim_glyph_t)
 bmp_re = re.compile(r'_bmp\[\]\s*=\s*\{(.*?)\};', re.S)
 tot_saved = 0
 tot_font = 0
@@ -111,22 +115,23 @@ for ff in FONTS:
     s = open(ff, encoding='utf-8').read()
     nbmp = len(re.findall(r'0x[0-9a-fA-F]{2}', bmp_re.search(s).group(1)))
     gl = [tuple(int(x) for x in m.groups()) for m in glyph_re.finditer(s)]
+    if not gl:
+        sys.exit('%s: tabulka znaku nema cekany zapis (8 poli) -- uprav glyph_re' % name)
     if len(gl) < 200:
-        rows.append((name, len(gl), 0, nbmp + 16 * len(gl), 0))
-        tot_font += nbmp + 16 * len(gl)
+        rows.append((name, len(gl), 0, nbmp + REC * len(gl), 0))
+        tot_font += nbmp + REC * len(gl)
         continue  # subsety neresime
-    offs = [g[1] for g in gl] + [nbmp]
     saved = 0
     unused = 0
-    for i, g in enumerate(gl):
+    for g in gl:
         cp = g[0]
         if cp in keep_always or cp in used:
             continue
         unused += 1
-        saved += (offs[i + 1] - offs[i]) + 16  # bitmapa + zaznam tabulky
-    rows.append((name, len(gl), unused, nbmp + 16 * len(gl), saved))
+        saved += (g[2] * g[3] + 1) // 2 + REC  # vlastni dil + zaznam tabulky (horni odhad)
+    rows.append((name, len(gl), unused, nbmp + REC * len(gl), saved))
     tot_saved += saved
-    tot_font += nbmp + 16 * len(gl)
+    tot_font += nbmp + REC * len(gl)
 
 print('%-18s %6s %8s %10s %10s' % ('font', 'glyfu', 'nepouz.', 'flash [B]', 'usetri [B]'))
 for r in rows:

@@ -47,6 +47,9 @@ int syscfg_store_ready(void);
  *  Nenulove = pri bootu to nevyslo a bezi zachrana; cte to `status`. */
 uint32_t syscfg_store_retries(void);
 
+/** Kolikrat se blok nastaveni ve W25Q zapsal od zalozeni (= poradove cislo); kazdy zapis smaze jeden ze W25Q_CONFIG_SECTORS sektoru. */
+uint32_t syscfg_store_writes(void);
+
 /** Souhrn stavu VSECH PETI blob storu ve W25Q do jedne vety, napr.
  *  `"syscfg OK | calib OK | sestavy OK | flightrec OK | errlog OK"`.
  *  @return KOLIK z peti je pripravenych (0..5); 5 = vsechno v poradku.

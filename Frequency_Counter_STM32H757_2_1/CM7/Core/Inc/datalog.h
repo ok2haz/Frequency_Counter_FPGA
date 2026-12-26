@@ -265,6 +265,10 @@ bool datalog_mirror_enabled(void);
  *  Volat z UartTask smycky vedle `sd_export_service()`. Levne, kdyz neni
  *  co delat (throttlovano interne). */
 void datalog_mirror_service(void);
+/** Zapsat cekajici zaznamy v nejblizsim behu sluzby, necekat na hodinovy zapis. Jen UartTask. */
+void datalog_mirror_sync(void);
+/** Dopise cekajici zaznamy (bezne az hodina) a zavre soubor. Volat PRED odpojenim karty uzivatelem; jen UartTask, BLOKUJE. */
+void datalog_mirror_flush(void);
 
 typedef struct {
     uint8_t  active;        /* 1 = zapnuto A soubor na karte je otevreny */
@@ -342,6 +346,29 @@ int datalog_read_back_try(uint32_t from_newest, datalog_rec_t *out);
  *  Pri `max_n == 1` je to jen drazsi `datalog_read_back` — nepouzivat tak. */
 uint32_t datalog_read_bulk(uint32_t from_newest, datalog_rec_t *out,
                            uint32_t max_n, uint32_t *consumed);
+
+/** Pevna pozice ZA nejnovejsim zaznamem. `datalog_pos() - n` = pozice n-teho zaznamu od konce (n <= pocet zaznamu). */
+uint32_t datalog_pos(void);
+
+/** Cte DOPREDU (chronologicky) od pevne pozice `*pos` a posune ji. Pro vsechny pruchody, ktere trvaji dele nez okamzik.
+ *  🔴 Indexy „od nejnovejsiho" se s kazdym novym zaznamem posunou, takze pruchod, behem ktereho zaznam pribude (10 s),
+ *  jeden zaznam tise preskocil - v exportu i v zrcadle na SD (#501, L-0365).
+ *  @return pocet platnych zaznamu v `out` (poskozene se preskoci), 0 = az do konce nic dalsiho,
+ *          -1 = flash obsazena / chyba cteni, `*pos` beze zmeny -> zkusit znovu.
+ *  Kdyz zaznamy od `*pos` uz v logu nejsou (prepsane, smazany log), pokracuje se nejstarsim dostupnym. */
+int datalog_read_fwd(uint32_t *pos, datalog_rec_t *out, uint32_t max_n);
+
+/** Spolecny buffer pro `datalog_read_fwd`; VYHRADNE UartTask (export, zrcadlo, `datalog csv` - nejsou vnorene). */
+extern datalog_rec_t g_dl_uart_buf[DATALOG_BULK_MAX];
+
+/** Projde az `n` po sobe jdoucich zaznamu JEDNIM QSPI prikazem a na kazdy platny zavola `fn` (od nejnovejsiho).
+ *  Bez vlastniho pole na vystup -- pro pruchody, ktere si z kazdeho zaznamu berou jen par cisel (obalka pro web).
+ *  Na obsazenou flash NECEKA (pro defaultTask, #413).
+ *  @return kolik POZIC v ringu se vyridilo (vc. poskozenych a po selhanem cteni; <= DATALOG_BULK_MAX),
+ *          0 = `from_newest` je za koncem logu, -1 = flash obsazena, zkus pozdeji.
+ *  ⚠️ `fn` bezi POD QSPI mutexem: nesmi cist ani psat W25Q (zablokovala by se sama) a ma byt kratka. */
+typedef void (*datalog_visit_fn)(void *ctx, const datalog_rec_t *r);
+int datalog_visit_try(uint32_t from_newest, uint32_t n, datalog_visit_fn fn, void *ctx);
 
 /** Jednoradkovy stav: "DATALOG W25Q ON 1234/2043136 rec seq:1234 err:0". */
 void datalog_format_status(char *buf, int buflen);

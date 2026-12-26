@@ -165,14 +165,15 @@ static int screenshot_save_sd_body(const char *forced_name, char *name_out, unsi
 
     uint32_t rowbytes = SS_W * 3u;                 /* 2400 = násobek 4 -> BMP bez paddingu */
     uint8_t  hdr[54];
-    UINT bw;
+    uint32_t fill = 0;
     bmp_header(hdr, rowbytes * SS_H);
-    if (f_write(&f, hdr, sizeof hdr, &bw) != FR_OK || bw != sizeof hdr) { f_close(&f); return -5; }
+    if (!sd_io_put(&f, &fill, hdr, sizeof hdr)) { f_close(&f); return -5; }
 
     for (int y = SS_H - 1; y >= 0; y--) {          /* BMP jde zdola nahoru */
         row_565_to_bgr(snap + (uint32_t)y * SS_W, s_row);
-        if (f_write(&f, s_row, rowbytes, &bw) != FR_OK || bw != rowbytes) { f_close(&f); return -6; }
+        if (!sd_io_put(&f, &fill, s_row, rowbytes)) { f_close(&f); return -6; }
     }
+    if (!sd_io_flush(&f, &fill)) { f_close(&f); return -6; }
     /* `f_sync` před `f_close`: kdyby zápis selhal, `f_close` už vlastní sync
      * neudělá a adresářová položka by zůstala nedopsaná (stejné poučení jako
      * u `sd test`). */

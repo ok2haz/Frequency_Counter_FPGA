@@ -24,6 +24,7 @@
 #include "calib.h"      /* g_calib.vbat_corr_mv: log drzi SUROVE napeti na pinu VBAT, korekce na baterii se pricita pri cteni (STATUS #322) */
 #include "si5356.h"   /* SI5356_LOS_CLKIN/PLL_LOL — priznak neplatne reference */
 #include "errlog.h"    /* udalosti: chyba zapisu, zmena nastaveni */
+#include "sram1.h"     /* SRAM1_BSS: g_dl_uart_buf */
 #include "quadspi.h"   /* hqspi.Init.ClockPrescaler (datalog verify) */
 #include "cmsis_os2.h"
 #include "stm32h7xx_hal.h"
@@ -45,6 +46,12 @@ static bool     s_enabled = true;      /* prepisuje syscfg_load pres datalog_set
 static uint32_t s_head;                /* offset dalsiho zapisu [B] */
 static uint32_t s_seq;                 /* seq posledniho zapsaneho (0 = zadny) */
 static uint32_t s_count;               /* pocet platnych zaznamu (strop = capacity_rec) */
+/* Pevna pozice zapisu [zaznamy]: jen roste, o 1 s kazdym posunem hlavy. Smazani logu a prepnuti uloziste ji posune o DL_POS_JUMP
+ * (vic nez kapacita), takze stara pozice nikdy neukaze na jina data. Meni se pod QSPI mutexem. */
+static uint32_t s_wpos;
+#define DL_POS_JUMP (1ul << 24)
+_Static_assert(W25Q_DATALOG_SIZE / DATALOG_REC_SIZE < DL_POS_JUMP, "DL_POS_JUMP musi byt vic nez kapacita logu");
+datalog_rec_t g_dl_uart_buf[DATALOG_BULK_MAX] SRAM1_BSS;
 static uint32_t s_errors;
 /* Odebrany, ale jeste nezapsany zaznam (flash byla obsazena). Jen defaultTask. */
 static datalog_rec_t s_pend;
@@ -508,7 +515,7 @@ void datalog_init(void)
     if (s_be != NULL && s_be->capacity < DATALOG_REC_SIZE) s_be = NULL;
     /* Opacne poradi nez pri nulovani vyse: `s_be` (a hlava) MUSI byt hotove
      * driv, nez `s_ready` pusti ctenare dovnitr. */
-    if (s_be != NULL) { find_head(); __DMB(); s_ready = true; }
+    if (s_be != NULL) { find_head(); s_wpos += DL_POS_JUMP; __DMB(); s_ready = true; }
     osMutexRelease(qspiMutexHandle);
 
     s_inited = 1;
@@ -648,6 +655,7 @@ static bool write_rec(const datalog_rec_t *r)
         if (rr == -2) return false;              /* cteni selhalo -> zkusit priste */
         s_nonblank_skip++;
         s_head = (s_head + DATALOG_REC_SIZE) % s_be->capacity;
+        s_wpos++;
         if (rr == 1 && tmp.seq > s_seq) s_seq = tmp.seq;
         if ((s_head % s_be->erase_size) == 0u) {     /* dojeli jsme na novy blok -> smazat jako obvykle */
             if (s_be->erase == NULL || !s_be->erase(s_head)) return false;
@@ -661,6 +669,7 @@ static bool write_rec(const datalog_rec_t *r)
     if (!s_be->write(s_head, b, DATALOG_REC_SIZE)) return false;
 
     s_head = (s_head + DATALOG_REC_SIZE) % s_be->capacity;
+    s_wpos++;
     s_seq  = w.seq;
     uint32_t cap_rec = s_be->capacity / DATALOG_REC_SIZE;
     if (s_count < cap_rec) s_count++;
@@ -756,12 +765,11 @@ static int read_back_lock(uint32_t from_newest, datalog_rec_t *out, uint32_t loc
 {
     const datalog_backend_t *be = s_be;
     if (!s_ready || be == NULL || out == NULL || from_newest >= s_count) return 0;
-    /* s_head ukazuje ZA posledni zapsany -> zpet o (from_newest+1) zaznamu. */
-    uint32_t back = (from_newest + 1u) * DATALOG_REC_SIZE;
-    uint32_t off  = (s_head + be->capacity - (back % be->capacity)) % be->capacity;
-
     uint8_t b[DATALOG_REC_SIZE];
     if (osMutexAcquire(qspiMutexHandle, lock_ms) != osOK) return -1;
+    /* s_head ukazuje ZA posledni zapsany -> zpet o (from_newest+1) zaznamu. Az POD zamkem: cekani na nej muze hlavu posunout. */
+    uint32_t back = (from_newest + 1u) * DATALOG_REC_SIZE;
+    uint32_t off  = (s_head + be->capacity - (back % be->capacity)) % be->capacity;
     bool ok = be->read(off, b, DATALOG_REC_SIZE);
     osMutexRelease(qspiMutexHandle);
     if (!(ok && unpack_rec(b, out))) return 0;
@@ -792,8 +800,86 @@ int datalog_read_back_try(uint32_t from_newest, datalog_rec_t *out)
  *
  * ⚠️ Scratch je `static` — 2 kB na stack malych tasku nepatri (viz CLAUDE.md).
  * Proto je funkce chranena TIMTEZ mutexem jako cely prenos: dva soubezni ctenari
- * by si scratch prepsali. */
+ * by si scratch prepsali.
+ * 🔴 A plati to VCETNE ROZBALENI (STATUS #492): do 2026-12-26 se mutex poustel hned
+ * po precteni a rozbalovalo se az potom -- jina uloha (`datalog verify`, `dump`)
+ * mohla mezitim `s_bulk` prepsat. CRC by to nepoznal: zaznamy by byly platne, jen
+ * z jineho mista logu. */
 static uint8_t s_bulk[DATALOG_BULK_MAX * DATALOG_REC_SIZE];
+
+/* Precte `n` po sobe jdoucich zaznamu do `s_bulk` (nejstarsi prvni). Ocekava DRZENY QSPI mutex (hlava se pod nim nehne). */
+static bool bulk_read_locked(const datalog_backend_t *be, uint32_t from_newest, uint32_t n)
+{
+    const uint32_t cap = be->capacity;
+    const uint32_t len = n * DATALOG_REC_SIZE;
+    /* Zacatek bloku = pozice NEJSTARSIHO zaznamu davky (`from_newest + n - 1`),
+     * tedy o (from_newest + n) zaznamu zpet od hlavy. */
+    const uint32_t back  = (from_newest + n) * DATALOG_REC_SIZE;
+    const uint32_t start = (s_head + cap - (back % cap)) % cap;
+
+    if (start + len <= cap) return be->read(start, s_bulk, len);        /* jeden kus */
+    const uint32_t first = cap - start;                                 /* preteklo pres konec ringu */
+    return be->read(start, s_bulk, first)
+        && be->read(0u, s_bulk + first, len - first);
+}
+
+/* 1 = v poradku a QSPI mutex ZUSTAVA DRZENY (volajici rozbali a pusti ho),
+ * 0 = cteni selhalo, -1 = flash obsazena; v obou pripadech mutex nedrzime. */
+static int bulk_fetch(const datalog_backend_t *be, uint32_t from_newest, uint32_t n, uint32_t lock_ms)
+{
+    if (osMutexAcquire(qspiMutexHandle, lock_ms) != osOK) return -1;
+    if (bulk_read_locked(be, from_newest, n)) return 1;
+    osMutexRelease(qspiMutexHandle);
+    return 0;
+}
+
+uint32_t datalog_pos(void) { return s_wpos; }
+
+int datalog_read_fwd(uint32_t *pos, datalog_rec_t *out, uint32_t max_n)
+{
+    const datalog_backend_t *be = s_be;
+    if (!s_ready || be == NULL || pos == NULL || out == NULL || max_n == 0u) return -1;
+    if (osMutexAcquire(qspiMutexHandle, DL_LOCK_READ_MS) != osOK) return -1;
+
+    /* Od ted se hlava nehne. Pozice starsi nez nejstarsi zaznam (prepsany, smazany log) se posune na zacatek logu. */
+    if (s_wpos - *pos > s_count) *pos = s_wpos - s_count;
+    uint32_t n = s_wpos - *pos;                                 /* kolik jich je od `pos` do konce */
+    const uint32_t behind = n;
+    if (n > max_n)            n = max_n;
+    if (n > DATALOG_BULK_MAX) n = DATALOG_BULK_MAX;
+
+    int got = 0;
+    if (n != 0u) {
+        if (bulk_read_locked(be, behind - n, n)) {
+            for (uint32_t i = 0; i < n; i++)                    /* `s_bulk` je od nejstarsiho */
+                if (unpack_rec(&s_bulk[i * DATALOG_REC_SIZE], &out[got])) { vbat_pin_to_batt(&out[got]); got++; }
+            *pos += n;
+        } else {
+            got = -1;
+        }
+    }
+    osMutexRelease(qspiMutexHandle);
+    return got;
+}
+
+int datalog_visit_try(uint32_t from_newest, uint32_t n, datalog_visit_fn fn, void *ctx)
+{
+    const datalog_backend_t *be = s_be;
+    if (!s_ready || be == NULL || fn == NULL || n == 0u || from_newest >= s_count) return 0;
+    if (n > s_count - from_newest) n = s_count - from_newest;
+    if (n > DATALOG_BULK_MAX)      n = DATALOG_BULK_MAX;
+
+    const int rr = bulk_fetch(be, from_newest, n, 0u);
+    if (rr < 0) return -1;
+    if (rr > 0) {
+        for (uint32_t i = 0; i < n; i++) {                      /* od nejnovejsiho */
+            datalog_rec_t r;
+            if (unpack_rec(&s_bulk[(n - 1u - i) * DATALOG_REC_SIZE], &r)) { vbat_pin_to_batt(&r); fn(ctx, &r); }
+        }
+        osMutexRelease(qspiMutexHandle);
+    }
+    return (int)n;
+}
 
 uint32_t datalog_read_bulk(uint32_t from_newest, datalog_rec_t *out,
                            uint32_t max_n, uint32_t *consumed)
@@ -807,31 +893,15 @@ uint32_t datalog_read_bulk(uint32_t from_newest, datalog_rec_t *out,
     if (n > DATALOG_BULK_MAX)      n = DATALOG_BULK_MAX;
     if (n == 0u) return 0;
 
-    const uint32_t cap = be->capacity;
-    const uint32_t len = n * DATALOG_REC_SIZE;
-    /* Zacatek bloku = pozice NEJSTARSIHO zaznamu davky (`from_newest + n - 1`),
-     * tedy o (from_newest + n) zaznamu zpet od hlavy. */
-    const uint32_t back  = (from_newest + n) * DATALOG_REC_SIZE;
-    const uint32_t start = (s_head + cap - (back % cap)) % cap;
+    if (bulk_fetch(be, from_newest, n, DL_LOCK_READ_MS) <= 0) return 0;
 
-    if (osMutexAcquire(qspiMutexHandle, DL_LOCK_READ_MS) != osOK) return 0;
-    bool ok;
-    if (start + len <= cap) {
-        ok = be->read(start, s_bulk, len);                      /* jeden kus */
-    } else {                                                    /* preteklo pres konec ringu */
-        uint32_t first = cap - start;
-        ok = be->read(start, s_bulk, first)
-          && be->read(0u, s_bulk + first, len - first);
-    }
-    osMutexRelease(qspiMutexHandle);
-    if (!ok) return 0;
-
-    /* V bufferu je nejstarsi zaznam PRVNI, volajici ceka nejnovejsi prvni. */
+    /* V bufferu je nejstarsi zaznam PRVNI, volajici ceka nejnovejsi prvni. Mutex se drzi az do konce rozbaleni. */
     uint32_t got = 0;
     for (uint32_t i = 0; i < n; i++) {
         const uint8_t *p = &s_bulk[(n - 1u - i) * DATALOG_REC_SIZE];
         if (unpack_rec(p, &out[got])) { vbat_pin_to_batt(&out[got]); got++; }   /* poskozeny/prazdny -> preskoc (jako `continue`) */
     }
+    osMutexRelease(qspiMutexHandle);
     if (consumed) *consumed = n;               /* pokryte POZICE, vc. preskocenych */
     return got;
 }
@@ -975,7 +1045,7 @@ bool datalog_erase_all(void)
             if (!s_be->erase(off)) { ok = false; break; }
         }
     }
-    if (ok) { s_head = 0; s_seq = 0; s_count = 0; s_wrapped = false; s_errors = 0; s_pend_valid = false; }
+    if (ok) { s_head = 0; s_seq = 0; s_count = 0; s_wrapped = false; s_errors = 0; s_pend_valid = false; s_wpos += DL_POS_JUMP; }
     osMutexRelease(qspiMutexHandle);
     return ok;
 }

@@ -6,7 +6,8 @@ spolecny flag set z app/subdir.mk selhal: Core/Src pak nenajde `adc.h`
 a 57 souboru se TISE nepreloz  ilo, takze audit hlasil "0 varovani",
 aniž by cokoli zkontroloval.)
 """
-import glob, io, os, re, subprocess, sys
+import glob, io, os, re, subprocess, sys, tempfile
+from concurrent.futures import ThreadPoolExecutor
 
 # Koren projektu STM (absolutni cesta materskeho projektu, NEMENIT); jinde nez na Windows ho prepis FCF_STM_ROOT.
 R = os.environ.get("FCF_STM_ROOT") or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -69,8 +70,11 @@ def flags_of(subdir_mk, cpu):
 _v = subprocess.run([GCC, "-dumpversion"], capture_output=True, text=True).stdout.strip()
 print("gcc:", _v, "(" + os.path.basename(os.path.dirname(os.path.dirname(os.path.dirname(GCC)))) + ")")
 
-ok = bad = warn_files = 0
-log = []
+# Soubory se prekladaji SOUBEZNE (kazdy je nezavisly), vysledky se ale skladaji v puvodnim poradi -> vypis i log jsou stejne
+# jako pri prekladu po jednom. Pocet vlaken: dve tretiny jader, at zustane PC pouzitelne; prepis AUDIT_JOBS.
+WORKERS = int(os.environ.get("AUDIT_JOBS", 0)) or max(1, (os.cpu_count() or 2) * 2 // 3)
+
+jobs = []                                        # (soubor, flagy, pracovni adresar)
 for d in DIRS:
     src, rel, cpu = d[:3]
     only = d[3] if len(d) > 3 else None          # jen vyjmenovane soubory (linkovane do druheho jadra)
@@ -84,12 +88,24 @@ for d in DIRS:
     for f in files:
         if "ui_font_" in os.path.basename(f):
             continue                     # generovane tabulky glyfu
-        p = subprocess.run([GCC] + fl + W + ["-fanalyzer", "-c", f,
-                                             "-o", os.path.join(os.environ.get("TEMP", "."), "audit_o.o")],
-                           cwd=os.path.join(R, "CM4/Release" if cpu=="cortex-m4" else "CM7/Release"),
-                           capture_output=True, text=True)
-        err = p.stderr
-        if p.returncode != 0:
+        jobs.append((f, fl, os.path.join(R, "CM4/Release" if cpu == "cortex-m4" else "CM7/Release")))
+
+
+def compile_one(i, tmp):
+    f, fl, cwd = jobs[i]
+    p = subprocess.run([GCC] + fl + W + ["-fanalyzer", "-c", f, "-o", os.path.join(tmp, "a%d.o" % i)],
+                       cwd=cwd, capture_output=True, text=True)
+    return p.returncode, p.stderr
+
+
+ok = bad = warn_files = 0
+log = []
+with tempfile.TemporaryDirectory(prefix="audit_") as tmp, ThreadPoolExecutor(WORKERS) as ex:
+    big_first = sorted(range(len(jobs)), key=lambda i: -os.path.getsize(jobs[i][0]))     # nejdelsi preklady driv = kratsi celek
+    fut = {i: ex.submit(compile_one, i, tmp) for i in big_first}
+    for i, (f, _, _) in enumerate(jobs):
+        rc, err = fut[i].result()
+        if rc != 0:
             bad += 1
             log.append("### SELHALO %s\n%s" % (f, err[:1500]))
         else:
@@ -288,6 +304,20 @@ ZANIKLO = ("odstran", "zrus", "smaz", "uz neexistuje", "neexistuje",
            "nahrazen", "misto ", "jmeno ne", "ne `", "mrtv",
            "neni to", "zamerne jin", "kolizi")
 
+# Pohodlne knihovni funkce, ktere si s sebou privedou prevody na libovolnou presnost nebo velke tabulky. V prosinci 2026 jich par volani
+# drzelo v obrazu CM7 ~17 kB (L-0359); `%f` v printf navic v tomhle projektu nic nevytiskne. Nahrada: uart_dec, strtoul, pow10i, fmt_*.
+HEAVY = ["_printf_float", "_dtoa_r", "_strtod_l", "strtod", "strtof", "__ssvfiscanf_r", "sscanf", "pow", "powf", "__ieee754_pow"]
+
+
+def check_heavy_libs():
+    print("\n== drahe funkce knihovny v obrazu ==")
+    for name, elf in (("CM7", ELF7), ("CM4", ELF4)):
+        found = [h for h in HEAVY if h in nm_syms(elf)]
+        print("  %s %s" % (name, "zadna" if not found else ", ".join(found) + "   <== viz L-0359"))
+        if found:
+            problems.append("%s: drahe funkce knihovny v obrazu: %s" % (name, ", ".join(found)))
+
+
 def strip_comments(txt):
     """Odstrani C komentare — potreba, aby se identifikator zminovany JEN
     v komentari nepovazoval za pouzity (jinak by kontrola nize nic nenasla)."""
@@ -391,6 +421,7 @@ check_image()
 check_handlers()
 check_dma_addrs()
 check_dead_code()
+check_heavy_libs()
 check_comments()
 
 print("\n" + "=" * 60)

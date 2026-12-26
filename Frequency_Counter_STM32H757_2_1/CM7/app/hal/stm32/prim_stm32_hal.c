@@ -323,7 +323,7 @@ static void d2d_blit(prim_pixel_t *dst, int16_t dst_stride, const prim_pixel_t *
  * (text.c) expandujeme glyf JEDNOU do A8 dlazdice v SDRAM atlasu (Device pamet,
  * non-cached -> DMA2D cte primo, jako bg_cache) a pak ho per-snimek blendujeme
  * pres pozadi cistym DMA2D (FG=A8 alfa, barva z FGCOLR). Cache: klic = ukazatel
- * na coverage data (stabilni, unikatni per glyf). Mark_dirty ZAMERNE neni — text
+ * na coverage data + rozmery (viz `s_gc`). Mark_dirty ZAMERNE neni — text
  * vzdy nasleduje po clear (fill/blit), jehoz dirty rect ho pokryva (jako CPU text). */
 #ifndef PRIM_HOST_BUILD
 #  define GLYPH_SDRAM __attribute__((section(".sdram"), aligned(32)))
@@ -334,7 +334,9 @@ static void d2d_blit(prim_pixel_t *dst, int16_t dst_stride, const prim_pixel_t *
 #define GLYPH_ATLAS_BYTES  (256u * 1024u)
 static uint8_t  s_glyph_atlas[GLYPH_ATLAS_BYTES] GLYPH_SDRAM;
 static uint32_t s_glyph_used;
-static struct { const uint8_t *key; uint8_t *tile; } s_gc[GLYPH_CACHE_N];
+/* ⚠️ Rozmery PATRI do klice: od 2026-12-26 fonty sdileji bajty obrazku, takze dva znaky mohou
+ * zacinat na temze ukazateli s jinou sirkou/vyskou (`libprim/include/prim/font_data.h`). */
+static struct { const uint8_t *key; uint8_t *tile; uint8_t w, h; } s_gc[GLYPH_CACHE_N];
 static int      s_gc_n;
 
 /* Jeden coverage vzorek (0..255) z packed bitmapy — jako glyph_cov v text.c. */
@@ -356,13 +358,14 @@ static uint8_t glyph_cov_a8(const uint8_t *bm, uint32_t idx, uint8_t bpp)
 static uint8_t *glyph_tile(const uint8_t *cov, uint8_t bpp, int16_t w, int16_t h)
 {
     for (int i = 0; i < s_gc_n; i++)
-        if (s_gc[i].key == cov) return s_gc[i].tile;        /* hit */
+        if (s_gc[i].key == cov && s_gc[i].w == w && s_gc[i].h == h) return s_gc[i].tile;   /* hit */
     if (s_gc_n >= GLYPH_CACHE_N) return 0;
     uint32_t bytes = (uint32_t)w * (uint32_t)h;
     if (s_glyph_used + bytes > GLYPH_ATLAS_BYTES) return 0;
     uint8_t *tile = &s_glyph_atlas[s_glyph_used];
     for (uint32_t idx = 0; idx < bytes; idx++) tile[idx] = glyph_cov_a8(cov, idx, bpp);
-    s_gc[s_gc_n].key = cov; s_gc[s_gc_n].tile = tile; s_gc_n++;
+    s_gc[s_gc_n].key = cov; s_gc[s_gc_n].tile = tile;
+    s_gc[s_gc_n].w = (uint8_t)w; s_gc[s_gc_n].h = (uint8_t)h; s_gc_n++;   /* prim_glyph_t.w/h jsou uint8_t */
     s_glyph_used += bytes;
     return tile;
 }

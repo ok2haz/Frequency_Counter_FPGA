@@ -115,6 +115,40 @@ int16_t prim_text_height(const prim_font_t *font)
     return font ? font->line_height : 0;
 }
 
+/* Nakresli JEDEN ulozeny dil znaku (samostatny znak, zaklad nebo zbytek) s perem `pen`
+ * a ucarim `base_y`. `hw` = DMA2D backend, nebo NULL (jen CPU). */
+static void draw_piece(const prim_font_t *font, const prim_glyph_t *g, int16_t pen, int16_t base_y,
+                       prim_color_t color, const prim_dma2d_backend_t *hw)
+{
+    const uint8_t *bm = font->bitmap_data + g->bitmap_offset;
+    int16_t gx0 = (int16_t)(pen + g->ox);
+    int16_t gy0 = (int16_t)(base_y - g->oy);
+    prim_fb_t *fb = prim_internal_target();
+    prim_rect_t gr = { gx0, gy0, g->w, g->h }, cr;
+    if (fb == NULL || !prim_internal_clip_rect(gr, &cr)) return;
+
+    /* HW cesta jen kdyz je dil CELY viditelny (neorezany) -> presny obdelnik. */
+    if (hw != NULL && g->h >= PRIM_GLYPH_HW_MIN_H &&
+        cr.x == gx0 && cr.y == gy0 && cr.w == g->w && cr.h == g->h &&
+        hw->draw_glyph(&fb->pixels[(int)gy0 * fb->stride_px + gx0],
+                       fb->stride_px, bm, font->bpp, g->w, g->h, color)) return;
+
+    /* CPU cesta: glyf se orizne JEDNOU (rect ∩ clip ∩ fb), pak tesna smycka
+     * s primym blendem do radku. Drivejsi prim_internal_blend_px delal
+     * clip_test (vc. volani prim_internal_clip) na KAZDY pixel — dominantni
+     * rezie CPU textu. Vystup je pixel-identicky (stejny prim_blend565). */
+    int ox = cr.x - gx0;                 /* offset oriznuti uvnitr glyfu */
+    int oy = cr.y - gy0;
+    for (int ry = 0; ry < cr.h; ry++) {
+        prim_pixel_t *row = &fb->pixels[(cr.y + ry) * fb->stride_px + cr.x];
+        uint32_t base = (uint32_t)(oy + ry) * (uint32_t)g->w + (uint32_t)ox;  /* radek: multiply 1x */
+        for (int rx = 0; rx < cr.w; rx++) {
+            uint8_t cov = glyph_cov(bm, base + (uint32_t)rx, font->bpp);
+            if (cov) row[rx] = prim_blend565(row[rx], color, cov);
+        }
+    }
+}
+
 void prim_draw_text(prim_point_t pos, const char *utf8, const prim_font_t *font,
                     prim_color_t color, prim_align_t align)
 {
@@ -130,8 +164,8 @@ void prim_draw_text(prim_point_t pos, const char *utf8, const prim_font_t *font,
     /* Volitelny HW glyph blend (DMA2D): vyplati se jen u velkych glyfu plne uvnitr
      * clipu a u nepruhledne barvy (HW cesta moduluje jen coverage). Jinak CPU. */
     const prim_dma2d_backend_t *acc = prim_dma2d();
-    int hw_ok = (s_glyph_accel && acc != NULL && acc->draw_glyph != NULL &&
-                 (color & 0xFF000000u) == 0xFF000000u);
+    if (!(s_glyph_accel && acc != NULL && acc->draw_glyph != NULL &&
+          (color & 0xFF000000u) == 0xFF000000u)) acc = NULL;
 
     /* pos.y is the baseline. */
     const char *s = utf8;
@@ -139,43 +173,10 @@ void prim_draw_text(prim_point_t pos, const char *utf8, const prim_font_t *font,
         uint32_t cp = prim_internal_utf8_next(&s);
         const prim_glyph_t *g = prim_internal_glyph(font, cp);
         if (g == NULL) { s_missing_glyphs++; s_last_missing_cp = cp; s_last_missing_asc = (int16_t)font->ascent; continue; }   /* audit F-0034 */
-        const uint8_t *bm = font->bitmap_data + g->bitmap_offset;
-        int16_t gx0 = (int16_t)(pen + g->ox);
-        int16_t gy0 = (int16_t)(pos.y - g->oy);
-
-        if (hw_ok && g->h >= PRIM_GLYPH_HW_MIN_H) {
-            prim_fb_t *fb = prim_internal_target();
-            prim_rect_t gr = { gx0, gy0, g->w, g->h }, cr;
-            /* jen kdyz je glyf CELY viditelny (neorezany) -> presny obdelnik */
-            if (fb != NULL && prim_internal_clip_rect(gr, &cr) &&
-                cr.x == gx0 && cr.y == gy0 && cr.w == g->w && cr.h == g->h &&
-                acc->draw_glyph(&fb->pixels[(int)gy0 * fb->stride_px + gx0],
-                                fb->stride_px, bm, font->bpp, g->w, g->h, color)) {
-                pen = (int16_t)(pen + g->advance);
-                continue;
-            }
-        }
-
-        /* CPU cesta: glyf se orizne JEDNOU (rect ∩ clip ∩ fb), pak tesna smycka
-         * s primym blendem do radku. Drivejsi prim_internal_blend_px delal
-         * clip_test (vc. volani prim_internal_clip) na KAZDY pixel — dominantni
-         * rezie CPU textu. Vystup je pixel-identicky (stejny prim_blend565). */
-        {
-            prim_fb_t *fb = prim_internal_target();
-            prim_rect_t gr = { gx0, gy0, g->w, g->h }, cr;
-            if (fb != NULL && prim_internal_clip_rect(gr, &cr)) {
-                int ox = cr.x - gx0;                 /* offset oriznuti uvnitr glyfu */
-                int oy = cr.y - gy0;
-                for (int ry = 0; ry < cr.h; ry++) {
-                    prim_pixel_t *row = &fb->pixels[(cr.y + ry) * fb->stride_px + cr.x];
-                    uint32_t base = (uint32_t)(oy + ry) * (uint32_t)g->w + (uint32_t)ox;  /* radek: multiply 1x */
-                    for (int rx = 0; rx < cr.w; rx++) {
-                        uint8_t cov = glyph_cov(bm, base + (uint32_t)rx, font->bpp);
-                        if (cov) row[rx] = prim_blend565(row[rx], color, cov);
-                    }
-                }
-            }
-        }
+        /* Slozeny znak (C s hackem = C + hacek): nenulove pixely dilu se neprekryvaji,
+         * takze na poradi nezalezi a zadny pixel se nemicha dvakrat (viz font_data.h). */
+        for (const prim_glyph_t *p = g; p != NULL; p = p->base ? &font->glyphs[p->base - 1u] : NULL)
+            draw_piece(font, p, pen, pos.y, color, acc);
         pen = (int16_t)(pen + g->advance);
     }
 }

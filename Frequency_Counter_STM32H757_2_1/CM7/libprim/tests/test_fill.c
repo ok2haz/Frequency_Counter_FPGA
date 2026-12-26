@@ -7,6 +7,7 @@
  */
 
 #include <prim/prim.h>
+#undef NDEBUG            /* `zig cc -O2` a CMake Release ho definuji -> assert by tise nic nekontroloval */
 #include <assert.h>
 #include <stdlib.h>
 #include <string.h>

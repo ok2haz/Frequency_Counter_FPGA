@@ -57,6 +57,10 @@ static volatile bool s_busy;
 
 /* Verejna cesta k `s_busy` pro dalsi dlouhe zapisovatele mimo tenhle soubor
  * (dnes `screenshot_save_sd`). Duvod a pravidla jsou v `sd_export.h`. */
+/* Zapisy na kartu od startu (#503): zivotnost karty ubiraji hlavne male zapisy, kazdy muze uvnitr prepsat cely blok. */
+static uint32_t s_wr_cmds, s_wr_blocks;
+uint32_t sd_export_writes(uint32_t *kb) { *kb = s_wr_blocks / 2u; return s_wr_cmds; }
+
 void sd_export_busy_begin(void) { s_busy = true;  }
 void sd_export_busy_end(void)   { s_busy = false; }
 
@@ -406,6 +410,7 @@ void sd_export_service(void)
         snprintf(s_ui.msg, sizeof s_ui.msg, "%s", ok ? "Namountovano" : "Mount selhal");
         ui_refresh_capacity();
     } else if (r == SD_REQ_UNMOUNT) {
+        datalog_mirror_flush();
         sd_export_unmount();
         printf("SD: odmountovano\r\n");
         snprintf(s_ui.msg, sizeof s_ui.msg, "Odmountovano - lze vyjmout");
@@ -428,6 +433,7 @@ void sd_export_service(void)
         ui_refresh_capacity();
     } else if (r == SD_REQ_FORMAT) {
 #ifdef SD_EXPORT_FATFS
+        datalog_mirror_flush();         /* zavrit soubor zrcadla: s rukojeti ze stareho svazku by se ozvalo az za hodinu */
         bool ok = sd_export_format();
         if (ok) {                       /* po formatu rovnou namountuj */
             (void)sd_export_mount();
@@ -764,6 +770,7 @@ uint8_t BSP_SD_ReadBlocks_DMA(uint32_t *pData, uint32_t ReadAddr, uint32_t NumOf
 uint8_t BSP_SD_WriteBlocks_DMA(uint32_t *pData, uint32_t WriteAddr, uint32_t NumOfBlocks)
 {
     uint32_t to = 1000u + NumOfBlocks * 100u;
+    s_wr_cmds++; s_wr_blocks += NumOfBlocks;
     if (HAL_SD_WriteBlocks(&hsd1, (uint8_t *)pData, WriteAddr, NumOfBlocks, to) != HAL_OK)
         return sd_xfer_fail();
     BSP_SD_WriteCpltCallback();    /* posle WRITE_CPLT_MSG do SDQueueID */
@@ -1128,10 +1135,6 @@ void sd_export_diag(void)
 #define SD_TEST_CHUNKS 16u
 
 #define SD_SPEED_FILE  "SDSPEED.BIN"
-#define SD_SPEED_BUF   32768u          /* 32 KB blok — doporucena velikost (amortizuje rezii
-                                        * prikazu/FAT, karta programuje sekvencne; nad 64 KB
-                                        * uz zisk plochne). Blokujici FIFO -> na umisteni bufferu
-                                        * nezalezi; 32 KB staticky v .bss je OK. */
 #define SD_SPEED_KB    1024u           /* 1 MB testovaci soubor (stabilni mereni pri 4-bit) */
 
 /* ── Test rychlosti zapisu/cteni ─────────────────────────────────────────────
@@ -1140,11 +1143,17 @@ void sd_export_diag(void)
  * uspesnem verify testu, takze samotny prenos uz je proveren. Rychlosti do
  * *out_w_kbs / *out_r_kbs (0 = nezmereno). @return false jen pri chybe I/O. */
 #ifdef SD_EXPORT_FATFS
+/* Spolecny 32kB buffer exportu a testu rychlosti (oboji jen z UartTasku, nejsou vnorene). v0.45.35 (U27): v SRAM1 (`sram1.h`), ne
+ * v RAM_D1. Jen pro CPU: FatFs/`sd_diskio` kopiruje pres FIFO (ENABLE_SD_DMA_CACHE_MAINTENANCE=0), buffer nejde do IDMA. */
+#define SD_SPEED_BUF   32768u          /* 32 KB blok — doporucena velikost (amortizuje rezii
+                                        * prikazu/FAT, karta programuje sekvencne; nad 64 KB
+                                        * uz zisk plochne). Blokujici FIFO -> na umisteni bufferu
+                                        * nezalezi; 32 KB staticky v .bss je OK. */
+static uint8_t s_iobuf[SD_SPEED_BUF] SRAM1_BSS __attribute__((aligned(32)));
+
 static bool sd_speed_test(uint32_t *out_w_kbs, uint32_t *out_r_kbs)
 {
-    /* static: 32 KB na stack UartTasku nepatri. v0.45.35 (U27): v SRAM1 (`sram1.h`), ne v RAM_D1. Jen pro CPU: FatFs/`sd_diskio`
-     * kopiruje pres FIFO (ENABLE_SD_DMA_CACHE_MAINTENANCE=0), buffer nejde do IDMA. */
-    static uint8_t sbuf[SD_SPEED_BUF] SRAM1_BSS __attribute__((aligned(32)));
+    uint8_t *const sbuf = s_iobuf;
     /* ⚠️ `FIL` je STATICKY, ne na stacku: pri `_FS_TINY=0` v sobe nese vlastni
      * 512B sektorovy buffer (~560 B). Na stacku delal ze `selftest_body` 1176 B
      * a z `export_body` 920 B, takze po SD operacich klesla rezerva UartTasku
@@ -1312,6 +1321,25 @@ bool sd_export_selftest(void)
 }
 
 #ifdef SD_EXPORT_FATFS
+bool sd_io_flush(void *fil, uint32_t *fill)
+{
+    const UINT n = *fill; UINT bw = 0;
+    *fill = 0;
+    return n == 0u || (f_write((FIL *)fil, s_iobuf, n, &bw) == FR_OK && bw == n);
+}
+bool sd_io_put(void *fil, uint32_t *fill, const void *data, uint32_t n)
+{
+    const uint8_t *p = data;
+    while (n != 0u) {
+        uint32_t c = SD_SPEED_BUF - *fill;
+        if (c > n) c = n;
+        memcpy(s_iobuf + *fill, p, c);
+        *fill += c; p += c; n -= c;
+        if (*fill == SD_SPEED_BUF && !sd_io_flush(fil, fill)) return false;
+    }
+    return true;
+}
+
 /* Telo exportu — `s_busy` resi wrapper, viz komentar u `selftest_body()`. */
 /* Najde prvni volny `GPSDOnnn.CSV`. @return 1 = nalezeno (jmeno v `out`). */
 static int export_next_name(char *out, size_t n)
@@ -1349,43 +1377,58 @@ static int32_t export_body(uint32_t max_rec)
     printf("SD: zapisuji %s\r\n", fname);
 
     char line[160];
-    UINT bw;
+    uint32_t fill = 0;
     int n = sd_export_csv_header(line, sizeof line);
     /* ⚠️ Kontrolovat stejne jako radky nize (audit F-0029): bez hlavicky je CSV
      * na PC neprecitelne, a tise. */
-    if (f_write(&f, line, (UINT)n, &bw) != FR_OK || bw != (UINT)n) {
+    if (!sd_io_put(&f, &fill, line, (uint32_t)n)) {
         f_close(&f);
         s_state = SD_EXP_ERROR;
         return -1;
     }
 
-    /* Chronologicky (nejstarší první) — `datalog_read_back(0)` je NEJNOVĚJŠÍ,
-     * takže jdeme od konce. Pro log v souboru je vzestupný čas přirozenější. */
+    /* Chronologicky (nejstarší první): pro log v souboru je vzestupný čas přirozenější. */
     int32_t written = 0;
-    /* Prubeh pro UI: UiTask ho cte 2x/s ze snapshotu. Zapis dvou uint32 je levny,
-     * takze se aktualizuje kazdy zaznam bez throttlingu. */
+    /* Prubeh pro UI: UiTask ho cte 2x/s ze snapshotu. */
     s_ui.prog_done = 0; s_ui.prog_total = total;
-    for (uint32_t i = total; i-- > 0; ) {
-        s_ui.prog_done = total - i;
-        datalog_rec_t r;
-        if (!datalog_read_back(i, &r)) continue;   /* poškozený CRC / prázdný slot → přeskoč */
-        n = sd_export_csv_row(line, sizeof line, &r);
-        if (n <= 0) continue;
-        if (f_write(&f, line, (UINT)n, &bw) != FR_OK || bw != (UINT)n) {
-            /* Nejčastější příčina: karta vytažená za běhu exportu. */
+    /* 🔴 PEVNE pozice (`datalog_read_fwd`), ne indexy od nejnovejsiho: ty se s kazdym novym zaznamem posunou a export jeden
+     * zaznam tise vynechal (#501). Konec je dany stavem na zacatku, zaznamy pribyle za behu patri az do dalsiho exportu. */
+    const uint32_t end = datalog_pos();
+    uint32_t pos = end - total, skipped = 0;
+    for (uint32_t tries = 0; (int32_t)(end - pos) > 0; ) {
+        const uint32_t p0 = pos, left = end - pos;
+        const int got = datalog_read_fwd(&pos, g_dl_uart_buf, left);
+        if (got < 0) {                             /* flash drzi nekdo jiny (membench, erase): radeji chyba nez dira v souboru */
+            if (++tries < 20u) { osDelay(50); continue; }
+            printf("SD: flash je obsazena, export nedokoncen\r\n");
             f_close(&f);
-            s_state = datalog_sd_card_present() ? SD_EXP_ERROR : SD_EXP_ABSENT;
+            s_state = SD_EXP_ERROR;
             return -1;
         }
-        written++;
+        tries = 0;
+        if (pos - p0 <= left) skipped += (pos - p0) - (uint32_t)got;   /* poškozený CRC / prázdný slot; vetsi skok = log smazan */
+        for (int k = 0; k < got; k++) {
+            n = sd_export_csv_row(line, sizeof line, &g_dl_uart_buf[k]);
+            if (n <= 0) continue;
+            if (!sd_io_put(&f, &fill, line, (uint32_t)n)) {
+                /* Nejčastější příčina: karta vytažená za běhu exportu. */
+                f_close(&f);
+                s_state = datalog_sd_card_present() ? SD_EXP_ERROR : SD_EXP_ABSENT;
+                return -1;
+            }
+            written++;
+        }
+        s_ui.prog_done = total - (((int32_t)(end - pos) > 0) ? end - pos : 0u);
     }
+    if (skipped) printf("SD: %lu mist v logu bez platneho zaznamu (preskoceno)\r\n", (unsigned long)skipped);
     /* 🔴 Navratovou hodnotu `f_close` KONTROLOVAT (audit F-0029). Prave tady se
      * zapisuje adresarova polozka — kdyz to selze, `f_write` uz hlasilo OK a
      * uzivatel dostane „exportovano N zaznamu", zatimco na karte soubor chybi
      * nebo ma nulovou delku. Potvrzeni o datech, ktera nema, je horsi nez ciste
      * selhani. Tentyz duvod je uz napsany u `selftest_body()` a `screenshot.c`;
      * ze tri mist, ktera zaviraji soubor, to bylo jedine nekontrolovane. */
-    if (f_close(&f) != FR_OK) {
+    const bool tail_ok = sd_io_flush(&f, &fill);
+    if (f_close(&f) != FR_OK || !tail_ok) {
         s_state = SD_EXP_ERROR;
         return -1;
     }

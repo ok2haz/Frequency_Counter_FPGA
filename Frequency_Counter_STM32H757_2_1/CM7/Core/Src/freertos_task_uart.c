@@ -276,6 +276,30 @@ static int scpi_cmp_fields(const char *a, const char *b, int64_t *maxd, int *max
 
 /* Format float na 2 desetinna mista bez %f (nano printf nemusi umet float). */
 /* double -> "[-]I.FFFFFF" bez %f (nano.specs ho neumi); jen pro diagnostiku `regr` (|v| < 4e9) */
+/* `status`: mazani vnejsi flash od startu a odhad, za jak dlouho by nejvic zatizena oblast dosahla zarucenych 100 tis. cyklu; zapisy
+ * na SD. Jedine misto, kde je videt modul, ktery zapisuje casteji, nez ma (#502). */
+static void uart_wear_print(void)
+{
+    const uint32_t up = g_uptime_s ? g_uptime_s : 1u;
+    const char *worst = NULL; uint32_t worst_y = 0xFFFFFFFFu;
+    printf("OPOTREBENI W25Q: mazani od startu:");
+    for (unsigned i = 0; i < W25Q_WEAR_N; i++) {
+        const char *nm = ""; uint32_t sec = 1u;
+        const uint32_t n = w25q_wear(i, &nm, &sec);
+        if (n == 0u) continue;
+        printf(" %s %lu", nm, (unsigned long)n);
+        const float per_day = (float)n * 86400.0f / ((float)sec * (float)up);      /* mazani na sektor a den */
+        const uint32_t y = (uint32_t)((float)W25Q_ENDURANCE / (per_day * 365.0f));
+        if (y < worst_y) { worst_y = y; worst = nm; }
+    }
+    if (worst == NULL)      printf(" zadne\n");
+    else if (up < 3600u)    printf(" | odhad zivotnosti az po hodine behu\n");
+    else                    printf(" | pri tomto tempu nejdriv %s za %lu let%s\n", worst, (unsigned long)worst_y,
+                                   (worst_y < 20u) ? "  <== PRILIS CASTE ZAPISY" : "");
+    uint32_t kb = 0; const uint32_t cm = sd_export_writes(&kb);
+    printf("OPOTREBENI SD: od startu %lu zapisu, %lu kB\n", (unsigned long)cm, (unsigned long)kb);
+}
+
 static void uart_regr_fmt(char *o, size_t n, double v, int dec)
 {
 	const char *sg = (v < 0.0) ? "-" : "";
@@ -310,6 +334,21 @@ static uint32_t uart_num(const char *p, uint32_t def, uint32_t max)
 	uint32_t v = 0u;
 	while (*p >= '0' && *p <= '9') { if (v < 100000u) v = v * 10u + (uint32_t)(*p - '0'); p++; }
 	return (v > max) ? max : v;
+}
+/* Desetinne cislo "[-+]123[.456]" z *p (preskoci mezery); posune *p za nej. 0 = zadna cislice (*p se nemeni).
+ * Misto strtod/sscanf: newlib kvuli nim linkuje prevod na libovolnou presnost (~9 kB flash) -- viz docs/LESSONS.md L-0359. */
+static int uart_dec(const char **p, double *out)
+{
+	const char *s = *p;
+	while (*s == ' ') s++;
+	const int neg = (*s == '-');
+	if (*s == '-' || *s == '+') s++;
+	double v = 0.0, k = 1.0; int nd = 0;
+	for (; *s >= '0' && *s <= '9'; s++, nd++) v = v * 10.0 + (double)(*s - '0');
+	if (*s == '.') for (s++; *s >= '0' && *s <= '9'; s++, nd++) { v = v * 10.0 + (double)(*s - '0'); k *= 10.0; }
+	if (nd == 0) return 0;
+	*out = (neg ? -v : v) / k; *p = s;
+	return 1;
 }
 /* #465: `fpga ev utc [n]` -- udalosti s casem v UTC. Datum pres civilni kalendar z unix sekund. */
 static void uart_ev_utc(uint32_t n)
@@ -368,9 +407,7 @@ static void uart_ev_list(uint32_t n)
  * Kratke davky s pauzou (dlouhy vypis CDC konzole zahodi, viz `inl dump`). */
 static void uart_ev_raw(const char *a)
 {
-	unsigned long from = 0ul;
-	while (*a == ' ') a++;
-	if (*a != '\0') (void)sscanf(a, "%lu", &from);
+	const unsigned long from = strtoul(a, NULL, 10);     /* prazdne nebo text -> 0; mezery preskoci */
 	const uint32_t w = fpga_freq_ev_raw_w();
 	uint32_t i = (uint32_t)from, lost = 0u;
 	if (w > FPGA_EV_RAW_N && i < w - FPGA_EV_RAW_N) { lost = (w - FPGA_EV_RAW_N) - i; i = w - FPGA_EV_RAW_N; }
@@ -2115,8 +2152,9 @@ void UartTask_run(void *argument)
 				  const char *p = RxBuffer + 14;
 				  while (*p == ' ') p++;
 				  if (strcmp(p, "on") == 0)  { datalog_mirror_set_enabled(true);  g_sys_cfg_dirty = 1; }
+				  else if (strcmp(p, "sync") == 0) datalog_mirror_sync();
 				  else if (strcmp(p, "off") == 0) { datalog_mirror_set_enabled(false); g_sys_cfg_dirty = 1; }
-				  else if (*p) printf("pouziti: datalog mirror on|off\n");
+				  else if (*p) printf("pouziti: datalog mirror on|off|sync (sync = zapsat na kartu hned, jinak 1x za hodinu)\n");
 				  const datalog_mirror_status_t *m = datalog_mirror_status();
 				  printf("datalog zrcadlo SD: %s, %s, seq %lu, ceka %lu zaznamu -> %s\n",
 						 datalog_mirror_enabled() ? "ZAPNUTO" : "vypnuto",
@@ -3154,6 +3192,7 @@ void UartTask_run(void *argument)
 					  printf("SD: mountuji...\n");
 					  printf("SD: %s (%s)\n", sd_export_mount() ? "OK" : "FAIL", sd_export_state_str());
 				  } else if (strcmp(arg, "unmount") == 0) {
+					  datalog_mirror_flush();
 					  sd_export_unmount();
 					  printf("SD: odmountovano (%s)\n", sd_export_state_str());
 				  } else if (strncmp(arg, "export", 6) == 0) {
@@ -3258,27 +3297,17 @@ void UartTask_run(void *argument)
 					  sd_export_csv_header(line, sizeof line);
 					  printf("%s", line);
 					  uint32_t done = 0;
-					  /* #142: BULK cteni. Driv se na kazdy 32B zaznam platil vlastni
-					   * mutex + vlastni QSPI prikaz (~173 us/zaznam), takze export
-					   * desitek tisic radku trval jednotky minut jen ctenim.
-					   * Ted jeden prikaz na davku; poradi (chronologicke) zustava,
-					   * protoze davku prochazime pozpatku stejne jako driv. */
-					  static datalog_rec_t bulk[DATALOG_BULK_MAX];
-					  for (uint32_t i = total; i > 0; ) {
-						  /* ⚠️ NE `want` — to uz je vys parsovany limit `datalog csv <N>`
-						   * (odhalil `-Wshadow` v auditu). */
-						  uint32_t batch = (i < DATALOG_BULK_MAX) ? i : DATALOG_BULK_MAX;
-						  uint32_t first = i - batch;           /* nejnovejsi index davky */
-						  uint32_t used = 0;
-						  uint32_t got = datalog_read_bulk(first, bulk, batch, &used);
-						  if (used == 0u) break;                /* nic dal nejde precist */
-						  /* `bulk[0]` = nejnovejsi z davky -> chronologicky pozpatku. */
-						  for (uint32_t k = got; k-- > 0; ) {
-							  sd_export_csv_row(line, sizeof line, &bulk[k]);
+					  /* #142: davky po 64 zaznamech jednim QSPI prikazem. #501: od PEVNE pozice — vypis trva dlouho a zaznamy
+					   * pribyle mezitim by indexy od nejnovejsiho posunuly (jeden zaznam na kazdych 10 s vypisu chybel). */
+					  const uint32_t end = datalog_pos();
+					  for (uint32_t pos = end - total; (int32_t)(end - pos) > 0; ) {
+						  const int got = datalog_read_fwd(&pos, g_dl_uart_buf, end - pos);
+						  if (got < 0) { printf("# flash obsazena, vypis nedokoncen\n"); break; }
+						  for (int k = 0; k < got; k++) {
+							  sd_export_csv_row(line, sizeof line, &g_dl_uart_buf[k]);
 							  printf("%s", line);
 							  done++;
 						  }
-						  i -= used;
 						  osDelay(1);   /* UartTask neni pod watchdogem, ale UiTask ano */
 					  }
 					  printf("# hotovo: %lu zaznamu\n", (unsigned long)done);
@@ -3830,8 +3859,8 @@ void UartTask_run(void *argument)
 				  if (strcmp(RxBuffer, "inl reset") == 0) { fpga_freq_inl_reset(); printf("INL: zaznamnik vymazan\r\n"); }
 				  else if (strncmp(RxBuffer, "inl dump", 8) == 0) {
 					  /* `inl dump [od [pocet]]` — po castech (dlouhy vypis CDC konzole zahodi) */
-					  unsigned long from = 0ul, cnt = 0ul;
-					  (void)sscanf(RxBuffer + 8, "%lu %lu", &from, &cnt);
+					  char *nx = NULL;
+					  unsigned long from = strtoul(RxBuffer + 8, &nx, 10), cnt = strtoul(nx, NULL, 10);
 					  uint32_t n = fpga_freq_inl_count();
 					  if (cnt == 0ul || from + cnt > n) cnt = (from < n) ? (n - from) : 0ul;
 					  printf("INL dump: %lu od %lu\r\nseq;edges;gate_ps;cs;ce;gap\r\n", (unsigned long)n, from);
@@ -4178,9 +4207,9 @@ void UartTask_run(void *argument)
 				  else if (strcmp(a, "off") == 0) uart_ev_pair_rc(fpga_freq_ev_pair(FPGA_EVP_OFF), "parovani vypnuto, zdroj B = pin B");
 				  else if (strncmp(a, "corr", 4) == 0 && (a[4] == '\0' || a[4] == ' ')) {
 					  /* v0.45.34: `fpga pw corr <high_ps> <low_ps>` = korekce sirky pulzu pro A nabeznou / A sestupnou (nepersistuje se) */
-					  double h, l; char *e1, *e2;
-					  if (a[4] == ' ') { h = strtod(&a[5], &e1); l = (e1 != &a[5]) ? strtod(e1, &e2) : 0.0;
-						  if (e1 != &a[5] && e2 != e1) { fpga_freq_pw_corr_set(h, l); } else printf("pouziti: fpga pw corr <high_ps> <low_ps>\n"); }
+					  double h, l;
+					  if (a[4] == ' ') { const char *q = &a[5];
+						  if (uart_dec(&q, &h) && uart_dec(&q, &l)) { fpga_freq_pw_corr_set(h, l); } else printf("pouziti: fpga pw corr <high_ps> <low_ps>\n"); }
 					  if (fpga_freq_pw_corr_get(&h, &l)) printf("FPGA: korekce sirky pulzu: high (A nabezna) %ld ps, low (A sestupna) %ld ps\n", (long)h, (long)l);
 					  else printf("FPGA: korekce sirky pulzu po hranach nenastavena (plati jedna hodnota z `fpga pw cal`)\n");
 				  }
@@ -5195,6 +5224,13 @@ void UartTask_run(void *argument)
 				  if (!g_cm4_absent)
 					  printf("  CM4 uptime %lu s (z jejiho HAL_GetTick) proti CM7 %lu s\n",
 					         (unsigned long)ipc_cm4_uptime_s(), (unsigned long)g_uptime_s);
+				  {
+					  /* CM4 je bez RTOS: jediny zasobnik = co linker necha za .bss. Preteceni by tise prepsalo promenne site (#494). */
+					  uint32_t sf = 0u, st = 0u;
+					  if (!g_cm4_absent && ipc_cm4_stack(&sf, &st))
+						  printf("  CM4 zasobnik: nejmin volno %lu B z %lu B%s\n", (unsigned long)sf, (unsigned long)st,
+						         (sf < 2048u) ? "  <== MALO" : "");
+				  }
 				  /* ETH bring-up NA CM4 (v6, F3) — odlisuj od UART `eth`, ktery je bit-bang
 				   * diagnostika z CM7. Tohle rika, jestli ethernet obsluhuje to spravne jadro.
 				   * init=no obvykle znamena, ze nebezi RMII REF_CLK (SW reset MAC timeoutne). */
@@ -5492,7 +5528,12 @@ void UartTask_run(void *argument)
 					  	  printf("ULOZISTE: %s%s\n", sb, (nready == 5) ? "" : "  <== NEKTERE NEPRIPRAVENE");
 					  	  if (sr || er)
 					  	      printf("          pokusy o zachranu: syscfg %lu, errlog %lu (strop 5)\n",
-					  	             (unsigned long)sr, (unsigned long)er); }
+					  	             (unsigned long)sr, (unsigned long)er);
+					  	  /* Opotrebeni oblasti nastaveni: W25Q512JV zarucuje 100 tis. cyklu na sektor (datasheet, s. 6). */
+					  	  const uint32_t wn = syscfg_store_writes(), ps = wn / W25Q_CONFIG_SECTORS;
+					  	  printf("          nastaveni zapsano celkem %lu x = %lu mazani na sektor (%lu.%lu %% zivotnosti)\n",
+					  	         (unsigned long)wn, (unsigned long)ps, (unsigned long)(ps / 1000u), (unsigned long)(ps % 1000u / 100u));
+					  	  uart_wear_print(); }
 					  	/* σy@1s — do 2026-09-11 slo precist JEN z displeje, takze oprava
 					  	 * meritka frakcni odchylky (F-0037) nesla na desce overit, jen ji
 					  	 * verit. Tiskne se v jednotkach 1e-15 (celociselne — `%f` nano.specs

@@ -19,6 +19,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include "pow10i.h"
 
 #define XCOV_LEVELS      18u      /* tau = hradlo .. hradlo * 2^17 (0,25 s .. 9 h) */
 #define XCOV_MIN_TERMS    8u      /* mene clenu = neukazovat */
@@ -166,7 +167,7 @@ static inline void xcov_fmt(char *b, size_t n, double v)
 {
     if (!(v > 0.0)) { (void)snprintf(b, n, "-"); return; }
     int e = (int)floor(log10(v));
-    int m = (int)(v * pow(10.0, (double)-e) * 10.0 + 0.5);
+    int m = (int)(v * pow10i(-e) * 10.0 + 0.5);
     if (m >= 100) { m = 10; e++; }
     (void)snprintf(b, n, "%d.%de%d", m / 10, m % 10, e);
 }

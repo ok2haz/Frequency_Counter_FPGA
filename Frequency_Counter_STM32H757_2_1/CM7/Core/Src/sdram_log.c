@@ -20,6 +20,7 @@
 #include "fpga_freq.h"     /* fpga_freq_tdccal_info: rekalibrace TDC v case udalosti */
 #include "alarm.h"         /* alarm_wiggle: viklotest; alarm_hum: vysetrovatel */
 #include "vliv.h"          /* vypocty vysetrovatele vlivu */
+#include "pow10i.h"
 
 /* Hranice regionu z linkeru (sekce `.measlog` v STM32H757BITX_FLASH.ld). Adresa
  * se ZAMERNE nepise natvrdo — kdyz se region v linkeru posune nebo zmensi, kod
@@ -564,7 +565,7 @@ static void alg_sci(char *b, size_t n, double v)
 {
     if (!(v > 0.0)) { snprintf(b, n, "--"); return; }
     int e = (int)floor(log10(v));
-    double mant = v / pow(10.0, (double)e);
+    double mant = v / pow10i(e);
     int mi = (int)(mant * 100.0 + 0.5);
     if (mi >= 1000) { mi = 100; e++; }
     unsigned ae = (unsigned)((e < 0) ? -e : e) % 100u;       /* %-ovani: jen kvuli -Wformat-truncation (rozsah je tak jako tak < 1e+-40) */

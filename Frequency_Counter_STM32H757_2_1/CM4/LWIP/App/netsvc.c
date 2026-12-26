@@ -703,7 +703,9 @@ static err_t tn_accept(void *arg, struct tcp_pcb *pcb, err_t err)
 
 /* ══ verejne rozhrani ════════════════════════════════════════════════════════════════════════════════════════════════════ */
 /* Hlidani zasobniku CM4 (v0.45.56): pamet mezi koncem .bss (`_end`) a vrcholem zasobniku se pri startu vyplni vzorem, `netsvc_stack_free`
- * hleda prvni zmenene slovo odspodu. Bez toho se nedalo zjistit, kolik zasobniku zbyva (po rozsireni historie o kanal B zbyva ~7 kB). */
+ * hleda prvni zmenene slovo odspodu. Bez toho se nedalo zjistit, kolik zasobniku zbyva. ⚠️ Namereno 2026-12-26 pod
+ * zatezi (web + SCPI, 7000 dotazu): hloubka 3 312 B; pred uvolnenim PBUF_POOL (lwipopts.h, #494) mel zasobnik jen 3 864 B. Hodnotu
+ * publikuje `netsvc_slow` do IPC (`ext.cm4_stk_free_w`) -> UART `status`, /api/sys, /metrics; velikost hlida tools/flash_budget.py. */
 extern uint32_t _end;
 extern void *_sbrk(ptrdiff_t incr);
 #define STK_PAT 0xA5C3A5C3u
@@ -765,6 +767,11 @@ void netsvc_slow(const ipc_snapshot_t *snap, uint32_t now, uint32_t cpu4)
 {
     static uint8_t s_ip_prev_valid, s_boot_sent;
     s_now = now;
+    static uint32_t s_stk_ms;
+    if (s_stk_ms == 0u || (uint32_t)(now - s_stk_ms) >= 1000u) {        /* cela oblast se cte ~0,2 ms -> staci 1x za sekundu */
+        s_stk_ms = now | 1u;
+        g_ipc.ext.cm4_stk_free_w = (uint16_t)(netsvc_stack_free() / 4u);
+    }
     cfg_refresh();
     if (snap) {
         s_gps_valid = (snap->flags & IPC_F_GPS_VALID) ? 1u : 0u;

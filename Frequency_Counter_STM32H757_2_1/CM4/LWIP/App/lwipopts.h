@@ -90,6 +90,12 @@ a lot of data that needs to be copied, this should be set high. */
 /* PBUF_POOL_BUFSIZE: the size of each pbuf in the pbuf pool */
 #define PBUF_POOL_BUFSIZE       1528
 
+/* PBUF_POOL_SIZE: vychozich 16 bufferu zabiralo 24,7 kB RAM a NIKDO je nepouzival -- prijate ramce jdou z vlastniho
+ * RX_POOL (`ethernetif.c`, LWIP_SUPPORT_CUSTOM_PBUF), odesilane z haldy (PBUF_RAM). Overeno ve strojovem kodu 2026-12-26:
+ * zadne z 21 volani `pbuf_alloc`/`pbuf_clone` o PBUF_POOL nezada. Misto pripadlo zasobniku CM4, kteremu zbyvalo 3,9 kB
+ * (STATUS #494). ⚠️ Kdo by fond zacal potrebovat (napr. SO_REUSE_RXTOALL), musi velikost vratit: s nulou vraci NULL. */
+#define PBUF_POOL_SIZE          0
+
 /* LWIP_SUPPORT_CUSTOM_PBUF == 1: to pass directly MAC Rx buffers to the stack
    no copy is needed */
 #define LWIP_SUPPORT_CUSTOM_PBUF      1

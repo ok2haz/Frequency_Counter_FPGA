@@ -1,0 +1,4 @@
+datum;verze;cm7_flash;cm4_flash;cm7_ram_d1;cm4_ram;zdroj
+2026-11-28;v0.45.36;755000;;;;docs/AUDIT_STATUS.md (jen .text)
+2026-12-24;v1.5.32;854888;224116;;;zmereno 2026-12-26 z obrazu verze
+2026-12-26;v1.5.33;774780;224484;479764;102508;flash_budget

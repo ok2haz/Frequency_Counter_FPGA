@@ -442,9 +442,16 @@
 /* v1.5.5 (2026-12-20) = SIT > DIAGNOSTIKA a `status`: citace MAC (FIFO, jine chyby, pauzy), ANER, strap PHY, ENERGYON. */
 /* v1.5.32 (2026-12-24) = STATUS #473 stroj casu: udalosti (skok faze, hrany, kmit, skok kmitoctu, vypadek) a vinik ze
  * zaznamu po 25 ms, lupa faze kolem udalosti; UART `stroj`, okno na displeji. */
+/* v1.5.33 (2026-12-26) = VYUZITI FLASH (docs/audit/2026-12-26_vyuziti-flash.md): pisma bezztratove zhustena (slozene
+ * znaky, sdilene bajty, tabulka znaku 10 B) a bez strtod/sscanf/pow/powf -> CM7 o 80 kB mensi, obraz bit za bitem stejny.
+ * Historie na webu cte datalog davkove (`datalog_visit_try`), 30 dni ma uplnou obalku; rozbaleni davky pod zamkem (#492),
+ * pocet zaznamu nad 65 535 (#493). CM4: zasobnik 3,9 -> 28,6 kB zrusenim nepouzivaneho fondu lwIP (#494), rezerva ve `status`.
+ * SD: export a zrcadlo uz nevynechaji zaznam pribyly behem cteni (#501), export 4x rychlejsi. Zivotnost: nastaveni ve W25Q se
+ * neprepisuje s kazdym zaznamem (#502), zrcadlo pise na kartu 1x za hodinu (#503), `status` -> OPOTREBENI.
+ * IPC v40 beze zmeny rozlozeni, ale CM4 cte horni bajt poctu a plni `ext.cm4_stk_free_w` -> flashnout OBE banky. */
 #define FW_VERSION_MAJOR 1
 #define FW_VERSION_MINOR 5
-#define FW_VERSION_PATCH 32
+#define FW_VERSION_PATCH 33
 /* retezec se ODVOZUJE z cisel (v0.39.1 hlasil "v0.39.0", protoze se zvysilo jen PATCH) */
 #define FW_VER_S_(x)     #x
 #define FW_VER_S(x)      FW_VER_S_(x)

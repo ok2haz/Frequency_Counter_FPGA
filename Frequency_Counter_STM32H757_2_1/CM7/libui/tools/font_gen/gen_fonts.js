@@ -6,8 +6,14 @@
  * major, continuous (matching prim text.c glyph_cov / font_data.h). Emits one
  * C file per font into ../../src/fonts/.
  *
- * Run from this directory:
- *   <repo>\tools\node-v20.18.1-win-x64\node.exe gen_fonts.js
+ * Od 2026-12-26 se hotove obrazky jeste BEZZTRATOVE zhusti (`pack()` nize): tesne
+ * ramecky, slozene znaky (C s hackem = C + hacek) a sdileni stejnych bajtu. Rastrovani
+ * se nemeni, vysledny obraz je bit za bitem stejny -- overuje `tools/font_check.py`.
+ *
+ * Run from this directory (node.exe a opentype.js jsou v .gitignore a lezi jen
+ * v projektu desky 2.0, skript si je najde i tam):
+ *   <repo>\tools\node-v20.18.1-win-x64\node.exe gen_fonts.js [vystupni adresar]
+ * Po regeneraci VZDY: python tools/font_check.py   (porovna pixely s posledni verzi v gitu)
  */
 'use strict';
 
@@ -16,12 +22,16 @@ const fs = require('fs');
 
 // opentype.js bundled inside lv_font_conv's node_modules.
 const REPO = path.resolve(__dirname, '..', '..', '..', '..');
-const opentype = require(path.join(
-    REPO, 'tools', 'node-v20.18.1-win-x64', 'node_modules',
-    'lv_font_conv', 'node_modules', 'opentype.js'));
+const OPENTYPE = path.join('tools', 'node-v20.18.1-win-x64', 'node_modules',
+    'lv_font_conv', 'node_modules', 'opentype.js');
+const NODE_REPO = [REPO, path.resolve(REPO, '..', 'Frequency_Counter_STM32H757')]
+    .find((r) => fs.existsSync(path.join(r, OPENTYPE)));
+if (!NODE_REPO) throw new Error('opentype.js nenalezen (' + OPENTYPE + ')');
+const opentype = require(path.join(NODE_REPO, OPENTYPE));
 
 const TTF_DIR = path.join(REPO, 'tools', 'ttf');
-const OUT_DIR = path.resolve(__dirname, '..', '..', 'src', 'fonts');
+const OUT_DIR = process.argv[2] ? path.resolve(process.argv[2])
+                                : path.resolve(__dirname, '..', '..', 'src', 'fonts');
 
 const MONO = 'JetBrainsMono-Medium.ttf';
 const SANS = 'Inter-Regular.ttf';
@@ -155,6 +165,109 @@ function rasterize(contours, x0, y0, w, h) {
     return cov;
 }
 
+/* ── Bezztratove zhusteni obrazku (2026-12-26, docs/audit/2026-12-26_vyuziti-flash.md) ──────────
+ * Vstup i vystup popisuji TYTEZ pixely; setri se jen to, co se ukladalo dvakrat:
+ *   1. tesny ramecek   -- krajni radky a sloupce samych nul se neukladaji (posune se ox/oy),
+ *   2. slozeny znak    -- kdyz jsou VSECHNY nenulove pixely znaku B presne obsazene ve znaku G na temze
+ *                         miste vuci peru a ucari, ulozi se u G jen zbytek G - B a odkaz `base` na B.
+ *                         Kresli se B a pak zbytek; nenulove pixely se NIKDY neprekryvaji, takze zadny
+ *                         pixel se nemicha dvakrat (jinak by okraje pismen ztmavly),
+ *   3. spolecny bazen  -- stejny nebo vnoreny usek bajtu je ve flash jen jednou.
+ * ⚠️ Dusledek bodu 3: ukazatel na obrazek uz NENI jedinecny pro znak -- dva znaky mohou zacinat na temze
+ * bajtu s jinou sirkou. Kdokoli si obrazky pamatuje podle ukazatele (atlas DMA2D), musi mit v klici i w a h. */
+const BASE_MAX = 255;        // `base` je uint8_t: 1..255 = poradi zakladniho znaku + 1, 0 = zadny
+const CHAIN_MAX = 3;         // nejvys tolik dilu na znak (kresleni jde po retezu)
+const MIN_BASE_PX = 6;       // zaklad s mene pixely nema smysl hledat
+const MIN_GAIN = 4;          // slozeny znak musi usetrit aspon tolik bajtu
+
+const pxKey = (x, y) => (y + 512) * 1024 + (x + 512);   // x od pera, y od ucari dolu
+
+function inkOf(g) {
+    const m = new Map();
+    for (let y = 0; y < g.h; y++)
+        for (let x = 0; x < g.w; x++) {
+            const v = g.px[y * g.w + x];
+            if (v) m.set(pxKey(g.ox + x, y - g.oy), v);
+        }
+    return m;
+}
+
+function boxOf(ink) {
+    if (ink.size === 0) return { x0: 0, y0: 0, w: 0, h: 0 };
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (const k of ink.keys()) {
+        const x = (k % 1024) - 512, y = Math.floor(k / 1024) - 512;
+        if (x < x0) x0 = x; if (x > x1) x1 = x;
+        if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+    return { x0, y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+}
+
+const boxBytes = (b) => (b.w * b.h + 1) >> 1;
+
+// Balici format prim: bpp4, MSB prvni, radek za radkem bez zarovnani; cely obrazek doplnen na bajt.
+function packInk(ink, b) {
+    const out = Buffer.alloc(boxBytes(b));
+    for (let i = 0; i < b.w * b.h; i++) {
+        const v = ink.get(pxKey(b.x0 + (i % b.w), b.y0 + Math.floor(i / b.w))) || 0;
+        out[i >> 1] |= (i & 1) ? v : (v << 4);
+    }
+    return out;
+}
+
+// Kratky spolecny retezec: vynecha useky obsazene v jinem a navazuje konec na zacatek (hladove).
+function poolBytes(parts) {
+    const uniq = [...new Map(parts.filter((p) => p.length).map((p) => [p.toString('hex'), p])).values()]
+        .sort((a, b) => b.length - a.length || Buffer.compare(a, b));
+    const keep = [];
+    for (const u of uniq) if (!keep.some((k) => k.indexOf(u) >= 0)) keep.push(u);
+    let pool = keep.length ? Buffer.from(keep.shift()) : Buffer.alloc(0);
+    while (keep.length) {
+        let best = 0, bi = 0;
+        keep.forEach((u, i) => {
+            for (let k = Math.min(u.length - 1, 64); k > best; k--)
+                if (pool.subarray(pool.length - k).equals(u.subarray(0, k))) { best = k; bi = i; break; }
+        });
+        const u = keep.splice(bi, 1)[0];
+        pool = Buffer.concat([pool, u.subarray(best)]);
+    }
+    return pool;
+}
+
+function pack(glyphs) {
+    const ink = glyphs.map(inkOf);
+    const order = glyphs.map((_, i) => i).sort((a, b) => ink[a].size - ink[b].size || a - b);
+    const depth = new Array(glyphs.length).fill(1);
+    const parts = new Array(glyphs.length);
+    for (const i of order) {                             // zaklad ma vzdy mene pixelu -> zadny cyklus
+        const full = boxOf(ink[i]);
+        let best = { cost: boxBytes(full), base: -1, ink: ink[i], box: full };
+        for (let j = 0; j < Math.min(glyphs.length, BASE_MAX); j++) {
+            if (j === i || ink[j].size < MIN_BASE_PX || ink[j].size >= ink[i].size || depth[j] >= CHAIN_MAX) continue;
+            let inside = true;
+            for (const [k, v] of ink[j]) if (ink[i].get(k) !== v) { inside = false; break; }
+            if (!inside) continue;
+            const rest = new Map([...ink[i]].filter(([k]) => !ink[j].has(k)));
+            const box = boxOf(rest), cost = boxBytes(box);
+            if (cost < best.cost && cost + MIN_GAIN <= boxBytes(full)) best = { cost, base: j, ink: rest, box };
+        }
+        if (best.base >= 0) depth[i] = depth[best.base] + 1;
+        parts[i] = best;
+    }
+    const data = parts.map((p) => packInk(p.ink, p.box));
+    const pool = poolBytes(data);
+    return {
+        bytes: [...pool],
+        glyphs: glyphs.map((g, i) => ({
+            cp: g.cp, adv: g.adv, base: parts[i].base + 1,
+            off: data[i].length ? pool.indexOf(data[i]) : 0,
+            w: parts[i].box.w, h: parts[i].box.h, ox: parts[i].box.x0, oy: -parts[i].box.y0 + 0,
+        })),
+    };
+}
+
+const inRange = (v, lo, hi, what) => { if (!(v >= lo && v <= hi)) throw new Error(`${what} = ${v} mimo ${lo}..${hi}`); };
+
 // Fallback TTFs tried (in order) when the primary font lacks a glyph — e.g.
 // JetBrains Mono has no superscript-minus (U+207B), Inter has no ≡ (U+2261).
 const FALLBACK_TTF = [MONO, SANS];
@@ -172,7 +285,6 @@ function buildFont([name, ttf, size, subset]) {
     const cps = subset
         ? [...new Set([...subset].map((ch) => ch.codePointAt(0)))].sort((a, b) => a - b)
         : codepoints();
-    const bytes = [];
     const glyphs = [];
     for (const cp of cps) {
         // Resolve the glyph from the primary font, else a fallback TTF.
@@ -186,7 +298,8 @@ function buildFont([name, ttf, size, subset]) {
         const adv = Math.round((g.advanceWidth || 0) * gScale);
         const gp = g.getPath(0, 0, size);
         const bb = gp.getBoundingBox();
-        let w = 0, h = 0, ox = 0, oy = 0, off = bytes.length;
+        let w = 0, h = 0, ox = 0, oy = 0;
+        const px = [];                                 // 4bitova kryti, radek za radkem
         const hasInk = isFinite(bb.x1) && (bb.x2 > bb.x1) && (bb.y2 > bb.y1);
         if (hasInk) {
             const gx0 = Math.floor(bb.x1), gy0 = Math.floor(bb.y1);
@@ -194,18 +307,19 @@ function buildFont([name, ttf, size, subset]) {
             w = gx1 - gx0; h = gy1 - gy0; ox = gx0; oy = -gy0;
             const cov = rasterize(flatten(gp.commands), gx0, gy0, w, h);
             const maxv = SS * SS;
-            // pack bpp4, MSB-first, continuous; pad glyph to byte boundary.
-            let nib = 0, acc = 0;
-            for (let i = 0; i < w * h; i++) {
-                const v = Math.round(cov[i] * 15 / maxv);
-                if (nib === 0) { acc = v << 4; nib = 1; }
-                else { bytes.push(acc | v); nib = 0; }
-            }
-            if (nib === 1) bytes.push(acc);
+            for (let i = 0; i < w * h; i++) px.push(Math.round(cov[i] * 15 / maxv));
         }
-        glyphs.push({ cp, off, w, h, ox, oy, adv });
+        glyphs.push({ cp, w, h, ox, oy, adv, px });
     }
-    return { name, glyphs, bytes, lineHeight, ascent, descent };
+    const p = pack(glyphs);
+    inRange(p.bytes.length, 0, 65536, name + ': bajtu obrazku (bitmap_offset je uint16_t)');
+    for (const g of p.glyphs) {
+        const id = `${name} U+${g.cp.toString(16)}`;
+        inRange(g.cp, 0, 0xFFFF, id + ' codepoint'); inRange(g.off, 0, 65535, id + ' offset');
+        inRange(g.w, 0, 255, id + ' w'); inRange(g.h, 0, 255, id + ' h');
+        inRange(g.ox, -128, 127, id + ' ox'); inRange(g.oy, -128, 127, id + ' oy'); inRange(g.adv, 0, 255, id + ' advance');
+    }
+    return { name, glyphs: p.glyphs, bytes: p.bytes, lineHeight, ascent, descent };
 }
 
 function emit(f) {
@@ -218,10 +332,11 @@ function emit(f) {
         s += '    ' + f.bytes.slice(i, i + 16).map((b) => '0x' + b.toString(16).padStart(2, '0')).join(', ') + ',\n';
     }
     if (f.bytes.length === 0) s += '    0x00\n';
-    s += `};\n\n`;
+    s += `};\n`;
+    s += `_Static_assert(sizeof ${sym}_bmp <= 65536u, "bitmap_offset je uint16_t");\n\n`;
     s += `static const prim_glyph_t ${sym}_glyphs[] = {\n`;
     for (const g of f.glyphs) {
-        s += `    {${g.cp}, ${g.off}, ${g.w}, ${g.h}, ${g.ox}, ${g.oy}, ${g.adv}},\n`;
+        s += `    {${g.cp}, ${g.off}, ${g.w}, ${g.h}, ${g.ox}, ${g.oy}, ${g.adv}, ${g.base}},\n`;
     }
     s += `};\n\n`;
     s += `const prim_font_t ${sym} = {\n`;
@@ -238,9 +353,13 @@ function emit(f) {
 }
 
 fs.mkdirSync(OUT_DIR, { recursive: true });
+let total = 0;
 for (const spec of FONTS) {
     const f = buildFont(spec);
     fs.writeFileSync(path.join(OUT_DIR, spec[0] + '.c'), emit(f));
-    console.log(`${spec[0]}: ${f.glyphs.length} glyphs, ${f.bytes.length} bytes`);
+    const comp = f.glyphs.filter((g) => g.base).length;
+    console.log(`${spec[0]}: ${f.glyphs.length} glyphs (${comp} slozenych), ${f.bytes.length} B obrazky + ${f.glyphs.length * 10} B tabulka`);
+    total += f.bytes.length + f.glyphs.length * 10;
 }
+console.log(`celkem ${total} B`);
 console.log('done.');

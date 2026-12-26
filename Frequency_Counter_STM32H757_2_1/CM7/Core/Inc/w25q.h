@@ -38,4 +38,10 @@ bool w25q_erase_sector(uint32_t addr);
 
 /** Diagnosticky radek: "W25Q512 64MB ID:EF4020 OK" / "QSPI NOLINK ID:...". */
 
+/** Zarucena zivotnost sektoru W25Q512JV [mazani] (datasheet, s. 6: min. 100K Program-Erase cycles). */
+#define W25Q_ENDURANCE  100000u
+/** Pocet smazanych sektoru od startu v oblasti `i` (0..W25Q_WEAR_N-1); `sectors` = na kolik sektoru se rozklada. */
+#define W25Q_WEAR_N     8u
+uint32_t w25q_wear(unsigned i, const char **name, uint32_t *sectors);
+
 #endif /* INC_W25Q_H_ */

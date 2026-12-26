@@ -31,6 +31,7 @@
 #include "datalog.h"
 #include "dtcm.h"       /* DTCM_BSS: pyramidy statistiky v DTCM (STATUS #320, V9) */
 #include "xcov.h"       /* krizova kovariance A x B (#460): jen pro graf a tabulku */
+#include "pow10i.h"     /* rady tau 10^s bez powf() */
 #include "main.h"       /* HAL_GetTick: delka selftestu (F-0252) */
 #include "sd_export.h"  /* sd_export_ui_info()->present — mikro-ikona SD karty v headeru */
 #include "errlog.h"     /* udalosti zmeny nastaveni (soumeritelnost mereni) */   /* datalog_adev_stage — perioda logu urcuje stage pyramidy */
@@ -3061,7 +3062,7 @@ static int adev_points(float *taus, float *adevs, float *edf, float *flr, int ma
     static int32_t pM[ADEV_PTS_MAX]; static int8_t pm[ADEV_PTS_MAX];  /* M a m bodu (EDF) */
     static float   ad[ADEV_PTS_MAX], md[ADEV_PTS_MAX];  /* ADEV a MDEV v bode (typ sumu) */
     for (int s = 0; s < ADEV_STAGES; s++) {
-        float dec = powf(10.0f, (float)s);          /* 1,10,100,1k,10k,100k */
+        float dec = (float)pow10i(s);          /* 1,10,100,1k,10k,100k */
         for (int mi = 0; mi < nk; mi++) {
             if (np >= max) return np;
             int m = SM[mi];
@@ -3117,7 +3118,7 @@ int screen_main_stab_export(ipc_stab_pt_t *pt, int max, uint32_t *nsamp, float *
     int np = 0;
     float ts = tau0_scale();
     for (int s = 0; s < ADEV_STAGES; s++) {
-        float dec = powf(10.0f, (float)s);
+        float dec = (float)pow10i(s);
         for (int m = 1; m <= 9; m++) {
             if (np >= max) break;
             float a = (s == 0 && m == 1) ? stats_adev(1) : adev_stage_kind(s, m, ADEV_KIND_ADEV);
@@ -3172,7 +3173,7 @@ static int noise_desc(char *name, size_t nn, char *slope, size_t ns)
             int m = SM[mi];
             float a = (s == 0 && m == 1) ? stats_adev(1) : adev_stage_kind(s, m, ADEV_KIND_ADEV);
             if (!(a > 0.0f)) continue;
-            t[n] = powf(10.0f, (float)s) * (float)m; ad[n] = a;
+            t[n] = (float)pow10i(s) * (float)m; ad[n] = a;
             md[n] = adev_stage_kind(s, m, ADEV_KIND_MDEV);
             n++;
         }
@@ -4765,7 +4766,7 @@ void screen_main_render_stats_table(prim_rect_t rect)
          * radku pyramidy, jen popisek ji rika pravdive). */
         char tl[16];
         float t0 = tau0_scale();
-        if (fabsf(t0 - 1.0f) > 0.005f) fmt_tau_lbl(tl, sizeof tl, t0 * powf(10.0f, (float)i));
+        if (fabsf(t0 - 1.0f) > 0.005f) fmt_tau_lbl(tl, sizeof tl, t0 * (float)pow10i(i));
         else snprintf(tl, sizeof tl, "%s", TL[i]);
         prim_draw_text((prim_point_t){rect.x, ty}, tl,
                        &ui_font_mono_14, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);

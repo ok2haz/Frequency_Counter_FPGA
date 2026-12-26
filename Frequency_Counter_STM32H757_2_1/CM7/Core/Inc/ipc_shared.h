@@ -414,12 +414,14 @@ typedef struct {
 } ipc_log_rec_t;
 
 /* ⚠️ Strop CTENI na JEDEN pozadavek (v13). Poctiva obalka by musela precist VSECHNY
- * zaznamy v okne (24 h = 8640, 7 dni = 60 480, 30 dni = 259 200); pri ~128 ctenich
- * na tik defaultTasku (100 Hz) by 30 dni trvalo pres 20 s. Nad timto stropem se
+ * zaznamy v okne (24 h = 8640, 7 dni = 60 480, 30 dni = 259 200). Nad timto stropem se
  * proto bucket VZORKUJE (min/max z casti zaznamu) a odpoved to PRIZNA pres
- * `resp_full_env` — obalka z podvzorku se nesmi vydavat za uplnou. */
-#define IPC_LOG_SCAN_MAX    20000u   /* max. prectenych zaznamu na pozadavek (~1,6 s) */
-#define IPC_LOG_SCAN_BUDGET   128u   /* max. cteni na JEDNO volani service (~5 ms, viz "zadny spin >10 ms") */
+ * `resp_full_env` — obalka z podvzorku se nesmi vydavat za uplnou.
+ * Od 2026-12-26 cte uplnou obalku davkove (`datalog_visit_try`, 64 zaznamu na prikaz), proto je
+ * strop 65 000 = cele 30denni okno webu (klient ho sklada ze 4 pozadavku po 64 800 zaznamech). */
+#define IPC_LOG_SCAN_MAX    65000u   /* max. prectenych zaznamu na pozadavek (~2 s, HTTP ceka 8 s) */
+#define IPC_LOG_SCAN_BUDGET   512u   /* rozpocet na JEDNO volani service v zaznamech davky (viz "zadny spin >10 ms") */
+#define IPC_LOG_SINGLE_COST     4u   /* cena jednotliveho cteni (vlastni prikaz + mutex) v tomtez rozpoctu */
 
 typedef struct {
     volatile uint32_t req_gen;     /* CM4 zvedne pri NOVEM pozadavku (0 = zadny) */
@@ -430,12 +432,18 @@ typedef struct {
     uint8_t  _pad_rq[3];
     volatile uint32_t resp_gen;    /* CM7 nastavi = req_gen po naplneni `rec[]` */
     uint16_t resp_count;           /* kolik zaznamu SKUTECNE nacteno */
-    uint16_t resp_total;           /* kolik zaznamu v logu vubec je (pro UI rozsah) */
+    uint16_t resp_total_lo;        /* kolik zaznamu v logu vubec je, spodnich 16 b (cti `ipc_log_total`) */
     uint32_t resp_scanned;         /* v13: kolik zaznamu se pro obalku opravdu precetlo */
     uint8_t  resp_full_env;        /* v13: 1 = obalka z KAZDEHO zaznamu, 0 = z podvzorku */
-    uint8_t  _pad_rs[3];
+    uint8_t  resp_total_hi;        /* hornich 8 b poctu (byvaly `_pad_rs[0]`): log ma az 696 960 zaznamu, 16 b nestacilo (#493) */
+    uint8_t  _pad_rs[2];
     ipc_log_rec_t rec[IPC_LOG_CHUNK];
 } ipc_datalog_xfer_t;
+
+static inline uint32_t ipc_log_total(const volatile ipc_datalog_xfer_t *x)
+{
+    return (uint32_t)x->resp_total_lo | ((uint32_t)x->resp_total_hi << 16);
+}
 
 /* ── v17: trvaly zaznamnik chyb (CM7 W25Q ERRLOG region -> web) ─────────────
  * Stejny handshake jako `ipc_datalog_xfer_t` (req_gen/resp_gen), ale JEDNODUSSI:
@@ -776,7 +784,7 @@ _Static_assert(sizeof(ipc_push_t) == 76u && offsetof(ipc_push_t, path) == 14u &&
                "ipc_push_t zmenil layout");
 
 /* ── v33 (2026-12-15, web faze 4): verze a zatizeni pro web (/api/sys, /metrics). Vsechna pole maji JEDINEHO zapisovatele
- * (CM7 vse krome `cm4_ver`), bez seqlocku - texty jsou NUL-ukoncene a stary retezec po prepsani neskodi (cte se jen pro zobrazeni).
+ * (CM7 vse krome `cm4_ver` a `cm4_stk_free_w`), bez seqlocku - texty jsou NUL-ukoncene a stary retezec po prepsani neskodi (cte se jen pro zobrazeni).
  * Blok je NA KONCI `ipc_shared_t`, takze layout pred `cm4` beze zmeny (detekce nesouladu bank `cm4_ipc_version` funguje). */
 #define IPC_EXT_TASKS 8u
 typedef struct {
@@ -792,7 +800,8 @@ typedef struct {
     uint16_t fpga_caps;
     char     cm4_ver[24];            /* zapisuje CM4: cas prekladu obrazu */
     uint8_t  ntask;                  /* platnych polozek v `task` */
-    uint8_t  _pad[3];
+    uint8_t  _pad;
+    uint16_t cm4_stk_free_w;         /* zapisuje CM4: nejmensi volny zasobnik od startu [slova] (byvaly `_pad[1..2]`, #494) */
     ipc_ext_task_t task[IPC_EXT_TASKS];
 } ipc_ext_t;
 _Static_assert(sizeof(ipc_ext_t) == 24u + 40u + 4u + 24u + 4u + 8u * 16u, "ipc_ext_t zmenil layout");
@@ -1101,6 +1110,8 @@ uint32_t ipc_cm4_uptime_s(void); /* uptime CM4 [s] z jejiho HAL_GetTick (STATUS 
 /* Velikost obrazu CM4 (FLASH/RAM, v16). @return 1 = platne (CM4 zapsala magic),
  * 0 = bez CM4 (oba vystupy vynulovany). Pro okno PAMET (CM7), viz app_gpsdo.c. */
 int ipc_cm4_mem(uint32_t *flash_bytes, uint32_t *ram_bytes);
+/** Zasobnik CM4 [B]: `free_b` = nejmensi volne misto od startu (vybarvenim), `total_b` = kolik mu linker nechal. 0 = CM4 nehlasi. */
+int ipc_cm4_stack(uint32_t *free_b, uint32_t *total_b);
 int  ipc_cm4_net(uint8_t *speed_mbps, uint8_t *duplex, uint32_t *ip); /* 1=link UP, ETH stav z CM4 (v5,F1) */
 /* ETH bring-up stav z CM4 (v6, F3). @return 1 = HAL_ETH_Init na CM4 proslo.
  * `phy_id` (nepovinne) = PHYID1<<16|PHYID2, 0 = neprecteno. Bez ziveho CM4 vraci 0. */

@@ -7,6 +7,7 @@
  * erase/registry 1-line. >16 MB -> 4-byte adresovani (EN4B + nativni 4B prikazy).
  */
 #include "w25q.h"
+#include "w25q_map.h"
 #include "stm32h7xx_hal.h"
 #include "cmsis_os2.h"   /* osDelay/osKernelGetState — yield ve wait_ready */
 #include <stdio.h>
@@ -212,6 +213,26 @@ bool w25q_write(uint32_t addr, const uint8_t *buf, uint32_t len)
     return true;
 }
 
+/* Mazani sektoru od startu po oblastech (#502): flash opotrebovava mazani, ne objem dat. Ukazuje `status`. */
+static const struct { const char *name; uint32_t base, sectors; } k_wear[W25Q_WEAR_N] = {
+    { "nastaveni",  W25Q_CONFIG_BASE,    W25Q_CONFIG_SECTORS },
+    { "kalibrace",  W25Q_CALIB_BASE,     W25Q_CALIB_SECTORS },
+    { "sestavy",    W25Q_SETUP_BASE,     W25Q_SETUP_SECTORS },
+    { "datalog",    W25Q_DATA_BASE,      W25Q_DATALOG_SIZE / W25Q_SECTOR_SIZE },
+    { "zapisovac",  W25Q_FLIGHTREC_BASE, W25Q_FLIGHTREC_SECTORS },
+    { "test",       W25Q_BENCH_BASE,     W25Q_BENCH_SECTORS },
+    { "chyby",      W25Q_ERRLOG_BASE,    W25Q_ERRLOG_SECTORS },
+    { "holdover",   W25Q_HOLDLEARN_BASE, W25Q_HOLDLEARN_SECTORS },
+};
+static uint32_t s_wear[W25Q_WEAR_N];
+
+uint32_t w25q_wear(unsigned i, const char **name, uint32_t *sectors)
+{
+    if (i >= W25Q_WEAR_N) return 0u;
+    *name = k_wear[i].name; *sectors = k_wear[i].sectors;
+    return s_wear[i];
+}
+
 bool w25q_erase_sector(uint32_t addr)
 {
     if (!s_ready) return false;
@@ -227,5 +248,7 @@ bool w25q_erase_sector(uint32_t addr)
     c.Address         = addr & ~(W25Q_SECTOR_SIZE - 1u);   /* zarovnat na sektor */
     c.DataMode        = QSPI_DATA_NONE;
     if (HAL_QSPI_Command(&hqspi, &c, QSPI_TMO) != HAL_OK) return false;
+    for (unsigned i = 0; i < W25Q_WEAR_N; i++)
+        if (addr >= k_wear[i].base && addr - k_wear[i].base < k_wear[i].sectors * W25Q_SECTOR_SIZE) { s_wear[i]++; break; }
     return wait_ready(1000);   /* sector erase ~50-400 ms */
 }

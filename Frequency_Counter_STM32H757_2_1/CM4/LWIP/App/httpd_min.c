@@ -943,7 +943,7 @@ static size_t build_log_json(char *out, size_t out_sz)
     unsigned n = g_ipc.log.resp_count;
     if (n > IPC_LOG_CHUNK) n = IPC_LOG_CHUNK;
     jputf(&j, "{\"total\":%lu,\"n\":%u,\"scanned\":%lu,\"full_env\":%s,\"p\":[",
-          (unsigned long)g_ipc.log.resp_total, n,
+          (unsigned long)ipc_log_total(&g_ipc.log), n,
           (unsigned long)g_ipc.log.resp_scanned,
           g_ipc.log.resp_full_env ? "true" : "false");
     for (unsigned i = 0; i < n; i++) {
@@ -1370,6 +1370,7 @@ static size_t build_metrics_text(char *out, size_t out_sz, const ipc_snapshot_t 
             for (unsigned q = 0; nm[q]; q++) if (nm[q] == '"' || nm[q] == '\\') nm[q] = '_';
             jputf(&j, "gpsdo_task_stack_free_words{task=\"%s\"} %u\n", nm, (unsigned)g_ipc.ext.task[i].stack_free_w);
         }
+        if (n) jputf(&j, "gpsdo_task_stack_free_words{task=\"CM4\"} %u\n", (unsigned)g_ipc.ext.cm4_stk_free_w);
     }
     return j.ovf ? 0u : j.used;
 }
@@ -1399,7 +1400,8 @@ static size_t build_sys_json(char *out, size_t out_sz)
         jstr_esc(&j, g_ipc.ext.task[i].name, sizeof g_ipc.ext.task[i].name);
         jputf(&j, ",\"cpu\":%u,\"stk\":%u}", (unsigned)g_ipc.ext.task[i].cpu_pct, (unsigned)g_ipc.ext.task[i].stack_free_w);
     }
-    jputf(&j, "]}");
+    jputf(&j, "%s{\"n\":\"CM4 (sit)\",\"cpu\":%u,\"stk\":%u}]}", n ? "," : "",      /* CM4 nema RTOS: cele jadro jako jedna polozka */
+          (unsigned)g_ipc.cm4.cm4_cpu_pct, (unsigned)g_ipc.ext.cm4_stk_free_w);
     return j.ovf ? 0u : j.used;
 }
 

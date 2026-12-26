@@ -8,10 +8,16 @@ Zdroj pravdy je MAPA LINKERU (`CM?/Release/*.map`) = co se doopravdy slinkovalo,
 objektu (.o) a ten funkcnimu celku podle tabulky pravidel nize; pravidla se hodnoti v poradi, prvni shoda vyhrava. Co zadne pravidlo
 nechyti, spadne do „Ostatni“ a vypise se (aby tabulka nelhala o vlastnim zbytku).
 Pridava i STATICKE oblasti, ktere v mape nejsou (framebuffery v SDRAM, SRAM4 IPC, ETH DMA) -- ty jsou dany linkerem/MPU, ne symboly.
+
+Sloucene retezce (do 2026-12-26 je skript pocital DVAKRAT, soucet vychazel o 80-100 kB vyssi nez obraz): linker vsechny textove
+konstanty slije do jednoho bazenu, v mape ho pripise PRVNIMU souboru (autocal.o) a u ostatnich nechava puvodni velikosti bez
+mista ve flash. Proto se velikost bere z rozdilu adres a bazen se mezi soubory rozdeli podle toho, kolik textu do nej prinesly.
+Soucet tabulky se na konci porovnava se skutecnym obrazem (hlavicky ELF); neshoda nad 1 % skonci navratovym kodem 1.
 """
 import glob
 import os
 import re
+import struct
 import subprocess
 import sys
 from collections import defaultdict
@@ -31,7 +37,7 @@ RULES_CM7 = [
     (r"screens/screen_main", "Hlavni obrazovka + statistika (Allan, trend, histogram, spektrogram)"),
     (r"app/app_gpsdo", "UI okna (menu, nastaveni, GPS, ADRET, kalibrace, ...)"),
     (r"app/", "app - ostatni (encoder, anim, ...)"),
-    (r"fpga_freq|freertos_task_fpga|gpsdo|meas_present|meas_math|phase_noise|sdram_log", "Citac FPGA + smycka GPSDO + metrologie"),
+    (r"fpga|gpsdo|meas_present|meas_math|phase_noise|sdram_log", "Citac FPGA + smycka GPSDO + metrologie"),
     (r"/gps\.o|/rtc\.o|gps\.o$", "GPS + RTC"),
     (r"datalog|sd_export|FatFs|/ff\.o|diskio|ff_gen|syscall|ffunicode|fatfs|bsp_driver_sd", "Datalog + SD (FatFs)"),
     (r"freertos_task_ui|encoder|tc358762|ws_panel|ft5x06", "UI vstup a panel (dotyk, encoder, bridge)"),
@@ -40,7 +46,7 @@ RULES_CM7 = [
     (r"freertos_task_sensors|sensor|ads1115|ad5693|si5356|/i2c|alarm|autocal|beeper|bootled|watchdog", "Senzory, I2C, alarmy, watchdog"),
     (r"membench|screenshot|freertos_task_uart|selftest|freertos_hooks", "Diagnostika (UART prikazy, benchmark, screenshot)"),
     (r"Middlewares/.*FreeRTOS|/freertos\.o|cmsis_os|heap_|/tasks\.o|/queue\.o|/list\.o|/timers\.o|/port\.o|event_groups|stream_buffer", "FreeRTOS"),
-    (r"USB|usbd|usb_", "USB CDC"),
+    (r"USB|usbd|usb_|fusb302", "USB (CDC konzole, USB-C)"),
     (r"Drivers/STM32H7xx_HAL|stm32h7xx_hal|stm32h7xx_ll", "HAL ST"),
     (r"libc|libm|libgcc|lib_a|libnosys|libg|crt", "libc / libm / libgcc"),
     (r"startup|system_stm32|sysmem|syscalls|/main\.o|stm32h7xx_it|_hal_msp|/gpio\.o|/usart\.o|/spi\.o|/dma|/adc\.o|/fmc\.o|/ltdc|/dsihost|/tim\.o|/sdmmc", "Start, main, periferie (CubeMX)"),
@@ -48,6 +54,7 @@ RULES_CM7 = [
 RULES_CM4 = [
     (r"httpd_min", "Web (HTTP server + SPA)"),
     (r"scpi_tcp|/scpi\.o|ipc_scpi|meas_math|meas_present", "SCPI (TCP 5025, parser)"),
+    (r"netsvc", "Sitove sluzby (telnet, NTP, MQTT, InfluxDB, syslog)"),
     (r"LwIP|lwip|lwip_app", "lwIP"),
     (r"ethernetif|lan8742|/eth\.o|hal_eth", "Ethernet (MAC, PHY)"),
     (r"ipc_cm4|ipc", "IPC"),
@@ -123,10 +130,47 @@ def parse_map(path):
                 i += 1
             if len(toks) >= 4 and toks[1].startswith("0x") and toks[2].startswith("0x"):
                 size = int(toks[2], 16)
-                if size:
-                    out.append((cur_out, toks[0], int(toks[1], 16), size, " ".join(toks[3:])))
+                orig = size
+                if i + 1 < len(lines) and "(size before relaxing)" in lines[i + 1]:
+                    orig = int(lines[i + 1].split()[0], 16)
+                    i += 1
+                if size or orig:
+                    out.append((cur_out, toks[0], int(toks[1], 16), size, " ".join(toks[3:]), orig))
         i += 1
-    return regs, out
+    return regs, physical(out)
+
+
+def physical(ents):
+    """Skutecna velikost podle adres; bazen sloucenych retezcu rozdelen podle puvodnich velikosti v souborech.
+    -> [(vystupni sekce, vstupni sekce, adresa, velikost, objekt)]"""
+    out, pool, share, where = [], defaultdict(int), defaultdict(lambda: defaultdict(int)), {}
+    for k, (sec, name, addr, size, obj, orig) in enumerate(ents):
+        nxt = next((e[2] for e in ents[k + 1:k + 400] if e[0] == sec), None)
+        phys = min(size, max(0, nxt - addr)) if nxt is not None and nxt >= addr else size
+        if re.search(r"\.str\d+\.\d+$", name):
+            pool[sec] += phys
+            share[sec][obj] += orig
+            where.setdefault(sec, addr)
+        elif phys:
+            out.append((sec, name, addr, phys, obj))
+    for sec, total in pool.items():
+        w = sum(share[sec].values()) or 1
+        for obj, o in share[sec].items():
+            if total * o // w:
+                out.append((sec, ".str (podil bazenu)", where[sec], total * o // w, obj))
+    return out
+
+
+def elf_flash(elf, lo=0x08000000, hi=0x08200000):
+    """kolik bajtu obraz opravdu zapisuje do interni flash (soucet segmentu PT_LOAD podle adresy ulozeni)"""
+    d = open(elf, "rb").read()
+    phoff, phsz, phn = struct.unpack_from("<I", d, 28)[0], struct.unpack_from("<H", d, 42)[0], struct.unpack_from("<H", d, 44)[0]
+    tot = 0
+    for k in range(phn):
+        typ, _, _, paddr, filesz = struct.unpack_from("<IIIII", d, phoff + k * phsz)
+        if typ == 1 and lo <= paddr < hi:
+            tot += filesz
+    return tot
 
 
 def classify(rules, obj):
@@ -135,6 +179,9 @@ def classify(rules, obj):
         if re.search(rx, o):
             return name
     return "Ostatni"
+
+
+CHECK = []      # (jadro, soucet z mapy, skutecny obraz) -- viz konec main()
 
 
 def flash_ram(sec_out, in_name, addr, regs):
@@ -162,6 +209,11 @@ def report(core, mappath, elf, rules, extra_static):
             data_total[feat] += size
     for f, b in data_total.items():
         per[f]["FLASH"] += b                          # kopie inicializovanych dat ve FLASH
+    # Zbytek do skutecneho obrazu = zarovnani mezi sekcemi a vyplne linkeru (v mape bez objektu) -> vlastni radek, ne mlceni.
+    real, got = elf_flash(elf), sum(d.get("FLASH", 0) for d in per.values())
+    if real > got:
+        per["Zarovnani a vyplne linkeru"]["FLASH"] += real - got
+    CHECK.append((core, got, real))
     return regs, cap, per, other_objs
 
 
@@ -256,7 +308,7 @@ def main():
         ("SRAM4 / D3 `.ipc_shared`", "0x38000000", "64 kB", "IPC CM7<->CM4 (snapshot, cmd/resp ring, log/errlog/raw kanaly), MPU non-cacheable"),
         ("SRAM3 / ETH DMA", "0x30040000", "32 kB (12,7 kB pouzito)", "ETH deskriptory + RX pool (CM4)"),
         ("DTCM spodni 64 kB", "0x20000000", "64 kB", "VYHRAZENO pro `membench` (nic tam nedavat)"),
-        ("Interni FLASH banky", "0x08000000 (CM7), bank 2 (CM4)", "2 x 1 MB", "CM7 + CM4 obraz; fonty ~256 kB jsou v CM7 .rodata"),
+        ("Interni FLASH banky", "0x08000000 (CM7), bank 2 (CM4)", "2 x 1 MB", "CM7 + CM4 obraz; zaplneni a rust hlida `tools/flash_budget.py`"),
         ("W25Q512 (QSPI)", "externi", "64 MB", "CONFIG / CALIB / SETUP / DATA (datalog ~22 MB, ~80 dni) - viz w25q_map.h"),
     ):
         md.append("| %s | `%s` | %s | %s |\n" % (a, ad, sz, what))
@@ -267,11 +319,18 @@ def main():
     txt = re.sub(r"(\n> [^\n]*)\n([^\n])", r"\1\n\n\2", txt)
     if write:
         p = os.path.join(ROOT, "docs", "PAMET_FUNKCI.md")
-        open(p, "w", encoding="utf-8").write(txt)
+        open(p, "w", encoding="utf-8", newline="\n").write(txt)
         print("zapsano", p, len(txt), "B")
     else:
         print(txt)
+    bad = 0
+    for core, got, real in CHECK:
+        ok = abs(got - real) <= real // 100
+        bad += not ok
+        print("KONTROLA %s: soucet z mapy %d B, obraz %d B (%+d) %s" % (core, got, real, got - real, "OK" if ok else "<== NESEDI, tabulce neverit"),
+              file=sys.stderr)
+    return 1 if bad else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

@@ -47,6 +47,15 @@ typedef enum {
  *  Auto-MOUNT se ZAMERNE nedela — je blokujici (viz hlavicka). */
 void sd_export_tick(void);
 
+/** Pocet zapisovych prikazu na kartu od startu, `kb` = kolik kB nesly. */
+uint32_t sd_export_writes(uint32_t *kb);
+
+/** Zapis do otevreneho souboru (`FIL *`) pres spolecny 32kB buffer: misto prikazu na kazdy radek jeden na blok. Zacina soubor od nuly,
+ *  lezi kazdy blok na hranici sektoru. `*fill` = kolik bajtu ceka (na zacatku 0); na konci `sd_io_flush`. Jen UartTask, jeden soubor
+ *  naraz. false = zapis selhal. */
+bool sd_io_put(void *fil, uint32_t *fill, const void *data, uint32_t n);
+bool sd_io_flush(void *fil, uint32_t *fill);
+
 const char       *sd_export_state_str(void);
 
 /* ── Pozadavky na BLOKUJICI operace SD ───────────────────────────────────────

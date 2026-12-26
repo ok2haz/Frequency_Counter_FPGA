@@ -27,6 +27,7 @@
 #include "calib.h"            /* g_calib — AD8307 slope/intercept do snapshotu (v2) */
 #include "meas_math.h"        /* g_meas_cfg, meas_cfg_t, meas_math_capture_null — config sync (v3) */
 #include "datalog.h"          /* datalog_set_enabled — IPC_CMD_LOG z CM4 (W1); v12 datalog_read_back/status */
+#include "w25q_map.h"   /* W25Q_DATALOG_SIZE: kapacita logu pro pojistku sirky pocitadla */
 #include "errlog.h"           /* v17: errlog_count/read_batch/fmt_detail — trvaly zaznamnik chyb na web */
 #include "sdram_log.h"        /* v26: sdram_log_read_abs — surova mereni na web (/api/raw) */
 #include "alarm.h"            /* g_alarm_*, g_mon_*_bad — dashboard STAV karta (v12, #4) */
@@ -568,20 +569,36 @@ void ipc_publish(void)
  * IPC_LOG_CHUNK zaznamu z W25Q datalogu (s decimaci `req_step`) a nastavime
  * `resp_gen = req_gen`. Datalog cte JEN CM7 (flash je fyzicky tady) — proto tudy.
  * ⚠️ BLOKUJICI (W25Q cteni pod qspiMutexHandle) -> vola VYHRADNE defaultTask, jako
- * datalog_tick. Jedno cteni chunku (<= 96 zaznamu) je radove ms; probiha jen kdyz
- * uzivatel na webu vyzada dlouhou historii, ne periodicky. `datalog_read_back` ma
- * kratky mutex timeout a pri obsazene flash zaznam vynecha (nezdrzi watchdog). */
+ * datalog_tick; probiha jen kdyz uzivatel na webu vyzada dlouhou historii, ne
+ * periodicky. Na obsazenou flash se neceka, zkusi se v dalsim tiku (nezdrzi watchdog).
+ * Uplna obalka cte SOUVISLE useky -> davky po 64 zaznamech (`datalog_visit_try`);
+ * jednotliva cteni zustala jen tam, kde se zaznamy preskakuji. */
+typedef struct {                  /* co se sbira z jednoho bucketu */
+    uint64_t min, max;            /* obalka kmitoctu, 0 = zatim nic */
+    datalog_rec_t first;          /* reprezentant bucketu (prvni precteny) */
+    uint8_t  have_first;
+    uint32_t scanned;             /* prectenych zaznamu od zacatku pozadavku */
+} log_env_t;
+
+static void log_env_add(void *ctx, const datalog_rec_t *r)
+{
+    log_env_t *e = (log_env_t *)ctx;
+    e->scanned++;
+    if (!e->have_first) { e->first = *r; e->have_first = 1u; }
+    if (r->freq_x100000 == 0u) return;                /* 0 = tehdy nebyl FPGA link */
+    if (e->min == 0u || r->freq_x100000 < e->min) e->min = r->freq_x100000;
+    if (r->freq_x100000 > e->max)                 e->max = r->freq_x100000;
+}
+
 void ipc_datalog_service(void)
 {
     /* Stav rozpracovaneho pozadavku — cteni se DAVKUJE pres vic volani (viz nize). */
     static uint32_t s_gen;            /* generace, kterou prave obsluhujeme (0 = nic) */
     static uint32_t s_records;        /* pocet zaznamu v logu (zjisteno na zacatku) */
-    static uint32_t s_from, s_scanned;
+    static uint32_t s_from;
     static uint16_t s_want, s_step, s_bucket, s_got, s_per_bucket, s_sub, s_k;
     static uint8_t  s_env, s_full;
-    static uint64_t s_min, s_max;     /* akumulator obalky aktualniho bucketu */
-    static datalog_rec_t s_first;     /* reprezentant bucketu (prvni precteny) */
-    static uint8_t  s_have_first;
+    static log_env_t s_acc;           /* aktualni bucket + pocet prectenych */
 
     uint32_t req = g_ipc.log.req_gen;
     if (req == g_ipc.log.resp_gen) return;          /* zadny novy pozadavek */
@@ -590,7 +607,9 @@ void ipc_datalog_service(void)
         datalog_status_t st;
         datalog_get_status(&st);
         s_records = st.records;
-        g_ipc.log.resp_total = st.records;
+        _Static_assert(W25Q_DATALOG_SIZE / DATALOG_REC_SIZE < (1ul << 24), "pocet zaznamu se nevejde do resp_total_lo/hi (#493)");
+        g_ipc.log.resp_total_lo = (uint16_t)st.records;
+        g_ipc.log.resp_total_hi = (uint8_t)(st.records >> 16);
 
         s_want = g_ipc.log.req_count;
         if (s_want > IPC_LOG_CHUNK) s_want = IPC_LOG_CHUNK;
@@ -623,15 +642,15 @@ void ipc_datalog_service(void)
             s_sub = (uint16_t)(s_step / s_per_bucket);
             if (s_sub < 1u) s_sub = 1u;
         }
-        s_bucket = 0u; s_k = 0u; s_got = 0u; s_scanned = 0u;
-        s_have_first = 0u; s_min = 0u; s_max = 0u;
+        s_bucket = 0u; s_k = 0u; s_got = 0u;
+        memset(&s_acc, 0, sizeof s_acc);
         s_gen = req;
     }
 
-    /* ⚠️ ROZPOCET NA JEDNO VOLANI: `datalog_read_back` je blokujici QSPI cteni a
+    /* ⚠️ ROZPOCET NA JEDNO VOLANI: cteni W25Q je blokujici a
      * defaultTask nesmi spinovat dele nez ~10 ms (viz watchdog v CLAUDE.md).
      * Zbytek se dobere v dalsich ticich; HTTP odpoved na CM4 na to ceka. */
-    uint16_t budget = IPC_LOG_SCAN_BUDGET;
+    uint32_t budget = IPC_LOG_SCAN_BUDGET;
     while (s_bucket < s_want && budget > 0u) {
         uint32_t idx = s_from + (uint32_t)s_bucket * s_step + (uint32_t)s_k * s_sub;
         /* ⚠️ ROZLISUJ „log dosel" od „cteni se nepovedlo". `datalog_read_back` vraci
@@ -639,38 +658,43 @@ void ipc_datalog_service(void)
          * dat, kdezto neuspech je typicky jen ZANEPRAZDNENA flash (kratky timeout
          * QSPI mutexu, do ktereho obcas trefi datalog_tick nebo syscfg zapis).
          * Drive se oboji brala jako konec -> jedina kolize uprostred skenu by
-         * uriznula zbytek grafu. U obalky se cte az 20 000 zaznamu, takze na to
+         * uriznula zbytek grafu. U obalky se cte az IPC_LOG_SCAN_MAX zaznamu, takze na to
          * dojde skoro jiste; proto se neuspesny vzorek jen PRESKOCI. */
         int endofdata = (idx >= s_records);
         if (!endofdata) {
-            datalog_rec_t r;
+            uint32_t cost;
+            int rr;                          /* < 0 = flash obsazena, jinak kolik vzorku bucketu je vyrizeno */
             /* 🔴 NA OBSAZENOU FLASH SE NECEKA (#413, brutal soak 2026-12-14). Drive
              * `datalog_read_back` cekal az 500 ms NA ZAZNAM, az 128 zaznamu na volani,
              * zatimco flash drzel `membench` sekundy -> defaultTask stal a fronta GPS
              * pretekla (178 kB zahozeno). Ted se tentyz zaznam zkusi v dalsim tiku. */
-            int rr = datalog_read_back_try(idx, &r);
-            if (rr < 0) return;                      /* flash obsazena -> pokracuj priste */
-            budget--;                                /* i neuspesne cteni stoji cas */
-            if (rr > 0) {
-                s_scanned++;
-                if (!s_have_first) { s_first = r; s_have_first = 1u; }
-                if (r.freq_x100000 != 0u) {          /* 0 = tehdy nebyl FPGA link */
-                    if (s_min == 0u || r.freq_x100000 < s_min) s_min = r.freq_x100000;
-                    if (r.freq_x100000 > s_max)                s_max = r.freq_x100000;
-                }
+            if (s_sub == 1u && s_per_bucket > 1u) {  /* souvisly usek bucketu -> davka jednim prikazem */
+                uint32_t n = (uint32_t)s_per_bucket - s_k;
+                if (n > budget) n = budget;
+                rr = datalog_visit_try(idx, n, log_env_add, &s_acc);
+                cost = (rr > 0) ? (uint32_t)rr : 1u;
+            } else {
+                datalog_rec_t r;
+                rr = datalog_read_back_try(idx, &r);
+                if (rr > 0) log_env_add(&s_acc, &r);
+                if (rr >= 0) rr = 1;                 /* i poskozeny zaznam je vyrizeny vzorek */
+                cost = IPC_LOG_SINGLE_COST;
             }
-            s_k++;
+            if (rr < 0) return;                      /* flash obsazena -> pokracuj priste */
+            if (rr == 0) rr = 1;                     /* nic necteno: posunout se, jinak by se smycka zacyklila */
+            budget = (budget > cost) ? budget - cost : 0u;   /* i neuspesne cteni stoji cas */
+            s_k = (uint16_t)(s_k + (uint16_t)rr);
         }
         /* Na konci dat se rozpracovany bucket JESTE DOPISE (ma min vzorku, ale je
          * platny) — jinak by posledni bod grafu zmizel. */
         if (s_k >= s_per_bucket || endofdata) {      /* bucket hotov */
-            if (s_have_first) {
-                const datalog_rec_t *r0 = &s_first;
+            if (s_acc.have_first) {
+                const datalog_rec_t *r0 = &s_acc.first;
                 ipc_log_rec_t *o = (ipc_log_rec_t *)&g_ipc.log.rec[s_got];
                 o->t_unix       = r0->t_unix;
                 o->freq_x100000 = r0->freq_x100000;
-                o->freq_min_x100000 = s_min;
-                o->freq_max_x100000 = s_max;
+                o->freq_min_x100000 = s_acc.min;
+                o->freq_max_x100000 = s_acc.max;
                 o->t_ocxo_c100  = r0->t_ocxo_c100;
                 o->t_board_c100 = r0->t_board_c100;
                 o->ocxo_vc_mv   = (uint16_t)r0->ocxo_vc_mv;
@@ -683,14 +707,14 @@ void ipc_datalog_service(void)
                 s_got++;
             }
             s_bucket++; s_k = 0u;
-            s_have_first = 0u; s_min = 0u; s_max = 0u;
+            s_acc.have_first = 0u; s_acc.min = 0u; s_acc.max = 0u;
             if (endofdata) { s_bucket = s_want; break; }   /* dal uz data nejsou */
         }
     }
     if (s_bucket < s_want) return;                   /* jeste nehotovo, pokracuj priste */
 
     g_ipc.log.resp_count    = s_got;
-    g_ipc.log.resp_scanned  = s_scanned;
+    g_ipc.log.resp_scanned  = s_acc.scanned;
     g_ipc.log.resp_full_env = s_full;
     IPC_DMB();
     g_ipc.log.resp_gen = req;                        /* az PO naplneni rec[] -> CM4 vidi konzistentne */
@@ -699,7 +723,7 @@ void ipc_datalog_service(void)
 /* ── v17: obsluha errlog transfer kanalu (CM4 -> CM7 -> CM4). ────────────────
  * Podstatne jednodussi nez `ipc_datalog_service`: `errlog_read_batch` uz sama
  * davkuje pod JEDNIM zamknutim QSPI (viz flightrec.c), takze na rozdil od
- * datalogu (ktery muze skenovat az 20 000 zaznamu kvuli obalce) tu neni co
+ * datalogu (ktery muze skenovat az IPC_LOG_SCAN_MAX zaznamu kvuli obalce) tu neni co
  * rozkladat pres vic ticku defaultTasku — jeden pozadavek (<= IPC_ERRLOG_CHUNK
  * zaznamu, typicky desitky) se vyridi v JEDNOM volani. */
 void ipc_errlog_service(void)
@@ -1006,6 +1030,15 @@ int ipc_cm4_mem(uint32_t *flash_bytes, uint32_t *ram_bytes)
     }
     if (flash_bytes) *flash_bytes = g_ipc.cm4.cm4_flash_bytes;
     if (ram_bytes)   *ram_bytes   = g_ipc.cm4.cm4_ram_bytes;
+    return 1;
+}
+
+int ipc_cm4_stack(uint32_t *free_b, uint32_t *total_b)
+{
+    uint32_t ram = 0u;
+    if (!ipc_cm4_mem(NULL, &ram) || ram >= 128u * 1024u) return 0;
+    if (free_b)  *free_b  = (uint32_t)g_ipc.ext.cm4_stk_free_w * 4u;
+    if (total_b) *total_b = 128u * 1024u - ram;
     return 1;
 }
 

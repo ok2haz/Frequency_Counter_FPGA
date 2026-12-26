@@ -4,6 +4,7 @@
  *          statistika N vzorků, TFOM. Pure-logic; viz meas_present.h.
  */
 #include "meas_present.h"
+#include "pow10i.h"
 #include <math.h>
 #include <string.h>   /* memset — selftest filtru */
 
@@ -73,7 +74,7 @@ double mp_nominal_auto(double hz)
 {
     if (hz <= 0.0) return 0.0;
     double e    = floor(log10(hz));
-    double base = pow(10.0, e);
+    double base = pow10i((int)e);
     double m    = hz / base;               /* mantisa v [1,10) */
     static const double snaps[] = { 1.0, 2.0, 2.5, 5.0, 10.0 };
     double best = 1.0, bd = 1e300;

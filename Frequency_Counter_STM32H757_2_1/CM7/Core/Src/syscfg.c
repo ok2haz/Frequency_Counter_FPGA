@@ -524,6 +524,8 @@ bool syscfg_save(void)
 
 int syscfg_store_ready(void) { return s_store.ready ? 1 : 0; }
 
+uint32_t syscfg_store_writes(void) { return s_store.ready ? s_store.seq : 0u; }
+
 static uint32_t s_store_retries;
 uint32_t syscfg_store_retries(void) { return s_store_retries; }
 

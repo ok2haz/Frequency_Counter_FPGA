@@ -335,6 +335,13 @@ static void ad5693_probe(void)
  * syscfg). Bezi jen jednou a teprve kdyz (a) syscfg je nactene, (b) cip je nalezen
  * a ma zapsany control registr (jinak by kod platil pri GAIN x1 = polovicni
  * napeti). Rucni zapis (`req_write`) ma prednost — viz volani nize. */
+#define DAC_PERSIST_LSB 8
+static void dac_persist_near(uint16_t code)
+{
+    const int d = (int)code - (int)g_dac_persist;
+    if (d >= DAC_PERSIST_LSB || d <= -DAC_PERSIST_LSB) g_dac_persist = code;
+}
+
 static void ad5693_restore(void)
 {
     static uint8_t tries;
@@ -356,7 +363,7 @@ static void ad5693_restore(void)
     if (g_dac.rb_ok && g_dac.code_rb != 0u) {
         /* Reset jen STM32: DAC je napajeny dal a drzi nejnovejsi kod, flash muze
          * byt o debounce okno starsi. Ponechat a flash srovnat podle DAC. */
-        g_dac_persist = g_dac.code_rb;
+        dac_persist_near(g_dac.code_rb);
         g_dac.restore = AD5693_RESTORE_KEPT;
         g_dac.restore_done = 1u;
         return;
@@ -470,10 +477,11 @@ static int ad5693_servo(uint32_t tmo_ms)
     } else {
         s_dith_acc = acc;                                      /* kod se nemeni, krok plati */
     }
-    /* Kod do flash (obnova po startu, #304): jen pri zamceni a nejvys 1x za 10 min (wear W25Q). */
+    /* Kod do flash (obnova po startu, #304): jen pri zamceni, nejvys 1x za 10 min a jen pri zmene aspon o DAC_PERSIST_LSB. Kazde
+     * ulozeni maze sektor nastaveni (#502) a 8 LSB = 3e-10 je mene nez odchylka OCXO po zapnuti. */
     uint32_t now = HAL_GetTick();
     if (g_gpsdo_lockflag && (!s_persist_init || (uint32_t)(now - s_persist_ms) >= 600000u)) {
-        g_dac_persist  = (uint16_t)((q + 0x8000u) >> 16);
+        dac_persist_near((uint16_t)((q + 0x8000u) >> 16));
         s_persist_ms   = now;
         s_persist_init = 1u;
     }

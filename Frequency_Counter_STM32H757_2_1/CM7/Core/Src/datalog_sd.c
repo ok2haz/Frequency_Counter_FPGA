@@ -468,20 +468,31 @@ datalog_backend_t datalog_backend_sd = {
 
 #define DL_MIRROR_FILE          "GPSDOLOG.CSV"
 #define DL_MIRROR_TICK_MS       2000u   /* jak casto kontrolovat nove zaznamy */
+#define DL_MIRROR_WRITE_MS      (60u * 60u * 1000u)  /* bezny zapis: 1x za hodinu jednim blokem (#503). Zivotnost karty ubiraji hlavne male
+                                                      * zapisy a kazdy zapis prepise i adresar; data zatim drzi W25Q (80 dni), takze se
+                                                      * nic neztrati ani pri vytazeni karty nebo vypadku - dopisou se pri pristim otevreni */
+#define DL_MIRROR_SAVE_ROWS     8640u   /* po kolika zaznamech (1 den) ulozit vodotisk do nastaveni, viz datalog_mirror_seq() */
 #define DL_MIRROR_FREE_CHECK_MS (10u * 60u * 1000u)  /* prehodnoceni volneho mista */
 #define DL_MIRROR_FREE_MIN_MB   20u     /* pod touto hranici se export pozastavi */
-#define DL_MIRROR_BATCH_MAX     64u     /* zaznamu za jeden tik (~11 ms QSPI) */
+#define DL_MIRROR_BATCHES        8u     /* davek po DATALOG_BULK_MAX za jeden tik (dohaneni: ~250 zaznamu/s) */
+#define DL_MIRROR_ROWS          (DL_MIRROR_BATCHES * DATALOG_BULK_MAX)   /* co zvladne jeden tik; ceka-li vic, dohani se hned */
+#define DL_MIRROR_BACK         256u     /* o kolik mist driv zacit hledat vodotisk (preskocene sloty nemaji `seq`) */
 #define DL_MIRROR_TAIL_BUF     640u     /* > 4x nejdelsi radek (~155 B) — F-0142 */
 
 static bool     s_mirror_en;         /* zapnuto uzivatelem (persist syscfg) */
 static bool     s_mirror_open;       /* soubor na AKTUALNI karte je otevreny */
 static uint32_t s_mirror_seq;        /* vodotisk: posledni seq v souboru (persist) */
 static uint32_t s_mirror_vsn;        /* CID karty, ke ktere `s_mirror_seq` patri (persist) */
+static uint32_t s_mirror_saved_seq;  /* vodotisk a karta tak, jak jsou v nastaveni ve W25Q */
+static uint32_t s_mirror_saved_vsn;
 static uint32_t s_mirror_next_ms;    /* HAL_GetTick() dalsi kontroly */
+static uint32_t s_mirror_wr_ms;      /* HAL_GetTick() posledniho zapisu na kartu */
 static uint32_t s_mirror_free_ms;    /* HAL_GetTick() dalsi kontroly volneho mista */
 static bool     s_mirror_low_space;
 static char     s_mirror_msg[40] = "vypnuto";
 static FIL      s_mirror_fil;        /* staticky — viz pravidlo "FIL nikdy na stacku" */
+static uint32_t s_mirror_pos;        /* pevna pozice dalsiho cteni (`datalog_read_fwd`) */
+static bool     s_mirror_pos_ok;     /* pozice plati (nastavuje se po otevreni souboru) */
 
 void datalog_mirror_set_enabled(bool on)
 {
@@ -509,13 +520,26 @@ void datalog_mirror_set_enabled(bool on)
 }
 bool datalog_mirror_enabled(void) { return s_mirror_en; }
 
-uint32_t datalog_mirror_seq(void) { return s_mirror_seq; }
+/* Vodotisk PRO ULOZENI do nastaveni (vola `pack()` v syscfg.c). 🔴 Nesmi se menit s kazdym zaznamem: zmena bloku nastaveni znamena
+ * smazat a zapsat jeden z 16 sektoru, coz bylo 8 640x denne = 540 mazani na sektor a den, tedy zivotnost flash (100 tis. cyklu)
+ * asi pul roku (#502, L-0366). Presne misto se pri otevreni cte z konce souboru, ulozena hodnota je jen zaloha. */
+uint32_t datalog_mirror_seq(void)
+{
+    if (s_mirror_vsn != s_mirror_saved_vsn || s_mirror_seq < s_mirror_saved_seq
+        || s_mirror_seq - s_mirror_saved_seq >= DL_MIRROR_SAVE_ROWS) {
+        s_mirror_saved_vsn = s_mirror_vsn;
+        s_mirror_saved_seq = s_mirror_seq;
+    }
+    return s_mirror_saved_seq;
+}
 uint32_t datalog_mirror_vsn(void) { return s_mirror_vsn; }
 void datalog_mirror_restore(bool en, uint32_t seq, uint32_t vsn)
 {
     s_mirror_en  = en;
     s_mirror_seq = seq;
     s_mirror_vsn = vsn;
+    s_mirror_saved_seq = seq;
+    s_mirror_saved_vsn = vsn;
 }
 
 const datalog_mirror_status_t *datalog_mirror_status(void)
@@ -551,19 +575,20 @@ static bool mirror_card_vsn(uint32_t *vsn)
  * ⚠️ Kdyz posledni radek NENI zakonceny "\r\n" (utrzeny zapis pri predchozim
  * vypadku napajeni uprostred `f_write`), orizne se (`f_truncate`) — jinak by
  * soubor navzdy drzel polovicni radek uprostred (na konci) souboru.
- * @return true = precteno (i kdyz vyslo 0 — prazdny/jen-hlavickovy soubor). */
-static bool mirror_recover_seq_from_file(uint32_t *out_seq)
+ * @return 1 = precteno (0 u prazdneho souboru), 0 = zadny radek s daty (jen hlavicka, poskozeny konec) -> plati ulozeny vodotisk,
+ *         -1 = chyba karty -> soubor NEpouzit: ulozeny vodotisk je az o den stary, radky by se zapsaly dvakrat. */
+static int mirror_recover_seq_from_file(uint32_t *out_seq)
 {
     *out_seq = 0;
     FSIZE_t sz = f_size(&s_mirror_fil);
-    if (sz == 0) return true;   /* prazdny soubor -> 0 je spravne */
+    if (sz == 0) return 1;   /* prazdny soubor -> 0 je spravne */
 
     FSIZE_t start = (sz > DL_MIRROR_TAIL_BUF) ? (sz - DL_MIRROR_TAIL_BUF) : 0;
-    if (f_lseek(&s_mirror_fil, start) != FR_OK) return false;
+    if (f_lseek(&s_mirror_fil, start) != FR_OK) return -1;
     static char buf[DL_MIRROR_TAIL_BUF + 1];   /* staticky — ne na stack UartTasku */
     UINT br = 0;
     if (f_read(&s_mirror_fil, buf, (UINT)(sz - start), &br) != FR_OK || br == 0u)
-        return false;
+        return -1;
 
     /* Dopredny pruchod oknem: najdi konec POSLEDNIHO a PREDPOSLEDNIHO
      * kompletniho radku ("\r\n"). Predposledni = zacatek posledniho radku. */
@@ -575,12 +600,12 @@ static bool mirror_recover_seq_from_file(uint32_t *out_seq)
             n_lines++;
         }
     }
-    if (n_lines == 0u) return false;   /* zadny kompletni radek v okne -> vzdat to */
+    if (n_lines == 0u) return 0;   /* zadny kompletni radek v okne -> vzdat to */
 
     if (last_end < br) {
         /* Za poslednim kompletnim radkem jsou jeste bajty = utrzeny zapis. */
-        if (f_lseek(&s_mirror_fil, start + (FSIZE_t)last_end) != FR_OK) return false;
-        if (f_truncate(&s_mirror_fil) != FR_OK) return false;
+        if (f_lseek(&s_mirror_fil, start + (FSIZE_t)last_end) != FR_OK) return -1;
+        if (f_truncate(&s_mirror_fil) != FR_OK) return -1;
         printf("datalog mirror: utrzeny radek na konci souboru orinut (%u B, F-0142)\n",
                (unsigned)(br - last_end));
     }
@@ -592,9 +617,9 @@ static bool mirror_recover_seq_from_file(uint32_t *out_seq)
         v = v * 10u + (uint32_t)(buf[i] - '0');
         any = true;
     }
-    if (!any) return false;   /* hlavicka "seq;..." nebo poskozeny radek -> nepouzitelne */
+    if (!any) return 0;   /* hlavicka "seq;..." nebo poskozeny radek -> nepouzitelne */
     *out_seq = v;
-    return true;
+    return 1;
 }
 
 /* 🔴 F-0239: sedi hlavicka existujiciho souboru s AKTUALNIM formatem radku? Zmena formatu (v0.19.0 pridala
@@ -671,12 +696,12 @@ static bool mirror_open(void)
         /* F-0142: verit OBSAHU souboru, ne jen ulozenemu vodotisku (viz
          * zduvodneni u `mirror_recover_seq_from_file`). */
         uint32_t file_seq = 0;
-        if (mirror_recover_seq_from_file(&file_seq) && file_seq > s_mirror_seq) {
-            printf("datalog mirror: soubor ma novejsi seq (%lu) nez ulozeny vodotisk (%lu)"
-                   " -> obnoveno ze souboru (F-0142)\n",
-                   (unsigned long)file_seq, (unsigned long)s_mirror_seq);
-            s_mirror_seq = file_seq;
+        if (mirror_recover_seq_from_file(&file_seq) < 0) {
+            f_close(&s_mirror_fil);
+            snprintf(s_mirror_msg, sizeof s_mirror_msg, "cteni konce souboru selhalo");
+            return false;
         }
+        if (file_seq > s_mirror_seq) s_mirror_seq = file_seq;   /* bezny stav: ulozeny vodotisk je az o den starsi */
         if (f_lseek(&s_mirror_fil, f_size(&s_mirror_fil)) != FR_OK) {
             f_close(&s_mirror_fil);
             snprintf(s_mirror_msg, sizeof s_mirror_msg, "seek na konec selhal");
@@ -699,6 +724,8 @@ static bool mirror_open(void)
         s_mirror_seq = 0u;   /* nova karta -> nova historie, i kdyby stary vodotisk neco tvrdil */
     }
     s_mirror_open = true;
+    s_mirror_pos_ok = false;         /* vodotisk se mohl zmenit -> najit pozici znovu */
+    s_mirror_wr_ms = HAL_GetTick() - DL_MIRROR_WRITE_MS;   /* po otevreni zapsat hned */
     return true;
 }
 
@@ -720,26 +747,37 @@ static bool mirror_write_batch(void)
         s_mirror_seq = oldest_avail - 1u;
     }
 
-    uint32_t pending = ds.last_seq - s_mirror_seq;
-    uint32_t batch_n = (pending > DL_MIRROR_BATCH_MAX) ? DL_MIRROR_BATCH_MAX : pending;
-
-    for (uint32_t k = pending; k-- > pending - batch_n; ) {
-        datalog_rec_t r;
-        if (!datalog_read_back(k, &r)) continue;   /* poskozeny slot -> preskoc */
-        char line[160];
-        int n = sd_export_csv_row(line, sizeof line, &r);
-        UINT bw;
-        if (f_write(&s_mirror_fil, line, (UINT)n, &bw) != FR_OK || bw != (UINT)n) {
-            snprintf(s_mirror_msg, sizeof s_mirror_msg, "zapis zaznamu selhal (seq %lu)",
-                     (unsigned long)r.seq);
-            return false;
-        }
-        s_mirror_seq = r.seq;
+    /* 🔴 Cte se od PEVNE pozice, ne podle indexu od nejnovejsiho: zaznam pribyly behem davky indexy posunul a jeden radek
+     * v CSV natrvalo chybel (#501). Co uz v souboru je, vyradi `seq`. */
+    if (!s_mirror_pos_ok) {
+        uint32_t back = (ds.last_seq - s_mirror_seq) + DL_MIRROR_BACK;
+        if (back > ds.records) back = ds.records;
+        s_mirror_pos = datalog_pos() - back;
+        s_mirror_pos_ok = true;
     }
-    if (f_sync(&s_mirror_fil) != FR_OK) {
-        snprintf(s_mirror_msg, sizeof s_mirror_msg, "f_sync selhal");
+    uint32_t fill = 0, last = s_mirror_seq;
+    for (uint32_t b = 0; b < DL_MIRROR_BATCHES; b++) {
+        const uint32_t p0 = s_mirror_pos;
+        const int got = datalog_read_fwd(&s_mirror_pos, g_dl_uart_buf, DATALOG_BULK_MAX);
+        if (got < 0 || s_mirror_pos == p0) break;     /* flash obsazena (zkusi se pristi tik) nebo konec logu */
+        for (int k = 0; k < got; k++) {
+            const datalog_rec_t *r = &g_dl_uart_buf[k];
+            if (r->seq <= last) continue;             /* v souboru uz je */
+            char line[160];
+            int n = sd_export_csv_row(line, sizeof line, r);
+            if (!sd_io_put(&s_mirror_fil, &fill, line, (uint32_t)n)) {
+                snprintf(s_mirror_msg, sizeof s_mirror_msg, "zapis zaznamu selhal (seq %lu)",
+                         (unsigned long)r->seq);
+                return false;                         /* volajici soubor zavre; dalsi otevreni najde konec i pozici znovu */
+            }
+            last = r->seq;
+        }
+    }
+    if (!sd_io_flush(&s_mirror_fil, &fill) || f_sync(&s_mirror_fil) != FR_OK) {
+        snprintf(s_mirror_msg, sizeof s_mirror_msg, "zapis na kartu selhal");
         return false;
     }
+    s_mirror_seq = last;                              /* az kdyz je vsechno na karte */
     snprintf(s_mirror_msg, sizeof s_mirror_msg, "OK, seq %lu", (unsigned long)s_mirror_seq);
     return true;
 }
@@ -813,7 +851,15 @@ void datalog_mirror_service(void)
         s_mirror_free_ms = now + DL_MIRROR_FREE_CHECK_MS;
         mirror_check_freespace();
     }
-    if (ok && !s_mirror_low_space) ok = mirror_write_batch();
+    if (ok && !s_mirror_low_space) {
+        /* Ceka vic, nez zvladne jeden tik = dohani se hned; jinak az za DL_MIRROR_WRITE_MS od posledniho zapisu. */
+        datalog_status_t ds; datalog_get_status(&ds);
+        const uint32_t pend = (ds.last_seq > s_mirror_seq) ? ds.last_seq - s_mirror_seq : 0u;
+        if (pend > DL_MIRROR_ROWS || (pend != 0u && (uint32_t)(now - s_mirror_wr_ms) >= DL_MIRROR_WRITE_MS)) {
+            ok = mirror_write_batch();
+            if (pend <= DL_MIRROR_ROWS) s_mirror_wr_ms = now;
+        }
+    }
 
     if (!ok) {
         f_close(&s_mirror_fil);   /* handle uz je nedoveryhodny -> zavri, zkus znova pristi tik */
@@ -824,11 +870,30 @@ void datalog_mirror_service(void)
     sd_blocking_end();
 }
 
+void datalog_mirror_sync(void)
+{
+    const uint32_t now = HAL_GetTick();
+    s_mirror_wr_ms = now - DL_MIRROR_WRITE_MS; s_mirror_next_ms = now;
+}
+
+void datalog_mirror_flush(void)
+{
+    const sd_ui_info_t *sd = sd_export_ui_info();
+    if (!s_mirror_en || !s_mirror_open || sd->busy || sd->state != SD_EXP_MOUNTED) return;
+    sd_export_busy_begin();
+    if (!s_mirror_low_space) (void)mirror_write_batch();   /* co se nevejde, dopise se po pristim vlozeni karty */
+    f_close(&s_mirror_fil);
+    s_mirror_open = false;
+    sd_export_busy_end();
+}
+
 #else  /* !DATALOG_MIRROR_FATFS — bez FatFs/SDMMC1 zrcadlo nic nedela */
 
 void datalog_mirror_set_enabled(bool on) { (void)on; }
 bool datalog_mirror_enabled(void)        { return false; }
 void datalog_mirror_service(void)        { }
+void datalog_mirror_flush(void)          { }
+void datalog_mirror_sync(void)           { }
 uint32_t datalog_mirror_seq(void)        { return 0u; }
 uint32_t datalog_mirror_vsn(void)        { return 0u; }
 void datalog_mirror_restore(bool en, uint32_t seq, uint32_t vsn) { (void)en; (void)seq; (void)vsn; }

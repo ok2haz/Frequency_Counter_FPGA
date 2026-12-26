@@ -274,6 +274,8 @@ if [ "$TARGET" = "all" ] && [ "$rc" -eq 0 ]; then
         elf="${ROOT}/${c}/${CFG}/H757_21_${c}.elf"
         [ -f "$elf" ] && "${GCC_BIN}/arm-none-eabi-size" "$elf"
     done
+    # Kolik mista zbyva a jak rychle ubyva (flash, RAM, zasobnik CM4); jen vypis, build nezastavi.
+    if [ -n "$PY" ]; then echo ""; "$PY" "${ROOT}/tools/flash_budget.py" "$CFG" || true; fi
     # ⚠️ IPC_VERSION musi souhlasit v OBOU obrazech — jinak CM4 IPC vypne a na
     # displeji je "4:--" (CM4 zije, ale snapshotu neveri). Proto se to hlida tady.
     hdr="${ROOT}/CM7/Core/Inc/ipc_shared.h"
