@@ -7400,3 +7400,9 @@ bitstream 0x0420 (ab_test/) + Si5356 CLK0/1 zpet na 100 MHz (REGMAP z HEAD). Ved
 - **Příčina:** druhé jádro je v seznamu s volbou „použít aktivní konfiguraci“, kterou Release spuštění neřídí.
 - **Pravidlo:** v Release spouštění měj u obou obrazů pevnou cestu `Release` a `fUseActiveBuildConfig` vypnuté.
 - **Detekce:** `grep fPath *.launch` — Release konfigurace nesmí obsahovat `Debug`.
+
+## L-0373 — Parametr soustavy neměř, dokud se soustava sama mění (STATUS #488)
+- **Symptom:** strmost K po studeném startu 6,6–6,8·10⁻¹¹ místo 3,85·10⁻¹¹ a zůstala do vypnutí.
+- **Příčina:** FLL počítá K = Δodchylka/Δkód mezi okny; tepelný posun OCXO za tu dobu se přičetl ke kroku DAC. Meze 0,25–4× to pustily.
+- **Pravidlo:** odhad parametru přebírej jen z ustáleného stavu; meze proti hrubým chybám pomalý posun nezachytí.
+- **Detekce:** `tests/host/t_gpsdo_core.py`, scénář „zahrivani“ (bez držení K 1,24×, s držením 1,00×).
