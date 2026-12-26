@@ -138,6 +138,7 @@ uint32_t errlog_dropped(void);        /* kolik jich ring zahodil (byl plny) */
 /* Diagnostika poskozenych (nedopsanych, nesmazanych) slotu, STATUS #296. `skipped` = preskocene zapisem od startu,
  * `dirty_init` = poskozene v sektoru hlavy pri startu, `head_slot` = index slotu hlavy v sektoru. */
 uint32_t errlog_skipped(void);
+uint32_t errlog_faults(void);         /* poruchy zapsane od startu (bez BOOT a NASTAV) */
 uint32_t errlog_dirty_init(void);
 uint32_t errlog_head_slot(void);
 /* ⚠️ Destruktivni a BLOKUJICI (64 sektoru = jednotky sekund) -> jen z UartTasku.

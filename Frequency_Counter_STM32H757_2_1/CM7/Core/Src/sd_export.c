@@ -27,6 +27,14 @@
 #include "cmsis_os2.h"       /* osDelay — polite polling v BSP_SD_GetCardState */
 #include "sram1.h"          /* SRAM1_BSS: sbuf testu rychlosti v SRAM1 (U27) */
 #endif
+#include "zaloha.h"
+#include "denik.h"
+#include "kronika.h"
+#include "syscfg.h"
+#include "gpsdo.h"           /* holdover_get */
+#include "w25q_store.h"
+#include "freertos_shared.h" /* qspiMutexHandle, g_reboot_req */
+#include "version.h"
 
 /* ⚠️ Rolling index misto pevneho nazvu (2026-08-13). Drive se psalo vzdy do
  * `GPSDO.CSV` s `FA_CREATE_ALWAYS`, takze kazdy dalsi export PREPSAL ten minuly —
@@ -444,6 +452,8 @@ void sd_export_service(void)
         ui_refresh_capacity();
 #endif
     }
+    else if (r == SD_REQ_BACKUP)  { (void)zal_write();   ui_refresh_capacity(); }
+    else if (r == SD_REQ_RESTORE) { (void)zal_restore(); }
     sd_blocking_end();
 }
 
@@ -1450,3 +1460,248 @@ int32_t sd_export_run(uint32_t max_rec)
     return r;
 #endif
 }
+
+/* ── ZALOHA A OBNOVA (#506, format v zaloha.h) ───────────────────────────────────────────────────────────────────────────── */
+static zal_info_t s_zal;
+static uint32_t   s_zuid[3];                          /* deska, ze ktere je zaloha na karte */
+const zal_info_t *zal_info(void) { return &s_zal; }
+
+#ifdef SD_EXPORT_FATFS
+static uint8_t s_zbuf[4096] SRAM1_BSS __attribute__((aligned(8)));
+static FIL     s_zf;                                    /* jen UartTask; staticky kvuli velikosti (viz `selftest_body`) */
+
+static w25q_store_t *zal_store(uint32_t id)
+{
+    return (id == ZAL_CALIB) ? calib_store() : (id == ZAL_CONFIG) ? syscfg_store() : (id == ZAL_SETUP) ? setup_store() : holdover_store();
+}
+static uint32_t zal_blob(uint32_t id)                   /* blob do s_zbuf; 0 = nic ulozeno */
+{
+    if (osMutexAcquire(qspiMutexHandle, 1000u) != osOK) return 0u;
+    const uint32_t n = w25q_store_read(zal_store(id), s_zbuf, sizeof s_zbuf);
+    osMutexRelease(qspiMutexHandle);
+    if (id == ZAL_CONFIG && n != 0u && !syscfg_backup_strip(s_zbuf, n)) return 0u;
+    return n;
+}
+
+static bool zal_put(uint32_t *fill, uint32_t *crc, const void *d, uint32_t n)
+{
+    *crc = zal_crc(*crc, d, n);
+    return sd_io_put(&s_zf, fill, d, n);
+}
+
+static bool zal_write_body(void)
+{
+    /* delky se musi znat predem kvuli hlavicce; historie se behem zapisu nezkracuje (pripadny novy zaznam pocka na pristi zalohu) */
+    uint32_t len[ZAL_N] = { 0 }, total = ZAL_HDR;
+    uint16_t nsec = 0;
+    for (uint32_t id = ZAL_CALIB; id <= ZAL_HOLD; id++) len[id] = zal_blob(id);
+    len[ZAL_DENIK] = denik_count() * DENIK_REC; len[ZAL_KRONIKA] = kron_count() * KRON_REC;
+    for (uint32_t id = 1; id < ZAL_N; id++) if (len[id]) { nsec++; total += len[id] + 12u; }
+    if (len[ZAL_CONFIG] == 0u || nsec == 0u) { snprintf(s_zal.msg, sizeof s_zal.msg, "nastavení nejde přečíst"); return false; }
+
+    if (f_open(&s_zf, ZAL_TMP, FA_CREATE_ALWAYS | FA_WRITE) != FR_OK) { snprintf(s_zal.msg, sizeof s_zal.msg, "soubor nejde založit"); return false; }
+    zal_hdr_t h;
+    memset(&h, 0, sizeof h);
+    h.ver = ZAL_VER; h.nsec = nsec; h.len = total; h.t_unix = rtc_unix_snapshot();
+    h.uid[0] = HAL_GetUIDw0(); h.uid[1] = HAL_GetUIDw1(); h.uid[2] = HAL_GetUIDw2();
+    strncpy(h.fw, FW_VERSION_STR, 16);
+    uint8_t hb[ZAL_HDR] = { 0 };
+    zal_hdr_pack(&h, hb);
+    uint32_t fill = 0u;
+    bool ok = sd_io_put(&s_zf, &fill, hb, sizeof hb);
+    for (uint32_t id = 1; id < ZAL_N && ok; id++) {
+        if (len[id] == 0u) continue;
+        uint32_t crc = 0u; static uint32_t sh[2]; sh[0] = id; sh[1] = len[id];
+        ok = zal_put(&fill, &crc, sh, sizeof sh);
+        if (id <= ZAL_HOLD) {
+            ok = ok && zal_blob(id) == len[id] && zal_put(&fill, &crc, s_zbuf, len[id]);
+        } else {
+            const uint32_t rec = (id == ZAL_DENIK) ? DENIK_REC : KRON_REC, n = len[id] / rec;
+            for (uint32_t i = 0; i < n && ok; ) {
+                uint32_t want = sizeof s_zbuf / rec;
+                if (want > n - i) want = n - i;
+                const uint32_t got = (id == ZAL_DENIK) ? denik_read_raw(i, s_zbuf, want) : kron_read_raw(i, s_zbuf, want);
+                ok = got != 0u && zal_put(&fill, &crc, s_zbuf, got * rec);
+                i += got;
+            }
+        }
+        ok = ok && sd_io_put(&s_zf, &fill, &crc, 4u);
+    }
+    ok = sd_io_flush(&s_zf, &fill) && ok;
+    ok = (uint32_t)f_size(&s_zf) == total && ok;
+    ok = f_close(&s_zf) == FR_OK && ok;
+    if (!ok) { (void)f_unlink(ZAL_TMP); snprintf(s_zal.msg, sizeof s_zal.msg, "zápis selhal"); return false; }
+    /* hotovy soubor teprve ted nahradi stary; vypadek kdykoli predtim necha predchozi zalohu na miste */
+    FILINFO fi;
+    if (f_stat(ZAL_NAME, &fi) == FR_OK) { (void)f_unlink(ZAL_PREV); (void)f_rename(ZAL_NAME, ZAL_PREV); }
+    if (f_rename(ZAL_TMP, ZAL_NAME) != FR_OK) { snprintf(s_zal.msg, sizeof s_zal.msg, "přejmenování selhalo"); return false; }
+    s_zal.known = 1u; s_zal.foreign = 0u; s_zal.t_unix = h.t_unix; s_zal.bytes = total;
+    memcpy(s_zuid, h.uid, 12);
+    snprintf(s_zal.msg, sizeof s_zal.msg, "zapsáno %lu B, %u částí", (unsigned long)total, (unsigned)nsec);
+    return true;
+}
+
+static bool zal_rd(void *d, uint32_t n) { UINT br = 0; return f_read(&s_zf, d, n, &br) == FR_OK && br == n; }
+
+/* Projde soubor. apply = 0: jen kontrola celeho obsahu; 1: zapis do pristroje. */
+static bool zal_walk(const zal_hdr_t *h, int apply, uint32_t *done, uint32_t *skipped)
+{
+    uint32_t pos = ZAL_HDR;
+    if (f_lseek(&s_zf, ZAL_HDR) != FR_OK) return false;
+    for (uint32_t s = 0; s < h->nsec; s++) {
+        uint32_t sh[2], c;
+        if (!zal_rd(sh, sizeof sh) || sh[1] > h->len || pos + 12u + sh[1] > h->len) return false;
+        uint32_t crc = zal_crc(0u, sh, sizeof sh);
+        const uint32_t id = sh[0], len = sh[1];
+        const bool blob = id >= ZAL_CALIB && id <= ZAL_HOLD;
+        const uint32_t rec = (id == ZAL_DENIK) ? DENIK_REC : KRON_REC;
+        if (blob && len > W25Q_STORE_MAX_BLOB) return false;
+        if (!blob && (id == ZAL_DENIK || id == ZAL_KRONIKA) && len % rec != 0u) return false;
+        bool take = apply && !blob && (id == ZAL_DENIK ? denik_import_begin() : id == ZAL_KRONIKA ? kron_import_begin() : false);
+        uint32_t blen = len;
+        for (uint32_t left = len; left != 0u; ) {
+            const uint32_t n = (left < sizeof s_zbuf) ? left : (uint32_t)sizeof s_zbuf;
+            if (!zal_rd(s_zbuf, n)) return false;
+            crc = zal_crc(crc, s_zbuf, n); left -= n;
+            if (take && !(id == ZAL_DENIK ? denik_import(s_zbuf, n / rec) : kron_import(s_zbuf, n / rec))) return false;
+        }
+        if (take && id == ZAL_KRONIKA && !kron_import_end()) return false;
+        if (!zal_rd(&c, 4u) || c != crc) return false;
+        pos += 12u + len;
+        if (blob) {                                     /* cely blob lezi v s_zbuf */
+            if (id == ZAL_CONFIG && !syscfg_backup_merge(s_zbuf, blen)) return false;
+            if (apply) {
+                bool ok = true;
+                holdover_stat_t hs;
+                holdover_get(&hs);
+                if (id == ZAL_HOLD && hs.points != 0u) { (*skipped)++; continue; }
+                if (osMutexAcquire(qspiMutexHandle, 1000u) != osOK) return false;
+                ok = w25q_store_write(zal_store(id), s_zbuf, blen);
+                osMutexRelease(qspiMutexHandle);
+                if (!ok) return false;
+                (*done)++;
+            }
+        } else if (apply) { if (take) (*done)++; else (*skipped)++; }
+    }
+    return pos == h->len && (uint32_t)f_size(&s_zf) == h->len;
+}
+
+static bool zal_open(zal_hdr_t *h)
+{
+    uint8_t hb[ZAL_HDR] = { 0 };
+    if (f_open(&s_zf, ZAL_NAME, FA_READ) != FR_OK) return false;
+    if (zal_rd(hb, sizeof hb) && zal_hdr_unpack(hb, h)) return true;
+    (void)f_close(&s_zf);
+    return false;
+}
+
+static bool zal_restore_body(void)
+{
+    zal_hdr_t h;
+    uint32_t done = 0u, skipped = 0u;
+    if (!zal_open(&h)) { snprintf(s_zal.msg, sizeof s_zal.msg, "na kartě není platná záloha"); return false; }
+    if (!zal_walk(&h, 0, &done, &skipped)) {
+        (void)f_close(&s_zf);
+        snprintf(s_zal.msg, sizeof s_zal.msg, "záloha je poškozená, nic nezměněno");
+        return false;
+    }
+    syscfg_freeze(true);                                /* bezici nastaveni nesmi prepsat obnovene */
+    const bool ok = zal_walk(&h, 1, &done, &skipped);
+    (void)f_close(&s_zf);
+    if (!ok) { syscfg_freeze(false); snprintf(s_zal.msg, sizeof s_zal.msg, "obnova SELHALA po %lu částech", (unsigned long)done); return false; }
+    denik_note_restore(done);
+    snprintf(s_zal.msg, sizeof s_zal.msg, "obnoveno %lu částí, restart", (unsigned long)done);
+    return true;
+}
+#endif
+
+static bool zal_run(bool (*body)(void))
+{
+#ifdef SD_EXPORT_FATFS
+    s_busy = true;                                      /* pred mountem, viz `sd_export_selftest` */
+    bool ok = false;
+    if (sd_export_mount()) ok = body(); else snprintf(s_zal.msg, sizeof s_zal.msg, "karta není připojená");
+    s_busy = false;
+    printf("ZALOHA: %s\r\n", s_zal.msg);
+    return ok;
+#else
+    (void)body;
+    return false;
+#endif
+}
+
+#ifdef SD_EXPORT_FATFS
+bool zal_write(void) { return zal_run(zal_write_body); }
+bool zal_restore(void)
+{
+    if (!zal_run(zal_restore_body)) return false;
+    datalog_mirror_flush();
+    osDelay(3000);                                      /* denik zapise obnovu (defaultTask, 1x/s) */
+    g_reboot_req = 2u;                                  /* restart, nastaveni z flash misto ze zalohovanych registru */
+    return true;
+}
+
+/* Samocinna zaloha: minutu po posledni zmene v deniku, nebo kdyz na karte zadna neni / je starsi 30 dnu. Po chybe klid hodinu. */
+void zal_service(void)
+{
+    static uint32_t s_done_ver, s_seen_ver, s_t, s_wait;
+    static uint8_t  s_looked, s_late, s_restored;
+    const uint32_t now = HAL_GetTick(), ver = denik_version();
+    if ((uint32_t)(now - s_t) < 1000u) return;
+    s_t = now;
+    if (ver != s_seen_ver) { s_seen_ver = ver; s_wait = g_uptime_s + 60u; }
+    if (s_state != SD_EXP_MOUNTED || g_uptime_s < 90u) { s_looked = 0u; if (s_state != SD_EXP_MOUNTED) s_zal.known = 0u; s_zal.looked = s_zal.known; s_zal.pending = (ver != s_done_ver); return; }
+    if (!s_looked) {
+        s_looked = 1u; s_zal.looked = 1u;
+        zal_hdr_t h;
+        s_busy = true;
+        s_zal.known = 0u;
+        if (zal_open(&h)) { s_zal.known = 1u; s_zal.t_unix = h.t_unix; s_zal.bytes = h.len; memcpy(s_zuid, h.uid, 12); (void)f_close(&s_zf); }
+        denik_rec_t d;
+        s_restored = 0u;
+        for (uint32_t i = 0; i < 32u && denik_get(i, &d); i++) if (d.kind == DN_RESTORE && d.t_unix >= s_zal.t_unix) s_restored = 1u;
+        s_late = (uint8_t)(denik_get(0u, &d) && d.t_unix > s_zal.t_unix);     /* zmena tesne pred vypnutim, na kartu se uz nedostala */
+        s_busy = false;
+    }
+    const uint32_t t = rtc_unix_snapshot();
+    s_zal.pending = (ver != s_done_ver) || s_late || !s_zal.known || (t > s_zal.t_unix && t - s_zal.t_unix > ZAL_AGE_S);
+    const uint32_t me[3] = { HAL_GetUIDw0(), HAL_GetUIDw1(), HAL_GetUIDw2() };
+    s_zal.foreign = (uint8_t)(s_zal.known && !zal_may_replace(s_zuid, s_zal.bytes, me, denik_count() * DENIK_REC + kron_count() * KRON_REC, s_restored));
+    if (s_zal.foreign) return;
+    if (!s_zal.pending || t == 0u || (int32_t)(g_uptime_s - s_wait) < 0) return;
+    sd_blocking_begin();
+    if (zal_write()) { s_done_ver = ver; s_late = 0u; s_zal.pending = 0u; } else s_wait = g_uptime_s + 3600u;
+    sd_blocking_end();
+}
+
+int32_t sd_csv_history(int denik)
+{
+    int32_t rows = -1;
+    s_busy = true;
+    if (sd_export_mount() && f_open(&s_zf, denik ? "DENIK.CSV" : "KRONIKA.CSV", FA_CREATE_ALWAYS | FA_WRITE) == FR_OK) {
+        static char line[224];
+        uint32_t fill = 0u;
+        int n = denik ? denik_csv_header(line, sizeof line) : kron_csv_header(line, sizeof line);
+        bool ok = sd_io_put(&s_zf, &fill, line, (uint32_t)n);
+        rows = 0;
+        const uint32_t cnt = denik ? denik_count() : kron_count();
+        kron_rd_reset();
+        for (uint32_t i = 0; i < cnt && ok; i++) {
+            kron_rec_t k; denik_rec_t d;
+            if (denik ? !denik_get(cnt - 1u - i, &d) : !kron_rd_uart(NULL, i, &k)) continue;
+            n = denik ? denik_csv_row(line, sizeof line, &d) : kron_csv_row(line, sizeof line, &k);
+            if (n > 0 && n < (int)sizeof line) { ok = sd_io_put(&s_zf, &fill, line, (uint32_t)n); rows++; }
+        }
+        ok = sd_io_flush(&s_zf, &fill) && ok;
+        ok = f_close(&s_zf) == FR_OK && ok;
+        if (!ok) rows = -1;
+    }
+    s_busy = false;
+    return rows;
+}
+#else
+bool zal_write(void)   { return false; }
+bool zal_restore(void) { return false; }
+void zal_service(void) { }
+int32_t sd_csv_history(int denik) { (void)denik; return -1; }
+#endif

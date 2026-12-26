@@ -449,9 +449,12 @@
  * SD: export a zrcadlo uz nevynechaji zaznam pribyly behem cteni (#501), export 4x rychlejsi. Zivotnost: nastaveni ve W25Q se
  * neprepisuje s kazdym zaznamem (#502), zrcadlo pise na kartu 1x za hodinu (#503), `status` -> OPOTREBENI.
  * IPC v40 beze zmeny rozlozeni, ale CM4 cte horni bajt poctu a plni `ext.cm4_stk_free_w` -> flashnout OBE banky. */
+/* v1.5.34 (2026-12-26) = KRONIKA (#504: hodinove prumery na 15 let, starnuti OCXO), DENIK KALIBRACI (#505) a ZALOHA NA SD (#506:
+ * kalibrace, nastaveni bez hesel, historie; obnova po vymene desky). UART `kronika`, `denik`, `zaloha`; okno 66; GRAFY az 10 let.
+ * IPC v40 beze zmeny rozlozeni, denik pro web jde kanalem errlog (bit IPC_ERRLOG_DENIK) -> flashnout OBE banky. */
 #define FW_VERSION_MAJOR 1
 #define FW_VERSION_MINOR 5
-#define FW_VERSION_PATCH 33
+#define FW_VERSION_PATCH 34
 /* retezec se ODVOZUJE z cisel (v0.39.1 hlasil "v0.39.0", protoze se zvysilo jen PATCH) */
 #define FW_VER_S_(x)     #x
 #define FW_VER_S(x)      FW_VER_S_(x)

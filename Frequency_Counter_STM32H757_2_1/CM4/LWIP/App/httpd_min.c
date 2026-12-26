@@ -1721,7 +1721,8 @@ static void dispatch(http_conn_t *c, const http_req_t *r)
         /* `from` = odkud (v zaznamech od nejnovejsiho) — strankovani „starsi"/"novejsi". */
         long from = qparam(r->path, "from", 0);
         if (from < 0) from = 0;
-        g_ipc.errlog.req_from  = (uint32_t)from;
+        if (from > 0x0FFFFFFF) from = 0x0FFFFFFF;
+        g_ipc.errlog.req_from  = (uint32_t)from | ((qparam(r->path, "d", 0) == 1) ? IPC_ERRLOG_DENIK : 0u);   /* d=1: denik kalibraci */
         g_ipc.errlog.req_count = (uint16_t)np;
         IPC_DMB();
         g_ipc.errlog.req_gen   = ++s_errlog_gen;          /* az PO parametrech -> CM7 vidi konzistentne */

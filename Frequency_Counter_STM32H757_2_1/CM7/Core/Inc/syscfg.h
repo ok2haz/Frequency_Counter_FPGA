@@ -66,4 +66,10 @@ int syscfg_storage_text(char *buf, size_t n);
  *  vyhodnocuje casto. 🔑 JEDINY zdroj faktu; nikdo si tu petici necte sam. */
 int syscfg_storage_ready_count(void);
 
+/* Zaloha na SD (zaloha.h): uprava blobu na miste. false = cizi nebo novejsi format. */
+
+bool syscfg_backup_strip(uint8_t *blob, uint32_t len);   /* smaze hesla */
+bool syscfg_backup_merge(uint8_t *blob, uint32_t len);   /* doplni hesla, kod DAC a stav zrcadla z pristroje */
+void syscfg_freeze(bool on);                             /* true = nastaveni se uz neuklada (pred restartem po obnove) */
+
 #endif /* SYSCFG_H */

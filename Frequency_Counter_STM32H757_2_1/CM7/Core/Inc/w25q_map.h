@@ -73,4 +73,13 @@
 #define W25Q_HOLDLEARN_BASE     (W25Q_ERRLOG_BASE + W25Q_ERRLOG_SIZE)
 #define W25Q_HOLDLEARN_SECTORS  16u
 
+/* KRONIKA (#504, `kronika.h`): 1 zaznam 32 B za hodinu, 131 072 zaznamu = ~15 let. Nove oblasti se pridavaji jen NA KONEC,
+ * aby se nehnulo tim, co uz na deskach je. */
+#define W25Q_KRONIKA_BASE       (W25Q_HOLDLEARN_BASE + W25Q_HOLDLEARN_SECTORS * W25Q_SECTOR_SIZE)
+#define W25Q_KRONIKA_SECTORS    1024u                   /* 4 MB */
+
+/* DENIK KALIBRACI (#505, `denik.h`): 1 zaznam 64 B za kazdou zmenu, 1024 zaznamu. */
+#define W25Q_DENIK_BASE         (W25Q_KRONIKA_BASE + W25Q_KRONIKA_SECTORS * W25Q_SECTOR_SIZE)
+#define W25Q_DENIK_SECTORS      16u                     /* 64 kB */
+
 #endif /* INC_W25Q_MAP_H_ */

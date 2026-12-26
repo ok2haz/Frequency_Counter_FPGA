@@ -7,6 +7,7 @@
  */
 
 #include "FreeRTOS.h"
+#include "str_copy.h"
 #include "task.h"
 #include "main.h"
 #include "cmsis_os2.h"
@@ -202,10 +203,8 @@ void StartFpgaTask(void *argument)
       fpga_freq_format_val(v, buf, sizeof(buf));
       fpga_freq_format_info(&m, use16, ibuf, sizeof(ibuf));
       taskENTER_CRITICAL();
-      strncpy((char *)g_freq_text, buf, sizeof(g_freq_text) - 1);
-      g_freq_text[sizeof(g_freq_text) - 1] = '\0';
-      strncpy((char *)g_freq_info, ibuf, sizeof(g_freq_info) - 1);
-      g_freq_info[sizeof(g_freq_info) - 1] = '\0';
+      str_copy((char *)g_freq_text, sizeof g_freq_text, buf);
+      str_copy((char *)g_freq_info, sizeof g_freq_info, ibuf);
       /* Numericka hodnota pro headline + statistiky (#1): vybrany zdroj v (/4 nebo
        * /16, x1e5) + SEQUENCE (kadence vzorku) + priznak platnosti. screen_main to
        * cte misto simulace. Platne = poll vratil ramec, mereni VALID a bez SIGNAL_LOST. */
@@ -336,8 +335,7 @@ void StartFpgaTask(void *argument)
     uint8_t ok = fpga_freq_link_ok() ? 1 : 0;
     taskENTER_CRITICAL();
     if (ok != g_spi_ok || strncmp((const char *)g_spi_text, sbuf, sizeof(g_spi_text)) != 0) {
-      strncpy((char *)g_spi_text, sbuf, sizeof(g_spi_text) - 1);
-      g_spi_text[sizeof(g_spi_text) - 1] = '\0';
+      str_copy((char *)g_spi_text, sizeof g_spi_text, sbuf);
       g_spi_ok = ok;
       g_spi_dirty = 1;
     }
@@ -1181,6 +1179,8 @@ static void guard_tick(uint32_t now, int sim, uint8_t armed)
 static hl_t              s_hl;
 static hl_result_t       s_hl_res;
 static w25q_store_t      s_hl_store;
+w25q_store_t *holdover_store(void);
+w25q_store_t *holdover_store(void) { return &s_hl_store; }
 static uint8_t           s_hl_loaded;
 static volatile uint8_t  s_hl_reset_req;
 static double            s_hl_delta;          /* korekce kodu v HOLD [LSB] */

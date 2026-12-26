@@ -69,6 +69,8 @@ const char       *sd_export_state_str(void);
 #define SD_REQ_UNMOUNT  3u
 #define SD_REQ_TEST     4u
 #define SD_REQ_FORMAT   5u   /* ⚠️ DESTRUKTIVNI — smaze celou kartu (f_mkfs FAT32) */
+#define SD_REQ_BACKUP   6u   /* ZALOHA.BIN (zaloha.h) */
+#define SD_REQ_RESTORE  7u   /* obnova ze zalohy + restart */
 extern volatile uint8_t g_sd_req;
 
 /* ── Snapshot pro UI (okno SD KARTA, s_view=37) ──────────────────────────────

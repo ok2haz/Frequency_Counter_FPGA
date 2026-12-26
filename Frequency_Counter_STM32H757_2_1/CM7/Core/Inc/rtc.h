@@ -82,6 +82,7 @@ void rtc_save_uicfg_if_dirty(void);
 /* Ulozi systemove nastaveni (jas/mute/auto-dim) do BKP_DR2, jen pokud
  * g_sys_cfg_dirty. Volat z defaultTask (jediny kontext pristupu k RTC/BKP). */
 void rtc_save_syscfg_if_dirty(void);
+void rtc_forget_settings(void);
 
 /* EU pravidlo letniho casu: CEST (UTC+2) od posledni nedele brezna 01:00 UTC
  * do posledni nedele rijna 01:00 UTC, jinak CET (UTC+1). Cista funkce (bez HW)

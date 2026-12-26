@@ -33,6 +33,8 @@
 #include "syscfg.h"           /* syscfg_flash_tick — zrcadlo nastaveni do W25Q flash */
 #include "datalog.h"          /* datalog_init/tick — zaznam stability do W25Q DATA (TODO #6) */
 #include "flightrec.h"        /* flightrec_init/tick — kontext pred resetem (TODO #18) */
+#include "kronika.h"
+#include "denik.h"
 #include "errlog.h"           /* trvaly zaznamnik chyb ve W25Q (historie, ne jen posledni) */
 #include "sd_export.h"        /* sd_export_tick — detekce SD karty + auto-unmount (#28) */
 #include "alarm.h"            /* alarm_tick — zvukovy alarm (SIGNAL_LOST/GPS) */
@@ -866,6 +868,8 @@ void StartDefaultTask(void *argument)
    * ktere log vznikl. */
   errlog_init();
   errlog_boot_record();
+  kron_init();          /* kronika (#504) a denik kalibraci (#505): jen najdou konec zaznamu */
+  denik_init();
   itcm_guard_init();    /* kanarek v ITCM; az po errlog_init, nalez se zapisuje do zaznamniku */
   /* 🔑 Start dobehl az sem, takze pripadny predchozi `Error_Handler` uz neni
    * aktualni: vynuluj jeho priznak, aby pristi HAL chyba zase smela zkusit
@@ -909,6 +913,8 @@ void StartDefaultTask(void *argument)
     datalog_tick();              /* zaznam stability do W25Q DATA (throttle 10 s uvnitr) */
     tmach_service();             /* stroj casu: udalosti a prehled z kruhu segmentu (STATUS #473) */
     vliv_service();              /* vysetrovatel vlivu (STATUS #475) */
+    kron_tick();                 /* hodinova kronika (vzorek po 10 s, zapis 1x za hodinu) */
+    denik_tick();                /* denik kalibraci: zmena hodnoty -> zaznam (throttle 1 s) */
     errlog_tick();               /* vyliti RAM ringu chyb do W25Q ERRLOG (kratky QSPI timeout) */
     flightrec_tick();            /* flight recorder: 1x/s do RAM (do flash az pri poruse) */
     sd_export_tick();            /* SD: detekce karty + auto-unmount (LEVNY; mount/export = UartTask) */
@@ -960,6 +966,7 @@ void StartDefaultTask(void *argument)
     watchdog_supervise();  /* IWDG refresh jen kdyz UiTask+FpgaTask koply (jinak reset) */
     if (g_reboot_req) {                    /* Menu -> Restart: persist stihne dobehnout vyse */
       osDelay(50);
+      if (g_reboot_req == 2u) rtc_forget_settings();   /* obnova ze zalohy: po startu plati nastaveni z flash */
       NVIC_SystemReset();                  /* softwarovy reset (uz se nevraci) */
     }
     usb_console_tx_pump();   /* dopumpuj CDC TX ring (ocasek po USBD_BUSY by jinak

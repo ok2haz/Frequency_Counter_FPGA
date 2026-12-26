@@ -223,6 +223,8 @@ static const struct { const char *name; uint32_t base, sectors; } k_wear[W25Q_WE
     { "test",       W25Q_BENCH_BASE,     W25Q_BENCH_SECTORS },
     { "chyby",      W25Q_ERRLOG_BASE,    W25Q_ERRLOG_SECTORS },
     { "holdover",   W25Q_HOLDLEARN_BASE, W25Q_HOLDLEARN_SECTORS },
+    { "kronika",    W25Q_KRONIKA_BASE,   W25Q_KRONIKA_SECTORS },
+    { "denik",      W25Q_DENIK_BASE,     W25Q_DENIK_SECTORS },
 };
 static uint32_t s_wear[W25Q_WEAR_N];
 

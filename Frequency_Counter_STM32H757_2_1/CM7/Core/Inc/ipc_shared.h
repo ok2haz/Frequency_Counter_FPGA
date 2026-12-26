@@ -453,6 +453,7 @@ static inline uint32_t ipc_log_total(const volatile ipc_datalog_xfer_t *x)
  * jinak by musel duplikovat tutez znalost jako displej (a casem se rozejit). */
 #define IPC_ERRLOG_TAG_LEN    6u    /* == ERRLOG_TAG_LEN (errlog.h), hlida _Static_assert v ipc.c */
 #define IPC_ERRLOG_DETAIL_LEN 72u   /* == ERRLOG_DETAIL_LEN (errlog.h), hlida _Static_assert v ipc.c */
+#define IPC_ERRLOG_DENIK      0x80000000u  /* bit v req_from: misto chyb denik kalibraci (#505); CM4 bez nej se chova jako drive */
 #define IPC_ERRLOG_CHUNK      64u   /* zaznamu na jeden transfer round-trip */
 
 typedef struct {

@@ -67,7 +67,7 @@ def flags_of(subdir_mk, cpu):
 
 # Verzi VYPSAT — kdyby se v IDE objevil dalsi toolchain, at je hned videt,
 # cim se auditovalo (tise pouzity jiny kompilator byl prave ten problem).
-_v = subprocess.run([GCC, "-dumpversion"], capture_output=True, text=True).stdout.strip()
+_v = subprocess.run([GCC, "-dumpversion"], capture_output=True, text=True, encoding="utf-8", errors="replace").stdout.strip()
 print("gcc:", _v, "(" + os.path.basename(os.path.dirname(os.path.dirname(os.path.dirname(GCC)))) + ")")
 
 # Soubory se prekladaji SOUBEZNE (kazdy je nezavisly), vysledky se ale skladaji v puvodnim poradi -> vypis i log jsou stejne
@@ -94,7 +94,7 @@ for d in DIRS:
 def compile_one(i, tmp):
     f, fl, cwd = jobs[i]
     p = subprocess.run([GCC] + fl + W + ["-fanalyzer", "-c", f, "-o", os.path.join(tmp, "a%d.o" % i)],
-                       cwd=cwd, capture_output=True, text=True)
+                       cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace")
     return p.returncode, p.stderr
 
 
@@ -149,7 +149,7 @@ def nm_syms(elf, args=("--print-size", "--radix=d")):
     """Vrati {jmeno: (typ, velikost)} ze slinkovaneho obrazu / objektu."""
     if not os.path.isfile(elf):
         return {}
-    out = subprocess.run([NM] + list(args) + [elf], capture_output=True, text=True).stdout
+    out = subprocess.run([NM] + list(args) + [elf], capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
     d = {}
     for ln in out.split("\n"):
         p = ln.split()
@@ -175,7 +175,7 @@ def check_image():
         if not os.path.isfile(elf):
             continue
         sz = subprocess.run([os.path.join(os.path.dirname(GCC), "arm-none-eabi-size" + EXE), elf],
-                            capture_output=True, text=True).stdout.split("\n")
+                            capture_output=True, text=True, encoding="utf-8", errors="replace").stdout.split("\n")
         if len(sz) < 2 or not sz[1].split():
             continue
         text = int(sz[1].split()[0])
@@ -222,7 +222,7 @@ def check_dma_addrs():
     print("\n== adresy pro ETH DMA (CM4) ==")
     if not os.path.isfile(ELF4):
         print("  CM4 .elf chybi"); return
-    out = subprocess.run([NM, ELF4], capture_output=True, text=True).stdout
+    out = subprocess.run([NM, ELF4], capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
     addr = {}
     for ln in out.split("\n"):
         p = ln.split()

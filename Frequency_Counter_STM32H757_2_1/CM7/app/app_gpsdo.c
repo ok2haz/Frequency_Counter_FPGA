@@ -5,6 +5,7 @@
  */
 
 #include "app_gpsdo.h"
+#include "str_copy.h"
 #include "anim.h"                /* anim_t/anim_reset/anim_set/anim_step — sdileno se screen_main.c */
 #include "screens/screen_main.h"
 #include "hal/stm32/prim_stm32_hal.h"
@@ -17,6 +18,9 @@
 #include "w25q.h"               /* w25q_read_jedec — externi flash v okne PAMET */
 #include "w25q_map.h"           /* W25Q_DATA_BASE/SIZE — okno Datalog */
 #include "datalog.h"            /* datalog_get_status/set_enabled — okno Datalog */
+#include "denik.h"
+#include "kronika.h"
+#include "zaloha.h"
 #include "sd_export.h"          /* stav SD + g_sd_req — okno SD karta (s_view=37) */
 #include "membench.h"           /* benchmark pameti + g_membench_req — okno PAMETI (s_view=43) */
 #include "sensor_hist.h"        /* sensor_hist_series — RAM historie pro okno Grafy (#31) */
@@ -786,8 +790,7 @@ static void fmt_minmax(char *buf, size_t n, const sensor_stat_t *s)
 static int dchg(char *cache, size_t n, const char *now)
 {
     if (strncmp(cache, now, n) == 0) return 0;
-    strncpy(cache, now, n - 1);
-    cache[n - 1] = '\0';
+    str_copy(cache, n, now);
     return 1;
 }
 
@@ -1470,6 +1473,9 @@ static const struct { int32_t secs; uint8_t dlog; } GRAPH_PRESETS[] = {
     {21600, 1},   /* 6 h    (datalog) */
     {86400, 1},   /* 1 den  (datalog) */
     {604800,1},   /* 7 dni  (datalog) */
+    {2592000,2},   /* 30 dni (kronika, #504) */
+    {31536000,2},  /* 1 rok  */
+    {315360000,2}, /* 10 let */
 };
 #define GRAPH_PRESET_N ((int)(sizeof(GRAPH_PRESETS)/sizeof(GRAPH_PRESETS[0])))
 static int s_graph_idx = 1;   /* default 15 min */
@@ -1524,9 +1530,14 @@ static const struct { uint8_t id; const char *lab; float lo, hi, nom; } GRAPH_BA
  * VBAT pribyl 2026-08-17 (bajt 27 zaznamu) — u dlouhych oken tedy nove jde
  * videt i stárnutí zalozni CR2032. Zaznamy porizene driv ho nemaji a
  * `graph_series_dlog` je preskoci (drzi posledni platnou hodnotu). */
+#define GRAPH_DAC 0xFEu   /* kod DAC neni senzor, ale kresli se stejne (dolni graf, jen datalog a kronika) */
 static int graph_dlog_field(uint8_t sens)
 { return sens == SENS_T49 ? 0 : sens == SENS_T48 ? 1 : sens == SENS_ADS0 ? 2
-       : sens == SENS_VBAT ? 3 : -1; }
+       : sens == SENS_VBAT ? 3 : sens == GRAPH_DAC ? 4 : -1; }
+/* Kronika ma navic MCU a FPGA. */
+static int graph_kron_field(uint8_t sens)
+{ return sens == SENS_T49 ? KRON_S_TOCXO : sens == SENS_T48 ? KRON_S_TBOARD : sens == SENS_ADS0 ? KRON_S_VC : sens == SENS_VBAT ? KRON_S_VBAT
+       : sens == GRAPH_DAC ? KRON_S_DAC : sens == SENS_CORE_T ? KRON_S_TCORE : sens == SENS_T4A ? KRON_S_TFPGA : -1; }
 
 /* Nacte serii z DATALOGU (field 0=OCXO t, 1=deska t, 2=OCXO Vc, 3=VBAT) do out (oldest→new). */
 static int graph_series_dlog(int field, int32_t win_s, float *out, int max_out,
@@ -1546,9 +1557,9 @@ static int graph_series_dlog(int field, int32_t win_s, float *out, int max_out,
             int16_t raw = (field == 0) ? r.t_ocxo_c100
                         : (field == 1) ? r.t_board_c100
                         : (field == 2) ? r.ocxo_vc_mv : r.vbat_mv;
-            ok = (raw != DATALOG_INVALID16);
+            ok = (field == 4) ? (r.dac_code != DATALOG_DAC_NONE) : (raw != DATALOG_INVALID16);
             /* Teploty jsou v setinach °C, napeti (Vc i VBAT) uz v mV. */
-            v  = (field >= 2) ? (float)raw : (float)raw * 0.01f;
+            v  = (field == 4) ? (float)r.dac_code : (field >= 2) ? (float)raw : (float)raw * 0.01f;
         }
         if (!ok) v = havelast ? last : 0;
         else     { last = v; havelast = 1; }
@@ -1566,6 +1577,20 @@ static int graph_series_dlog(int field, int32_t win_s, float *out, int max_out,
 static int graph_fetch(uint8_t sens, int32_t win_s, int use_dlog,
                        float *mn, float *mx, int32_t *span)
 {
+    if (use_dlog == 2) {                                 /* kronika: osa je skutecny cas, mezera = NaN (pristroj nebezel) */
+        const float *src = kron_series((uint32_t)graph_kron_field(sens));
+        int c = 0; float lo = 1e30f, hi = -1e30f;
+        if (src == NULL) return 0;
+        for (int i = 0; i < GRAPH_MAXPTS; i++) {
+            s_gbuf[i] = src[i];
+            if (src[i] != src[i]) continue;
+            c++; if (src[i] < lo) lo = src[i]; if (src[i] > hi) hi = src[i];
+        }
+        if (mn) *mn = lo;
+        if (mx) *mx = hi;
+        if (span) *span = win_s;
+        return (c >= 1) ? GRAPH_MAXPTS : 0;
+    }
     if (use_dlog) {
         int f = graph_dlog_field(sens);
         if (f < 0) return 0;
@@ -1580,15 +1605,16 @@ static void graph_plot(prim_rect_t in, int n, float vmin, float vmax, prim_color
 {
     if (n < 2) return;
     float span = vmax - vmin; if (span < 1e-6f) span = 1.0f;
-    int16_t px = in.x, py;
-    { float t = (s_gbuf[0] - vmin) / span; if (t < 0) t = 0; if (t > 1) t = 1;
-      py = (int16_t)(in.y + in.h - 1 - (int)(t * (in.h - 1))); }
-    for (int i = 1; i < n; i++) {
+    int16_t px = in.x, py = 0;
+    int pen = 0;                                         /* 0 = pred timhle bodem mezera (NaN) -> nespojovat */
+    for (int i = 0; i < n; i++) {
+        if (s_gbuf[i] != s_gbuf[i]) { pen = 0; continue; }
         int16_t x = (int16_t)(in.x + (int32_t)i * (in.w - 1) / (n - 1));
         float t = (s_gbuf[i] - vmin) / span; if (t < 0) t = 0; if (t > 1) t = 1;
         int16_t y = (int16_t)(in.y + in.h - 1 - (int)(t * (in.h - 1)));
-        prim_draw_line((prim_point_t){px, py}, (prim_point_t){x, y}, 2, col);
-        px = x; py = y;
+        if (pen) prim_draw_line((prim_point_t){px, py}, (prim_point_t){x, y}, 2, col);
+        else if (i + 1 == n || s_gbuf[i + 1] != s_gbuf[i + 1]) prim_fill_circle((prim_point_t){x, y}, 2, col);   /* osamoceny bod */
+        px = x; py = y; pen = 1;
     }
 }
 
@@ -1657,12 +1683,12 @@ static void graph_render_temps(int32_t win_s, int use_dlog)
  * ⚠️ Zamerne PREPINAC, ne dve serie v jednom grafu: Vc se pohybuje kolem 1,9 V
  * a VBAT kolem 2,9 V, takze spolecny autoscale by obe kresliky zmackl do ~30 %
  * vysky. Tap na kartu je navic zavedeny idiom (karta Druzice bar↔sky). */
-static bool s_graph_vbat = false;   /* false = OCXO Vc (vychozi), true = VBAT */
+static uint8_t s_graph_lo;            /* 0 = OCXO Vc (vychozi), 1 = VBAT, 2 = kod DAC (starnuti OCXO; jen datalog a kronika) */
 
 static void graph_render_vc(int32_t win_s, int use_dlog)
 {
     float mn, mx; int32_t span = 0;
-    int n = graph_fetch(s_graph_vbat ? SENS_VBAT : SENS_ADS0, win_s, use_dlog, &mn, &mx, &span);
+    int n = graph_fetch(s_graph_lo == 1u ? (uint8_t)SENS_VBAT : s_graph_lo == 2u ? GRAPH_DAC : (uint8_t)SENS_ADS0, win_s, use_dlog, &mn, &mx, &span);
     graph_grid(GRAPH_PLOT_V);
     if (n < 2) {
         prim_draw_text((prim_point_t){(int16_t)(GRAPH_PLOT_V.x + GRAPH_PLOT_V.w / 2),
@@ -1672,14 +1698,14 @@ static void graph_render_vc(int32_t win_s, int use_dlog)
     }
     float pad = (mx - mn) * 0.08f; if (pad < 1.0f) pad = 1.0f;
     graph_plot(GRAPH_PLOT_V, n, mn - pad, mx + pad,
-               s_graph_vbat ? UI_COLOR_WARN : UI_COLOR_ACC);
+               s_graph_lo == 1u ? UI_COLOR_WARN : UI_COLOR_ACC);
     char b[16], o[40], sp[16];
     fmt_fixed(b, sizeof b, mx, 0);
     dtext(GRAPH_PLOT_V.x + 2, (int16_t)(GRAPH_PLOT_V.y + 14), 80, b, UI_COLOR_INK_3, &ui_font_mono_14);
     fmt_fixed(b, sizeof b, mn, 0);
     dtext(GRAPH_PLOT_V.x + 2, (int16_t)(GRAPH_PLOT_V.y + GRAPH_PLOT_V.h - 4), 80, b, UI_COLOR_INK_3, &ui_font_mono_14);
     screen_main_fmt_dur(sp, sizeof sp, span);
-    snprintf(o, sizeof o, "%ld mV rozsah  ~%s", lround_f(mx - mn), sp);
+    snprintf(o, sizeof o, "%ld %s rozsah  ~%s", lround_f(mx - mn), s_graph_lo == 2u ? "LSB" : "mV", sp);
     dtext((int16_t)(GRAPH_PLOT_V.x + GRAPH_PLOT_V.w - 200), (int16_t)(GRAPH_PLOT_V.y + 14),
           200, o, UI_COLOR_INK_3, &ui_font_mono_14);
 }
@@ -1727,7 +1753,7 @@ static void graph_render_footer(void)
     screen_main_fmt_dur(v, sizeof v, GRAPH_PRESETS[s_graph_idx].secs);
     prim_draw_text((prim_point_t){161, 450}, v, &ui_font_mono_22, UI_COLOR_INK, PRIM_ALIGN_CENTER);
     prim_draw_text((prim_point_t){161, 470},
-                   GRAPH_PRESETS[s_graph_idx].dlog ? "datalog" : "RAM",
+                   GRAPH_PRESETS[s_graph_idx].dlog == 2 ? "kronika" : GRAPH_PRESETS[s_graph_idx].dlog ? "datalog" : "RAM",
                    &ui_font_mono_14, UI_COLOR_INK_4, PRIM_ALIGN_CENTER);
     /* Prepinac na sesterske okno PREHLED KANALU (horizontalni bargrafy). */
     ui_button_t hb = {.rect = GRAPH_BARS_BTN, .variant = UI_BUTTON_NORMAL,
@@ -1740,6 +1766,7 @@ static void graph_render_dynamic(void)
 {
     int32_t win = GRAPH_PRESETS[s_graph_idx].secs;
     int dlog = GRAPH_PRESETS[s_graph_idx].dlog;
+    if (dlog == 2) (void)kron_series_load((uint32_t)win);
     graph_render_temps(win, dlog);
     graph_render_vc(win, dlog);
     graph_render_bars();
@@ -1750,18 +1777,19 @@ static void app_gpsdo_render_graphs(void)
     static uint32_t s_key;
     int first = window_first(29);
     if (first) {
+        if (s_graph_lo == 2u && !GRAPH_PRESETS[s_graph_idx].dlog) s_graph_lo = 0u;   /* kod DAC v RAM historii neni */
         view_set(29);
         window_chrome("GRAFY", WIN_TITLE_Y);
         ui_card_t ct = {.rect = GRAPH_CARD_T, .header_label = "Teploty [C] v case"};
         ui_card_render_chrome(&ct);
         ui_card_t cv = {.rect = GRAPH_CARD_V,
-                        .header_label = s_graph_vbat ? "VBAT: záložní baterie [mV]"
+                        .header_label = s_graph_lo == 2u ? "Kód DAC OCXO [LSB]" : s_graph_lo ? "VBAT: záložní baterie [mV]"
                                                      : "OCXO ladicí napětí [mV]"};
         ui_card_render_chrome(&cv);
         /* Naznak prepinatelnosti — stejny vzor jako "TAP: bar/sky" u karty Druzice. */
         prim_draw_text((prim_point_t){(int16_t)(GRAPH_CARD_V.x + GRAPH_CARD_V.w - 12),
                                       (int16_t)(GRAPH_CARD_V.y + 25)},
-                       "TAP: Vc/VBAT", &ui_font_mono_14, UI_COLOR_INK_4, PRIM_ALIGN_RIGHT);
+                       GRAPH_PRESETS[s_graph_idx].dlog ? "TAP: Vc/VBAT/DAC" : "TAP: Vc/VBAT", &ui_font_mono_14, UI_COLOR_INK_4, PRIM_ALIGN_RIGHT);
         ui_card_t cb = {.rect = GRAPH_CARD_B, .header_label = "Napájecí větve [V]"};
         ui_card_render_chrome(&cb);
         graph_render_footer();
@@ -2143,7 +2171,7 @@ static void fmt_dec_u(char *b, size_t n, double v, int dec)
 {
     char t[32];
     fmt_sdec(t, sizeof t, v, dec);
-    snprintf(b, n, "%s", (t[0] == '+') ? t + 1 : t);
+    str_copy(b, n, (t[0] == '+') ? t + 1 : t);
 }
 
 /* Odchylka ve zvolene RELATIVNI jednotce -> text s jednotkou. Pravidlo (zadani uzivatele 2026-10-18, „kdekoliv v pristroji“):
@@ -3104,6 +3132,7 @@ static void app_gpsdo_render_events(void);       /* UDALOSTI: interval A-B, sirk
 static void app_gpsdo_render_contin(void);       /* SPOJITE MERENI: totalizace a prijem bez mrtve doby (s_view=56) */
 static void app_gpsdo_render_lab(void);          /* LABORATOR (s_view=65) */
 static bool vliv_touch(int16_t x, int16_t y);    /* VYSETROVATEL VLIVU (s_view=64) */
+static void app_gpsdo_render_denik(void);        /* DENIK KALIBRACI + zaloha na SD (s_view=66) */
 static void app_gpsdo_render_autocal(void);      /* AUTOKALIBRACE: samokontrola + kalibrace TDC + zpozdeni/nula (s_view=57) */
 static void app_gpsdo_render_adret(void);        /* ADRET: faze normalu (s_view=54) */
 static void app_gpsdo_render_commdiag(void);     /* Blokove schema (s_view=21) — dlazdice v NASTROJE */
@@ -3178,7 +3207,7 @@ static void btnreg_observer(const prim_rect_t *r)
 }
 
 /* ── PAMET FOKUSU PER OKNO (zadani UI §7 „menu si pamatuje posledni volbu") ── */
-#define S_VIEW_MAX 66   /* 0..57; 59 = SITOVE SLUZBY; 60 = SIT DIAGNOSTIKA; 49 = FUNKCE, 50 = NAPOVEDA, 51 = CHYBY, 52 = GENERATOR, 53 = NASTAVENI GPS, 54 = ADRET FAZE, 55 = UDALOSTI, 56 = SPOJITE, 57 = AUTOKALIBRACE, 58 = PRUVODCE KALIBRACE, 61 = ZPOZDENI RAZITEK, 62 = STROJ CASU, 63 = VIKLOTEST, 64 = VYSETROVATEL, 65 = LABORATOR */
+#define S_VIEW_MAX 67   /* 0..57; 59 = SITOVE SLUZBY; 60 = SIT DIAGNOSTIKA; 49 = FUNKCE, 50 = NAPOVEDA, 51 = CHYBY, 52 = GENERATOR, 53 = NASTAVENI GPS, 54 = ADRET FAZE, 55 = UDALOSTI, 56 = SPOJITE, 57 = AUTOKALIBRACE, 58 = PRUVODCE KALIBRACE, 61 = ZPOZDENI RAZITEK, 62 = STROJ CASU, 63 = VIKLOTEST, 64 = VYSETROVATEL, 65 = LABORATOR */
 static int8_t s_focus_of[S_VIEW_MAX];
 static int8_t s_focus;                        /* fokus AKTUALNIHO okna */
 /* Okno, ve kterem uz je znacka fokusu vykreslena (0xFF = zadne). Prvni otoceni
@@ -3762,7 +3791,7 @@ static void gp_plot(prim_rect_t area)
         int zero = (v > -st * 0.001 && v < st * 0.001);
         prim_draw_line((prim_point_t){in.x, y}, (prim_point_t){(int16_t)(in.x + in.w), y}, 1,
                        zero ? UI_COLOR_INK_4 : screen_main_plot_grid_color());
-        char lb[16]; gp_fmt(lb, sizeof lb, v, dec);
+        char lb[24]; gp_fmt(lb, sizeof lb, v, dec);
         prim_draw_text((prim_point_t){(int16_t)(in.x - 6), (int16_t)(y + 5)}, lb, &ui_font_mono_14, UI_COLOR_INK_3,
                        PRIM_ALIGN_RIGHT);
     }
@@ -4736,6 +4765,7 @@ static void app_gpsdo_render_contin(void)
  *    a tlacitka otevrou okno UDALOSTI v prislusnem rezimu (ZPET se vrati sem).
  * Radky kv_row_live: hodnota <= 34 znaku (F-0301); prvni radek az na y 116, aby mazaci box nezasahl hlavicku karty. */
 static const prim_rect_t AK_RUN_RECT  = {  18, 417, 200, 61 };
+static const prim_rect_t AK_DK_RECT   = { 458, 417, 180, 61 };   /* DENIK > (s_view=66) */
 static const prim_rect_t AK_WZ_RECT   = { 228, 417, 220, 61 };   /* PRUVODCE > (v0.45.27 nahradil ZPOZDENI > a NULA A-B >) */
 static uint8_t  s_ak_req;            /* 1 = SPUSTIT ceka na vysledek kalibrace TDC */
 static uint8_t  s_ak_res;            /* posledni SPUSTIT: 0 zadny, 1 hotovo, 2 selhala, 3 bez odezvy, 4 nelze spustit */
@@ -4814,8 +4844,10 @@ static void app_gpsdo_render_autocal(void)
         for (int i = 0; i < 8; i++) c_row[i][0] = '\0';
         ui_button_t b1 = {.rect = AK_RUN_RECT,  .variant = UI_BUTTON_NORMAL, .label = "SPUSTIT"};
         ui_button_t b2 = {.rect = AK_WZ_RECT,   .variant = UI_BUTTON_NORMAL, .label = "PRŮVODCE >"};
+        ui_button_t b3 = {.rect = AK_DK_RECT,   .variant = UI_BUTTON_NORMAL, .label = "DENÍK >"};
         ui_button_render(&b1);
         ui_button_render(&b2);
+        ui_button_render(&b3);
     }
     static const char *const LBL[8] = { "VREF+ (2,5 V):", "+3V3:", "+5V:", "VBAT (baterie RTC):",
                                          "TDC kalibrace A / B:", "koncový bin A / B:", "zpoždění B-A:", "nula intervalu A-B:" };
@@ -8292,6 +8324,94 @@ static void app_gpsdo_render_sd(void)
     present_now();
 }
 
+/* ── DENIK KALIBRACI (s_view=66, #505): co, kdy a o kolik se zmenilo + zaloha na SD (#506) ───────────────────────────────────
+ * Vstup: AUTOKALIBRACE > DENIK. Radky se ctou z W25Q jen pri zmene (novy zaznam, stranka), ne periodicky. ZALOHA a OBNOVA jsou
+ * jen pozadavky pro UartTask (`g_sd_req`); OBNOVA prepise nastaveni a restartuje, proto dvoji potvrzeni jako FORMAT karty. */
+static const prim_rect_t DK_SAVE_RECT = {  18, 417, 140, 61 };
+static const prim_rect_t DK_REST_RECT = { 166, 417, 190, 61 };
+static const prim_rect_t DK_OLD_RECT  = { 364, 417, 150, 61 };
+#define DK_ROWS 8u
+static uint32_t s_dk_page;
+static uint8_t  s_dk_stage;
+static uint32_t s_dk_arm_s;
+
+static void app_gpsdo_render_denik(void)
+{
+    static uint32_t c_ver, c_page; static uint8_t c_stage; static char c_stat[96];
+    const int first = window_first(66);
+    if (first) {
+        view_set(66);
+        window_chrome("DENÍK KALIBRACÍ", WIN_TITLE_Y);
+        s_dk_page = 0u; s_dk_stage = 0u;
+        ui_button_t b1 = {.rect = DK_SAVE_RECT, .variant = UI_BUTTON_NORMAL, .label = "ZÁLOHA"};
+        ui_button_t b2 = {.rect = DK_OLD_RECT,  .variant = UI_BUTTON_NORMAL, .label = "STARŠÍ >"};
+        ui_button_render(&b1); ui_button_render(&b2);
+    }
+    if (s_dk_stage && g_uptime_s - s_dk_arm_s >= SD_FMT_TIMEOUT_S) s_dk_stage = 0u;
+    int drew = first;
+    if (first || c_stage != s_dk_stage) {
+        c_stage = s_dk_stage; c_stat[0] = '\0'; drew = 1;
+        ui_button_t b = {.rect = DK_REST_RECT, .variant = s_dk_stage ? UI_BUTTON_STOP : UI_BUTTON_NORMAL,
+                         .label = (s_dk_stage == 2u) ? "OBNOVIT! 2/2" : (s_dk_stage == 1u) ? "POTVRDIT 1/2" : "OBNOVA"};
+        prim_fill_rect(DK_REST_RECT, UI_COLOR_BG_0, PRIM_BLEND_REPLACE);
+        ui_button_render(&b);
+    }
+    const uint32_t ver = denik_version(), cnt = denik_count();
+    if (s_dk_page * DK_ROWS >= cnt) s_dk_page = 0u;                       /* za nejstarsim zpet na nejnovejsi */
+    if (first || ver != c_ver || s_dk_page != c_page) {
+        c_ver = ver; c_page = s_dk_page; drew = 1;
+        char h[64];
+        snprintf(h, sizeof h, "Změny kalibrace: %lu záznamů, čas UTC", (unsigned long)cnt);
+        prim_fill_rect(DG_CARD_FULL_B, UI_COLOR_BG_0, PRIM_BLEND_REPLACE);
+        ui_card_t cd = {.rect = DG_CARD_FULL_B, .header_label = h};
+        ui_card_render_chrome(&cd);
+        if (cnt == 0u)
+            prim_draw_text((prim_point_t){DG_LLBL, EL_ROW0 + 40}, denik_ready() ? "Zatím žádný záznam." : "Úložiště deníku není připravené.",
+                           &ui_font_sans_18, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
+        for (uint32_t i = 0; i < DK_ROWS; i++) {
+            denik_rec_t r;
+            if (!denik_get(s_dk_page * DK_ROWS + i, &r)) continue;
+            const int16_t y = (int16_t)(118 + 31 * (int)i);
+            char t[20], x[72];
+            denik_time(r.t_unix, t, sizeof t); denik_text(&r, x, sizeof x);
+            prim_draw_text((prim_point_t){DG_LLBL, y}, t, &ui_font_mono_16, UI_COLOR_INK_3, PRIM_ALIGN_LEFT);
+            prim_draw_text((prim_point_t){DG_LLBL + 158, y}, denik_item(r.kind)->name, &ui_font_sans_16, UI_COLOR_INK_2, PRIM_ALIGN_LEFT);
+            prim_draw_text((prim_point_t){DG_LLBL + 372, y}, x, &ui_font_mono_16,
+                           (r.flags & DN_F_START) ? UI_COLOR_WARN : (r.flags & DN_F_INIT) ? UI_COLOR_INK_3 : UI_COLOR_INK, PRIM_ALIGN_LEFT);
+        }
+    }
+    char st[96];
+    if (s_dk_stage) snprintf(st, sizeof st, "OBNOVA přepíše kalibraci a nastavení ze zálohy a přístroj restartuje.");
+    else {
+        const zal_info_t *z = zal_info();
+        char t[20];
+        denik_time(z->t_unix, t, sizeof t);
+        if (z->known && z->foreign) snprintf(st, sizeof st, "Na SD je záloha z jiné desky (%s): OBNOVA, nebo ZÁLOHA ji nahradí", t);
+        else if (z->known) snprintf(st, sizeof st, "Záloha na SD: %s, %lu kB%s", t, (unsigned long)((z->bytes + 512u) / 1024u), z->pending ? ", čeká nová" : "");
+        else if (!z->looked) snprintf(st, sizeof st, "Záloha na SD: karta se ještě nečetla");
+        else          snprintf(st, sizeof st, "Záloha na SD: žádná%s%.40s", z->msg[0] ? ", " : z->pending ? " (čeká na kartu)" : "", z->msg);
+    }
+    if (dchg(c_stat, sizeof c_stat, st)) {
+        bg_restore((prim_rect_t){DG_LLBL, 366, 740, 28});
+        prim_draw_text((prim_point_t){DG_LLBL, 386}, st, &ui_font_sans_18, s_dk_stage ? UI_COLOR_BAD : UI_COLOR_INK_2, PRIM_ALIGN_LEFT);
+        drew = 1;
+    }
+    if (drew) present_now();
+}
+
+static bool denik_touch(int16_t x, int16_t y)
+{
+    if (in_rect(x, y, DK_REST_RECT)) {
+        if (s_dk_stage < 2u) { s_dk_stage++; s_dk_arm_s = g_uptime_s; }
+        else { if (g_sd_req == SD_REQ_NONE) g_sd_req = SD_REQ_RESTORE; s_dk_stage = 0u; }
+    }
+    else if (in_rect(x, y, DK_SAVE_RECT)) { s_dk_stage = 0u; if (g_sd_req == SD_REQ_NONE) g_sd_req = SD_REQ_BACKUP; }
+    else if (in_rect(x, y, DK_OLD_RECT))  { s_dk_stage = 0u; s_dk_page++; }
+    else return false;
+    app_gpsdo_render_denik();
+    return true;
+}
+
 /* ── Okno PAMETI (s_view=43) — benchmark RAM/FLASH ───────────────────────────
  * Tabulka jeden radek = jedna pamet: nazev | velikost | zapis | cteni | vysledek.
  * ⚠️ Tlacitko BENCHMARK jen NASTAVI `g_membench_req`; samotny beh (jednotky
@@ -8957,7 +9077,7 @@ static void app_gpsdo_render_netdiag(void)
     }
 
     for (int i = 0; i < ND_N; i++) {
-        snprintf(b, sizeof b, "%s", r[i]);
+        str_copy(b, sizeof b, r[i]);
         if (first || dchg(c_nd[i], sizeof c_nd[i], b)) { dtext(230, (int16_t)(ND_Y0 + ND_DY * i), 540, b, col[i], &ui_font_mono_18); drew = 1; }
     }
     if (drew) present_now();
@@ -9619,7 +9739,7 @@ static void tms_yaxis(prim_rect_t in, double lo, double hi, const char *unit, do
         const int zero = (v > -st * 0.001 && v < st * 0.001);
         prim_draw_line((prim_point_t){in.x, y}, (prim_point_t){(int16_t)(in.x + in.w), y}, 1,
                        zero ? UI_COLOR_INK_4 : screen_main_plot_grid_color());
-        char lb[16];
+        char lb[24];
         gp_fmt(lb, sizeof lb, v, dec);
         prim_draw_text((prim_point_t){(int16_t)(in.x - 6), (int16_t)(y + 5)}, lb, &ui_font_mono_14, UI_COLOR_INK_3,
                        PRIM_ALIGN_RIGHT);
@@ -10227,6 +10347,7 @@ static void render_view(uint8_t v)
     case 63: app_gpsdo_render_viklo();     break;
     case 64: app_gpsdo_render_vliv();      break;
     case 65: app_gpsdo_render_lab();       break;
+    case 66: app_gpsdo_render_denik();     break;
     case 54: app_gpsdo_render_adret();     break;
     case 55: app_gpsdo_render_events();    break;
     case 56: app_gpsdo_render_contin();    break;
@@ -10765,6 +10886,7 @@ void app_gpsdo_tick(void)
     else if (s_view == 56) app_gpsdo_render_contin();    /* SPOJITE: totalizace + prijem bez mrtve doby (zive) */
     else if (s_view == 57) app_gpsdo_render_autocal();   /* AUTOKALIBRACE: samokontrola zive, prubeh kalibrace TDC */
     else if (s_view == 58) app_gpsdo_render_calwiz();    /* PRUVODCE KALIBRACE: prubeh kroku (zive) */
+    else if (s_view == 66) app_gpsdo_render_denik();     /* DENIK KALIBRACI: novy zaznam, stav zalohy */
     else if (s_view == 52) gen_tick();                   /* Generator: stav zapisu do Si5356 */
     /* ⚠️ Varovny pruh AZ NA KONCI ticku, aby lezel NAD tim, co prave
      * prekreslila okna vyse — pri plnem re-renderu by ho jinak chrome smazal. */
@@ -11911,6 +12033,7 @@ bool app_gpsdo_handle_touch(int16_t x, int16_t y)
                 app_gpsdo_render_autocal();
                 return true;
             }
+            if (in_rect(x, y, AK_DK_RECT)) { nav_push(57); app_gpsdo_render_denik(); return true; }
             if (in_rect(x, y, AK_WZ_RECT)) {               /* PRUVODCE: TDC -> zpozdeni B-A -> nula A-B -> shrnuti */
                 nav_push(57);
                 wz_goto(0u);
@@ -11947,7 +12070,7 @@ bool app_gpsdo_handle_touch(int16_t x, int16_t y)
             /* Tap na dolni kartu prepne serii OCXO Vc <-> VBAT. Meni se i titulek
              * karty -> vynut PLNY render (stejny vzor jako preset -/+ vyse). */
             if (in_rect(x, y, GRAPH_CARD_V)) {
-                s_graph_vbat = !s_graph_vbat; s_view = 0xFF;
+                s_graph_lo = (uint8_t)((s_graph_lo + 1u) % (GRAPH_PRESETS[s_graph_idx].dlog ? 3u : 2u)); s_view = 0xFF;
                 app_gpsdo_render_graphs();
                 return true;
             }
@@ -12088,6 +12211,7 @@ bool app_gpsdo_handle_touch(int16_t x, int16_t y)
         if (s_view == 61 && tsdelay_touch(x, y)) return true;  /* okno ZPOZDENI RAZITEK */
         if (s_view == 62 && stroj_touch(x, y)) return true;    /* okno STROJ CASU */
         if (s_view == 63 && viklo_touch(x, y)) return true;    /* okno VIKLOTEST */
+        if (s_view == 66 && denik_touch(x, y)) return true;    /* okno DENIK KALIBRACI */
         if (s_view == 9 && in_rect(x, y, TREND_TMACH_RECT)) { nav_push(9); app_gpsdo_render_stroj(); return true; }
         if (s_view == 43) {                                 /* okno PAMETI */
             /* ⚠️ Jen POZADAVEK — benchmark bezi jednotky sekund a UiTask je hlidany

@@ -2933,6 +2933,11 @@ function certHtml(c,r,v){
   h+='<h2>Stabilita</h2><table><tr><th>tau [s]</th><th>ADEV</th><th>nejistota</th><th>MDEV</th></tr>';
   for(i=0;i<r.adev.length;i++) h+='<tr><td>'+(Math.round(r.adev[i].tau*100)/100)+'</td><td>'+ctE(r.adev[i].sig)+'</td><td>'+ctE(r.adev[i].err)+'</td><td>'+(r.mdev[i]?ctE(r.mdev[i].sig):'')+'</td></tr>';
   h+='</table><div>ADEV a MDEV jsou z navazujicich dvoubodovych cteni citace (bez mrtve doby) a obsahuji jeho sum.</div>';
+  if(v.denik&&v.denik.length){
+    h+='<h2>Kalibrace pristroje (denik, poslednich '+v.denik.length+' zmen)</h2><table><tr><th>cas UTC</th><th>velicina a zmena</th></tr>';
+    for(i=0;i<v.denik.length;i++) h+='<tr><td>'+(v.denik[i].t?new Date(v.denik[i].t*1000).toISOString().replace('T',' ').slice(0,16):'neznamy')+'</td><td>'+certText(v.denik[i].x)+'</td></tr>';
+    h+='</table>';
+  }
   h+='<div style="margin-top:24px">Vystavil: ______________________ &nbsp; Datum: ______________</div>';
   return h;
 }
@@ -2949,8 +2954,9 @@ function certSave(name,type,text){ var a=document.createElement('a'); a.href=URL
     if(!CTR){ $('ctMsg').textContent='Nejdriv mereni (START), pro ukonceni drive UKONCIT.'; return; }
     if(a==='csv'){ var L=['t_unix;f_hz'], i; for(i=0;i<CT.f.length;i++) L.push(CT.t[i].toFixed(3)+';'+CT.f[i]); certSave('kalibrace.csv','text/csv',L.join(String.fromCharCode(10))); return; }
     if(a==='json'){ certSave('kalibrace.json','application/json',JSON.stringify({zdroj:CT.name,zacatek_unix:CT.t0,vyhrady:Object.keys(CT.flags),vysledek:CTR})); return; }
-    fetch('/api/sys').then(function(r){ return r.ok?r.json():{}; }).catch(function(){ return {}; }).then(function(v){
-      var d=$('ctDoc'); d.innerHTML=certHtml(CT,CTR,v); d.className='on'; document.body.className+=' ctprint';
+    Promise.all([fetch('/api/sys').then(function(r){ return r.ok?r.json():{}; }).catch(function(){ return {}; }),
+      fetch('/api/errlog?d=1&n=32').then(function(r){ return r.ok?r.json():{}; }).catch(function(){ return {}; })]).then(function(z){
+      var v=z[0], d=$('ctDoc'); v.denik=z[1].e||[]; d.innerHTML=certHtml(CT,CTR,v); d.className='on'; document.body.className+=' ctprint';
       $('ctPrint').addEventListener('click',function(){ window.print(); });
       $('ctClose').addEventListener('click',function(){ d.className=''; document.body.className=document.body.className.replace(' ctprint',''); });
     });

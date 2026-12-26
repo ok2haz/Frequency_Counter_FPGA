@@ -114,3 +114,129 @@ bool w25q_store_write(w25q_store_t *s, const void *buf, uint32_t len)
     s->active = addr; s->seq = seq;
     return true;
 }
+
+/* ── Kruhovy zaznam (viz w25q_store.h) ────────────────────────────────────── */
+enum { SLOT_BLANK, SLOT_OK, SLOT_BAD };
+
+static uint32_t get32(const uint8_t *b)
+{
+    return (uint32_t)b[0] | ((uint32_t)b[1] << 8) | ((uint32_t)b[2] << 16) | ((uint32_t)b[3] << 24);
+}
+
+bool w25q_ring_ok(const w25q_ring_t *r, const uint8_t *b)
+{
+    const uint32_t seq = get32(b);
+    return seq != 0u && seq != 0xFFFFFFFFu &&
+           crc16(b, r->rec - 2u) == (uint16_t)(b[r->rec - 2u] | (b[r->rec - 1u] << 8));
+}
+
+/* Precte jeden slot; vysledek VADNY se precte jeste dvakrat (prechodna chyba cteni neni vadny zaznam). -1 = QSPI selhala. */
+static int slot_read(const w25q_ring_t *r, uint32_t slot, uint8_t *b)
+{
+    int st = SLOT_BAD;
+    for (int k = 0; k < 3 && st == SLOT_BAD; k++) {
+        if (!w25q_read(r->base + slot * r->rec, b, r->rec)) return -1;
+        bool blank = true;
+        for (uint32_t i = 0; i < r->rec && blank; i++) blank = (b[i] == 0xFFu);
+        st = blank ? SLOT_BLANK : (w25q_ring_ok(r, b) ? SLOT_OK : SLOT_BAD);
+    }
+    return st;
+}
+
+bool w25q_ring_init(w25q_ring_t *r, uint32_t base, uint32_t sectors, uint32_t rec)
+{
+    memset(r, 0, sizeof *r);
+    if (sectors < 2u || rec < 16u || rec > W25Q_RING_REC_MAX || W25Q_SECTOR_SIZE % rec != 0u) return false;
+    r->base = base; r->sectors = sectors; r->rec = rec;
+    const uint32_t per = W25Q_SECTOR_SIZE / rec;
+    r->cap = sectors * per;
+
+    /* Hlava = sektor, jehoz prvni platny zaznam ma nejvyssi seq. Obsazeny sektor ma nesmazany prvni slot. */
+    uint8_t b[W25Q_RING_REC_MAX];
+    uint32_t used = 0u, best = 0u, best_i = 0u;
+    for (uint32_t i = 0; i < sectors; i++) {
+        const int st = slot_read(r, i * per, b);
+        if (st < 0) return false;
+        if (st == SLOT_BLANK) continue;
+        for (uint32_t k = 1; k < per && !w25q_ring_ok(r, b); k++)        /* prvni slot vadny -> hledat dal v tomtez sektoru */
+            if (slot_read(r, i * per + k, b) != SLOT_BAD) break;
+        if (!w25q_ring_ok(r, b)) continue;                               /* jen zbytek po vypadku: dalsi zapis ho smaze */
+        used++;
+        if (get32(b) > best) { best = get32(b); best_i = i; }
+    }
+    if (best == 0u) {                                                    /* prazdny (nebo cely vadny) region */
+        r->ready = true;
+        return true;
+    }
+    uint32_t k = 0u;
+    for (; k < per; k++) {
+        const int st = slot_read(r, best_i * per + k, b);
+        if (st < 0) return false;
+        if (st == SLOT_BLANK) break;
+        if (st == SLOT_OK && get32(b) > r->seq) r->seq = get32(b);
+    }
+    r->head  = (best_i * per + k) % r->cap;
+    r->count = (used - 1u) * per + k;
+    r->ready = true;
+    return true;
+}
+
+bool w25q_ring_append(w25q_ring_t *r, uint8_t *b)
+{
+    if (!r->ready) return false;
+    const uint32_t per = W25Q_SECTOR_SIZE / r->rec;
+    const uint32_t seq = r->seq + 1u;
+    b[0] = (uint8_t)seq; b[1] = (uint8_t)(seq >> 8); b[2] = (uint8_t)(seq >> 16); b[3] = (uint8_t)(seq >> 24);
+    const uint16_t c = crc16(b, r->rec - 2u);
+    b[r->rec - 2u] = (uint8_t)c; b[r->rec - 1u] = (uint8_t)(c >> 8);
+
+    for (uint32_t guard = 0; guard <= per; guard++) {
+        const uint32_t addr = r->base + r->head * r->rec;
+        if (r->head % per == 0u) {
+            if (!w25q_erase_sector(addr)) return false;
+            if (r->count > r->cap - per) r->count = r->cap - per;        /* kruh plny: smazan sektor nejstarsich */
+        } else {
+            uint8_t t[W25Q_RING_REC_MAX];
+            const int st = slot_read(r, r->head, t);
+            if (st < 0) return false;
+            if (st != SLOT_BLANK) {                                      /* zbytek po vypadku -> dalsi slot */
+                r->bad++; r->count++;
+                r->head = (r->head + 1u) % r->cap;
+                continue;
+            }
+        }
+        if (!w25q_write(addr, b, r->rec)) return false;
+        r->seq = seq; r->count++;
+        r->head = (r->head + 1u) % r->cap;
+        return true;
+    }
+    return false;
+}
+
+uint32_t w25q_ring_read(const w25q_ring_t *r, uint32_t idx, uint8_t *buf, uint32_t n)
+{
+    if (!r->ready || idx >= r->count) return 0u;
+    if (n > r->count - idx) n = r->count - idx;
+    const uint32_t slot = (r->head + r->cap - r->count + idx) % r->cap;
+    if (n > r->cap - slot) n = r->cap - slot;                            /* jen souvisly kus; zbytek dalsim volanim */
+    for (int k = 0; k < 3; k++) {
+        if (!w25q_read(r->base + slot * r->rec, buf, n * r->rec)) return 0u;
+        uint32_t i = 0;
+        while (i < n && w25q_ring_ok(r, buf + i * r->rec)) i++;
+        if (i == n) break;
+    }
+    return n;
+}
+
+bool w25q_ring_clear(w25q_ring_t *r)
+{
+    const uint32_t per = W25Q_SECTOR_SIZE / r->rec;
+    if (!r->ready) return false;
+    for (uint32_t i = 0; i < r->sectors; i++) {
+        uint8_t b[W25Q_RING_REC_MAX];
+        const int st = slot_read(r, i * per, b);
+        if (st < 0 || (st != SLOT_BLANK && !w25q_erase_sector(r->base + i * W25Q_SECTOR_SIZE))) return false;
+    }
+    r->head = 0u; r->count = 0u; r->seq = 0u;
+    return true;
+}

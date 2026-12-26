@@ -2507,7 +2507,8 @@ static void fmt_dur(char *b, int n, int32_t s)
 {
     /* U10 (revize UI 2026-11-26): hodiny a dny s jednou desetinou, kdyz nejsou cele (do 10 h / 10 d) --
      * osa GPSDO TIE mela dilky "-2 h, -1 h, -1 h" (1,5 h se oriznulo na 1 h). Desetinna carka jako jinde v UI. */
-    if      (s < 60)    snprintf(b, n, "%ld s",   (long)s);
+    if      (s >= 31536000) snprintf(b, n, (s < 63072000) ? "%ld rok" : "%ld let", (long)(s / 31536000));
+    else if (s < 60)    snprintf(b, n, "%ld s",   (long)s);
     else if (s < 3600)  snprintf(b, n, "%ld min", (long)(s / 60));
     else if (s < 86400) {
         const long t = ((long)s * 10L + 1800L) / 3600L;          /* desetiny hodiny, zaokrouhlene */
@@ -3505,7 +3506,7 @@ static void allan_plot(prim_rect_t area, int big)
         if (big && show_floor && screen_main_tau0(&t0m, &t0s) >= 8u
             && (fabsf(t0m - 1.0f) > 0.005f || t0s > 0.05f)) {
             int c = (int)(t0m * 100.0f + 0.5f), pc = (int)(t0s * 100.0f + 0.5f);
-            char wb[64];
+            char wb[96];
             if (t0s > 0.05f)
                 snprintf(wb, sizeof wb, "! τ0 %d,%02d s kolisa %d %% - osa τ není přesná",
                          c / 100, c % 100, pc);

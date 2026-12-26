@@ -51,6 +51,9 @@
 #include "version.h"        /* FW_VERSION_FULL — UART "version" (== displej) */
 #include "sd_export.h"      /* UART "sd mount/unmount/export" — SD jako export (#28) */
 #include "datalog.h"        /* UART "datalog [on|off|erase|dump]" */
+#include "kronika.h"
+#include "denik.h"
+#include "zaloha.h"
 #include "screenshot.h"     /* UART "screenshot" — export obrazovky do BMP */
 #include "autocal.h"        /* UART "autocal" — self-check / autokalibrace */
 #include "scpi.h"           /* UART "scpi <cmd>" — SCPI-99 parser (#25) */
@@ -298,6 +301,104 @@ static void uart_wear_print(void)
                                    (worst_y < 20u) ? "  <== PRILIS CASTE ZAPISY" : "");
     uint32_t kb = 0; const uint32_t cm = sd_export_writes(&kb);
     printf("OPOTREBENI SD: od startu %lu zapisu, %lu kB\n", (unsigned long)cm, (unsigned long)kb);
+    printf("KRONIKA: %lu hodin%s | DENIK: %lu zaznamu%s | ZALOHA SD: %s%s\n", (unsigned long)kron_count(),
+           kron_ready() == 2 ? "" : kron_ready() ? " (ceka na cas)" : " (NENABEHLA)", (unsigned long)denik_count(), denik_ready() ? "" : " (NENABEHL)",
+           zal_info()->known ? "je" : zal_info()->looked ? "neni" : "nezjisteno", zal_info()->pending ? ", ceka nova" : "");
+}
+
+/* `kronika`, `denik`, `zaloha` (#504-#506). arg = zbytek radku. */
+static void uart_kronika(const char *arg)
+{
+	char ln[224];
+	const uint32_t cnt = kron_count();
+	kron_rec_t r;
+	if (strcmp(arg, "csv") == 0) {
+		kron_csv_header(ln, sizeof ln); printf("%s", ln);
+		kron_rd_reset();
+		for (uint32_t i = 0; i < cnt; i++) if (kron_rd_uart(NULL, i, &r) && kron_csv_row(ln, sizeof ln, &r) > 0) printf("%s", ln);
+		printf("--- konec, %lu zaznamu\r\n", (unsigned long)cnt);
+		return;
+	}
+	if (strcmp(arg, "sd") == 0) {
+		sd_blocking_begin();
+		const int32_t n = sd_csv_history(0);
+		sd_blocking_end();
+		if (n < 0) printf("KRONIKA: zapis na SD selhal\r\n"); else printf("KRONIKA: KRONIKA.CSV, %ld radku\r\n", (long)n);
+		return;
+	}
+	uint32_t want = 12u;
+	if (*arg >= '0' && *arg <= '9') want = (uint32_t)strtoul(arg, NULL, 10);
+	else if (*arg) { printf("pouziti: kronika [n] | csv | sd\r\n"); return; }
+	printf("KRONIKA: %lu hodin (kapacita %lu = 15 let), %s, ztraceno %lu\r\n", (unsigned long)cnt,
+	       (unsigned long)(W25Q_KRONIKA_SECTORS * W25Q_SECTOR_SIZE / KRON_REC),
+	       kron_ready() == 2 ? "bezi" : kron_ready() ? "ceka na cas a doplneni" : "OBLAST NENABEHLA", (unsigned long)kron_lost());
+	kron_rd_reset();
+	kron_csv_header(ln, sizeof ln); printf("%s", ln);
+	for (uint32_t i = (want < cnt) ? cnt - want : 0u; i < cnt; i++) if (kron_rd_uart(NULL, i, &r) && kron_csv_row(ln, sizeof ln, &r) > 0) printf("%s", ln);
+	kron_fit_t f;
+	kron_rd_reset();
+	kron_fit(kron_rd_uart, NULL, cnt, 0u, &f);
+	gpsdo_status_t gs;
+	gpsdo_get(&gs);
+	char d[24];
+	denik_num(d, sizeof d, f.days, 1);
+	if (!f.ok) { printf("STARNUTI: malo dat (%lu pouzitelnych hodin, %s dne; treba aspon 24 h v LOCK az po prvnim dni od zapnuti)\r\n", (unsigned long)f.n, d); return; }
+	char a[24], u[24], p[24], q[24];
+	denik_num(a, sizeof a, f.a, 3); denik_num(u, sizeof u, f.ua, 3);
+	denik_num(p, sizeof p, -f.a * gs.kdac * 1e9, 4); denik_num(q, sizeof q, f.ua * gs.kdac * 1e9, 4);
+	printf("STARNUTI OCXO: %s ppb/den, u = %s ppb/den (kod DAC %s +- %s LSB/den, K x1e13 = %ld)\r\n", p, q, a, u, (long)(gs.kdac * 1e13 + 0.5));
+	denik_num(a, sizeof a, f.b, 2); denik_num(u, sizeof u, f.ub, 2); denik_num(p, sizeof p, f.rms, 2); denik_num(q, sizeof q, f.neff, 0);
+	printf("  z %lu hodin za %s dne, useku bez vypnuti %lu, nezavislych bodu ~%s, rezidua %s LSB, teplota %s%s%s%s\r\n", (unsigned long)f.n, d,
+	       (unsigned long)f.seg, q, p, f.temp_ok ? a : "nezahrnuta (malo se menila)", f.temp_ok ? " +- " : "", f.temp_ok ? u : "", f.temp_ok ? " LSB/C" : "");
+	if (fabs(f.a) < 2.0 * f.ua) printf("  zmena neni prukazna (mensi nez 2u)\r\n");
+	if (f.rej || f.more) printf("  vyrazeno odlehlych hodin: %lu%s\r\n", (unsigned long)f.rej, f.more ? ", nejnovejsi useky se uz nevesly do vypoctu" : "");
+	printf("  prvni den po kazdem zapnuti se nepocita (OCXO se usazuje)\r\n");
+	if (f.days < 30.0) printf("  odhad je z kratke doby, na rok ho neprepocitavat\r\n");
+}
+static void uart_denik(const char *arg)
+{
+	char ln[224], t[20], x[72];
+	const uint32_t cnt = denik_count();
+	denik_rec_t r;
+	if (strcmp(arg, "sd") == 0) {
+		sd_blocking_begin();
+		const int32_t n = sd_csv_history(1);
+		sd_blocking_end();
+		if (n < 0) printf("DENIK: zapis na SD selhal\r\n"); else printf("DENIK: DENIK.CSV, %ld radku\r\n", (long)n);
+		return;
+	}
+	if (strcmp(arg, "csv") == 0) {
+		denik_csv_header(ln, sizeof ln); printf("%s", ln);
+		for (uint32_t i = cnt; i-- > 0u; ) if (denik_get(i, &r) && denik_csv_row(ln, sizeof ln, &r) > 0) printf("%s", ln);
+		return;
+	}
+	uint32_t want = 20u;
+	if (*arg >= '0' && *arg <= '9') want = (uint32_t)strtoul(arg, NULL, 10);
+	else if (*arg) { printf("pouziti: denik [n] | csv | sd\r\n"); return; }
+	printf("DENIK KALIBRACI: %lu zaznamu%s\r\n", (unsigned long)cnt, denik_ready() ? "" : " (OBLAST NENABEHLA)");
+	for (uint32_t i = (want < cnt) ? want : cnt; i-- > 0u; ) {
+		if (!denik_get(i, &r)) continue;
+		denik_time(r.t_unix, t, sizeof t); denik_text(&r, x, sizeof x);
+		printf("  #%lu %s UTC  %s: %s\r\n", (unsigned long)r.seq, t, denik_item(r.kind)->name, x);
+	}
+}
+static void uart_zaloha(const char *arg)
+{
+	const zal_info_t *z = zal_info();
+	char t[20];
+	if (strcmp(arg, "obnov ano") == 0 || strcmp(arg, "ted") == 0) {
+		sd_blocking_begin();
+		if (arg[0] == 'o') (void)zal_restore(); else (void)zal_write();
+		sd_blocking_end();
+		return;
+	}
+	denik_time(z->t_unix, t, sizeof t);
+	if (z->known) printf("ZALOHA: %s z %s UTC, %lu B%s\r\n", ZAL_NAME, t, (unsigned long)z->bytes, z->foreign ? ", Z JINE DESKY nebo s delsi historii: sama se neprepise" : z->pending ? ", ceka nova" : "");
+	else if (!z->looked) printf("ZALOHA: karta se jeste neprohledla (1,5 min po startu a po pripojeni)\r\n");
+	else          printf("ZALOHA: na karte zadna neni%s\r\n", z->pending ? ", ceka na zapis" : "");
+	if (z->msg[0]) printf("  posledni akce: %s\r\n", z->msg);
+	printf("  zaloha ted = zapsat, zaloha obnov ano = obnovit z karty a RESTARTOVAT\r\n"
+	       "  hesla v souboru nejsou, zamerena poloha anteny ano\r\n");
 }
 
 static void uart_regr_fmt(char *o, size_t n, double v, int dec)
@@ -2161,6 +2262,9 @@ void UartTask_run(void *argument)
 						 m->active ? "aktivni" : "neaktivni",
 						 (unsigned long)m->exported_seq, (unsigned long)m->pending, m->msg);
 			  }
+			  else if (strcmp(RxBuffer, "kronika") == 0 || strncmp(RxBuffer, "kronika ", 8) == 0) uart_kronika(RxBuffer[7] ? RxBuffer + 8 : "");
+			  else if (strcmp(RxBuffer, "denik") == 0 || strncmp(RxBuffer, "denik ", 6) == 0) uart_denik(RxBuffer[5] ? RxBuffer + 6 : "");
+			  else if (strcmp(RxBuffer, "zaloha") == 0 || strncmp(RxBuffer, "zaloha ", 7) == 0) uart_zaloha(RxBuffer[6] ? RxBuffer + 7 : "");
 			  else if (strncmp(RxBuffer, "errlog", 6) == 0) {
 				  const char *arg = RxBuffer + 6;
 				  while (*arg == ' ') arg++;
@@ -6001,6 +6105,8 @@ void UartTask_run(void *argument)
     /* Automaticke CSV zrcadlo datalogu na SD kartu — stejny duvod (FatFs zapis
      * blokuje), viz datalog.h "Automaticky rostouci CSV zrcadlo". */
     datalog_mirror_service();
+    kron_service();      /* po startu jednou: doplneni kroniky z datalogu (#504) */
+    zal_service();       /* samocinna zaloha na SD po zmene kalibrace (#506) */
     /* Stejny duvod: smazani celeho datalogu (~5,4k sektoru) muze trvat minuty,
      * o UI tlacitko jen pozada (viz datalog.h). */
     datalog_erase_service();

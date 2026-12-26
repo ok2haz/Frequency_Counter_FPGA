@@ -549,6 +549,8 @@ static int el_slot_state(const uint8_t *b, errlog_rec_t *r)
 }
 
 /* Sloty spotřebované od nejstaršího (platné + poškozené), pro `errlog_count`; plní init a tick. */
+static uint32_t s_el_faults;       /* zapsanych poruch od startu (bez BOOT a NASTAV); pro kroniku */
+uint32_t errlog_faults(void) { return s_el_faults; }
 static uint32_t s_el_slots;
 static uint32_t s_el_skipped;      /* poškozených slotů přeskočených zápisem od startu */
 static uint32_t s_el_dirty_init;   /* poškozených slotů v sektoru hlavy při startu */
@@ -743,6 +745,7 @@ void errlog_tick(void)
 
         s_el_seq_next++;
         s_el_slots++;
+        if (r.kind != ERRLOG_K_BOOT && r.kind != ERRLOG_K_CFG) s_el_faults++;
         s_el_write_off += ERRLOG_REC_SIZE;
         if (s_el_write_off >= W25Q_ERRLOG_BASE + W25Q_ERRLOG_SIZE) s_el_write_off = W25Q_ERRLOG_BASE;
         s_el_tail_i = (s_el_tail_i + 1u) % ERRLOG_RING_N;

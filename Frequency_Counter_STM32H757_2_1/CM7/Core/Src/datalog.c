@@ -25,6 +25,9 @@
 #include "si5356.h"   /* SI5356_LOS_CLKIN/PLL_LOL — priznak neplatne reference */
 #include "errlog.h"    /* udalosti: chyba zapisu, zmena nastaveni */
 #include "sram1.h"     /* SRAM1_BSS: g_dl_uart_buf */
+#include "w25q_store.h"
+#include "kronika.h"
+#include <math.h>
 #include "quadspi.h"   /* hqspi.Init.ClockPrescaler (datalog verify) */
 #include "cmsis_os2.h"
 #include "stm32h7xx_hal.h"
@@ -1184,3 +1187,283 @@ bool datalog_selftest(void)
     if (!datalog_sd_selftest()) return false;
     return true;
 }
+
+/* ── KRONIKA (#504, vypocty v `kronika.h`) ───────────────────────────────────────────────────────────────────────────────────
+ * Zive: defaultTask po 10 s prida vzorek a na konci hodiny zapise jeden zaznam. Po startu UartTask doplni z datalogu useky, ktere
+ * v kronice chybi (posledni necela hodina pred vypnutim; pri prvnim startu cela historie datalogu) -- zivy zapis na to pocka,
+ * aby zaznamy zustaly serazene podle casu. */
+static w25q_ring_t        s_kr;
+static kron_acc_t         s_kr_acc;                      /* jen defaultTask */
+static uint8_t            s_kr_pend[KRON_REC], s_kr_have;
+static volatile uint32_t  s_kr_t0;                       /* cas prvniho ziveho vzorku (0 = zatim neni) */
+static volatile uint32_t  s_kr_now;                      /* cas posledniho vzorku, pravy okraj grafu */
+static volatile uint8_t   s_kr_filled;
+static uint32_t           s_kr_lost;
+volatile uint8_t          g_kron_cal;
+
+void kron_init(void)
+{
+    if (osMutexAcquire(qspiMutexHandle, 500u) != osOK) return;
+    (void)w25q_ring_init(&s_kr, W25Q_KRONIKA_BASE, W25Q_KRONIKA_SECTORS, KRON_REC);
+    osMutexRelease(qspiMutexHandle);
+}
+
+uint32_t kron_count(void)   { return s_kr.count; }
+uint32_t kron_lost(void)    { return s_kr_lost; }
+int      kron_ready(void)   { return s_kr.ready ? (s_kr_filled ? 2 : 1) : 0; }
+
+uint32_t kron_read_raw(uint32_t idx, uint8_t *buf, uint32_t n)
+{
+    if (osMutexAcquire(qspiMutexHandle, DL_LOCK_READ_MS) != osOK) return 0u;
+    const uint32_t got = w25q_ring_read(&s_kr, idx, buf, n);
+    osMutexRelease(qspiMutexHandle);
+    return got;
+}
+int kron_get(const uint8_t *b, kron_rec_t *r)
+{
+    if (!w25q_ring_ok(&s_kr, b)) return 0;
+    kron_unpack(b, r);
+    return 1;
+}
+
+static int kron_store(const uint8_t rec[KRON_REC], uint32_t lock_ms)
+{
+    uint8_t b[KRON_REC];
+    memcpy(b, rec, sizeof b);
+    if (osMutexAcquire(qspiMutexHandle, lock_ms) != osOK) return 0;
+    const bool ok = w25q_ring_append(&s_kr, b);
+    osMutexRelease(qspiMutexHandle);
+    return ok ? 1 : 0;
+}
+
+static float kron_sens(sensor_id_t id)
+{
+    return (g_sensors[id].valid && g_sensors[id].samples) ? g_sensors[id].last : NAN;
+}
+
+void kron_tick(void)
+{
+    static uint32_t s_next, s_rej, s_err;
+    static uint8_t  s_boot = KRON_F_BOOT, s_first = 1u;
+    if (!s_kr.ready) return;
+    if (s_kr_have && s_kr_filled && kron_store(s_kr_pend, DL_LOCK_TICK_MS)) s_kr_have = 0u;
+    const uint32_t now = HAL_GetTick();
+    if (!s_first && (int32_t)(now - s_next) < 0) return;
+    s_next = now + 10000u;
+
+    static gpsdo_status_t gs;                            /* mimo zasobnik; jediny volajici */
+    gpsdo_get(&gs);
+    const uint32_t nerr = errlog_faults();
+    if (s_first) {
+        s_first = 0u; s_rej = gs.pps_rej; s_err = nerr;
+        if (g_reset_rsr & (RCC_RSR_PORRSTF | RCC_RSR_BORRSTF)) s_boot |= KRON_F_POR;
+    }
+    kron_samp_t p;
+    memset(&p, 0, sizeof p);
+    p.t_unix = datalog_now_unix();
+    if (p.t_unix == 0u) return;                          /* bez casu nema hodinovy zaznam smysl */
+    gps_data_t g;
+    gps_get(&g);
+    p.dt_s = 10u;
+    p.lock = (gs.state == GPSDO_LOCK) ? 1 : 0;
+    p.flags = s_boot; s_boot = 0u;
+    if (gs.state == GPSDO_HOLD)        p.flags |= KRON_F_HOLD;
+    if (gs.why == GPSDO_WHY_REFEXT)    p.flags |= KRON_F_EXTREF;
+    if (g_si5356_ok && (g_si5356_status & (SI5356_LOS_CLKIN | SI5356_PLL_LOL))) p.flags |= KRON_F_REFERR;
+    if (g_kron_cal) { g_kron_cal = 0u; p.flags |= KRON_F_CAL; }
+    p.rej = (uint16_t)(gs.pps_rej - s_rej); s_rej = gs.pps_rej;
+    p.err = (uint16_t)(nerr - s_err);       s_err = nerr;
+    const uint16_t dc = dac_code_now();
+    p.dac = (dc == DATALOG_DAC_NONE) ? -1.0 : (g_gpsdo_drive ? (double)g_gpsdo_code_q16 / 65536.0 : (double)dc);
+    p.t_ocxo = kron_sens(SENS_T49); p.t_board = kron_sens(SENS_T48);
+    p.t_core = kron_sens(SENS_CORE_T); p.t_fpga = kron_sens(SENS_T4A);
+    p.vc_mv = kron_sens(SENS_ADS0); p.vbat_mv = kron_sens(SENS_VBAT);
+    p.tie_ns = (float)gs.x_ns; p.pm_ns = (float)gs.pm_ns;
+    p.sats = g.valid ? (float)g.num_sat : 0.0f;
+    p.hdop = (g.valid && g.hdop > 0.0f && g.hdop < 25.0f) ? g.hdop : NAN;
+    kron_rec_t r;
+    if (kron_add(&s_kr_acc, &p, &r)) {
+        if (s_kr_have) s_kr_lost++;                      /* flash nedostupna pres hodinu */
+        kron_pack(&r, s_kr_pend); s_kr_have = 1u;
+    }
+    if (s_kr_t0 == 0u) s_kr_t0 = p.t_unix;
+    s_kr_now = p.t_unix;
+}
+
+/* Doplneni z datalogu. Vola UartTask (blokuje: prvni start ~1 s, jinak zlomky sekundy). */
+static uint32_t kron_block_t(uint32_t pos, int last)     /* cas prvniho (posledniho) zaznamu se znamym casem v bloku; 0 = zadny */
+{
+    const int got = datalog_read_fwd(&pos, g_dl_uart_buf, DATALOG_BULK_MAX);
+    for (int i = 0; i < got; i++) {
+        const uint32_t t = g_dl_uart_buf[last ? got - 1 - i : i].t_unix;
+        if (t != 0u) return t;
+    }
+    return 0u;
+}
+
+void kron_service(void)
+{
+    if (s_kr_filled || !s_kr.ready || s_kr_t0 == 0u || g_uptime_s < 20u) return;
+    datalog_status_t st;
+    datalog_get_status(&st);
+    uint32_t from = 0u;
+    for (uint32_t i = s_kr.count; i-- > 0u && from == 0u; ) {       /* posledni citelny zaznam kroniky */
+        uint8_t b[KRON_REC]; kron_rec_t r;
+        if (kron_read_raw(i, b, 1u) == 1u && kron_get(b, &r)) from = r.t_unix;
+    }
+    uint32_t n = 0u;
+    if (st.ready && st.records != 0u) {
+        const uint32_t end = datalog_pos();
+        uint32_t lo = end - st.records, left = st.records;
+        while (from != 0u && left > 2u * DATALOG_BULK_MAX) {        /* puleni: prvni zaznam novejsi nez `from` */
+            const uint32_t half = left / 2u, t = kron_block_t(lo + half, 0);
+            if (t != 0u && t <= from) { lo += half; left -= half; } else left = half + DATALOG_BULK_MAX;
+            if (left > end - lo) left = end - lo;
+            if (half <= DATALOG_BULK_MAX) break;
+        }
+        static kron_acc_t a;
+        kron_rec_t r; uint8_t b[KRON_REC];
+        uint32_t tp = 0u, tries = 0u;
+        kron_acc_reset(&a);
+        while ((int32_t)(end - lo) > 0) {
+            const int got = datalog_read_fwd(&lo, g_dl_uart_buf, end - lo);
+            if (got < 0) { if (++tries > 40u) return; osDelay(50); continue; }    /* flash obsazena: zkusi se pri dalsim volani */
+            for (int k = 0; k < got; k++) {
+                const datalog_rec_t *d = &g_dl_uart_buf[k];
+                if (d->t_unix <= from || d->t_unix >= s_kr_t0) continue;
+                kron_samp_t p;
+                memset(&p, 0, sizeof p);
+                const uint32_t dt = d->t_unix - tp;
+                p.t_unix = d->t_unix; tp = d->t_unix;
+                p.dt_s = (dt != 0u && dt <= 300u) ? (uint16_t)dt : 10u;
+                p.lock = (d->gp_state == 0u) ? -1 : (d->gp_state == GPSDO_LOCK + 1u);
+                p.flags = KRON_F_DLOG;
+                if (d->gp_state == GPSDO_HOLD + 1u) p.flags |= KRON_F_HOLD;
+                if (d->flags & DATALOG_F_REF_LOSS)  p.flags |= KRON_F_REFERR;
+                p.dac = (d->dac_code == DATALOG_DAC_NONE) ? -1.0 : (double)d->dac_code;
+                p.t_ocxo  = (d->t_ocxo_c100  == DATALOG_INVALID16) ? NAN : (float)d->t_ocxo_c100 * 0.01f;
+                p.t_board = (d->t_board_c100 == DATALOG_INVALID16) ? NAN : (float)d->t_board_c100 * 0.01f;
+                p.vc_mv   = (d->ocxo_vc_mv   == DATALOG_INVALID16) ? NAN : (float)d->ocxo_vc_mv;
+                p.vbat_mv = (d->vbat_mv      == DATALOG_INVALID16) ? NAN : (float)d->vbat_mv;
+                p.t_core = p.t_fpga = p.tie_ns = p.pm_ns = NAN;
+                p.sats = (d->flags & DATALOG_F_GPS_VALID) ? (float)d->sats : 0.0f;
+                p.hdop = (d->hdop10 == 255u) ? NAN : (float)d->hdop10 * 0.1f;
+                if (kron_add(&a, &p, &r)) { kron_pack(&r, b); if (!kron_store(b, 1000u)) return; n++; }
+            }
+        }
+        if (a.cover_s >= KRON_MIN_COVER_S) { kron_acc_close(&a, &r); kron_pack(&r, b); if (!kron_store(b, 1000u)) return; n++; }
+    }
+    s_kr_filled = 1u;
+    if (n) printf("KRONIKA: doplneno %lu hodinovych zaznamu z datalogu\n", (unsigned long)n);
+}
+
+/* Rady pro okno GRAFY (vola jen UiTask). Cte se po 4 kB s ustupem scheduleru; pri > KS_MAX zaznamech jen cast kazdeho bloku. */
+#define KS_BLK  128u
+#define KS_MAX  8192u
+static float   s_ks[KRON_S_N][KRON_NP] SRAM1_BSS;
+static uint8_t s_ks_buf[KS_BLK * KRON_REC] SRAM1_BSS;
+
+uint32_t kron_series_load(uint32_t win_s)
+{
+    static uint8_t s_n[KRON_S_N][KRON_NP];               /* do 255 zaznamu na dilek se prumeruje, dalsi uz prumer nezmeni */
+    memset(s_n, 0, sizeof s_n);
+    for (uint32_t f = 0; f < KRON_S_N; f++) for (uint32_t i = 0; i < KRON_NP; i++) s_ks[f][i] = NAN;
+    const uint32_t cnt = s_kr.count, tend = s_kr_now;
+    if (cnt == 0u || tend == 0u) return 0u;
+    const uint32_t want = win_s / 3600u + 48u;           /* hodinovych zaznamu nemuze byt v okne o moc vic (navic jen kratke useky) */
+    const uint32_t n = (cnt < 2u * want) ? cnt : 2u * want;
+    const uint32_t take = (n <= KS_MAX) ? KS_BLK : (KS_BLK * KS_MAX / n + 1u);
+    uint32_t used = 0u;
+    for (uint32_t i = cnt - n; i < cnt; i += KS_BLK) {
+        const uint32_t got = kron_read_raw(i, s_ks_buf, (take < cnt - i) ? take : cnt - i);
+        for (uint32_t k = 0; k < got; k++) {
+            kron_rec_t r;
+            if (!kron_get(&s_ks_buf[k * KRON_REC], &r)) continue;
+            const int c = kron_bin(r.t_unix, tend, win_s, (int)KRON_NP);
+            if (c < 0) continue;
+            used++;
+            const float v[KRON_S_N] = { r.t_ocxo, r.t_board, r.vc_mv, r.vbat_mv, (r.dac < 0.0) ? NAN : (float)r.dac, r.t_core, r.t_fpga };
+            for (uint32_t f = 0; f < KRON_S_N; f++) {
+                if (v[f] != v[f] || s_n[f][c] == 255u) continue;
+                const uint32_t m = ++s_n[f][c];
+                s_ks[f][c] = (m == 1u) ? v[f] : s_ks[f][c] + (v[f] - s_ks[f][c]) / (float)m;
+            }
+        }
+        osDelay(1);
+    }
+    return used;
+}
+const float *kron_series(uint32_t field) { return (field < KRON_S_N) ? s_ks[field] : NULL; }
+
+/* Prolozeni starnuti pres celou kroniku / poslednich `days` dni; jen UartTask. */
+static uint8_t  s_ku_buf[KS_BLK * KRON_REC] SRAM1_BSS;
+static uint32_t s_ku_at = 0xFFFFFFFFu, s_ku_n;
+int kron_rd_uart(void *ctx, uint32_t i, kron_rec_t *r)
+{
+    (void)ctx;
+    if (i < s_ku_at || i - s_ku_at >= s_ku_n) { s_ku_at = i; s_ku_n = kron_read_raw(i, s_ku_buf, KS_BLK); }
+    return i - s_ku_at < s_ku_n && kron_get(&s_ku_buf[(i - s_ku_at) * KRON_REC], r);
+}
+void kron_rd_reset(void) { s_ku_at = 0xFFFFFFFFu; s_ku_n = 0u; }
+
+/* CSV; neplatna hodnota = prazdna bunka. Bez %f (nano.specs). */
+static int kr_cell(char *b, size_t n, double v, int dec)
+{
+    if (v != v) return snprintf(b, n, ";");
+    int32_t p = 1; for (int i = 0; i < dec; i++) p *= 10;
+    const int32_t q = (int32_t)(fabs(v) * p + 0.5);
+    if (dec == 0) return snprintf(b, n, ";%s%ld", (v < 0.0 && q) ? "-" : "", (long)q);
+    return snprintf(b, n, ";%s%ld.%0*ld", (v < 0.0 && q) ? "-" : "", (long)(q / p), dec, (long)(q % p));
+}
+int kron_csv_header(char *b, size_t n)
+{
+    return snprintf(b, n, "seq;unix_utc;min;dac;lock_pct;t_ocxo_C;t_deska_C;t_mcu_C;t_fpga_C;vc_mV;faze_ns;sum1pps_ns;druzic;hdop;vbat_mV;"
+                          "odmitnuto_1pps;chyb;priznaky\r\n");
+}
+int kron_csv_row(char *b, size_t n, const kron_rec_t *r)
+{
+    int k = snprintf(b, n, "%lu;%lu;%u", (unsigned long)r->seq, (unsigned long)r->t_unix, (unsigned)r->min);
+    const struct { double v; uint8_t dec; } c[] = {
+        { (r->dac < 0.0) ? (double)NAN : r->dac, 2 }, { (r->lock_pct == KRON_LOCK_UNK) ? (double)NAN : r->lock_pct, 0 },
+        { r->t_ocxo, 2 }, { r->t_board, 2 }, { r->t_core, 1 }, { r->t_fpga, 1 }, { r->vc_mv, 1 }, { r->tie_ns, 1 }, { r->pm_ns, 2 },
+        { r->sats, 2 }, { r->hdop, 1 }, { r->vbat_mv, 0 } };
+    for (unsigned i = 0; i < sizeof c / sizeof c[0] && k > 0 && (size_t)k < n; i++) k += kr_cell(b + k, n - (size_t)k, c[i].v, c[i].dec);
+    if (k > 0 && (size_t)k < n) k += snprintf(b + k, n - (size_t)k, ";%u;%u;0x%02X\r\n", r->rej, r->err, r->flags);
+    return k;
+}
+
+/* Obnova ze zalohy (UartTask): dosavadnich <= 128 zaznamu se odlozi, pred ne se vlozi starsi ze zalohy a pak se vrati. */
+static uint32_t s_ki_n, s_ki_t;
+bool kron_import_begin(void)
+{
+    if (s_kr_filled == 0u || s_kr.count > KS_BLK) return false;
+    s_ki_n = 0u; s_ki_t = 0xFFFFFFFFu;
+    kron_rd_reset();
+    while (s_ki_n < s_kr.count) {
+        const uint32_t got = kron_read_raw(s_ki_n, &s_ku_buf[s_ki_n * KRON_REC], s_kr.count - s_ki_n);
+        if (got == 0u) return false;
+        s_ki_n += got;
+    }
+    kron_rec_t r;
+    for (uint32_t i = 0; i < s_ki_n; i++) if (kron_get(&s_ku_buf[i * KRON_REC], &r) && r.t_unix < s_ki_t) s_ki_t = r.t_unix;
+    if (osMutexAcquire(qspiMutexHandle, 1000u) != osOK) return false;
+    const bool ok = w25q_ring_clear(&s_kr);
+    osMutexRelease(qspiMutexHandle);
+    return ok;
+}
+bool kron_import(uint8_t *b, uint32_t n)
+{
+    kron_rec_t r;
+    for (uint32_t i = 0; i < n; i++)
+        if (kron_get(b + i * KRON_REC, &r) && r.t_unix < s_ki_t && !kron_store(b + i * KRON_REC, 1000u)) return false;
+    return true;
+}
+bool kron_import_end(void)
+{
+    s_ki_t = 0xFFFFFFFFu;
+    const bool ok = kron_import(s_ku_buf, s_ki_n);
+    kron_rd_reset();
+    return ok;
+}
+
+uint32_t rtc_unix_snapshot(void) { return s_kr_now; }     /* UTC s krokem 10 s; ctou ostatni ulohy */

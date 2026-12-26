@@ -3,6 +3,7 @@
  * @brief   Viz syscfg.h.
  */
 #include "syscfg.h"
+#include "str_copy.h"
 #include "w25q.h"
 #include "w25q_store.h"
 #include "w25q_map.h"
@@ -264,8 +265,8 @@ static void pack(syscfg_blob_t *b)
     b->web_ctrl_en    = (g_web_ctrl_en == 2u) ? 2u : (g_web_ctrl_en ? 1u : 0u);   /* 2 = bez hesla (F-0315) */
     /* Blob je cely vynulovany memsetem vyse, takze staci zkopirovat s rezervou
      * na terminator (pojistka proti nezakoncenemu retezci v globalu). */
-    strncpy(b->web_user, (const char *)g_web_user, sizeof b->web_user - 1);
-    strncpy(b->web_pass, (const char *)g_web_pass, sizeof b->web_pass - 1);
+    str_copy(b->web_user, sizeof b->web_user, (const char *)g_web_user);
+    str_copy(b->web_pass, sizeof b->web_pass, (const char *)g_web_pass);
     b->layout_classic = screen_main_layout_is_classic() ? 1u : 0u;
     b->enc_div        = encoder_div();
     b->mirror_en      = datalog_mirror_enabled() ? 1u : 0u;
@@ -554,8 +555,41 @@ int syscfg_storage_text(char *buf, size_t n)
     return syscfg_storage_ready_count();
 }
 
+w25q_store_t *syscfg_store(void) { return &s_store; }
+
+/* ── Zaloha na SD (zaloha.h). Hesla do souboru nepatri; pri obnove zustanou ta, ktera v pristroji jsou. ── */
+static volatile bool s_frozen;
+void syscfg_freeze(bool on) { s_frozen = on; }
+
+static bool blob_len_ok(const syscfg_blob_t *b, uint32_t len)
+{
+    return b->magic == SYSCFG_BLOB_MAGIC && (len == sizeof *b || len == SYSCFG_BLOB_V1 || len == SYSCFG_BLOB_V2 ||
+                                             len == SYSCFG_BLOB_V3 || len == SYSCFG_BLOB_V4);
+}
+bool syscfg_backup_strip(uint8_t *p, uint32_t len)
+{
+    syscfg_blob_t *b = (syscfg_blob_t *)(void *)p;
+    if (!blob_len_ok(b, len)) return false;
+    memset(b->web_pass, 0, sizeof b->web_pass);
+    if (len >= SYSCFG_BLOB_V4) memset(b->ns_mqtt_pass, 0, sizeof b->ns_mqtt_pass);
+    return true;
+}
+bool syscfg_backup_merge(uint8_t *p, uint32_t len)
+{
+    static syscfg_blob_t cur;
+    syscfg_blob_t *b = (syscfg_blob_t *)(void *)p;
+    if (!blob_len_ok(b, len)) return false;
+    pack(&cur);
+    memcpy(b->web_pass, cur.web_pass, sizeof b->web_pass);
+    if (len >= SYSCFG_BLOB_V4) memcpy(b->ns_mqtt_pass, cur.ns_mqtt_pass, sizeof b->ns_mqtt_pass);
+    if (cur.dac_code != 0u) b->dac_code = cur.dac_code;            /* dnesni pracovni bod OCXO, ne ten z doby zalohy */
+    b->mirror_seq = cur.mirror_seq; b->mirror_vsn = cur.mirror_vsn;
+    return true;
+}
+
 void syscfg_flash_tick(void)
 {
+    if (s_frozen) return;          /* probehla obnova ze zalohy, ceka se na restart */
     if (vliv_running()) return;    /* vysetrovatel docasne prepina generator: neukladat mezistavy */
     /* 🔴 ZACHRANA NEPOVEDENEHO INITU (audit F-0098). `syscfg_load()` pri bootu
      * odchazi na `osMutexAcquire(...) != osOK`, takze jedna nestastna sekunda

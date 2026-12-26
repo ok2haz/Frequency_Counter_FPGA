@@ -411,4 +411,7 @@ uint16_t datalog_crc16(const uint8_t *d, uint32_t n);
  *  Bez HW a bez sdileneho stavu -> soucast UART "selftest". */
 bool datalog_selftest(void);
 
+/** UTC [s] naposledy zapsany defaultTaskem (krok 10 s), 0 = neznamy. Na rozdil od `datalog_now_unix` bezpecne z jakekoli ulohy. */
+uint32_t rtc_unix_snapshot(void);
+
 #endif /* INC_DATALOG_H_ */

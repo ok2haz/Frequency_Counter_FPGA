@@ -21,6 +21,7 @@
  * Pole zustavaji vynulovana (init), aby CM4 nikdy neservoval simulaci jako pravdu.
  */
 #include "ipc_shared.h"
+#include "str_copy.h"
 #include "fpga_freq.h"        /* fpga_freq_get_last — REALNY kmitocet /4 i /16 */
 #include "gps.h"              /* gps_get — GPS cast snapshotu */
 #include "sensor_stat.h"      /* g_sensors[] — teploty + napajeni + RF */
@@ -28,6 +29,7 @@
 #include "meas_math.h"        /* g_meas_cfg, meas_cfg_t, meas_math_capture_null — config sync (v3) */
 #include "datalog.h"          /* datalog_set_enabled — IPC_CMD_LOG z CM4 (W1); v12 datalog_read_back/status */
 #include "w25q_map.h"   /* W25Q_DATALOG_SIZE: kapacita logu pro pojistku sirky pocitadla */
+#include "denik.h"
 #include "errlog.h"           /* v17: errlog_count/read_batch/fmt_detail — trvaly zaznamnik chyb na web */
 #include "sdram_log.h"        /* v26: sdram_log_read_abs — surova mereni na web (/api/raw) */
 #include "alarm.h"            /* g_alarm_*, g_mon_*_bad — dashboard STAV karta (v12, #4) */
@@ -267,7 +269,7 @@ static void ipc_ext_publish(const fpga_meas_t *m, int have_meas)
     if (have_meas) {
         char bb[40];
         fpga_freq_format_build(m->build_time, m->build_git, bb, sizeof bb);
-        strncpy((char *)g_ipc.ext.fpga_build, bb, sizeof g_ipc.ext.fpga_build - 1u);
+        str_copy((char *)g_ipc.ext.fpga_build, sizeof g_ipc.ext.fpga_build, bb);
         g_ipc.ext.fpga_fw = (uint16_t)m->fw_version;
         g_ipc.ext.fpga_caps = (uint16_t)m->caps;
     }
@@ -501,9 +503,9 @@ void ipc_publish(void)
      * cast je bezpecny, protoze poradi zapisu vuci CM4 hlida VYHRADNE `IPC_DMB()`
      * v `ipc_snap_publish_begin/end` (viz seqlock), ne `volatile` samotne. Vzdy
      * 0-terminovano (rezerva -1 v cilove velikosti + explicitni zapis posl. bajtu). */
-    strncpy((char *)g_ipc.snap.web_user, (const char *)g_web_user, sizeof g_ipc.snap.web_user - 1);
+    str_copy((char *)g_ipc.snap.web_user, sizeof g_ipc.snap.web_user, (const char *)g_web_user);
     ((char *)g_ipc.snap.web_user)[sizeof g_ipc.snap.web_user - 1] = '\0';
-    strncpy((char *)g_ipc.snap.web_pass, (const char *)g_web_pass, sizeof g_ipc.snap.web_pass - 1);
+    str_copy((char *)g_ipc.snap.web_pass, sizeof g_ipc.snap.web_pass, (const char *)g_web_pass);
     ((char *)g_ipc.snap.web_pass)[sizeof g_ipc.snap.web_pass - 1] = '\0';
 
     /* v12 (#4): alarmy/prahy/selftest pro dashboard. Pocitadla saturuj na 0xFFFF. */
@@ -740,6 +742,28 @@ void ipc_errlog_service(void)
 
     uint16_t want = g_ipc.errlog.req_count;
     if (want > IPC_ERRLOG_CHUNK) want = IPC_ERRLOG_CHUNK;
+    if (g_ipc.errlog.req_from & IPC_ERRLOG_DENIK) {      /* #505: tentyz kanal vraci denik kalibraci (web `&d=1`) */
+        const uint32_t from = g_ipc.errlog.req_from & ~IPC_ERRLOG_DENIK;
+        uint32_t k = 0;
+        for (uint32_t i = 0; i < want; i++) {
+            denik_rec_t d;
+            if (!denik_get(from + i, &d)) continue;
+            volatile ipc_errlog_rec_t *o = &g_ipc.errlog.rec[k++];
+            o->seq = d.seq; o->t_unix = d.t_unix; o->uptime_s = d.uptime_s; o->repeat = 0u; o->kind = (d.flags & DN_F_INIT) ? 201u : 200u;
+            for (uint32_t c = 0; c < IPC_ERRLOG_TAG_LEN; c++) o->tag[c] = '\0';
+            char x[80], t[128];
+            denik_text(&d, x, sizeof x);
+            snprintf(t, sizeof t, "%s: %s", denik_item(d.kind)->name, x);
+            uint32_t len = (uint32_t)strlen(t);
+            if (len >= IPC_ERRLOG_DETAIL_LEN) { len = IPC_ERRLOG_DETAIL_LEN - 1u; while (len && ((uint8_t)t[len] & 0xC0u) == 0x80u) len--; }   /* nerozriznout UTF-8 */
+            t[len] = '\0';
+            for (uint32_t c = 0; c <= len; c++) o->text[c] = t[c];
+        }
+        g_ipc.errlog.resp_count = (uint16_t)k; g_ipc.errlog.resp_total = (uint16_t)denik_count(); g_ipc.errlog.resp_dropped = 0u;
+        IPC_DMB();
+        g_ipc.errlog.resp_gen = req;
+        return;
+    }
     uint32_t got = errlog_read_batch(g_ipc.errlog.req_from, want, s_tmp);
 
     for (uint32_t i = 0; i < got; i++) {

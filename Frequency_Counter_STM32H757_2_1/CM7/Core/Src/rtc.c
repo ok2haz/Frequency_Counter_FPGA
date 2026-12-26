@@ -19,6 +19,7 @@
 /* USER CODE END Header */
 /* Includes ------------------------------------------------------------------*/
 #include "rtc.h"
+#include "str_copy.h"
 
 /* USER CODE BEGIN 0 */
 #include "FreeRTOS.h"          /* taskENTER_CRITICAL kolem zapisu g_rtc_text */
@@ -674,12 +675,9 @@ void rtc_app_tick(void)
            (unsigned)ly, (unsigned)lm, (unsigned)ld, (unsigned)lh, t.Minutes, t.Seconds);
 
   taskENTER_CRITICAL();
-  strncpy((char *)g_rtc_text, buf, sizeof(g_rtc_text) - 1);
-  g_rtc_text[sizeof(g_rtc_text) - 1] = '\0';
-  strncpy((char *)g_rtc_text_local, lbuf, sizeof(g_rtc_text_local) - 1);
-  g_rtc_text_local[sizeof(g_rtc_text_local) - 1] = '\0';
-  strncpy((char *)g_tz_label, tzl, sizeof(g_tz_label) - 1);
-  g_tz_label[sizeof(g_tz_label) - 1] = '\0';
+  str_copy((char *)g_rtc_text, sizeof g_rtc_text, buf);
+  str_copy((char *)g_rtc_text_local, sizeof g_rtc_text_local, lbuf);
+  str_copy((char *)g_tz_label, sizeof g_tz_label, tzl);
   g_rtc_synced = s_synced;
   taskEXIT_CRITICAL();
 }
@@ -712,6 +710,15 @@ void rtc_save_syscfg_if_dirty(void)
               | ((uint32_t)(g_anim_enabled ? 1u : 0u) << 8)                  /* bit8 = animace ZAP/VYP */
               | ((uint32_t)((g_theme_idx >> 1) & 0x03u) << 9);               /* bity9:10 = schema (vyssi dva bity) */
   HAL_RTCEx_BKUPWrite(&hrtc, RTC_BKP_DR6, v2);
+}
+
+/* Zneplatni nastaveni v zalohovanych registrech (DR1, DR2, DR6): syscfg_load pak vezme vsechno z flash. Jen defaultTask, tesne pred
+ * restartem po obnove ze zalohy (zaloha.h). */
+void rtc_forget_settings(void)
+{
+  HAL_RTCEx_BKUPWrite(&hrtc, RTC_BKP_DR1, 0u);
+  HAL_RTCEx_BKUPWrite(&hrtc, RTC_BKP_DR2, 0u);
+  HAL_RTCEx_BKUPWrite(&hrtc, RTC_BKP_DR6, 0u);
 }
 /* USER CODE END 1 */
 

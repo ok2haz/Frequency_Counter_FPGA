@@ -41,6 +41,7 @@ _Static_assert(sizeof(setup_book_t) <= W25Q_STORE_MAX_BLOB,
                "kniha sestav se nevejde do jednoho sektoru W25Q (W25Q_STORE_MAX_BLOB)");
 
 static w25q_store_t s_store;
+w25q_store_t *setup_store(void) { return &s_store; }
 static setup_book_t s_book;      /* RAM kopie (načtená při initu) */
 
 /* Sanitizace slotu (proti poškozenému flash záznamu): clamp jasu/auto-dim/zóny/M.
