@@ -477,6 +477,7 @@ void StartFpgaTask(void *argument)
  * zasobniku (status 2026-10-16: ~750 B volnych). Udalosti 1PPS sem predava fpga_pps_get (FpgaTask je
  * vyhlasi az po shode dvou ramcu), DAC zapisuje SensorsTask podle `g_gpsdo_code_q16`. */
 #include "gpsdo.h"
+#include "alarm.h"         /* g_warmup */
 #include "ad5693.h"      /* g_dac, ad5693_mv_to_code, AD5693_RESTORE_MAX_MV */
 #include "gps.h"         /* gps_get (fix), gps_timtp_get (sawtooth) */
 #include "meas_present.h"   /* mp_ref_ppb -- nejistota reference podle stavu smycky */
@@ -588,6 +589,7 @@ typedef struct {
     uint32_t good, bad_run;
     uint8_t  locked, diverged, div_run;   /* div_run: pocet po sobe jdoucich podezrelych oken FLL (STATUS #370) */
     double   pm_ns;              /* audit 2026-10-20: sum odectu faze 1PPS [ns] (0 = GPSDO_PM_NS_INIT); plni obal z gp_pm_update */
+    uint8_t  k_hold;             /* 1 = OCXO se zahriva: FLL hodnotu K neprebira (#488) */
 } gp_core_t;
 
 static double gp_clamp(double v, double lo, double hi) { return v < lo ? lo : (v > hi ? hi : v); }
@@ -631,7 +633,12 @@ static int core_step(gp_core_t *c, double e_ns, uint32_t n)
         if (c->fll_steps > 0u && fabs(c->last_dc) > 50.0 && fabs(c->last_dc) * 0.25 * c->k0 > GPSDO_FLL_K_SIGMAS * s_dif) {
             double ko = (ya - c->fll_prev_y) / c->last_dc;
             if (ko <= 0.0) trip = 1;                   /* zaporna strmost = kandidat na divergenci */
-            else if (ko > 0.25 * c->k0 && ko < 4.0 * c->k0) { c->kdac = ko; kupd = 1; }
+            else if (ko > 0.25 * c->k0 && ko < 4.0 * c->k0) {
+                kupd = 1;                              /* krok se K vysvetlil -> neni to divergence */
+                /* #488: pri zahrivani se do rozdilu odchylek pricita tepelny posun OCXO a K vyjde jine
+                 * (2026-12-26: 6,84e-11 misto 3,85e-11). Hodnota se prebira az po ustaleni teploty. */
+                if (!c->k_hold) c->kdac = ko;
+            }
         }
         /* Odchylka po kroku vetsi nez 1,5x pred nim (a K se tim nevysvetlilo) = kandidat na divergenci. */
         if (!kupd && !trip && c->fll_steps > 0u && fabs(ya) > 1e-8 && fabs(ya) > 1.5 * fabs(c->fll_prev_y)) trip = 1;
@@ -1397,6 +1404,7 @@ void gpsdo_tick(void)
                     if (s_g_kset) { s_gc.kdac = s_g_kdac; s_gc.k0 = s_g_kdac; s_g_kset = 0u; }
                     s_gc.tau = s_g_tau;
                     s_gc.pm_ns = s_pm_ns;                      /* audit 2026-10-20: zmereny sum 1PPS do FLL */
+                    s_gc.k_hold = g_warmup;                    /* #488 */
                     if (core_step(&s_gc, e_use, ns)) { s_g_ok++; s_g_last_ok_ms = now; } else { s_g_rej++; pd->rej = 2u; }
                     if (s_gc.diverged) {
                         s_g_en = 0u; g_set_state(GPSDO_OFF, GPSDO_WHY_DIVERGE);

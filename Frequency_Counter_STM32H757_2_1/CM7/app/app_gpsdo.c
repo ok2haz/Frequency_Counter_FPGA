@@ -11418,6 +11418,10 @@ int app_gpsdo_stats_seed_progress(uint32_t *done, uint32_t *left, uint32_t *tota
 /* GPSDO statistika (jen hlavni obrazovka, jen RUN): vzorkovani frakcni odchylky (~1x/s). */
 void app_gpsdo_tick_stats_sample(void)
 {
+    /* Warm-up OCXO -> Core globál (audit F-0088): cte ho snapshot pro web a smycka GPSDO (#488).
+     * Musi byt na zacatku: nize se pri STOP nebo bez vstupniho signalu konci drive a priznak
+     * by zustal stary. Levne: 16 vzorku z RAM historie. */
+    g_warmup = (uint8_t)(warmup_ready(NULL) ? 0 : 1);
     /* v20: statistika stability -> web (`/api/stab`). Publikuje se pri ZMENE dat
      * (novy vzorek nebo nulovani), tedy ~1x/s; data jsou z predchoziho tiku. */
     {   static uint32_t s_stab_ver = 0xFFFFFFFFu;
@@ -11517,11 +11521,6 @@ void app_gpsdo_tick_stats_sample(void)
      * hodnota publikuje pres globál. */
     g_adev_1s = screen_main_adev_1s_live();   /* A2: monitor ma byt rychly -> okno, ne historie od resetu */
     g_adev_1s_cum = screen_main_adev_1s();    /* V4: snapshot / UART / web = tatez hodnota jako karta a tabulka */
-    /* Warm-up OCXO -> Core globál pro snapshot (audit F-0088). Web si ho dosud
-     * odvozoval sam z `uptime_s < 300`, takze po studenem startu hlasil LOCK,
-     * zatimco displej jeste WARMUP. Kriterium je `warmup_ready()` a od teto
-     * zmeny existuje na JEDNOM miste. Levne: 16 vzorku z RAM historie. */
-    g_warmup = (uint8_t)(warmup_ready(NULL) ? 0 : 1);
     /* #44: prubezne vyhodnoceni limitu (nezavisle na oknu -> alarm hlida i mimo
      * okno MATH). Verdikt cte alarm.c (edge PASS->FAIL). Levne (1x/s). */
     g_meas_verdict = (uint8_t)meas_limit_eval(&g_meas_cfg,
